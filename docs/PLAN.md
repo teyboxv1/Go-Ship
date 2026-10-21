@@ -15,6 +15,78 @@
 
 ---
 
+## Codebase Architecture & Rules (applies to every stage)
+
+**Principle:** strict separation of concerns. **UI never contains business logic; logic never contains UI.** Every layer has one job and depends only on layers below it.
+
+### Monorepo layout (pnpm workspaces + Turborepo)
+```
+go-ship/
+├── apps/
+│   ├── web/                    # Next.js — presentation ONLY
+│   │   └── src/
+│   │       ├── app/            # routes/pages: compose features, no logic
+│   │       ├── features/       # one folder per feature (project-input, grill-up, blueprint, tool-select, prompt-output)
+│   │       │   └── <feature>/
+│   │       │       ├── components/   # dumb, presentational (props in → JSX out)
+│   │       │       ├── containers/   # wire hooks → components
+│   │       │       ├── hooks/        # UI state + calls to api client
+│   │       │       └── index.ts      # public exports only
+│   │       ├── components/ui/  # shared design system (shadcn), zero domain knowledge
+│   │       ├── lib/api-client/ # typed fetch wrappers for API routes
+│   │       └── styles/         # tokens, theme, globals
+│   │   └── app/api/            # thin route handlers: validate → call service → return
+│   └── mcp-server/             # MCP wrapper ONLY: tool defs → call services
+│       └── src/{tools,resources,server.ts}
+├── packages/
+│   ├── schemas/       # Zod schemas + inferred types (single source of truth for data shapes)
+│   ├── core/          # pure domain logic, no I/O: blueprint merge/diff, completeness, coverage, contradictions, tool rules, prompt assembly
+│   ├── services/      # use-cases orchestrating core + ai + db (createProject, extractBlueprint, grillNext, generatePrompt)
+│   ├── ai/            # LLM client, prompt templates (.md files), response parsing/validation, retries
+│   ├── db/            # repositories + migrations; only package that touches the database
+│   ├── content/       # question bank (per project type), tool profiles, prompt section templates — data, not code
+│   └── config/        # shared tsconfig, eslint, prettier, env validation
+├── tests/{e2e,fixtures/sample-ideas}
+├── docs/              # PLAN.md, per-stage requirement docs, ADRs (docs/adr/NNN-*.md)
+└── .claude/skills/    # project skills (see below)
+```
+
+### Dependency rules (enforced by eslint `import/no-restricted-paths` / dependency-cruiser in CI)
+```
+schemas ← core ← services ← (web api routes | mcp-server)
+            ai, db, content ← services
+web UI → lib/api-client → api routes   (UI never imports services/db/ai)
+```
+- `core` is pure: no network, no DB, no `Date.now()`/randomness without injection → 100% unit-testable.
+- `components/` never fetch data, never import from `services`, never hold business rules.
+- AI prompt text lives in `packages/ai/prompts/*.md`, never inline in code.
+- Questions, tool profiles, templates live in `packages/content` as data (JSON/YAML/MD).
+- Styling only via Tailwind classes + design tokens; no inline style objects with logic.
+
+### Code standards
+- TypeScript `strict`, no `any`; all external data parsed with Zod at the boundary.
+- One responsibility per file; soft limit ~200 lines per file, ~40 per function.
+- Naming: `kebab-case` files, `PascalCase` components, `camelCase` functions, `useX` hooks, `*.service.ts`, `*.repo.ts`, `*.schema.ts`, `*.test.ts` next to the file.
+- Features expose a public API via `index.ts`; no deep imports into another feature.
+- Errors: typed `Result`/domain errors in core & services; mapped to HTTP/MCP errors only at the edge.
+- Tests: unit (core), integration (services with fake AI + test DB), contract (MCP tools), e2e (Playwright on web).
+- CI gate: typecheck, lint (incl. boundary rules), tests, format — must pass before merge.
+- Architectural decisions recorded as ADRs.
+
+### Project skills (`.claude/skills/`) — used by AI coding sessions building Go Ship
+| Skill | Use when |
+|---|---|
+| `go-ship-architecture` | creating/moving any file; checks layer, folder, naming, dependency rules |
+| `go-ship-feature` | adding a new feature end-to-end (schema → core → service → api/mcp → UI) in the right order |
+| `go-ship-mcp-tool` | adding/changing an MCP tool (thin wrapper, schema, contract test) |
+| `go-ship-grill-up` | the enhanced "grill me" method: how Grill Up questions are designed, ordered and stored |
+| `go-ship-ai-prompts` | writing/changing LLM prompt templates and their output schemas |
+| `go-ship-review` | pre-commit self-review against all of the above |
+
+`CLAUDE.md` at the repo root summarizes the non-negotiable rules and points to these skills.
+
+---
+
 ## Stage 0 — Foundation (setup)
 
 **Goal:** a running web app skeleton the other stages plug into.
@@ -28,6 +100,7 @@
 | Logging | Store every AI request/response per project (needed for the validation pilot) |
 
 **Deliverables**
+- Monorepo scaffolded exactly per *Codebase Architecture* above, with boundary lint rules + CI gate active from day one.
 - App shell: Home → New Project → Workspace (Grill Up) → Tool Selection → Prompt Output.
 - `Project` data model (see Stage 1) + versioning (every change creates a new Blueprint version).
 - Event log table: `project_id, stage, input, output, model, tokens, timestamp`.
@@ -42,9 +115,9 @@
 
 **Architecture**
 ```
-core/            ← pure logic: schemas, extraction, Grill Up engine, prompt builder
-mcp-server/      ← thin MCP wrapper over core (TypeScript MCP SDK, stdio + HTTP)
-web/             ← Next.js app, calls the same core via API routes
+packages/{schemas,core,services,ai,db,content}  ← the engine
+apps/mcp-server  ← thin MCP wrapper over services (TypeScript MCP SDK, stdio + HTTP)
+apps/web         ← Next.js app, calls the same services via API routes
 ```
 
 **MCP tools (prototype)**
