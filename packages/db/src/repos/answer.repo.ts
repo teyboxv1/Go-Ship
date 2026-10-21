@@ -5,6 +5,7 @@ interface Row {
   id: string;
   project_id: string;
   question_id: string;
+  kind: string;
   section: string;
   question_text: string;
   value: string;
@@ -15,30 +16,39 @@ interface Row {
 export const createAnswerRepo = (db: Db) => ({
   insert(a: Answer): void {
     db.prepare(
-      `INSERT INTO answers (id, project_id, question_id, section, question_text, value, skipped, created_at)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
+      `INSERT INTO answers (id, project_id, question_id, kind, section, question_text, value, skipped, created_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
     ).run(
       a.id,
       a.projectId,
       a.questionId,
-      a.section,
+      a.kind,
+      a.section ?? '',
       a.questionText,
       a.value,
       a.skipped ? 1 : 0,
       a.createdAt,
     );
   },
+  /** Editing keeps the answer id so Blueprint items stay traceable to it. */
+  update(id: string, value: string, skipped: boolean): void {
+    db.prepare('UPDATE answers SET value = ?, skipped = ? WHERE id = ?').run(
+      value,
+      skipped ? 1 : 0,
+      id,
+    );
+  },
   list(projectId: string): Answer[] {
-    return (
-      db
-        .prepare('SELECT * FROM answers WHERE project_id = ? ORDER BY created_at, id')
-        .all(projectId) as unknown as Row[]
-    ).map((r) =>
+    const rows = db
+      .prepare('SELECT * FROM answers WHERE project_id = ? ORDER BY created_at, rowid')
+      .all(projectId) as unknown as Row[];
+    return rows.map((r) =>
       AnswerSchema.parse({
         id: r.id,
         projectId: r.project_id,
         questionId: r.question_id,
-        section: r.section,
+        kind: r.kind,
+        section: r.section === '' ? null : r.section,
         questionText: r.question_text,
         value: r.value,
         skipped: r.skipped === 1,

@@ -16,10 +16,6 @@ export function ProjectSummary({ input, ideaText }: { input: ProjectInput; ideaT
           {ideaText}
         </p>
       </div>
-      <p className="text-xs text-muted">
-        Next stages (AI Understanding, Grill Up) are available through the MCP server and will
-        appear here in M1.
-      </p>
     </Card>
   );
 }

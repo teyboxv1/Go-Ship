@@ -27,19 +27,23 @@ describe('Full flow via MCP: Idea → Blueprint → Grill Up → Tool → Prompt
     // Grill Up: accept the recommended answer, but skip one question.
     let { question } = (await call('grill_next_question', { projectId: id })).data;
     let asked = 0;
+    let skipped = false;
     while (question) {
+      // Skip the first coverage question after the second; resolve conflicts by keeping the original requirement.
+      const skip: boolean = !skipped && asked >= 2 && question.kind === 'bank';
+      skipped ||= skip;
       const r = await call('grill_answer', {
         projectId: id,
         questionId: question.id,
         value: question.recommended.value,
-        skip: asked === 2,
+        skip,
       });
       expect(r.isError, r.text).toBe(false);
       question = r.data.nextQuestion;
       asked++;
     }
     expect(asked).toBeGreaterThanOrEqual(10);
-    expect(asked).toBeLessThanOrEqual(25);
+    expect(asked).toBeLessThanOrEqual(30); // 25 coverage + follow-ups/conflicts
 
     const state = (await call('get_blueprint', { projectId: id })).data;
     expect(state.coverage.done).toBe(true);

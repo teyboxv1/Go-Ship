@@ -28,6 +28,7 @@ export function getRawInput(ctx: ServiceContext, raw: unknown) {
   const project = requireProject(ctx, projectId);
   return {
     projectId,
+    status: project.status,
     ideaText: ctx.repos.projects.getRawIdea(projectId)!,
     input: project.input,
   };

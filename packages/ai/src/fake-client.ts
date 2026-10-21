@@ -1,5 +1,12 @@
 import type { Extraction, ExtractedItem } from '@go-ship/schemas';
-import type { AiClient, ExtractInput, InterpretInput, InterpretOutput } from './types';
+import type {
+  AiClient,
+  ExtractInput,
+  InterpretInput,
+  InterpretOutput,
+  TailorInput,
+  TailorOutput,
+} from './types';
 
 /**
  * Deterministic offline AI used by tests and local runs without an API key.
@@ -71,20 +78,36 @@ export function createFakeAiClient(): AiClient {
       return out;
     },
     async interpretAnswer(i: InterpretInput): Promise<InterpretOutput> {
-      const parts = i.answer
-        .split(/[,\n،]+/)
-        .map((p) => p.trim())
-        .filter(Boolean);
-      if (i.section === 'pages-structure') {
-        return { add: parts.map((p) => ({ section: 'pages' as const, item: userItem(p) })) };
-      }
-      if (i.section === 'navigation-journeys' && i.answer.trim()) {
-        return { add: [{ section: 'userFlows', item: userItem(i.answer.trim()) }] };
-      }
-      if (i.section === 'interactions-rules' && i.answer.trim()) {
-        return { add: [{ section: 'coreFeatures', item: userItem(i.answer.trim(), 'should') }] };
-      }
-      return { add: [] };
+      const conflicts = detectConflicts(i);
+      const answer = i.answer.trim();
+      if (!i.mapsTo || !answer) return { add: [], conflicts };
+      // Lists (pages, roles) become one item each; everything else one item.
+      const parts =
+        i.mapsTo === 'pages' || i.mapsTo === 'targetUsers'
+          ? answer
+              .split(/[,\n،]+/)
+              .map((p) => p.trim())
+              .filter(Boolean)
+          : [answer];
+      const priority = i.mapsTo === 'coreFeatures' ? ('should' as const) : undefined;
+      return {
+        add: parts.map((p) => ({ section: i.mapsTo!, item: userItem(p, priority) })),
+        conflicts,
+      };
+    },
+    async tailorQuestion(i: TailorInput): Promise<TailorOutput> {
+      return { text: i.question.text, recommended: i.question.recommended };
     },
   };
+}
+
+/** Tiny keyword rule so the challenge flow is testable offline: "no login" vs. accounts/sign-in. */
+function detectConflicts(i: InterpretInput): string[] {
+  const bpText = JSON.stringify(i.blueprint).toLowerCase();
+  const noLogin = /no (login|log-in|sign[- ]?up|account)|without (login|an account)/.test(bpText);
+  const wantsLogin =
+    /\b(login|log in|sign[- ]?(in|up)|accounts?)\b/i.test(i.answer) && !/\bno\b/i.test(i.answer);
+  return noLogin && wantsLogin
+    ? ['The idea says there is no login, but this answer relies on accounts or signing in.']
+    : [];
 }

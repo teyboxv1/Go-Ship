@@ -21,6 +21,7 @@ describe('MCP contract', () => {
         'get_blueprint',
         'get_raw_input',
         'grill_answer',
+        'grill_edit_answer',
         'grill_next_question',
         'list_projects',
         'recommend_tool',

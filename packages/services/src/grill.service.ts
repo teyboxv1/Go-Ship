@@ -2,17 +2,21 @@ import {
   applyPatch,
   bankFor,
   computeCoverage,
+  dependentsOf,
   DomainError,
-  renderQuestion,
+  itemsCreatedBy,
   selectNextQuestion,
 } from '@go-ship/core';
 import {
   AnswerInputSchema,
-  ProjectIdInputSchema,
+  EditAnswerInputSchema,
+  NextQuestionInputSchema,
   type Answer,
-  type BlueprintPatch,
+  type Blueprint,
+  type Project,
 } from '@go-ship/schemas';
 import type { ServiceContext } from './context';
+import { patchForAnswer, resolveQuestion, tailor } from './grill-resolve';
 import { logged, parseInput, requireBlueprint, requireProject } from './shared';
 
 const GRILL_STATES = ['confirmed', 'grilling'];
@@ -25,23 +29,52 @@ function grillState(ctx: ServiceContext, projectId: string) {
       `Grill Up needs a confirmed Blueprint (project is "${project.status}")`,
     );
   }
-  const answers = ctx.repos.answers.list(projectId);
-  const bank = bankFor(ctx.content.questionBank, project.input);
-  return { project, answers, bank };
-}
-
-/** Stage 2: next question with a recommended answer, or null when coverage is sufficient. */
-export function grillNextQuestion(ctx: ServiceContext, raw: unknown) {
-  const { projectId } = parseInput(ProjectIdInputSchema, raw);
-  const { project, answers, bank } = grillState(ctx, projectId);
   return {
-    question: selectNextQuestion(ctx.content.questionBank, answers, project.input),
-    coverage: computeCoverage(bank, answers),
-    answeredCount: answers.length,
+    project,
+    answers: ctx.repos.answers.list(projectId),
+    bank: bankFor(ctx.content.questionBank, project.input),
+    blueprint: requireBlueprint(ctx, projectId),
   };
 }
 
-/** Stage 2: record an answer verbatim, update the Blueprint, return the traceable diff. */
+const next = (
+  ctx: ServiceContext,
+  project: Project,
+  answers: Answer[],
+  bp: Blueprint,
+  deeper = false,
+) =>
+  tailor(
+    ctx,
+    selectNextQuestion(ctx.content.questionBank, answers, project.input, bp, { deeper }),
+    project,
+    bp,
+  );
+
+/** Stage 2: next question (conflicts → assumptions → coverage → follow-ups), tailored to the project. */
+export function grillNextQuestion(ctx: ServiceContext, raw: unknown) {
+  const input = parseInput(NextQuestionInputSchema, raw);
+  return logged(
+    ctx,
+    {
+      stage: 'grill-up',
+      action: 'grill_next_question',
+      projectId: input.projectId,
+      input: raw,
+      usesAi: true,
+    },
+    async () => {
+      const { project, answers, bank, blueprint } = grillState(ctx, input.projectId);
+      return {
+        question: await next(ctx, project, answers, blueprint, input.deeper),
+        coverage: computeCoverage(bank, answers),
+        answeredCount: answers.length,
+      };
+    },
+  );
+}
+
+/** Stage 2: record an answer verbatim, update the Blueprint, return the traceable diff and next question. */
 export function grillAnswer(ctx: ServiceContext, raw: unknown) {
   const input = parseInput(AnswerInputSchema, raw);
   return logged(
@@ -54,50 +87,30 @@ export function grillAnswer(ctx: ServiceContext, raw: unknown) {
       usesAi: !input.skip,
     },
     async () => {
-      const { project, answers, bank } = grillState(ctx, input.projectId);
-      const template = bank.find((q) => q.id === input.questionId);
-      if (!template)
-        throw new DomainError(
-          'NOT_FOUND',
-          `Question ${input.questionId} does not apply to this project`,
-        );
+      const { project, answers, bank, blueprint: current } = grillState(ctx, input.projectId);
       if (answers.some((a) => a.questionId === input.questionId)) {
-        throw new DomainError('CONFLICT', `Question ${input.questionId} was already answered`);
+        throw new DomainError(
+          'CONFLICT',
+          `Question ${input.questionId} was already answered — use grill_edit_answer`,
+        );
       }
       if (!input.skip && input.value.trim() === '') {
         throw new DomainError('VALIDATION', 'Answer is empty — provide a value or set skip: true');
       }
-      const question = renderQuestion(template, project.input);
+      const resolved = resolveQuestion(ctx, project, current, input.questionId);
       const answer: Answer = {
         id: ctx.ids.next('ans'),
         projectId: input.projectId,
-        questionId: template.id,
-        section: template.section,
-        questionText: question.text,
+        questionId: input.questionId,
+        kind: resolved.question.kind,
+        section: resolved.question.section,
+        questionText: resolved.question.text,
         value: input.value,
         skipped: input.skip,
         createdAt: ctx.now(),
       };
-
-      const current = requireBlueprint(ctx, input.projectId);
-      let patch: BlueprintPatch;
-      if (input.skip) {
-        patch = {
-          add: [{ section: 'openQuestions', item: { text: question.text, source: 'inferred' } }],
-          update: [],
-          remove: [],
-        };
-      } else {
-        const interpreted = await ctx.ai.interpretAnswer({
-          section: template.section,
-          question: question.text,
-          answer: input.value,
-          blueprint: current,
-        });
-        patch = { add: interpreted.add, update: [], remove: [] };
-      }
+      const patch = await patchForAnswer(ctx, resolved, input.value, input.skip, current);
       const { blueprint, diff } = applyPatch(current, patch, ctx.ids, answer.id);
-
       ctx.repos.transaction(() => {
         ctx.repos.answers.insert(answer);
         ctx.repos.blueprints.save(blueprint, answer.createdAt);
@@ -109,7 +122,51 @@ export function grillAnswer(ctx: ServiceContext, raw: unknown) {
         diff,
         blueprintVersion: blueprint.version,
         coverage: computeCoverage(bank, all),
-        nextQuestion: selectNextQuestion(ctx.content.questionBank, all, project.input),
+        nextQuestion: await next(ctx, project, all, blueprint),
+      };
+    },
+  );
+}
+
+/** Stage 2: change a past answer. Items it created are replaced; dependent questions are flagged for review. */
+export function grillEditAnswer(ctx: ServiceContext, raw: unknown) {
+  const input = parseInput(EditAnswerInputSchema, raw);
+  return logged(
+    ctx,
+    {
+      stage: 'grill-up',
+      action: 'grill_edit_answer',
+      projectId: input.projectId,
+      input: raw,
+      usesAi: true,
+    },
+    async () => {
+      const { project, answers, bank, blueprint: current } = grillState(ctx, input.projectId);
+      const old = answers.find((a) => a.id === input.answerId);
+      if (!old) throw new DomainError('NOT_FOUND', `Answer ${input.answerId} not found`);
+      if (!input.skip && input.value.trim() === '')
+        throw new DomainError('VALIDATION', 'Answer is empty');
+      const resolved = resolveQuestion(ctx, project, current, old.questionId);
+      const fresh = await patchForAnswer(ctx, resolved, input.value, input.skip, current);
+      const patch = { ...fresh, remove: itemsCreatedBy(current, old.id) };
+      const { blueprint, diff } = applyPatch(current, patch, ctx.ids, old.id);
+      const at = ctx.now();
+      ctx.repos.transaction(() => {
+        ctx.repos.answers.update(old.id, input.value, input.skip);
+        ctx.repos.blueprints.save(blueprint, at);
+      });
+      const updated = { ...old, value: input.value, skipped: input.skip };
+      const all = answers.map((a) => (a.id === old.id ? updated : a));
+      const review = dependentsOf(ctx.content.questionBank, old.questionId).filter((id) =>
+        all.some((a) => a.questionId === id),
+      );
+      return {
+        answer: updated,
+        diff,
+        blueprintVersion: blueprint.version,
+        coverage: computeCoverage(bank, all),
+        reviewQuestionIds: review,
+        nextQuestion: await next(ctx, project, all, blueprint),
       };
     },
   );

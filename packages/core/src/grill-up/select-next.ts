@@ -1,5 +1,13 @@
-import type { Answer, GrillContext, Question, QuestionTemplate } from '@go-ship/schemas';
+import type { Answer, Blueprint, GrillContext, Question, QuestionTemplate } from '@go-ship/schemas';
 import { computeCoverage } from './coverage';
+import {
+  challengeQuestion,
+  confirmQuestion,
+  followupQuestion,
+  pendingChallenges,
+  pendingConfirmations,
+  pendingFollowups,
+} from './review-questions';
 
 export const QUESTION_BUDGET = 25;
 
@@ -12,39 +20,74 @@ export const bankFor = (bank: QuestionTemplate[], ctx: GrillContext) =>
         q.projectTypes.includes('web-app')),
   );
 
-export function renderQuestion(t: QuestionTemplate, ctx: GrillContext): Question {
-  return {
+/** Renders a bank question. If the Blueprint already covers it, the question becomes a quick confirmation. */
+export function renderQuestion(t: QuestionTemplate, ctx: GrillContext, bp?: Blueprint): Question {
+  const base: Question = {
     id: t.id,
+    kind: 'bank',
     section: t.section,
+    prefilled: false,
     text: t.text[ctx.expertise] ?? t.text.default,
     whyAsking: t.whyAsking,
     answerType: t.answerType,
     options: t.options,
     recommended: t.recommended,
   };
+  if (!bp || !t.knownFrom) return base;
+  const known = bp[t.knownFrom.section].filter((i) => i.status === 'confirmed');
+  if (known.length < t.knownFrom.min) return base;
+  return {
+    ...base,
+    prefilled: true,
+    text: `${base.text} (Already in your Blueprint — confirm or adjust.)`,
+    recommended: {
+      value: known.map((i) => i.text).join('; '),
+      reason: 'Taken from your confirmed Blueprint.',
+    },
+  };
+}
+
+export interface SelectOptions {
+  /** Keep asking after coverage is sufficient. */
+  deeper?: boolean;
 }
 
 /**
- * Picks the next question: unanswered, dependencies answered, section not yet sufficient,
- * highest priority first. Returns null when coverage is done or the budget is spent.
+ * Order: unresolved conflicts → unconfirmed AI assumptions → bank questions
+ * (unanswered, dependencies met, section not yet sufficient, highest priority first)
+ * → follow-ups for open questions from the idea. Returns null when all are done (unless deeper) or the budget is spent.
  */
 export function selectNextQuestion(
   bank: QuestionTemplate[],
   answers: Answer[],
   ctx: GrillContext,
+  bp: Blueprint,
+  opts: SelectOptions = {},
 ): Question | null {
-  const relevant = bankFor(bank, ctx);
-  if (answers.length >= QUESTION_BUDGET) return null;
-  const coverage = computeCoverage(relevant, answers);
-  if (coverage.done) return null;
+  const challenge = pendingChallenges(bp)[0];
+  if (challenge) return challengeQuestion(challenge);
+  const confirm = pendingConfirmations(bp)[0];
+  if (confirm) return confirmQuestion(confirm);
 
-  const answered = new Set(answers.map((a) => a.questionId));
-  const candidates = relevant
+  const relevant = bankFor(bank, ctx);
+  const bankAnswers = answers.filter((a) => a.kind === 'bank');
+  const followup = () => {
+    const f = pendingFollowups(bp, new Set(answers.map((a) => a.questionId)))[0];
+    return f ? followupQuestion(f) : null;
+  };
+  if (bankAnswers.length >= QUESTION_BUDGET) return followup();
+  const coverage = computeCoverage(relevant, answers);
+  if (coverage.done && !opts.deeper) return followup();
+
+  const answered = new Set(bankAnswers.map((a) => a.questionId));
+  const next = relevant
     .filter((q) => !answered.has(q.id))
     .filter((q) => q.dependsOn.every((d) => answered.has(d)))
-    .filter((q) => !coverage.sections[q.section]?.sufficient)
-    .sort((a, b) => b.priority - a.priority || a.id.localeCompare(b.id));
-
-  const next = candidates[0];
-  return next ? renderQuestion(next, ctx) : null;
+    .filter((q) => opts.deeper || !coverage.sections[q.section]?.sufficient)
+    .sort((a, b) => b.priority - a.priority || a.id.localeCompare(b.id))[0];
+  return next ? renderQuestion(next, ctx, bp) : followup();
 }
+
+/** Bank questions that depend on the given one (need review when it changes). */
+export const dependentsOf = (bank: QuestionTemplate[], questionId: string) =>
+  bank.filter((q) => q.dependsOn.includes(questionId)).map((q) => q.id);

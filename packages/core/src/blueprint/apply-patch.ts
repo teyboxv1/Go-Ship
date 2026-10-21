@@ -13,10 +13,19 @@ export interface PatchResult {
   diff: BlueprintDiff;
 }
 
+/** Normalized text used to detect duplicates ("Home page." == "home page"). */
+export const normalizeText = (t: string) =>
+  t
+    .toLowerCase()
+    .normalize('NFKC')
+    .replace(/[\s]+/g, ' ')
+    .replace(/[.!?؟,;:]+$/u, '')
+    .trim();
+
 const findSection = (bp: Blueprint, itemId: string) =>
   BLUEPRINT_SECTIONS.find((s) => bp[s].some((i) => i.id === itemId));
 
-/** Applies a patch immutably and returns the new version plus a traceable diff. */
+/** Applies a patch immutably and returns the new version plus a traceable diff. `answerId` tags created items only (updates keep their creator). */
 export function applyPatch(
   bp: Blueprint,
   patch: BlueprintPatch,
@@ -46,7 +55,6 @@ export function applyPatch(
             ...(u.text !== undefined ? { text: u.text } : {}),
             ...(u.status ? { status: u.status } : {}),
             ...(u.priority ? { priority: u.priority } : {}),
-            ...(answerId ? { answerId } : {}),
           }
         : i,
     );
@@ -54,12 +62,15 @@ export function applyPatch(
   }
 
   for (const { section, item } of patch.add) {
+    const key = normalizeText(item.text);
+    if (next[section].some((i) => normalizeText(i.text) === key)) continue; // duplicate → skip
     const created: BlueprintItem = {
       id: ids.next('item'),
       text: item.text,
       source: item.source,
       status: item.source === 'user' ? 'confirmed' : 'unconfirmed',
       ...(item.priority ? { priority: item.priority } : {}),
+      ...(item.tag ? { tag: item.tag } : {}),
       ...(answerId ? { answerId } : {}),
     };
     next[section] = [...next[section], created];

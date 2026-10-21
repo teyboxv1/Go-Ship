@@ -15,9 +15,17 @@ export interface AssembleInput {
   sectionTitles: Record<string, string>;
 }
 
-const usable = (items: BlueprintItem[]) => items.filter((i) => i.status !== 'rejected');
+/** Requirements = confirmed items, plus user-stated items. Unconfirmed guesses go to Open Decisions instead. */
+const usable = (items: BlueprintItem[]) =>
+  items.filter(
+    (i) => i.status === 'confirmed' || (i.status === 'unconfirmed' && i.source === 'user'),
+  );
+const unconfirmedGuesses = (bp: Blueprint) =>
+  BLUEPRINT_SECTIONS.filter((s) => s !== 'openQuestions').flatMap((s) =>
+    bp[s].filter((i) => i.source === 'inferred' && i.status === 'unconfirmed'),
+  );
 const bullet = (i: BlueprintItem) =>
-  `- ${i.priority ? `[${i.priority.toUpperCase()}] ` : ''}${i.text}${i.status === 'unconfirmed' ? ' _(assumption — verify)_' : ''}`;
+  `- ${i.priority ? `[${i.priority.toUpperCase()}] ` : ''}${i.text}`;
 
 function list(title: string, items: BlueprintItem[]): string {
   const u = usable(items);
@@ -43,8 +51,8 @@ export function assemblePrompt(input: AssembleInput): {
   parts.push(list('Constraints', bp.constraints));
 
   const bySection = new Map<string, Answer[]>();
-  for (const a of answers.filter((x) => !x.skipped)) {
-    bySection.set(a.section, [...(bySection.get(a.section) ?? []), a]);
+  for (const a of answers.filter((x) => !x.skipped && x.kind === 'bank' && x.section)) {
+    bySection.set(a.section!, [...(bySection.get(a.section!) ?? []), a]);
   }
   for (const [section, items] of bySection) {
     parts.push(
@@ -52,9 +60,12 @@ export function assemblePrompt(input: AssembleInput): {
     );
   }
 
+  // Open = unresolved open questions (skips land here too) + guesses never confirmed. Each listed once.
   const open = [
-    ...usable(bp.openQuestions).map((i) => i.text),
-    ...answers.filter((a) => a.skipped).map((a) => a.questionText),
+    ...new Set([
+      ...bp.openQuestions.filter((i) => i.status === 'unconfirmed').map((i) => i.text),
+      ...unconfirmedGuesses(bp).map((i) => `Assumption to verify: ${i.text}`),
+    ]),
   ];
   if (open.length) {
     parts.push(
@@ -79,7 +90,9 @@ export function assemblePrompt(input: AssembleInput): {
   );
 
   const markdown = parts.filter(Boolean).join('\n');
-  const all = BLUEPRINT_SECTIONS.filter((s) => s !== 'assumptions').flatMap((s) => usable(bp[s]));
+  const all = BLUEPRINT_SECTIONS.filter(
+    (s) => s !== 'assumptions' && s !== 'openQuestions',
+  ).flatMap((s) => usable(bp[s]));
   const missing = all.filter((i) => !markdown.includes(i.text)).map((i) => i.id);
   return {
     markdown,

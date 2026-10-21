@@ -2,9 +2,15 @@ import Anthropic from '@anthropic-ai/sdk';
 import { zodOutputFormat } from '@anthropic-ai/sdk/helpers/zod';
 import type { z } from 'zod';
 import { ExtractionSchema } from '@go-ship/schemas';
-import { InterpretOutputSchema } from './interpret.schema';
+import { InterpretOutputSchema, TailorOutputSchema } from './interpret.schema';
 import { fillTemplate, loadPrompt } from './template';
-import { AiError, type AiClient, type ExtractInput, type InterpretInput } from './types';
+import {
+  AiError,
+  type AiClient,
+  type ExtractInput,
+  type InterpretInput,
+  type TailorInput,
+} from './types';
 
 export interface AnthropicClientOptions {
   model?: string;
@@ -65,11 +71,24 @@ export function createAnthropicClient(opts: AnthropicClientOptions = {}): AiClie
       structured(
         fillTemplate(loadPrompt('interpret-answer'), {
           section: i.section,
+          mapsTo: i.mapsTo ?? 'none',
           question: i.question,
           answer: i.answer,
           blueprint: JSON.stringify(i.blueprint),
         }),
         InterpretOutputSchema,
+      ),
+    tailorQuestion: (i: TailorInput) =>
+      structured(
+        fillTemplate(loadPrompt('tailor-question'), {
+          expertise: i.expertise,
+          blueprint: JSON.stringify(i.blueprint),
+          question: i.question.text,
+          answerType: i.question.answerType,
+          options: i.question.options.join(', ') || 'none',
+          recommended: i.question.recommended.value,
+        }),
+        TailorOutputSchema,
       ),
   };
 }

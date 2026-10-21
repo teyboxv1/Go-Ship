@@ -3,6 +3,9 @@ import { IdSchema, ItemStatusSchema, SourceSchema } from './common.schema';
 
 export const PrioritySchema = z.enum(['must', 'should', 'could']);
 
+/** `conflict` marks an open question raised by Grill Up's challenge step. */
+export const ItemTagSchema = z.enum(['conflict']);
+
 /** Blueprint list sections (all share the same item shape). */
 export const BLUEPRINT_SECTIONS = [
   'goals',
@@ -23,6 +26,7 @@ export const BlueprintItemSchema = z.object({
   source: SourceSchema,
   status: ItemStatusSchema,
   priority: PrioritySchema.optional(),
+  tag: ItemTagSchema.optional(),
   /** Which Grill Up answer created/changed this item (traceability). */
   answerId: z.string().optional(),
 });
@@ -45,6 +49,7 @@ export const ExtractedItemSchema = z.object({
   text: z.string().min(1),
   source: SourceSchema,
   priority: PrioritySchema.optional(),
+  tag: ItemTagSchema.optional(),
 });
 export type ExtractedItem = z.infer<typeof ExtractedItemSchema>;
 

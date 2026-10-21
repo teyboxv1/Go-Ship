@@ -44,4 +44,6 @@ export const MIGRATIONS: string[] = [
      duration_ms INTEGER NOT NULL,
      created_at TEXT NOT NULL
    );`,
+  // 2 — Grill Up question kinds (bank | confirm | challenge | followup). Non-bank answers store section ''.
+  `ALTER TABLE answers ADD COLUMN kind TEXT NOT NULL DEFAULT 'bank';`,
 ];

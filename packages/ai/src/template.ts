@@ -2,7 +2,9 @@ import { readFileSync } from 'node:fs';
 
 const cache = new Map<string, string>();
 
-export function loadPrompt(name: 'extract-blueprint' | 'interpret-answer'): string {
+export function loadPrompt(
+  name: 'extract-blueprint' | 'interpret-answer' | 'tailor-question',
+): string {
   const hit = cache.get(name);
   if (hit) return hit;
   const text = readFileSync(new URL(`./prompts/${name}.md`, import.meta.url), 'utf8');

@@ -7,6 +7,7 @@ import { registerGeneratePrompt } from './generate-prompt';
 import { registerGetBlueprint } from './get-blueprint';
 import { registerGetRawInput } from './get-raw-input';
 import { registerGrillAnswer } from './grill-answer';
+import { registerGrillEditAnswer } from './grill-edit-answer';
 import { registerGrillNextQuestion } from './grill-next-question';
 import { registerListProjects } from './list-projects';
 import { registerRecommendTool } from './recommend-tool';
@@ -20,6 +21,7 @@ export function registerTools(server: McpServer, ctx: ServiceContext): void {
     registerConfirmBlueprint,
     registerGrillNextQuestion,
     registerGrillAnswer,
+    registerGrillEditAnswer,
     registerGetBlueprint,
     registerRecommendTool,
     registerSelectTool,

@@ -1,5 +1,5 @@
 import { grillNextQuestion, type ServiceContext } from '@go-ship/services';
-import { ProjectIdInputSchema } from '@go-ship/schemas';
+import { NextQuestionInputSchema } from '@go-ship/schemas';
 import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import { runTool } from './run';
 
@@ -9,8 +9,8 @@ export const registerGrillNextQuestion = (server: McpServer, ctx: ServiceContext
     {
       title: 'Grill Up: next question',
       description:
-        'Stage 2. Get the next Grill Up question with a recommended answer and the current coverage. Ask the user ONE question at a time. question=null means coverage is sufficient.',
-      inputSchema: ProjectIdInputSchema.shape,
+        'Stage 2. Get the next Grill Up question. Order: conflicts to resolve → AI assumptions to confirm → coverage questions (tailored to the project, with a recommended answer) → follow-ups on open questions. Ask the user ONE question at a time. question=null means done; pass deeper=true to keep going.',
+      inputSchema: NextQuestionInputSchema.shape,
     },
     (args) => runTool(ctx, grillNextQuestion, args),
   );

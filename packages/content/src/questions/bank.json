@@ -16,7 +16,12 @@
       "reason": "Covers the minimum navigable structure."
     },
     "dependsOn": [],
-    "priority": 10
+    "priority": 10,
+    "mapsTo": "pages",
+    "knownFrom": {
+      "section": "pages",
+      "min": 2
+    }
   },
   {
     "id": "pages-first-screen",
@@ -33,7 +38,8 @@
       "reason": "Highest conversion and clarity for new users."
     },
     "dependsOn": [],
-    "priority": 9
+    "priority": 9,
+    "mapsTo": null
   },
   {
     "id": "lp-sections",
@@ -59,7 +65,8 @@
       "reason": "Standard high-converting landing page structure."
     },
     "dependsOn": [],
-    "priority": 9
+    "priority": 9,
+    "mapsTo": "pages"
   },
   {
     "id": "nav-type",
@@ -77,7 +84,8 @@
       "reason": "Familiar and works for small-to-medium apps."
     },
     "dependsOn": [],
-    "priority": 8
+    "priority": 8,
+    "mapsTo": null
   },
   {
     "id": "nav-main-journey",
@@ -95,7 +103,12 @@
       "reason": "A complete loop proves the product works."
     },
     "dependsOn": [],
-    "priority": 10
+    "priority": 10,
+    "mapsTo": "userFlows",
+    "knownFrom": {
+      "section": "userFlows",
+      "min": 1
+    }
   },
   {
     "id": "ui-style",
@@ -118,7 +131,8 @@
       "reason": "Ages well and is easiest to make look professional."
     },
     "dependsOn": [],
-    "priority": 7
+    "priority": 7,
+    "mapsTo": null
   },
   {
     "id": "ui-brand",
@@ -135,7 +149,8 @@
       "reason": "A simple system is easy to swap later."
     },
     "dependsOn": [],
-    "priority": 6
+    "priority": 6,
+    "mapsTo": null
   },
   {
     "id": "ui-references",
@@ -152,7 +167,8 @@
       "reason": "Widely known clean, modern references."
     },
     "dependsOn": [],
-    "priority": 5
+    "priority": 5,
+    "mapsTo": null
   },
   {
     "id": "comp-key",
@@ -178,7 +194,8 @@
       "reason": "Covers most app needs."
     },
     "dependsOn": [],
-    "priority": 7
+    "priority": 7,
+    "mapsTo": null
   },
   {
     "id": "comp-dashboard-widgets",
@@ -195,7 +212,8 @@
       "reason": "Classic overview layout users understand instantly."
     },
     "dependsOn": [],
-    "priority": 9
+    "priority": 9,
+    "mapsTo": "coreFeatures"
   },
   {
     "id": "comp-lp-cta",
@@ -212,7 +230,8 @@
       "reason": "Repeated CTA increases conversions."
     },
     "dependsOn": [],
-    "priority": 8
+    "priority": 8,
+    "mapsTo": null
   },
   {
     "id": "rules-roles",
@@ -229,7 +248,12 @@
       "reason": "Keeps scope small while showing the idea."
     },
     "dependsOn": [],
-    "priority": 8
+    "priority": 8,
+    "mapsTo": "targetUsers",
+    "knownFrom": {
+      "section": "targetUsers",
+      "min": 2
+    }
   },
   {
     "id": "rules-core-actions",
@@ -247,7 +271,8 @@
       "reason": "Basic CRUD with safety covers most apps."
     },
     "dependsOn": [],
-    "priority": 9
+    "priority": 9,
+    "mapsTo": "coreFeatures"
   },
   {
     "id": "rules-lp-interactions",
@@ -270,7 +295,8 @@
       "reason": "Low effort, high polish."
     },
     "dependsOn": [],
-    "priority": 6
+    "priority": 6,
+    "mapsTo": null
   },
   {
     "id": "forms-list",
@@ -287,7 +313,8 @@
       "reason": "Typical forms for a prototype."
     },
     "dependsOn": [],
-    "priority": 8
+    "priority": 8,
+    "mapsTo": null
   },
   {
     "id": "forms-validation",
@@ -304,7 +331,8 @@
       "reason": "Best feedback with no surprise errors."
     },
     "dependsOn": ["forms-list"],
-    "priority": 6
+    "priority": 6,
+    "mapsTo": null
   },
   {
     "id": "states-empty",
@@ -321,7 +349,8 @@
       "reason": "Turns an empty screen into onboarding."
     },
     "dependsOn": [],
-    "priority": 7
+    "priority": 7,
+    "mapsTo": null
   },
   {
     "id": "states-errors",
@@ -338,7 +367,8 @@
       "reason": "Toasts for actions, inline for form fields."
     },
     "dependsOn": [],
-    "priority": 6
+    "priority": 6,
+    "mapsTo": null
   },
   {
     "id": "resp-priority",
@@ -355,7 +385,8 @@
       "reason": "Safest default; build mobile-first and enhance for desktop."
     },
     "dependsOn": [],
-    "priority": 6
+    "priority": 6,
+    "mapsTo": null
   },
   {
     "id": "resp-mobile-nav",
@@ -372,7 +403,8 @@
       "reason": "Most familiar pattern."
     },
     "dependsOn": ["nav-type"],
-    "priority": 4
+    "priority": 4,
+    "mapsTo": null
   },
   {
     "id": "mock-data",
@@ -389,7 +421,8 @@
       "reason": "Enough to show pagination, filters and states."
     },
     "dependsOn": [],
-    "priority": 6
+    "priority": 6,
+    "mapsTo": null
   },
   {
     "id": "mock-backend",
@@ -406,7 +439,8 @@
       "reason": "Core flows without real services."
     },
     "dependsOn": [],
-    "priority": 5
+    "priority": 5,
+    "mapsTo": null
   },
   {
     "id": "code-stack",
@@ -430,7 +464,8 @@
       "reason": "The selected tool's preferred stack is used."
     },
     "dependsOn": [],
-    "priority": 4
+    "priority": 4,
+    "mapsTo": null
   },
   {
     "id": "code-structure",
@@ -447,6 +482,7 @@
       "reason": "Visible quickly but still easy to extend."
     },
     "dependsOn": [],
-    "priority": 3
+    "priority": 3,
+    "mapsTo": null
   }
 ]

@@ -23,15 +23,4 @@ export function computeCompleteness(bp: Blueprint): Completeness {
 }
 
 /** Inferred items the user has not yet confirmed or rejected. */
-export const pendingInferred = (bp: Blueprint) =>
-  (
-    [
-      'goals',
-      'targetUsers',
-      'coreFeatures',
-      'pages',
-      'userFlows',
-      'constraints',
-      'assumptions',
-    ] as const
-  ).flatMap((s) => bp[s].filter((i) => i.source === 'inferred' && i.status === 'unconfirmed'));
+export { pendingConfirmations as pendingInferred } from '../grill-up/review-questions';

@@ -5,13 +5,14 @@ import {
   type QuestionTemplate,
 } from '@go-ship/schemas';
 
-/** A section is sufficient when it has min(2, available questions) answered (skips count as handled). */
+/** A section is sufficient when it has min(2, available questions) answered (skips count as handled). Only bank answers count. */
 export function computeCoverage(bank: QuestionTemplate[], answers: Answer[]): CoverageState {
+  const bankAnswers = answers.filter((a) => a.kind === 'bank');
   const sections: CoverageState['sections'] = {};
   for (const section of COVERAGE_SECTIONS) {
     const available = bank.filter((q) => q.section === section).length;
     const required = Math.min(2, available);
-    const answered = answers.filter((a) => a.section === section).length;
+    const answered = bankAnswers.filter((a) => a.section === section).length;
     sections[section] = { answered, required, sufficient: answered >= required };
   }
   const list = Object.values(sections);
