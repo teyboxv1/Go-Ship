@@ -1,0 +1,170 @@
+# Go Ship — Prototype Build Plan (V0.1)
+
+> Scope: from **Idea → Requirements Discovery (Grill Up) → Frontend Implementation Prompt**.
+> Each stage below will later get its own detailed requirements doc. Right now the priority is
+> **Stage 1 (Input)**: every piece of information the user gives must enter the system fully and correctly.
+
+---
+
+## Guiding rules for the whole build
+
+1. **One source of truth** — everything (input, answers, decisions) lives in a single `Project` object (the Blueprint). Every UI panel reads from it; nothing is stored only in chat text.
+2. **Tool-agnostic core, tool-aware output** — requirements are stored neutrally; tool-specific wording only appears at prompt generation.
+3. **Nothing is lost** — raw user input is always kept verbatim alongside the AI's interpretation, so we can re-process it later.
+4. **Every AI step is visible and editable** — the user can see and correct what the AI understood.
+
+---
+
+## Stage 0 — Foundation (setup)
+
+**Goal:** a running web app skeleton the other stages plug into.
+
+| Item | Decision |
+|---|---|
+| Frontend | Next.js (React + TypeScript) + Tailwind + shadcn/ui |
+| AI | Claude API via a server route (keys never in the browser) |
+| Storage (prototype) | Local DB (SQLite/Supabase) — projects must survive refresh |
+| Auth | Simple email/magic link or none (prototype); one user = many projects |
+| Logging | Store every AI request/response per project (needed for the validation pilot) |
+
+**Deliverables**
+- App shell: Home → New Project → Workspace (Grill Up) → Tool Selection → Prompt Output.
+- `Project` data model (see Stage 1) + versioning (every change creates a new Blueprint version).
+- Event log table: `project_id, stage, input, output, model, tokens, timestamp`.
+
+**Done when:** a user can create a project, refresh the page, and find it saved.
+
+---
+
+## Stage 1 — Project Input (CURRENT FOCUS)
+
+**Goal:** capture the user's idea completely and turn it into a structured starting Blueprint without losing or distorting anything.
+
+### 1.1 Input form
+- **Project name** (required, 3–80 chars).
+- **Idea description** (required, free text, min ~30 chars, max ~10,000; live character count; no silent truncation — warn instead).
+- **Project type**: Landing Page / Web Application / SaaS Dashboard / Other / Not sure.
+- **User expertise level**: Non-technical / Semi-technical / Vibe coder (drives Grill Up depth).
+- **Existing project?** New idea / Already have something built (+ short description of what exists).
+- **Optional now, structured for later:** reference URLs (list, validated format), file attachments (stored, not yet analyzed), inspiration notes ("like X but for Y").
+- **Preferred AI coding tool** (optional here, can decide in Stage 3).
+
+### 1.2 Input integrity (making sure it enters "fully and right")
+- Save the **raw input verbatim** before any AI processing.
+- Draft autosave every few seconds (no lost text on refresh/close).
+- Normalize safely: trim whitespace, keep line breaks, lists and emojis; preserve non-English text (UTF-8, RTL support for Arabic).
+- Front- and back-end validation with the same rules (shared schema, e.g. Zod).
+- Clear error/loading/success states; submit button disabled while processing; retry on AI failure without re-typing.
+- Size guard: if text is too long for one AI call, chunk it — never cut it.
+
+### 1.3 AI Understanding (extraction)
+The AI reads the raw input and returns **structured JSON** (validated against a schema; re-ask if invalid):
+
+```
+summary            — 2–3 sentence restatement
+goals[]            — business/product objectives
+target_users[]     — personas with needs
+core_features[]    — each: name, description, priority (must/should/could), source: "user" | "inferred"
+pages[]            — screens mentioned or implied
+user_flows[]       — key journeys
+constraints[]      — budget, time, brand, tech preferences
+assumptions[]      — things the AI guessed (always flagged)
+open_questions[]   — gaps → become the seed for Grill Up
+completeness       — score per section (0–100) + overall
+```
+
+Rule: **every extracted item is tagged `user` (said explicitly) or `inferred` (AI guess)**. Inferred items are shown differently and must be confirmed in Grill Up.
+
+### 1.4 "Did I understand you?" confirmation screen
+- Show the extracted Blueprint side-by-side with the original text.
+- User can edit, delete, or add any item, and mark AI assumptions as correct/wrong.
+- Only after confirmation does the project move to Grill Up.
+
+### 1.5 Acceptance criteria
+- 100% of submitted text is stored verbatim and retrievable.
+- Every sentence of input that contains a requirement maps to at least one Blueprint item (spot-checked on a test set of ~20 sample ideas, incl. short/vague, long/detailed, non-English).
+- No inferred item is presented as user-stated.
+- AI output always passes schema validation before saving.
+
+---
+
+## Stage 2 — Grill Up (Requirements Discovery)
+
+**Goal:** turn the starting Blueprint into a complete, confirmed set of frontend requirements.
+
+### 2.1 Base: the "grill me" skill
+The original skill: interview the user relentlessly, **one question at a time**, walk down each branch of the decision tree, resolve dependencies between decisions in order, and **give a recommended answer with every question**.
+
+### 2.2 Go Ship enhancements
+| Enhancement | What it adds |
+|---|---|
+| **Hybrid question bank** | Predefined core questions per project type (Landing / Web App / SaaS) + AI follow-ups generated from gaps and previous answers. |
+| **Coverage map** | Questions organized by the frontend prompt sections: pages & structure, navigation & journeys, UI/UX direction, components, interactions & business rules, forms & validation, states (loading/empty/error/success), responsiveness, mock data, code organization. Grill Up keeps going until each section is "sufficient". |
+| **Expertise-adaptive** | Non-technical: plain language, multiple-choice + "recommend for me". Vibe coder: denser, technical options. |
+| **Recommended answer + "why"** | Every question offers a default the user can accept in one click (keeps it fast). |
+| **Answer formats** | Single/multi choice, free text, yes/no, "skip / not sure" (stored as an open item, not silently guessed). |
+| **Challenge mode** | AI flags contradictions ("you said no login, but users save favorites"), unrealistic scope, and missing flows. |
+| **Priority ordering** | Ask blocking/high-impact questions first; stop early when the Blueprint is good enough (user can always "go deeper"). |
+| **Question budget** | Target ~10–25 questions; progress bar per coverage section. |
+| **Edit any past answer** | Changing an answer re-evaluates dependent items and questions. |
+
+### 2.3 Workspace layout
+- **Left — Conversation panel:** current question, recommended answer, quick options, history.
+- **Right — Live Project Blueprint:** sections update instantly after each answer; newly changed items highlighted; user-flow diagram (Mermaid) regenerated; completeness meter.
+
+### 2.4 Acceptance criteria
+- Each answer updates the Blueprint within one turn, traceable (`answer_id → items changed`).
+- All `inferred` items from Stage 1 are confirmed, corrected, or explicitly left open.
+- Every coverage section reaches "sufficient" or is explicitly accepted as "simulate/skip" by the user.
+- Contradictions are detected on a seeded test set.
+
+---
+
+## Stage 3 — Tool Selection & Technical Guidance
+
+**Goal:** pick the target AI coding tool and frontend stack.
+
+- User chooses a tool (Lovable, Replit, Base44, Bolt, v0, Codex, Claude Code, Cursor…) or asks for a recommendation.
+- **Rule-based recommender (prototype):** inputs = project type, expertise, need for code ownership, complexity → recommended tool + 1–2 sentence reason + alternatives.
+- Tool profile file per tool (capabilities, preferred stack, prompt-length limits, known weaknesses) — this drives Stage 4.
+- User can override any recommendation.
+
+**Done when:** project has `target_tool` + `stack` with a stored reason.
+
+---
+
+## Stage 4 — Tool-Optimized Prompt Generation
+
+**Goal:** produce one comprehensive frontend implementation prompt.
+
+- Template = fixed section skeleton (covering all frontend coverage areas) + tool profile adjustments (tone, structure, stack, phasing, length).
+- Includes: overview, pages & routes, navigation, design direction, components, interactions & rules, forms & validation, all UI states, responsive rules, mock data, file structure, "do not" list, acceptance checklist.
+- Option to split into phased prompts when the tool works better step-by-step.
+- Output view: rendered + raw markdown, one-click copy, download `.md`, regenerate section, prompt version history.
+- Self-check pass: every confirmed Blueprint item appears in the prompt (coverage report shown to the user).
+
+---
+
+## Stage 5 — Build & Validate (support for the pilot)
+
+**Goal:** let us measure Go Ship's value against baselines.
+
+- Experiment record per run: participant type, project type, approach (A/B/C), tool, time spent, iterations, cost.
+- Scoring form (quality out of 100 per evaluation framework) for blind reviewers.
+- Export results (CSV) for the Go / Iterate / No-Go decision.
+
+---
+
+## Delivery order (milestones)
+
+| # | Milestone | Contents |
+|---|---|---|
+| M0 | Skeleton | Stage 0 |
+| **M1** | **Input done right** | **Stage 1 complete + test set of sample ideas** |
+| M2 | Grill Up MVP | Question bank for 3 project types, one-question loop, live Blueprint |
+| M3 | Grill Up enhanced | Adaptivity, challenge mode, diagrams, edit-past-answers |
+| M4 | Tool + Prompt | Stages 3 & 4 |
+| M5 | Pilot-ready | Stage 5, polish, logging review |
+
+## Next step
+Write the detailed requirements for **Stage 1 (Project Input)**: field specs, extraction prompt, JSON schema, confirmation-screen UX, and the sample-idea test set.
