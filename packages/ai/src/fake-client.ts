@@ -133,7 +133,7 @@ export function createFakeAiClient(): AiClient {
     async interpretAnswer(i: InterpretInput): Promise<InterpretOutput> {
       const conflicts = detectConflicts(i);
       const answer = i.answer.trim();
-      if (!i.mapsTo || !answer) return { add: [], conflicts };
+      if (!i.mapsTo || !answer) return { add: [], refine: [], conflicts };
       // Lists (pages, roles) become one item each; everything else one item.
       const parts =
         i.mapsTo === 'pages' || i.mapsTo === 'targetUsers'
@@ -145,6 +145,7 @@ export function createFakeAiClient(): AiClient {
       const priority = i.mapsTo === 'coreFeatures' ? ('should' as const) : undefined;
       return {
         add: parts.map((p) => ({ section: i.mapsTo!, item: userItem(p, priority) })),
+        refine: [],
         conflicts,
       };
     },

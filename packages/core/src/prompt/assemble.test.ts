@@ -35,4 +35,29 @@ describe('assemblePrompt', () => {
     expect(markdown).not.toContain('Resolved one?');
     expect(coverage.missingItemIds).toEqual([]);
   });
+
+  it('renders clean requirement text, short page names and no duplicates, with full coverage', () => {
+    const bp = emptyBlueprint({
+      coreFeatures: [
+        { id: 'f1', text: 'Pickup only', source: 'user', status: 'confirmed', priority: 'must' },
+        { id: 'f2', text: 'Yes — pickup only.', source: 'user', status: 'confirmed' },
+        { id: 'f3', text: 'Yes — guests can order', source: 'user', status: 'confirmed' },
+      ],
+      pages: [
+        { id: 'p1', text: 'Admin Orders: live list of orders', source: 'user', status: 'confirmed' },
+      ],
+    });
+    const { markdown, coverage } = assemblePrompt({
+      project,
+      blueprint: bp,
+      answers: [],
+      tool: toolProfiles[0]!,
+      sectionTitles: {},
+    });
+    expect(markdown).not.toMatch(/Yes —/);
+    expect(markdown).toContain('- Guests can order');
+    expect(markdown.match(/Pickup only/gi)).toHaveLength(2); // feature list + checklist, not 4
+    expect(markdown).toContain('- **Admin Orders** — live list of orders');
+    expect(coverage).toMatchObject({ totalItems: 4, includedItems: 4, missingItemIds: [] });
+  });
 });

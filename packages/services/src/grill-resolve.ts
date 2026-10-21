@@ -76,8 +76,13 @@ export async function patchForAnswer(
     answer: value,
     blueprint: bp,
   });
+  // Refinements may only touch items that exist in the section this question feeds.
+  const refinable = new Set(mapsTo ? bp[mapsTo].map((i) => i.id) : []);
   return {
     ...empty,
+    update: out.refine
+      .filter((r) => refinable.has(r.itemId))
+      .map((r) => ({ itemId: r.itemId, text: r.text })),
     add: [
       ...out.add.filter((a) => a.section === mapsTo),
       ...out.conflicts.map((text) => ({

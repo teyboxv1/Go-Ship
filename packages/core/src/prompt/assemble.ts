@@ -6,6 +6,8 @@ import {
   type Project,
   type ToolProfile,
 } from '@go-ship/schemas';
+import { dedupeItems, itemKey, pageText, requirementText } from './clean-text';
+import { checklistExtras, implementationRules, projectTraits } from './rules';
 
 export interface AssembleInput {
   project: Project;
@@ -17,19 +19,23 @@ export interface AssembleInput {
 
 /** Requirements = confirmed items, plus user-stated items. Unconfirmed guesses go to Open Decisions instead. */
 const usable = (items: BlueprintItem[]) =>
-  items.filter(
-    (i) => i.status === 'confirmed' || (i.status === 'unconfirmed' && i.source === 'user'),
+  dedupeItems(
+    items.filter(
+      (i) => i.status === 'confirmed' || (i.status === 'unconfirmed' && i.source === 'user'),
+    ),
   );
 const unconfirmedGuesses = (bp: Blueprint) =>
   BLUEPRINT_SECTIONS.filter((s) => s !== 'openQuestions').flatMap((s) =>
     bp[s].filter((i) => i.source === 'inferred' && i.status === 'unconfirmed'),
   );
-const bullet = (i: BlueprintItem) =>
-  `- ${i.priority ? `[${i.priority.toUpperCase()}] ` : ''}${i.text}`;
+type Render = (text: string) => string;
 
-function list(title: string, items: BlueprintItem[]): string {
+const bullet = (i: BlueprintItem, render: Render) =>
+  `- ${i.priority ? `[${i.priority.toUpperCase()}] ` : ''}${render(i.text)}`;
+
+function list(title: string, items: BlueprintItem[], render: Render = requirementText): string {
   const u = usable(items);
-  return u.length ? `## ${title}\n${u.map(bullet).join('\n')}\n` : '';
+  return u.length ? `## ${title}\n${u.map((i) => bullet(i, render)).join('\n')}\n` : '';
 }
 
 /** Pure assembly of the frontend implementation prompt + coverage report. */
@@ -46,7 +52,7 @@ export function assemblePrompt(input: AssembleInput): {
   parts.push(list('Goals', bp.goals));
   parts.push(list('Target Users', bp.targetUsers));
   parts.push(list('Core Features', bp.coreFeatures));
-  parts.push(list('Pages & Routes', bp.pages));
+  parts.push(list('Pages & Routes', bp.pages, pageText));
   parts.push(list('User Flows', bp.userFlows));
   parts.push(list('Constraints', bp.constraints));
 
@@ -73,27 +79,36 @@ export function assemblePrompt(input: AssembleInput): {
     );
   }
 
+  const traits = projectTraits(bp);
   parts.push(
-    `## Implementation Rules\n` +
-      `- Frontend only. Simulate backend, auth and data with mock data and local state.\n` +
-      `- Implement loading, empty, success and error states for every data view and form.\n` +
-      `- Fully responsive: mobile (≥360px), tablet, desktop.\n` +
-      `- Keep UI components presentational; put logic in hooks/services; small single-purpose files.\n` +
-      tool.promptStyle.notes.map((n) => `- ${n}\n`).join(''),
+    `## Implementation Rules\n${implementationRules(traits, tool)
+      .map((r) => `- ${r}\n`)
+      .join('')}`,
   );
   parts.push(
-    `## Acceptance Checklist\n${usable(bp.coreFeatures)
-      .map((f) => `- [ ] ${f.text}`)
-      .join(
-        '\n',
-      )}\n- [ ] All pages reachable via navigation\n- [ ] No console errors; responsive at all breakpoints\n`,
+    `## Acceptance Checklist\n${[
+      ...usable(bp.coreFeatures).map((f) => requirementText(f.text)),
+      ...checklistExtras(traits),
+    ]
+      .map((t) => `- [ ] ${t}`)
+      .join('\n')}\n`,
   );
 
   const markdown = parts.filter(Boolean).join('\n');
-  const all = BLUEPRINT_SECTIONS.filter(
-    (s) => s !== 'assumptions' && s !== 'openQuestions',
-  ).flatMap((s) => usable(bp[s]));
-  const missing = all.filter((i) => !markdown.includes(i.text)).map((i) => i.id);
+  // Coverage: every requirement item, counted as covered when its rendered text
+  // (or the kept copy of a duplicate) appears in the prompt.
+  const sections = BLUEPRINT_SECTIONS.filter((s) => s !== 'assumptions' && s !== 'openQuestions');
+  const all: BlueprintItem[] = [];
+  const missing: string[] = [];
+  for (const s of sections) {
+    const render = s === 'pages' ? pageText : requirementText;
+    const kept = usable(bp[s]);
+    for (const i of bp[s].filter((x) => usable([x]).length)) {
+      all.push(i);
+      const match = kept.find((k) => itemKey(k.text) === itemKey(i.text));
+      if (!match || !markdown.includes(render(match.text))) missing.push(i.id);
+    }
+  }
   return {
     markdown,
     coverage: {

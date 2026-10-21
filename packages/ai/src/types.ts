@@ -51,6 +51,8 @@ export interface InterpretInput {
 
 export interface InterpretOutput {
   add: { section: BlueprintSection; item: ExtractedItem }[];
+  /** Existing items this answer makes more specific: same id, merged text. */
+  refine: { itemId: string; text: string }[];
   conflicts: string[];
 }
 

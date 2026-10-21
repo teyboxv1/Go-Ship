@@ -1,14 +1,22 @@
 import { readFileSync } from 'node:fs';
 
-const cache = new Map<string, string>();
+// Literal URLs (not a template string) so bundlers like Turbopack map each name to its own file.
+const PROMPT_URLS = {
+  'extract-blueprint': new URL('./prompts/extract-blueprint.md', import.meta.url),
+  'interpret-answer': new URL('./prompts/interpret-answer.md', import.meta.url),
+  'tailor-question': new URL('./prompts/tailor-question.md', import.meta.url),
+  'analyze-input': new URL('./prompts/analyze-input.md', import.meta.url),
+  'grill-round': new URL('./prompts/grill-round.md', import.meta.url),
+} as const;
 
-export function loadPrompt(
-  name:
-    'extract-blueprint' | 'interpret-answer' | 'tailor-question' | 'analyze-input' | 'grill-round',
-): string {
+export type PromptName = keyof typeof PROMPT_URLS;
+
+const cache = new Map<PromptName, string>();
+
+export function loadPrompt(name: PromptName): string {
   const hit = cache.get(name);
   if (hit) return hit;
-  const text = readFileSync(new URL(`./prompts/${name}.md`, import.meta.url), 'utf8');
+  const text = readFileSync(PROMPT_URLS[name], 'utf8');
   cache.set(name, text);
   return text;
 }

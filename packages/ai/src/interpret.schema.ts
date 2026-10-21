@@ -10,6 +10,8 @@ import {
 
 export const InterpretOutputSchema = z.object({
   add: z.array(z.object({ section: BlueprintSectionSchema, item: ExtractedItemSchema })),
+  /** Existing items this answer makes more specific: same id, merged text. */
+  refine: z.array(z.object({ itemId: z.string().min(1), text: z.string().min(1) })),
   conflicts: z.array(z.string()),
 });
 
