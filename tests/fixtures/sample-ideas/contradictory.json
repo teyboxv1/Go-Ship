@@ -1,0 +1,6 @@
+{
+  "name": "Notes app",
+  "ideaText": "A private notes app with no login at all. Users can sync their notes across devices and share them with friends using their account.",
+  "projectType": "web-app",
+  "expertise": "semi-technical"
+}

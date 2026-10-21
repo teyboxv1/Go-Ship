@@ -1,0 +1,6 @@
+{
+  "name": "Fleet tracker",
+  "ideaText": "A SaaS dashboard for logistics managers to track delivery vans in real time. Managers can see vehicle status, assign drivers, and view weekly fuel cost charts. Admins can invite team members. There should be a settings page and a billing page.",
+  "projectType": "saas-dashboard",
+  "expertise": "semi-technical"
+}

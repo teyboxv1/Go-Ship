@@ -20,6 +20,7 @@
 **Principle:** strict separation of concerns. **UI never contains business logic; logic never contains UI.** Every layer has one job and depends only on layers below it.
 
 ### Monorepo layout (pnpm workspaces + Turborepo)
+
 ```
 go-ship/
 ├── apps/
@@ -52,11 +53,13 @@ go-ship/
 ```
 
 ### Dependency rules (enforced by eslint `import/no-restricted-paths` / dependency-cruiser in CI)
+
 ```
 schemas ← core ← services ← (web api routes | mcp-server)
             ai, db, content ← services
 web UI → lib/api-client → api routes   (UI never imports services/db/ai)
 ```
+
 - `core` is pure: no network, no DB, no `Date.now()`/randomness without injection → 100% unit-testable.
 - `components/` never fetch data, never import from `services`, never hold business rules.
 - AI prompt text lives in `packages/ai/prompts/*.md`, never inline in code.
@@ -64,6 +67,7 @@ web UI → lib/api-client → api routes   (UI never imports services/db/ai)
 - Styling only via Tailwind classes + design tokens; no inline style objects with logic.
 
 ### Code standards
+
 - TypeScript `strict`, no `any`; all external data parsed with Zod at the boundary.
 - One responsibility per file; soft limit ~200 lines per file, ~40 per function.
 - Naming: `kebab-case` files, `PascalCase` components, `camelCase` functions, `useX` hooks, `*.service.ts`, `*.repo.ts`, `*.schema.ts`, `*.test.ts` next to the file.
@@ -74,14 +78,15 @@ web UI → lib/api-client → api routes   (UI never imports services/db/ai)
 - Architectural decisions recorded as ADRs.
 
 ### Project skills (`.claude/skills/`) — used by AI coding sessions building Go Ship
-| Skill | Use when |
-|---|---|
-| `go-ship-architecture` | creating/moving any file; checks layer, folder, naming, dependency rules |
-| `go-ship-feature` | adding a new feature end-to-end (schema → core → service → api/mcp → UI) in the right order |
-| `go-ship-mcp-tool` | adding/changing an MCP tool (thin wrapper, schema, contract test) |
-| `go-ship-grill-up` | the enhanced "grill me" method: how Grill Up questions are designed, ordered and stored |
-| `go-ship-ai-prompts` | writing/changing LLM prompt templates and their output schemas |
-| `go-ship-review` | pre-commit self-review against all of the above |
+
+| Skill                  | Use when                                                                                    |
+| ---------------------- | ------------------------------------------------------------------------------------------- |
+| `go-ship-architecture` | creating/moving any file; checks layer, folder, naming, dependency rules                    |
+| `go-ship-feature`      | adding a new feature end-to-end (schema → core → service → api/mcp → UI) in the right order |
+| `go-ship-mcp-tool`     | adding/changing an MCP tool (thin wrapper, schema, contract test)                           |
+| `go-ship-grill-up`     | the enhanced "grill me" method: how Grill Up questions are designed, ordered and stored     |
+| `go-ship-ai-prompts`   | writing/changing LLM prompt templates and their output schemas                              |
+| `go-ship-review`       | pre-commit self-review against all of the above                                             |
 
 `CLAUDE.md` at the repo root summarizes the non-negotiable rules and points to these skills.
 
@@ -91,16 +96,17 @@ web UI → lib/api-client → api routes   (UI never imports services/db/ai)
 
 **Goal:** a running web app skeleton the other stages plug into.
 
-| Item | Decision |
-|---|---|
-| Frontend | Next.js (React + TypeScript) + Tailwind + shadcn/ui |
-| AI | Claude API via a server route (keys never in the browser) |
-| Storage (prototype) | Local DB (SQLite/Supabase) — projects must survive refresh |
-| Auth | Simple email/magic link or none (prototype); one user = many projects |
-| Logging | Store every AI request/response per project (needed for the validation pilot) |
+| Item                | Decision                                                                      |
+| ------------------- | ----------------------------------------------------------------------------- |
+| Frontend            | Next.js (React + TypeScript) + Tailwind + shadcn/ui                           |
+| AI                  | Claude API via a server route (keys never in the browser)                     |
+| Storage (prototype) | Local DB (SQLite/Supabase) — projects must survive refresh                    |
+| Auth                | Simple email/magic link or none (prototype); one user = many projects         |
+| Logging             | Store every AI request/response per project (needed for the validation pilot) |
 
 **Deliverables**
-- Monorepo scaffolded exactly per *Codebase Architecture* above, with boundary lint rules + CI gate active from day one.
+
+- Monorepo scaffolded exactly per _Codebase Architecture_ above, with boundary lint rules + CI gate active from day one.
 - App shell: Home → New Project → Workspace (Grill Up) → Tool Selection → Prompt Output.
 - `Project` data model (see Stage 1) + versioning (every change creates a new Blueprint version).
 - Event log table: `project_id, stage, input, output, model, tokens, timestamp`.
@@ -114,6 +120,7 @@ web UI → lib/api-client → api routes   (UI never imports services/db/ai)
 **Goal:** expose Go Ship's core logic as an **MCP server** so we can run and verify the full flow from Claude (Claude Desktop / Claude Code) before the website UI is built. The website later calls the same core functions — one engine, two front doors.
 
 **Architecture**
+
 ```
 packages/{schemas,core,services,ai,db,content}  ← the engine
 apps/mcp-server  ← thin MCP wrapper over services (TypeScript MCP SDK, stdio + HTTP)
@@ -121,21 +128,23 @@ apps/web         ← Next.js app, calls the same services via API routes
 ```
 
 **MCP tools (prototype)**
-| Tool | Purpose |
-|---|---|
-| `create_project` | name, idea text, type, expertise, URLs → saves raw input verbatim, returns `project_id` |
-| `get_raw_input` | returns the stored input exactly as submitted (integrity check) |
-| `extract_blueprint` | runs AI Understanding → validated JSON Blueprint |
-| `confirm_blueprint` | apply user edits / confirm or reject inferred items |
-| `grill_next_question` | next question + recommended answer + coverage section |
-| `grill_answer` | submit answer → returns Blueprint diff + updated coverage |
-| `get_blueprint` | current Blueprint + version + completeness |
-| `recommend_tool` | rule-based tool recommendation with reason |
-| `generate_prompt` | tool-optimized frontend prompt + coverage report |
+
+| Tool                  | Purpose                                                                                 |
+| --------------------- | --------------------------------------------------------------------------------------- |
+| `create_project`      | name, idea text, type, expertise, URLs → saves raw input verbatim, returns `project_id` |
+| `get_raw_input`       | returns the stored input exactly as submitted (integrity check)                         |
+| `extract_blueprint`   | runs AI Understanding → validated JSON Blueprint                                        |
+| `confirm_blueprint`   | apply user edits / confirm or reject inferred items                                     |
+| `grill_next_question` | next question + recommended answer + coverage section                                   |
+| `grill_answer`        | submit answer → returns Blueprint diff + updated coverage                               |
+| `get_blueprint`       | current Blueprint + version + completeness                                              |
+| `recommend_tool`      | rule-based tool recommendation with reason                                              |
+| `generate_prompt`     | tool-optimized frontend prompt + coverage report                                        |
 
 **MCP resources:** `project://{id}/blueprint`, `project://{id}/raw-input`, `project://{id}/log`.
 
 **Verification checklist ("working perfectly")**
+
 - Round-trip test: `create_project` → `get_raw_input` returns byte-identical text (incl. long, Arabic/RTL, emoji, lists).
 - All tool inputs/outputs validated by the same shared schemas (Zod) the website uses.
 - Every tool returns clear errors (invalid input, AI failure, unknown project) — never partial silent saves.
@@ -152,6 +161,7 @@ apps/web         ← Next.js app, calls the same services via API routes
 **Goal:** capture the user's idea completely and turn it into a structured starting Blueprint without losing or distorting anything.
 
 ### 1.1 Input form
+
 - **Project name** (required, 3–80 chars).
 - **Idea description** (required, free text, min ~30 chars, max ~10,000; live character count; no silent truncation — warn instead).
 - **Project type**: Landing Page / Web Application / SaaS Dashboard / Other / Not sure.
@@ -161,6 +171,7 @@ apps/web         ← Next.js app, calls the same services via API routes
 - **Preferred AI coding tool** (optional here, can decide in Stage 3).
 
 ### 1.2 Input integrity (making sure it enters "fully and right")
+
 - Save the **raw input verbatim** before any AI processing.
 - Draft autosave every few seconds (no lost text on refresh/close).
 - Normalize safely: trim whitespace, keep line breaks, lists and emojis; preserve non-English text (UTF-8, RTL support for Arabic).
@@ -169,6 +180,7 @@ apps/web         ← Next.js app, calls the same services via API routes
 - Size guard: if text is too long for one AI call, chunk it — never cut it.
 
 ### 1.3 AI Understanding (extraction)
+
 The AI reads the raw input and returns **structured JSON** (validated against a schema; re-ask if invalid):
 
 ```
@@ -187,11 +199,13 @@ completeness       — score per section (0–100) + overall
 Rule: **every extracted item is tagged `user` (said explicitly) or `inferred` (AI guess)**. Inferred items are shown differently and must be confirmed in Grill Up.
 
 ### 1.4 "Did I understand you?" confirmation screen
+
 - Show the extracted Blueprint side-by-side with the original text.
 - User can edit, delete, or add any item, and mark AI assumptions as correct/wrong.
 - Only after confirmation does the project move to Grill Up.
 
 ### 1.5 Acceptance criteria
+
 - 100% of submitted text is stored verbatim and retrievable.
 - Every sentence of input that contains a requirement maps to at least one Blueprint item (spot-checked on a test set of ~20 sample ideas, incl. short/vague, long/detailed, non-English).
 - No inferred item is presented as user-stated.
@@ -204,26 +218,30 @@ Rule: **every extracted item is tagged `user` (said explicitly) or `inferred` (A
 **Goal:** turn the starting Blueprint into a complete, confirmed set of frontend requirements.
 
 ### 2.1 Base: the "grill me" skill
+
 The original skill: interview the user relentlessly, **one question at a time**, walk down each branch of the decision tree, resolve dependencies between decisions in order, and **give a recommended answer with every question**.
 
 ### 2.2 Go Ship enhancements
-| Enhancement | What it adds |
-|---|---|
-| **Hybrid question bank** | Predefined core questions per project type (Landing / Web App / SaaS) + AI follow-ups generated from gaps and previous answers. |
-| **Coverage map** | Questions organized by the frontend prompt sections: pages & structure, navigation & journeys, UI/UX direction, components, interactions & business rules, forms & validation, states (loading/empty/error/success), responsiveness, mock data, code organization. Grill Up keeps going until each section is "sufficient". |
-| **Expertise-adaptive** | Non-technical: plain language, multiple-choice + "recommend for me". Vibe coder: denser, technical options. |
-| **Recommended answer + "why"** | Every question offers a default the user can accept in one click (keeps it fast). |
-| **Answer formats** | Single/multi choice, free text, yes/no, "skip / not sure" (stored as an open item, not silently guessed). |
-| **Challenge mode** | AI flags contradictions ("you said no login, but users save favorites"), unrealistic scope, and missing flows. |
-| **Priority ordering** | Ask blocking/high-impact questions first; stop early when the Blueprint is good enough (user can always "go deeper"). |
-| **Question budget** | Target ~10–25 questions; progress bar per coverage section. |
-| **Edit any past answer** | Changing an answer re-evaluates dependent items and questions. |
+
+| Enhancement                    | What it adds                                                                                                                                                                                                                                                                                                                |
+| ------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Hybrid question bank**       | Predefined core questions per project type (Landing / Web App / SaaS) + AI follow-ups generated from gaps and previous answers.                                                                                                                                                                                             |
+| **Coverage map**               | Questions organized by the frontend prompt sections: pages & structure, navigation & journeys, UI/UX direction, components, interactions & business rules, forms & validation, states (loading/empty/error/success), responsiveness, mock data, code organization. Grill Up keeps going until each section is "sufficient". |
+| **Expertise-adaptive**         | Non-technical: plain language, multiple-choice + "recommend for me". Vibe coder: denser, technical options.                                                                                                                                                                                                                 |
+| **Recommended answer + "why"** | Every question offers a default the user can accept in one click (keeps it fast).                                                                                                                                                                                                                                           |
+| **Answer formats**             | Single/multi choice, free text, yes/no, "skip / not sure" (stored as an open item, not silently guessed).                                                                                                                                                                                                                   |
+| **Challenge mode**             | AI flags contradictions ("you said no login, but users save favorites"), unrealistic scope, and missing flows.                                                                                                                                                                                                              |
+| **Priority ordering**          | Ask blocking/high-impact questions first; stop early when the Blueprint is good enough (user can always "go deeper").                                                                                                                                                                                                       |
+| **Question budget**            | Target ~10–25 questions; progress bar per coverage section.                                                                                                                                                                                                                                                                 |
+| **Edit any past answer**       | Changing an answer re-evaluates dependent items and questions.                                                                                                                                                                                                                                                              |
 
 ### 2.3 Workspace layout
+
 - **Left — Conversation panel:** current question, recommended answer, quick options, history.
 - **Right — Live Project Blueprint:** sections update instantly after each answer; newly changed items highlighted; user-flow diagram (Mermaid) regenerated; completeness meter.
 
 ### 2.4 Acceptance criteria
+
 - Each answer updates the Blueprint within one turn, traceable (`answer_id → items changed`).
 - All `inferred` items from Stage 1 are confirmed, corrected, or explicitly left open.
 - Every coverage section reaches "sufficient" or is explicitly accepted as "simulate/skip" by the user.
@@ -266,17 +284,26 @@ The original skill: interview the user relentlessly, **one question at a time**,
 
 ---
 
+## Build status
+
+| Milestone       | Status                                                                                                                                                                                       |
+| --------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| M0 Skeleton     | ✅ Done — monorepo, layer lint rules, CI, SQLite + versioned Blueprints, event log, web shell (project list, idea form with shared validation + autosave, project page)                      |
+| M0.5 MCP engine | ✅ Done — 11 MCP tools + 3 resources; contract, integrity (byte-identical round-trip incl. Arabic/emoji/10k chars) and end-to-end tests on 6 sample ideas; real Claude client + offline fake |
+| M1 Input (web)  | Next — confirmation screen in the web app, Stage 1 detailed requirements                                                                                                                     |
+
 ## Delivery order (milestones)
 
-| # | Milestone | Contents |
-|---|---|---|
-| M0 | Skeleton | Stage 0 |
-| **M0.5** | **MCP engine** | **Stage 0.5: core logic + MCP server + verification checklist** |
-| **M1** | **Input done right** | **Stage 1 via MCP first, then web form + confirmation screen** |
-| M2 | Grill Up MVP | Question bank for 3 project types, one-question loop, live Blueprint |
-| M3 | Grill Up enhanced | Adaptivity, challenge mode, diagrams, edit-past-answers |
-| M4 | Tool + Prompt | Stages 3 & 4 |
-| M5 | Pilot-ready | Stage 5, polish, logging review |
+| #        | Milestone            | Contents                                                             |
+| -------- | -------------------- | -------------------------------------------------------------------- |
+| M0       | Skeleton             | Stage 0                                                              |
+| **M0.5** | **MCP engine**       | **Stage 0.5: core logic + MCP server + verification checklist**      |
+| **M1**   | **Input done right** | **Stage 1 via MCP first, then web form + confirmation screen**       |
+| M2       | Grill Up MVP         | Question bank for 3 project types, one-question loop, live Blueprint |
+| M3       | Grill Up enhanced    | Adaptivity, challenge mode, diagrams, edit-past-answers              |
+| M4       | Tool + Prompt        | Stages 3 & 4                                                         |
+| M5       | Pilot-ready          | Stage 5, polish, logging review                                      |
 
 ## Next step
+
 Write the detailed requirements for **Stage 1 (Project Input)**: field specs, extraction prompt, JSON schema, confirmation-screen UX, and the sample-idea test set.

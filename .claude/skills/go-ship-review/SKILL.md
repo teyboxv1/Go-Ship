@@ -2,6 +2,7 @@
 name: go-ship-review
 description: Pre-commit self-review checklist for Go Ship changes. Run before every commit.
 ---
+
 # Review checklist
 
 - [ ] Every new file is in the correct layer/folder (see `go-ship-architecture`).

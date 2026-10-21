@@ -1,0 +1,110 @@
+[
+  {
+    "id": "lovable",
+    "name": "Lovable",
+    "kind": "app-builder",
+    "bestFor": ["landing-page", "web-app", "saas-dashboard"],
+    "expertise": ["non-technical", "semi-technical"],
+    "ownsCode": false,
+    "preferredStack": "React + Vite + Tailwind + shadcn/ui",
+    "promptStyle": {
+      "phased": true,
+      "maxChars": 20000,
+      "notes": [
+        "Build in phases: layout & navigation first, then each page, then states and polish.",
+        "Use shadcn/ui components and Tailwind; avoid custom CSS files."
+      ]
+    }
+  },
+  {
+    "id": "base44",
+    "name": "Base44",
+    "kind": "app-builder",
+    "bestFor": ["web-app", "saas-dashboard"],
+    "expertise": ["non-technical"],
+    "ownsCode": false,
+    "preferredStack": "Base44 built-in React stack",
+    "promptStyle": {
+      "phased": true,
+      "maxChars": 15000,
+      "notes": ["Describe entities and pages explicitly; keep each instruction short and concrete."]
+    }
+  },
+  {
+    "id": "replit",
+    "name": "Replit Agent",
+    "kind": "app-builder",
+    "bestFor": ["web-app", "saas-dashboard"],
+    "expertise": ["semi-technical", "non-technical"],
+    "ownsCode": true,
+    "preferredStack": "React + Vite + Tailwind",
+    "promptStyle": {
+      "phased": true,
+      "maxChars": 20000,
+      "notes": [
+        "Ask the agent to show the plan before building and to run the app after each phase."
+      ]
+    }
+  },
+  {
+    "id": "v0",
+    "name": "v0",
+    "kind": "app-builder",
+    "bestFor": ["landing-page", "saas-dashboard"],
+    "expertise": ["semi-technical", "vibe-coder"],
+    "ownsCode": true,
+    "preferredStack": "Next.js + Tailwind + shadcn/ui",
+    "promptStyle": {
+      "phased": false,
+      "maxChars": 15000,
+      "notes": ["Use Next.js App Router and shadcn/ui components."]
+    }
+  },
+  {
+    "id": "claude-code",
+    "name": "Claude Code",
+    "kind": "cli-agent",
+    "bestFor": ["web-app", "saas-dashboard", "landing-page"],
+    "expertise": ["vibe-coder"],
+    "ownsCode": true,
+    "preferredStack": "Next.js + TypeScript + Tailwind",
+    "promptStyle": {
+      "phased": false,
+      "maxChars": 60000,
+      "notes": [
+        "Create a plan first, then implement feature by feature with TypeScript strict mode.",
+        "Write a short README describing structure and how to run."
+      ]
+    }
+  },
+  {
+    "id": "cursor",
+    "name": "Cursor",
+    "kind": "ide-agent",
+    "bestFor": ["web-app", "saas-dashboard"],
+    "expertise": ["vibe-coder", "semi-technical"],
+    "ownsCode": true,
+    "preferredStack": "Next.js + TypeScript + Tailwind",
+    "promptStyle": {
+      "phased": true,
+      "maxChars": 40000,
+      "notes": ["Split work into small steps and review each diff before continuing."]
+    }
+  },
+  {
+    "id": "codex",
+    "name": "Codex",
+    "kind": "cli-agent",
+    "bestFor": ["web-app", "saas-dashboard"],
+    "expertise": ["vibe-coder"],
+    "ownsCode": true,
+    "preferredStack": "React + TypeScript + Tailwind",
+    "promptStyle": {
+      "phased": false,
+      "maxChars": 60000,
+      "notes": [
+        "Include explicit file structure and acceptance checklist; ask it to run lint and build."
+      ]
+    }
+  }
+]

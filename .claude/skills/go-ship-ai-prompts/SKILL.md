@@ -2,6 +2,7 @@
 name: go-ship-ai-prompts
 description: Rules for writing and changing Go Ship LLM prompt templates and parsing their outputs. Use when touching packages/ai.
 ---
+
 # AI prompts
 
 - One prompt per file: `packages/ai/prompts/<task>.md` with sections: Role, Context (injected vars), Task, Rules, Output format.

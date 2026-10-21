@@ -1,0 +1,12 @@
+{
+  "pages-structure": "Pages & Structure",
+  "navigation-journeys": "Navigation & User Journeys",
+  "ui-ux-direction": "UI/UX Direction",
+  "components": "Components",
+  "interactions-rules": "Interactions & Business Rules",
+  "forms-validation": "Forms & Validation",
+  "ui-states": "Loading, Empty, Success & Error States",
+  "responsiveness": "Responsive Behavior",
+  "mock-data": "Mock Data & Simulated Functionality",
+  "code-organization": "Code Organization"
+}

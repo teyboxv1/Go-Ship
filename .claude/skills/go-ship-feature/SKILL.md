@@ -2,6 +2,7 @@
 name: go-ship-feature
 description: Step-by-step order for adding a Go Ship feature end-to-end across schemas, core, services, API/MCP and UI. Use when implementing any new capability.
 ---
+
 # Adding a feature (always in this order)
 
 1. **Spec** — confirm the stage requirement in `docs/`; list inputs, outputs, states, acceptance criteria.

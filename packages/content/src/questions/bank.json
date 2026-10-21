@@ -1,0 +1,452 @@
+[
+  {
+    "id": "pages-list",
+    "section": "pages-structure",
+    "projectTypes": ["landing-page", "web-app", "saas-dashboard"],
+    "text": {
+      "default": "Which pages or screens does the app need? List each one with its purpose.",
+      "non-technical": "What separate pages or screens should people see? A short list is fine.",
+      "vibe-coder": "Enumerate routes with purpose (e.g. /, /dashboard, /settings)."
+    },
+    "whyAsking": "Pages define the app skeleton every other decision hangs on.",
+    "answerType": "text",
+    "options": [],
+    "recommended": {
+      "value": "Home, main feature page, settings, 404",
+      "reason": "Covers the minimum navigable structure."
+    },
+    "dependsOn": [],
+    "priority": 10
+  },
+  {
+    "id": "pages-first-screen",
+    "section": "pages-structure",
+    "projectTypes": ["landing-page", "web-app", "saas-dashboard"],
+    "text": {
+      "default": "What should a first-time visitor see on the very first screen?"
+    },
+    "whyAsking": "The first screen sets the user's first impression and main action.",
+    "answerType": "text",
+    "options": [],
+    "recommended": {
+      "value": "A clear headline, one-line value statement and a primary call-to-action",
+      "reason": "Highest conversion and clarity for new users."
+    },
+    "dependsOn": [],
+    "priority": 9
+  },
+  {
+    "id": "lp-sections",
+    "section": "pages-structure",
+    "projectTypes": ["landing-page"],
+    "text": {
+      "default": "Which sections should the landing page have, in order?"
+    },
+    "whyAsking": "Section order shapes the story the page tells.",
+    "answerType": "multi",
+    "options": [
+      "Hero",
+      "Features",
+      "How it works",
+      "Testimonials",
+      "Pricing",
+      "FAQ",
+      "Final CTA",
+      "Footer"
+    ],
+    "recommended": {
+      "value": "Hero, Features, How it works, Testimonials, Pricing, FAQ, Final CTA, Footer",
+      "reason": "Standard high-converting landing page structure."
+    },
+    "dependsOn": [],
+    "priority": 9
+  },
+  {
+    "id": "nav-type",
+    "section": "navigation-journeys",
+    "projectTypes": ["landing-page", "web-app", "saas-dashboard"],
+    "text": {
+      "default": "How should users navigate between pages?",
+      "vibe-coder": "Primary nav pattern? (top bar / sidebar / tabs / single-page anchors)"
+    },
+    "whyAsking": "Navigation pattern affects layout and every page.",
+    "answerType": "single",
+    "options": ["Top navbar", "Sidebar", "Bottom tab bar (mobile)", "Single scrolling page"],
+    "recommended": {
+      "value": "Top navbar",
+      "reason": "Familiar and works for small-to-medium apps."
+    },
+    "dependsOn": [],
+    "priority": 8
+  },
+  {
+    "id": "nav-main-journey",
+    "section": "navigation-journeys",
+    "projectTypes": ["landing-page", "web-app", "saas-dashboard"],
+    "text": {
+      "default": "Describe the single most important journey a user takes, step by step.",
+      "non-technical": "Walk me through what a user does from arriving to getting what they came for."
+    },
+    "whyAsking": "The main journey must work end-to-end — it is what users judge the app on.",
+    "answerType": "text",
+    "options": [],
+    "recommended": {
+      "value": "Land → understand value → sign up (simulated) → complete the core action → see result",
+      "reason": "A complete loop proves the product works."
+    },
+    "dependsOn": [],
+    "priority": 10
+  },
+  {
+    "id": "ui-style",
+    "section": "ui-ux-direction",
+    "projectTypes": ["landing-page", "web-app", "saas-dashboard"],
+    "text": {
+      "default": "What visual style fits the product?"
+    },
+    "whyAsking": "Style direction keeps generated UI consistent.",
+    "answerType": "single",
+    "options": [
+      "Minimal & clean",
+      "Bold & colorful",
+      "Corporate & trustworthy",
+      "Playful",
+      "Dark & techy"
+    ],
+    "recommended": {
+      "value": "Minimal & clean",
+      "reason": "Ages well and is easiest to make look professional."
+    },
+    "dependsOn": [],
+    "priority": 7
+  },
+  {
+    "id": "ui-brand",
+    "section": "ui-ux-direction",
+    "projectTypes": ["landing-page", "web-app", "saas-dashboard"],
+    "text": {
+      "default": "Do you have brand colors, fonts or a logo? If yes, describe them."
+    },
+    "whyAsking": "Brand assets must be applied consistently from the start.",
+    "answerType": "text",
+    "options": [],
+    "recommended": {
+      "value": "No brand yet — use a neutral palette with one accent color and a modern sans-serif font",
+      "reason": "A simple system is easy to swap later."
+    },
+    "dependsOn": [],
+    "priority": 6
+  },
+  {
+    "id": "ui-references",
+    "section": "ui-ux-direction",
+    "projectTypes": ["landing-page", "web-app", "saas-dashboard"],
+    "text": {
+      "default": "Name 1–3 websites or apps whose look and feel you like."
+    },
+    "whyAsking": "References give the AI tool a concrete visual target.",
+    "answerType": "text",
+    "options": [],
+    "recommended": {
+      "value": "Linear, Stripe, Notion",
+      "reason": "Widely known clean, modern references."
+    },
+    "dependsOn": [],
+    "priority": 5
+  },
+  {
+    "id": "comp-key",
+    "section": "components",
+    "projectTypes": ["landing-page", "web-app", "saas-dashboard"],
+    "text": {
+      "default": "Which key UI elements must exist? (e.g. cards, tables, charts, modals, search)"
+    },
+    "whyAsking": "Reusable components keep the UI consistent and code maintainable.",
+    "answerType": "multi",
+    "options": [
+      "Cards",
+      "Data table",
+      "Charts",
+      "Modals/dialogs",
+      "Search & filters",
+      "Tabs",
+      "Toasts/notifications",
+      "Forms"
+    ],
+    "recommended": {
+      "value": "Cards, Modals/dialogs, Toasts/notifications, Forms",
+      "reason": "Covers most app needs."
+    },
+    "dependsOn": [],
+    "priority": 7
+  },
+  {
+    "id": "comp-dashboard-widgets",
+    "section": "components",
+    "projectTypes": ["saas-dashboard"],
+    "text": {
+      "default": "What should the main dashboard show (KPIs, charts, lists)?"
+    },
+    "whyAsking": "The dashboard is the core screen of a SaaS product.",
+    "answerType": "text",
+    "options": [],
+    "recommended": {
+      "value": "4 KPI cards, one trend chart, a recent-activity table",
+      "reason": "Classic overview layout users understand instantly."
+    },
+    "dependsOn": [],
+    "priority": 9
+  },
+  {
+    "id": "comp-lp-cta",
+    "section": "components",
+    "projectTypes": ["landing-page"],
+    "text": {
+      "default": "What is the main call-to-action, and where should it appear?"
+    },
+    "whyAsking": "A landing page lives or dies by its CTA.",
+    "answerType": "text",
+    "options": [],
+    "recommended": {
+      "value": "'Get started' button in hero, sticky navbar and final section",
+      "reason": "Repeated CTA increases conversions."
+    },
+    "dependsOn": [],
+    "priority": 8
+  },
+  {
+    "id": "rules-roles",
+    "section": "interactions-rules",
+    "projectTypes": ["web-app", "saas-dashboard"],
+    "text": {
+      "default": "Are there different types of users (e.g. admin vs member)? What can each do?"
+    },
+    "whyAsking": "Roles change which screens and actions appear.",
+    "answerType": "text",
+    "options": [],
+    "recommended": {
+      "value": "Single user type for the prototype; admin features simulated with a toggle",
+      "reason": "Keeps scope small while showing the idea."
+    },
+    "dependsOn": [],
+    "priority": 8
+  },
+  {
+    "id": "rules-core-actions",
+    "section": "interactions-rules",
+    "projectTypes": ["landing-page", "web-app", "saas-dashboard"],
+    "text": {
+      "default": "What can users create, edit, delete or trigger? Any rules (limits, approvals, conditions)?",
+      "non-technical": "What actions can people take (add, change, remove, send...)? Anything that should not be allowed?"
+    },
+    "whyAsking": "Business rules are the most commonly missing part of AI-built apps.",
+    "answerType": "text",
+    "options": [],
+    "recommended": {
+      "value": "Create, edit and delete items with a confirmation before delete",
+      "reason": "Basic CRUD with safety covers most apps."
+    },
+    "dependsOn": [],
+    "priority": 9
+  },
+  {
+    "id": "rules-lp-interactions",
+    "section": "interactions-rules",
+    "projectTypes": ["landing-page"],
+    "text": {
+      "default": "Any interactive elements? (pricing toggle, FAQ accordion, animations, video)"
+    },
+    "whyAsking": "Interactions make a landing page feel alive.",
+    "answerType": "multi",
+    "options": [
+      "Monthly/yearly pricing toggle",
+      "FAQ accordion",
+      "Scroll animations",
+      "Demo video",
+      "Testimonial carousel"
+    ],
+    "recommended": {
+      "value": "FAQ accordion, Scroll animations",
+      "reason": "Low effort, high polish."
+    },
+    "dependsOn": [],
+    "priority": 6
+  },
+  {
+    "id": "forms-list",
+    "section": "forms-validation",
+    "projectTypes": ["landing-page", "web-app", "saas-dashboard"],
+    "text": {
+      "default": "Which forms does the app need, and what fields does each have?"
+    },
+    "whyAsking": "Forms are where most frontend bugs and missing validation appear.",
+    "answerType": "text",
+    "options": [],
+    "recommended": {
+      "value": "Sign-up (name, email, password), contact form (name, email, message)",
+      "reason": "Typical forms for a prototype."
+    },
+    "dependsOn": [],
+    "priority": 8
+  },
+  {
+    "id": "forms-validation",
+    "section": "forms-validation",
+    "projectTypes": ["landing-page", "web-app", "saas-dashboard"],
+    "text": {
+      "default": "How strict should validation be?"
+    },
+    "whyAsking": "Validation rules decide error messages and when users can submit.",
+    "answerType": "single",
+    "options": ["Inline as user types", "On submit only", "Inline + on submit"],
+    "recommended": {
+      "value": "Inline + on submit",
+      "reason": "Best feedback with no surprise errors."
+    },
+    "dependsOn": ["forms-list"],
+    "priority": 6
+  },
+  {
+    "id": "states-empty",
+    "section": "ui-states",
+    "projectTypes": ["landing-page", "web-app", "saas-dashboard"],
+    "text": {
+      "default": "What should users see when there is no data yet (first use)?"
+    },
+    "whyAsking": "Empty states guide new users instead of showing a blank page.",
+    "answerType": "text",
+    "options": [],
+    "recommended": {
+      "value": "Friendly illustration, one-line explanation and a button to create the first item",
+      "reason": "Turns an empty screen into onboarding."
+    },
+    "dependsOn": [],
+    "priority": 7
+  },
+  {
+    "id": "states-errors",
+    "section": "ui-states",
+    "projectTypes": ["landing-page", "web-app", "saas-dashboard"],
+    "text": {
+      "default": "How should errors and successes be communicated?"
+    },
+    "whyAsking": "Consistent feedback builds trust.",
+    "answerType": "single",
+    "options": ["Toasts", "Inline messages", "Both"],
+    "recommended": {
+      "value": "Both",
+      "reason": "Toasts for actions, inline for form fields."
+    },
+    "dependsOn": [],
+    "priority": 6
+  },
+  {
+    "id": "resp-priority",
+    "section": "responsiveness",
+    "projectTypes": ["landing-page", "web-app", "saas-dashboard"],
+    "text": {
+      "default": "Which device matters most to your users?"
+    },
+    "whyAsking": "Determines mobile-first vs desktop-first design.",
+    "answerType": "single",
+    "options": ["Mobile", "Desktop", "Both equally"],
+    "recommended": {
+      "value": "Both equally",
+      "reason": "Safest default; build mobile-first and enhance for desktop."
+    },
+    "dependsOn": [],
+    "priority": 6
+  },
+  {
+    "id": "resp-mobile-nav",
+    "section": "responsiveness",
+    "projectTypes": ["landing-page", "web-app", "saas-dashboard"],
+    "text": {
+      "default": "On mobile, how should the navigation behave?"
+    },
+    "whyAsking": "Navigation is the hardest part to adapt to small screens.",
+    "answerType": "single",
+    "options": ["Hamburger menu", "Bottom tab bar", "Collapsed sidebar"],
+    "recommended": {
+      "value": "Hamburger menu",
+      "reason": "Most familiar pattern."
+    },
+    "dependsOn": ["nav-type"],
+    "priority": 4
+  },
+  {
+    "id": "mock-data",
+    "section": "mock-data",
+    "projectTypes": ["landing-page", "web-app", "saas-dashboard"],
+    "text": {
+      "default": "What example data should the app show so it feels real?"
+    },
+    "whyAsking": "Realistic mock data makes the prototype believable and testable.",
+    "answerType": "text",
+    "options": [],
+    "recommended": {
+      "value": "10–20 realistic records per list with names, dates and statuses",
+      "reason": "Enough to show pagination, filters and states."
+    },
+    "dependsOn": [],
+    "priority": 6
+  },
+  {
+    "id": "mock-backend",
+    "section": "mock-data",
+    "projectTypes": ["landing-page", "web-app", "saas-dashboard"],
+    "text": {
+      "default": "Which backend features should be simulated? (login, saving, payments, emails)"
+    },
+    "whyAsking": "Out-of-scope backend must still behave believably in the UI.",
+    "answerType": "multi",
+    "options": ["Login/sign-up", "Saving data", "Payments", "Email notifications", "File uploads"],
+    "recommended": {
+      "value": "Login/sign-up, Saving data",
+      "reason": "Core flows without real services."
+    },
+    "dependsOn": [],
+    "priority": 5
+  },
+  {
+    "id": "code-stack",
+    "section": "code-organization",
+    "projectTypes": ["landing-page", "web-app", "saas-dashboard"],
+    "text": {
+      "default": "Any preferred framework or libraries?",
+      "vibe-coder": "Stack constraints? (framework, UI kit, state lib)"
+    },
+    "whyAsking": "Stack choices affect how the AI tool structures the code.",
+    "answerType": "single",
+    "options": [
+      "No preference — recommend",
+      "React + Tailwind",
+      "Next.js + Tailwind",
+      "Vue",
+      "Other"
+    ],
+    "recommended": {
+      "value": "No preference — recommend",
+      "reason": "The selected tool's preferred stack is used."
+    },
+    "dependsOn": [],
+    "priority": 4
+  },
+  {
+    "id": "code-structure",
+    "section": "code-organization",
+    "projectTypes": ["landing-page", "web-app", "saas-dashboard"],
+    "text": {
+      "default": "How important is clean, extendable code vs. speed of getting something visible?"
+    },
+    "whyAsking": "Sets how strictly code organization rules are written into the prompt.",
+    "answerType": "single",
+    "options": ["Speed first", "Balanced", "Clean code first"],
+    "recommended": {
+      "value": "Balanced",
+      "reason": "Visible quickly but still easy to extend."
+    },
+    "dependsOn": [],
+    "priority": 3
+  }
+]

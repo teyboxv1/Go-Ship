@@ -1,0 +1,16 @@
+import {
+  QuestionTemplateSchema,
+  ToolProfileSchema,
+  type QuestionTemplate,
+  type ToolProfile,
+} from '@go-ship/schemas';
+import bank from './questions/bank.json' with { type: 'json' };
+import tools from './tool-profiles.json' with { type: 'json' };
+import titles from './section-titles.json' with { type: 'json' };
+
+/** Content is data; it is validated once at load so bad edits fail fast. */
+export const questionBank: QuestionTemplate[] = QuestionTemplateSchema.array().parse(bank);
+export const toolProfiles: ToolProfile[] = ToolProfileSchema.array().parse(tools);
+export const sectionTitles: Record<string, string> = titles;
+
+export const findToolProfile = (id: string) => toolProfiles.find((t) => t.id === id);
