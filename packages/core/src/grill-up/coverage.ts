@@ -5,9 +5,9 @@ import {
   type QuestionTemplate,
 } from '@go-ship/schemas';
 
-/** A section is sufficient when it has min(2, available questions) answered (skips count as handled). Only bank answers count. */
+/** A section is sufficient when it has min(2, available questions) answered (skips count as handled). Bank and AI interview answers count. */
 export function computeCoverage(bank: QuestionTemplate[], answers: Answer[]): CoverageState {
-  const bankAnswers = answers.filter((a) => a.kind === 'bank');
+  const bankAnswers = answers.filter((a) => a.kind === 'bank' || a.kind === 'ai');
   const sections: CoverageState['sections'] = {};
   for (const section of COVERAGE_SECTIONS) {
     const available = bank.filter((q) => q.section === section).length;

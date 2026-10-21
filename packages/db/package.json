@@ -12,6 +12,7 @@
     "typecheck": "tsc -p tsconfig.json"
   },
   "dependencies": {
-    "@go-ship/schemas": "workspace:*"
+    "@go-ship/schemas": "workspace:*",
+    "zod": "^4.1.0"
   }
 }

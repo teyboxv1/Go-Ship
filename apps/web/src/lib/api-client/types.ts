@@ -1,16 +1,30 @@
 import type {
   Answer,
+  Attachment,
   Blueprint,
   BlueprintDiff,
-  BlueprintItem,
-  BlueprintPatchInput,
   Completeness,
   CoverageState,
+  Message,
   Project,
   Question,
+  Reference,
+  User,
 } from '@go-ship/schemas';
 
-/** Response shapes of the web API (mirrors the services' return values). */
+/** Response shapes of the web API (mirror the services' return values). */
+export interface Conversation {
+  project: Project;
+  messages: Message[];
+  references: Reference[];
+  attachments: Attachment[];
+  analysisPending: boolean;
+}
+
+export interface AnalyzeResult extends Conversation {
+  stale: boolean;
+}
+
 export interface BlueprintState {
   project: Project;
   blueprint: Blueprint;
@@ -20,28 +34,34 @@ export interface BlueprintState {
   versions: number[];
 }
 
-export interface ExtractResult {
-  blueprint: Blueprint;
-  completeness: Completeness;
-  pendingInferred: BlueprintItem[];
+export interface RoundQuestion extends Question {
+  round: number;
 }
 
-export interface ConfirmRequest {
-  patch?: BlueprintPatchInput;
-  finalize?: boolean;
+export interface Round {
+  number: number;
+  questions: RoundQuestion[];
+  done: boolean;
+  understanding: string;
 }
 
-export interface NextQuestionResult {
-  question: Question | null;
+export interface RoundResult {
+  round: Round;
   coverage: CoverageState;
   answeredCount: number;
 }
 
-export interface AnswerResult {
-  answer: Answer;
+export interface AnswerRoundResult extends RoundResult {
+  answers: Answer[];
   diff: BlueprintDiff;
   blueprintVersion: number;
-  coverage: CoverageState;
-  nextQuestion: Question | null;
-  reviewQuestionIds?: string[];
 }
+
+export interface RoundAnswer {
+  questionId: string;
+  value?: string;
+  accept?: boolean;
+  skip?: boolean;
+}
+
+export type { Attachment, Message, Project, Reference, User };

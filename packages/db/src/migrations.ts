@@ -46,4 +46,28 @@ export const MIGRATIONS: string[] = [
    );`,
   // 2 — Grill Up question kinds (bank | confirm | challenge | followup). Non-bank answers store section ''.
   `ALTER TABLE answers ADD COLUMN kind TEXT NOT NULL DEFAULT 'bank';`,
+  // 3 — Module 01: users/sessions, chat messages, URL references, attachments, AI grill questions.
+  `CREATE TABLE users (id TEXT PRIMARY KEY, email TEXT NOT NULL UNIQUE, name TEXT NOT NULL, created_at TEXT NOT NULL);
+   CREATE TABLE sessions (token TEXT PRIMARY KEY, user_id TEXT NOT NULL REFERENCES users(id), expires_at TEXT NOT NULL);
+   ALTER TABLE projects ADD COLUMN owner_id TEXT;
+   ALTER TABLE projects ADD COLUMN language TEXT NOT NULL DEFAULT 'en';
+   ALTER TABLE projects ADD COLUMN type_source TEXT NOT NULL DEFAULT 'default';
+   CREATE TABLE messages (
+     id TEXT PRIMARY KEY, project_id TEXT NOT NULL REFERENCES projects(id), role TEXT NOT NULL,
+     text TEXT NOT NULL, original_text TEXT, attachment_ids TEXT NOT NULL DEFAULT '[]', urls TEXT NOT NULL DEFAULT '[]',
+     based_on_message_id TEXT, suggested_type TEXT, created_at TEXT NOT NULL, edited_at TEXT
+   );
+   CREATE TABLE url_references (
+     id TEXT PRIMARY KEY, project_id TEXT NOT NULL REFERENCES projects(id), message_id TEXT NOT NULL,
+     url TEXT NOT NULL, status TEXT NOT NULL, title TEXT, excerpt TEXT, content TEXT, error TEXT, created_at TEXT NOT NULL
+   );
+   CREATE TABLE attachments (
+     id TEXT PRIMARY KEY, project_id TEXT REFERENCES projects(id), owner_id TEXT, message_id TEXT,
+     name TEXT NOT NULL, mime TEXT NOT NULL, size INTEGER NOT NULL, path TEXT NOT NULL,
+     status TEXT NOT NULL, error TEXT, extracted_text TEXT, created_at TEXT NOT NULL, removed_at TEXT
+   );
+   CREATE TABLE grill_questions (
+     id TEXT PRIMARY KEY, project_id TEXT NOT NULL REFERENCES projects(id), round INTEGER NOT NULL,
+     json TEXT NOT NULL, status TEXT NOT NULL, created_at TEXT NOT NULL
+   );`,
 ];

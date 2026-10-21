@@ -1,70 +1,40 @@
 'use client';
 import { useRouter } from 'next/navigation';
 import { ErrorState } from '@/components/ui/state';
+import { InputComposer } from '@/features/conversation';
+import { useI18n } from '@/lib/i18n/language-provider';
 import { Greeting } from '../components/greeting';
-import { IdeaComposer } from '../components/composer/idea-composer';
-import { StarterChips } from '../components/starter-chips';
-import { useProjectForm } from '../hooks/use-project-form';
+import { useStart } from '../hooks/use-start';
 
+/** 5.1 Initial screen: headline, description, large input, +, project type, send. */
 export function ProjectInputContainer() {
   const router = useRouter();
-  const form = useProjectForm((id) => router.push(`/projects/${id}`));
-  const errorList = Object.entries(form.errors).filter(
-    ([k]) => k !== 'name' && k !== 'referenceUrls',
-  );
+  const { t } = useI18n();
+  const s = useStart((id) => router.push(`/projects/${id}`));
   return (
-    <div className="flex min-h-[calc(100vh-8rem)] flex-col items-center justify-center px-0 py-6 sm:py-10 font-sans text-ink">
-      <div className="mb-8 w-full max-w-3xl sm:mb-12">
+    <section className="flex flex-col items-center px-4 pt-[11vh]">
+      <div className="mb-8 w-full max-w-3xl sm:mb-10">
         <Greeting />
       </div>
-      <form
-        className="w-full max-w-2xl animate-fade-in"
-        onSubmit={(e) => {
-          e.preventDefault();
-          form.submit();
-        }}
-        noValidate
-      >
-        <IdeaComposer
-          values={form.values}
-          errors={form.errors}
-          submitting={form.submitting}
-          canSubmit={form.canSubmit}
-          suggestedName={form.suggestedName}
-          onChange={form.set}
-          onSubmit={form.submit}
+      <div className="w-full max-w-2xl animate-fade-in">
+        <InputComposer
+          text={s.text}
+          onText={s.setText}
+          onSend={s.send}
+          sending={s.sending}
+          attachments={s.attachments}
+          projectType={s.projectType}
+          onType={s.setProjectType}
+          placeholder={t.placeholder}
+          autoFocus
         />
-        <div className="mt-3 min-h-5 space-y-1 text-center text-xs">
-          {errorList.map(([k, m]) => (
-            <p
-              key={k}
-              id={k === 'ideaText' ? 'idea-error' : undefined}
-              role="alert"
-              className="text-danger"
-            >
-              {m}
-            </p>
-          ))}
-          {errorList.length === 0 && (
-            <p id="idea-hint" className="text-ink-faint">
-              Saved exactly as you write it · drafts autosave
-              <span className="hidden sm:inline">
-                {' '}
-                · <kbd className="font-sans">Ctrl</kbd>/<kbd className="font-sans">⌘</kbd>+
-                <kbd className="font-sans">Enter</kbd> to continue
-              </span>
-            </p>
-          )}
-        </div>
-        {form.submitError && (
+        <p className="mt-3 hidden text-center text-xs text-ink-faint sm:block">{t.enterHint}</p>
+        {s.error && (
           <div className="mt-3">
-            <ErrorState message={form.submitError} />
+            <ErrorState message={s.error} />
           </div>
         )}
-      </form>
-      <div className="mt-4 w-full max-w-2xl">
-        <StarterChips empty={!form.values.ideaText.trim()} onPick={form.applyStarter} />
       </div>
-    </div>
+    </section>
   );
 }

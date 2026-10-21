@@ -1,6 +1,8 @@
 import type { Extraction, ExtractedItem } from '@go-ship/schemas';
 import type {
   AiClient,
+  AnalyzeInput,
+  AnalyzeOutput,
   ExtractInput,
   InterpretInput,
   InterpretOutput,
@@ -16,7 +18,7 @@ const splitSentences = (text: string) =>
   text
     .split(/(?<=[.!?؟。])\s+|\n+/u)
     .map((s) => s.trim())
-    .filter((s) => s.length > 0);
+    .filter((s) => s.replace(/[^\p{L}\p{N}]/gu, '').length > 2);
 
 const userItem = (text: string, priority?: ExtractedItem['priority']): ExtractedItem => ({
   text,
@@ -29,8 +31,59 @@ const USER_RE = /\b(users?|customers?|clients?|teams?|students?|visitors?|people
 const GOAL_RE = /\b(goal|want|aim|help|so that|in order to)\b/i;
 
 export function createFakeAiClient(): AiClient {
-  return {
+  const client: AiClient = {
     model: 'fake',
+    canInterview: false,
+    async analyzeInput(i: AnalyzeInput): Promise<AnalyzeOutput> {
+      // Links are references, not requirements: keep them out of the extracted items.
+      const all = i.messages
+        .map((m) => m.replace(/https?:\/\/\S+/g, '').replace(/\b(like|see|e\.g\.)\s*$/gim, ''))
+        .join('\n');
+      const extraction = await client.extractBlueprint({
+        name: i.projectName,
+        ideaText: all,
+        projectType: i.projectType,
+        expertise: 'non-technical',
+        urls: [],
+      });
+      const app =
+        /\b(app|application|login|sign ?in|account|order|book|dashboard|admin|manage)\b|تطبيق|حساب|طلب|حجز|لوحة/i.test(
+          all,
+        );
+      const core = all
+        .trim()
+        .replace(
+          /^(i|we)\s+(want|need|would like)\s+(to\s+(build|make|create)\s+)?(a|an|the)?\s*/i,
+          '',
+        );
+      const name =
+        i.projectName ||
+        core
+          .split(/[\s:,.]+/)
+          .filter(Boolean)
+          .slice(0, 4)
+          .join(' ') ||
+        'New project';
+      const topic = (i.messages.at(-1) ?? '')
+        .trim()
+        .split(/[.!?؟\n]/u)[0]!
+        .slice(0, 120);
+      const acknowledgment =
+        i.language === 'ar'
+          ? `فهمت أنك تريد بناء: «${topic}». يمكننا الآن تطوير الفكرة معًا، أو يمكنك إضافة تفاصيل أكثر.`
+          : `I understand you want to build: “${topic}”. We can refine the idea together now, or you can add more details.`;
+      return {
+        acknowledgment,
+        projectName: name,
+        suggestedProjectType: app ? 'web-application' : 'website',
+        expertise: 'non-technical',
+        extraction,
+        conflicts: [],
+      };
+    },
+    async grillRound() {
+      return { questions: [], done: true, understanding: '' }; // fake cannot interview → bank fallback
+    },
     async extractBlueprint(i: ExtractInput): Promise<Extraction> {
       const sentences = splitSentences(i.ideaText);
       const out: Extraction = {
@@ -43,7 +96,7 @@ export function createFakeAiClient(): AiClient {
         constraints: [],
         assumptions: [
           {
-            text: 'Backend, authentication and data are simulated in the prototype',
+            text: 'The first version is a clickable demo: sign-in, saving and payments are simulated, not real',
             source: 'inferred',
           },
         ],
@@ -99,6 +152,7 @@ export function createFakeAiClient(): AiClient {
       return { text: i.question.text, recommended: i.question.recommended };
     },
   };
+  return client;
 }
 
 /** Tiny keyword rule so the challenge flow is testable offline: "no login" vs. accounts/sign-in. */

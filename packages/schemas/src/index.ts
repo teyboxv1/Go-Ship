@@ -5,3 +5,5 @@ export * from './grill.schema';
 export * from './tool.schema';
 export * from './prompt.schema';
 export * from './event.schema';
+export * from './conversation.schema';
+export * from './user.schema';

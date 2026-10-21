@@ -1,13 +1,20 @@
 import Anthropic from '@anthropic-ai/sdk';
 import { zodOutputFormat } from '@anthropic-ai/sdk/helpers/zod';
-import type { z } from 'zod';
 import { ExtractionSchema } from '@go-ship/schemas';
-import { InterpretOutputSchema, TailorOutputSchema } from './interpret.schema';
+import type { z } from 'zod';
+import {
+  AnalyzeOutputSchema,
+  GrillRoundOutputSchema,
+  InterpretOutputSchema,
+  TailorOutputSchema,
+} from './interpret.schema';
 import { fillTemplate, loadPrompt } from './template';
 import {
   AiError,
   type AiClient,
+  type AnalyzeInput,
   type ExtractInput,
+  type GrillRoundInput,
   type InterpretInput,
   type TailorInput,
 } from './types';
@@ -17,20 +24,23 @@ export interface AnthropicClientOptions {
   apiKey?: string;
 }
 
+type Content = string | Anthropic.ContentBlockParam[];
+const LANG = { en: 'English', ar: 'Arabic' } as const;
+
 export function createAnthropicClient(opts: AnthropicClientOptions = {}): AiClient {
   const client = new Anthropic(opts.apiKey ? { apiKey: opts.apiKey } : {});
   const model = opts.model ?? 'claude-opus-5-5';
 
-  async function structured<T extends z.ZodType>(prompt: string, schema: T): Promise<z.infer<T>> {
+  async function structured<T extends z.ZodType>(content: Content, schema: T): Promise<z.infer<T>> {
     let lastError: unknown;
-    let content = prompt;
+    let messages: Anthropic.MessageParam[] = [{ role: 'user', content }];
     for (let attempt = 0; attempt < 2; attempt++) {
       try {
         const res = await client.messages.parse({
           model,
           max_tokens: 16000,
           output_config: { effort: 'medium', format: zodOutputFormat(schema) },
-          messages: [{ role: 'user', content }],
+          messages,
         });
         if (res.stop_reason === 'refusal') throw new AiError('The model declined this request');
         if (res.stop_reason === 'max_tokens') throw new AiError('Model output was cut off');
@@ -46,17 +56,30 @@ export function createAnthropicClient(opts: AnthropicClientOptions = {}): AiClie
           throw new AiError(`Claude API error ${e.status}: ${e.message}`, e);
         }
         lastError = e;
-        content = `${prompt}\n\nYour previous attempt failed: ${String((e as Error).message)}. Return valid JSON for the schema.`;
+        const retryNote = `Your previous attempt failed: ${String((e as Error).message)}. Return valid JSON for the schema.`;
+        messages = [
+          {
+            role: 'user',
+            content:
+              typeof content === 'string'
+                ? `${content}\n\n${retryNote}`
+                : [...content, { type: 'text', text: retryNote }],
+          },
+        ];
       }
     }
     throw lastError instanceof AiError ? lastError : new AiError('AI request failed', lastError);
   }
 
+  const fill = (name: Parameters<typeof loadPrompt>[0], vars: Record<string, string>) =>
+    fillTemplate(loadPrompt(name), vars);
+
   return {
     model,
+    canInterview: true,
     extractBlueprint: (i: ExtractInput) =>
       structured(
-        fillTemplate(loadPrompt('extract-blueprint'), {
+        fill('extract-blueprint', {
           name: i.name,
           projectType: i.projectType,
           expertise: i.expertise,
@@ -67,9 +90,28 @@ export function createAnthropicClient(opts: AnthropicClientOptions = {}): AiClie
         }),
         ExtractionSchema,
       ),
+    analyzeInput: (i: AnalyzeInput) => {
+      const text = fill('analyze-input', {
+        language: LANG[i.language],
+        projectType: i.projectType,
+        typeSource: i.typeSource,
+        projectName: i.projectName || '(none yet)',
+        messages: i.messages.map((m, n) => `[${n + 1}] ${m}`).join('\n\n'),
+        references: i.references.map((r) => `### ${r.label}\n${r.text}`).join('\n\n') || 'none',
+        confirmed: i.confirmed.join('\n') || 'none',
+      });
+      const images: Anthropic.ContentBlockParam[] = i.images.map((img) => ({
+        type: 'image',
+        source: { type: 'base64', media_type: img.mime as 'image/png', data: img.base64 },
+      }));
+      return structured(
+        images.length ? [{ type: 'text', text }, ...images] : text,
+        AnalyzeOutputSchema,
+      );
+    },
     interpretAnswer: (i: InterpretInput) =>
       structured(
-        fillTemplate(loadPrompt('interpret-answer'), {
+        fill('interpret-answer', {
           section: i.section,
           mapsTo: i.mapsTo ?? 'none',
           question: i.question,
@@ -80,7 +122,7 @@ export function createAnthropicClient(opts: AnthropicClientOptions = {}): AiClie
       ),
     tailorQuestion: (i: TailorInput) =>
       structured(
-        fillTemplate(loadPrompt('tailor-question'), {
+        fill('tailor-question', {
           expertise: i.expertise,
           blueprint: JSON.stringify(i.blueprint),
           question: i.question.text,
@@ -89,6 +131,21 @@ export function createAnthropicClient(opts: AnthropicClientOptions = {}): AiClie
           recommended: i.question.recommended.value,
         }),
         TailorOutputSchema,
+      ),
+    grillRound: (i: GrillRoundInput) =>
+      structured(
+        fill('grill-round', {
+          language: LANG[i.language],
+          expertise: i.expertise,
+          projectType: i.projectType,
+          blueprint: JSON.stringify(i.blueprint),
+          conversation: i.conversation,
+          history: i.history.map((h) => `- ${h.question} → ${h.answer}`).join('\n') || 'none yet',
+          thinSections: i.thinSections.join(', ') || 'none',
+          round: String(i.round),
+          maxQuestions: String(i.maxQuestions),
+        }),
+        GrillRoundOutputSchema,
       ),
   };
 }

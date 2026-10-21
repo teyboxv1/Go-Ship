@@ -1,10 +1,15 @@
-import { ProjectListContainer } from '@/features/project-list';
+import { ProjectInputContainer } from '@/features/project-input';
+import { RecentProjectsContainer } from '@/features/project-list';
+import { requireSignedIn } from '@/server/require-user';
 
-export default function HomePage() {
+export default async function HomePage() {
+  await requireSignedIn('/');
   return (
-    <div className="mx-auto max-w-3xl space-y-6">
-      <h1 className="text-2xl font-semibold">Your projects</h1>
-      <ProjectListContainer />
+    <div className="pb-16">
+      <ProjectInputContainer />
+      <div className="mx-auto mt-16 w-full max-w-2xl px-4">
+        <RecentProjectsContainer limit={4} />
+      </div>
     </div>
   );
 }

@@ -4,6 +4,11 @@ import { createBlueprintRepo } from './repos/blueprint.repo';
 import { createEventRepo } from './repos/event.repo';
 import { createProjectRepo } from './repos/project.repo';
 import { createPromptRepo } from './repos/prompt.repo';
+import { createAttachmentRepo } from './repos/attachment.repo';
+import { createGrillQuestionRepo } from './repos/grill-question.repo';
+import { createMessageRepo } from './repos/message.repo';
+import { createReferenceRepo } from './repos/reference.repo';
+import { createUserRepo } from './repos/user.repo';
 
 export { openDatabase, type Db };
 export type { ProjectRepo } from './repos/project.repo';
@@ -11,6 +16,8 @@ export type { BlueprintRepo } from './repos/blueprint.repo';
 export type { AnswerRepo } from './repos/answer.repo';
 export type { PromptRepo } from './repos/prompt.repo';
 export type { EventRepo } from './repos/event.repo';
+export { toPublicAttachment, type StoredAttachment } from './repos/attachment.repo';
+export { StoredQuestionSchema, type StoredQuestion } from './repos/grill-question.repo';
 
 export function createRepos(db: Db) {
   return {
@@ -19,6 +26,11 @@ export function createRepos(db: Db) {
     answers: createAnswerRepo(db),
     prompts: createPromptRepo(db),
     events: createEventRepo(db),
+    users: createUserRepo(db),
+    messages: createMessageRepo(db),
+    references: createReferenceRepo(db),
+    attachments: createAttachmentRepo(db),
+    grillQuestions: createGrillQuestionRepo(db),
     transaction<T>(fn: () => T): T {
       db.exec('BEGIN');
       try {

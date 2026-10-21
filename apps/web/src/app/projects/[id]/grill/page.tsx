@@ -1,6 +1,7 @@
-import { GrillWorkspaceContainer } from '@/features/grill-up';
+import { redirect } from 'next/navigation';
 
+/** Grill Up now happens inside the project workspace. */
 export default async function GrillPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
-  return <GrillWorkspaceContainer projectId={id} />;
+  redirect(`/projects/${id}`);
 }

@@ -5,14 +5,13 @@ import { BlueprintItemRow } from './blueprint-item-row';
 
 export interface BlueprintPanelProps {
   blueprint: Blueprint;
-  /** Item ids changed by the last answer — briefly highlighted. */
+  /** Item ids changed by the last answer — highlighted. */
   highlightIds?: Set<string>;
-  /** Optional per-item actions (e.g. confirm/reject buttons). */
   renderActions?: (item: BlueprintItem, section: BlueprintSection) => ReactNode;
   showRejected?: boolean;
 }
 
-/** Presentational: renders the Blueprint grouped by section. */
+/** Presentational: the Blueprint grouped by section. */
 export function BlueprintPanel({
   blueprint,
   highlightIds,
@@ -21,7 +20,7 @@ export function BlueprintPanel({
 }: BlueprintPanelProps) {
   return (
     <div className="space-y-5">
-      <p dir="auto" className="text-sm leading-relaxed">
+      <p dir="auto" className="font-serif text-[15px] leading-relaxed text-ink-soft">
         {blueprint.summary}
       </p>
       {SECTION_LABELS.map(([section, label]) => {
@@ -29,8 +28,8 @@ export function BlueprintPanel({
         if (items.length === 0) return null;
         return (
           <section key={section}>
-            <h3 className="mb-1 text-xs font-semibold uppercase tracking-wide text-muted">
-              {label} <span className="font-normal">({items.length})</span>
+            <h3 className="mb-1 px-2.5 text-[11px] font-semibold uppercase tracking-wider text-ink-faint">
+              {label} <span className="font-normal">· {items.length}</span>
             </h3>
             <ul className="space-y-0.5">
               {items.map((item) => (
@@ -46,7 +45,6 @@ export function BlueprintPanel({
           </section>
         );
       })}
-      <p className="text-xs text-muted">Version {blueprint.version}</p>
     </div>
   );
 }

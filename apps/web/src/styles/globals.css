@@ -1,11 +1,12 @@
 @import 'tailwindcss';
 
 @theme {
-  --color-brand: #4f46e5;
+  /* One warm palette for every screen (matches the prompt composer). */
+  --color-brand: #d97757;
   --color-brand-fg: #ffffff;
   --color-surface: #ffffff;
-  --color-muted: #64748b;
-  --color-danger: #dc2626;
+  --color-muted: #73726c;
+  --color-danger: #c2410c;
 
   /* Composer (warm, Claude-style input surface) */
   --color-canvas: #fcfcf9;
@@ -34,7 +35,12 @@
 
 body {
   background: var(--color-canvas);
-  color: #0f172a;
+  color: var(--color-ink);
+}
+
+.thin-scroll {
+  scrollbar-width: thin;
+  scrollbar-color: #d6d3c7 transparent;
 }
 
 @media (prefers-reduced-motion: reduce) {

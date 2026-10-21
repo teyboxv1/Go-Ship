@@ -5,29 +5,25 @@ import {
   dependentsOf,
   DomainError,
   itemsCreatedBy,
-  selectNextQuestion,
 } from '@go-ship/core';
 import {
-  AnswerInputSchema,
+  AnswerRoundInputSchema,
   EditAnswerInputSchema,
   NextQuestionInputSchema,
   type Answer,
-  type Blueprint,
-  type Project,
+  type BlueprintDiff,
 } from '@go-ship/schemas';
 import type { ServiceContext } from './context';
-import { patchForAnswer, resolveQuestion, tailor } from './grill-resolve';
+import { answerValue, patchForAnswer } from './grill-resolve';
+import { ensureRound } from './grill-round';
 import { logged, parseInput, requireBlueprint, requireProject } from './shared';
 
-const GRILL_STATES = ['confirmed', 'grilling'];
+const GRILL_STATES = ['confirmed', 'grilling', 'grilled'];
 
 function grillState(ctx: ServiceContext, projectId: string) {
   const project = requireProject(ctx, projectId);
   if (!GRILL_STATES.includes(project.status)) {
-    throw new DomainError(
-      'INVALID_STATE',
-      `Grill Up needs a confirmed Blueprint (project is "${project.status}")`,
-    );
+    throw new DomainError('INVALID_STATE', 'Grill Up starts when you choose "Refine my idea"');
   }
   return {
     project,
@@ -37,98 +33,93 @@ function grillState(ctx: ServiceContext, projectId: string) {
   };
 }
 
-const next = (
-  ctx: ServiceContext,
-  project: Project,
-  answers: Answer[],
-  bp: Blueprint,
-  deeper = false,
-) =>
-  tailor(
-    ctx,
-    selectNextQuestion(ctx.content.questionBank, answers, project.input, bp, { deeper }),
-    project,
-    bp,
-  );
+async function roundResult(ctx: ServiceContext, projectId: string, deeper = false) {
+  const { project, answers, bank, blueprint } = grillState(ctx, projectId);
+  if (deeper && project.status === 'grilled')
+    ctx.repos.projects.setStatus(projectId, 'grilling', ctx.now());
+  const round = await ensureRound(ctx, project, blueprint, answers, deeper);
+  if (round.done && project.status !== 'grilled')
+    ctx.repos.projects.setStatus(projectId, 'grilled', ctx.now());
+  return { round, coverage: computeCoverage(bank, answers), answeredCount: answers.length };
+}
 
-/** Stage 2: next question (conflicts → assumptions → coverage → follow-ups), tailored to the project. */
-export function grillNextQuestion(ctx: ServiceContext, raw: unknown) {
+/** Stage 2: the current round of questions (grill-me frontier). Same questions until they are answered. */
+export function grillCurrentRound(ctx: ServiceContext, raw: unknown) {
   const input = parseInput(NextQuestionInputSchema, raw);
   return logged(
     ctx,
     {
       stage: 'grill-up',
-      action: 'grill_next_question',
+      action: 'grill_round',
+      projectId: input.projectId,
+      input: raw,
+      usesAi: true,
+    },
+    () => roundResult(ctx, input.projectId, input.deeper),
+  );
+}
+
+/** Stage 2: answer some or all questions of the round; returns the Blueprint diff and the next round. */
+export function grillAnswerRound(ctx: ServiceContext, raw: unknown) {
+  const input = parseInput(AnswerRoundInputSchema, raw);
+  return logged(
+    ctx,
+    {
+      stage: 'grill-up',
+      action: 'grill_answer_round',
       projectId: input.projectId,
       input: raw,
       usesAi: true,
     },
     async () => {
-      const { project, answers, bank, blueprint } = grillState(ctx, input.projectId);
-      return {
-        question: await next(ctx, project, answers, blueprint, input.deeper),
-        coverage: computeCoverage(bank, answers),
-        answeredCount: answers.length,
-      };
-    },
-  );
-}
-
-/** Stage 2: record an answer verbatim, update the Blueprint, return the traceable diff and next question. */
-export function grillAnswer(ctx: ServiceContext, raw: unknown) {
-  const input = parseInput(AnswerInputSchema, raw);
-  return logged(
-    ctx,
-    {
-      stage: 'grill-up',
-      action: 'grill_answer',
-      projectId: input.projectId,
-      input: raw,
-      usesAi: !input.skip,
-    },
-    async () => {
-      const { project, answers, bank, blueprint: current } = grillState(ctx, input.projectId);
-      if (answers.some((a) => a.questionId === input.questionId)) {
-        throw new DomainError(
-          'CONFLICT',
-          `Question ${input.questionId} was already answered — use grill_edit_answer`,
-        );
+      grillState(ctx, input.projectId);
+      const open = new Map(ctx.repos.grillQuestions.open(input.projectId).map((q) => [q.id, q]));
+      const diff: BlueprintDiff = { added: [], updated: [], removed: [] };
+      const saved: Answer[] = [];
+      for (const a of input.answers) {
+        const q = open.get(a.questionId);
+        if (!q)
+          throw new DomainError(
+            'CONFLICT',
+            `Question ${a.questionId} is not open — load the current round`,
+          );
+        const value = answerValue(q, a);
+        const current = requireBlueprint(ctx, input.projectId);
+        const patch = await patchForAnswer(ctx, q, value, a.skip, current);
+        const answer: Answer = {
+          id: ctx.ids.next('ans'),
+          projectId: input.projectId,
+          questionId: q.id,
+          kind: q.kind,
+          section: q.section,
+          questionText: q.text,
+          value,
+          skipped: a.skip,
+          createdAt: ctx.now(),
+        };
+        const { blueprint, diff: d } = applyPatch(current, patch, ctx.ids, answer.id);
+        ctx.repos.transaction(() => {
+          ctx.repos.answers.insert(answer);
+          ctx.repos.blueprints.save(blueprint, answer.createdAt);
+          ctx.repos.grillQuestions.close(q.id);
+          ctx.repos.projects.setStatus(input.projectId, 'grilling', answer.createdAt);
+        });
+        diff.added.push(...d.added);
+        diff.updated.push(...d.updated);
+        diff.removed.push(...d.removed);
+        saved.push(answer);
       }
-      if (!input.skip && input.value.trim() === '') {
-        throw new DomainError('VALIDATION', 'Answer is empty — provide a value or set skip: true');
-      }
-      const resolved = resolveQuestion(ctx, project, current, input.questionId);
-      const answer: Answer = {
-        id: ctx.ids.next('ans'),
-        projectId: input.projectId,
-        questionId: input.questionId,
-        kind: resolved.question.kind,
-        section: resolved.question.section,
-        questionText: resolved.question.text,
-        value: input.value,
-        skipped: input.skip,
-        createdAt: ctx.now(),
-      };
-      const patch = await patchForAnswer(ctx, resolved, input.value, input.skip, current);
-      const { blueprint, diff } = applyPatch(current, patch, ctx.ids, answer.id);
-      ctx.repos.transaction(() => {
-        ctx.repos.answers.insert(answer);
-        ctx.repos.blueprints.save(blueprint, answer.createdAt);
-        ctx.repos.projects.setStatus(input.projectId, 'grilling', answer.createdAt);
-      });
-      const all = [...answers, answer];
       return {
-        answer,
+        answers: saved,
         diff,
-        blueprintVersion: blueprint.version,
-        coverage: computeCoverage(bank, all),
-        nextQuestion: await next(ctx, project, all, blueprint),
+        blueprintVersion: requireBlueprint(ctx, input.projectId).version,
+        ...(await roundResult(ctx, input.projectId)),
       };
     },
   );
 }
 
-/** Stage 2: change a past answer. Items it created are replaced; dependent questions are flagged for review. */
+/** Stage 2: change a past answer. Items it created are replaced; dependent answers are flagged for review. */
 export function grillEditAnswer(ctx: ServiceContext, raw: unknown) {
   const input = parseInput(EditAnswerInputSchema, raw);
   return logged(
@@ -141,19 +132,21 @@ export function grillEditAnswer(ctx: ServiceContext, raw: unknown) {
       usesAi: true,
     },
     async () => {
-      const { project, answers, bank, blueprint: current } = grillState(ctx, input.projectId);
+      const { answers, blueprint: current } = grillState(ctx, input.projectId);
       const old = answers.find((a) => a.id === input.answerId);
       if (!old) throw new DomainError('NOT_FOUND', `Answer ${input.answerId} not found`);
-      if (!input.skip && input.value.trim() === '')
-        throw new DomainError('VALIDATION', 'Answer is empty');
-      const resolved = resolveQuestion(ctx, project, current, old.questionId);
-      const fresh = await patchForAnswer(ctx, resolved, input.value, input.skip, current);
-      const patch = { ...fresh, remove: itemsCreatedBy(current, old.id) };
-      const { blueprint, diff } = applyPatch(current, patch, ctx.ids, old.id);
-      const at = ctx.now();
+      const q = ctx.repos.grillQuestions.get(old.questionId);
+      if (!q) throw new DomainError('NOT_FOUND', 'Original question not found');
+      const fresh = await patchForAnswer(ctx, q, input.value, input.skip, current);
+      const { blueprint, diff } = applyPatch(
+        current,
+        { ...fresh, remove: itemsCreatedBy(current, old.id) },
+        ctx.ids,
+        old.id,
+      );
       ctx.repos.transaction(() => {
         ctx.repos.answers.update(old.id, input.value, input.skip);
-        ctx.repos.blueprints.save(blueprint, at);
+        ctx.repos.blueprints.save(blueprint, ctx.now());
       });
       const updated = { ...old, value: input.value, skipped: input.skip };
       const all = answers.map((a) => (a.id === old.id ? updated : a));
@@ -164,9 +157,8 @@ export function grillEditAnswer(ctx: ServiceContext, raw: unknown) {
         answer: updated,
         diff,
         blueprintVersion: blueprint.version,
-        coverage: computeCoverage(bank, all),
         reviewQuestionIds: review,
-        nextQuestion: await next(ctx, project, all, blueprint),
+        ...(await roundResult(ctx, input.projectId)),
       };
     },
   );

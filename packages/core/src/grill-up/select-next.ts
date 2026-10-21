@@ -11,20 +11,28 @@ import {
 
 export const QUESTION_BUDGET = 25;
 
-/** Questions applicable to this project type. */
-export const bankFor = (bank: QuestionTemplate[], ctx: GrillContext) =>
-  bank.filter(
-    (q) =>
-      q.projectTypes.includes(ctx.projectType) ||
-      ((ctx.projectType === 'other' || ctx.projectType === 'not-sure') &&
-        q.projectTypes.includes('web-app')),
+/** The question-bank type a project type maps to (Website → landing page set; Web Application → web app set). */
+const BANK_TYPE: Partial<Record<GrillContext['projectType'], GrillContext['projectType']>> = {
+  website: 'landing-page',
+  'web-application': 'web-app',
+  other: 'web-app',
+  'not-sure': 'web-app',
+};
+
+/** Questions applicable to this project type and user (technical ones are hidden from non-technical users). */
+export const bankFor = (bank: QuestionTemplate[], ctx: GrillContext) => {
+  const type = BANK_TYPE[ctx.projectType] ?? ctx.projectType;
+  return bank.filter(
+    (q) => q.projectTypes.includes(type) && !(q.technical && ctx.expertise === 'non-technical'),
   );
+};
 
 /** Renders a bank question. If the Blueprint already covers it, the question becomes a quick confirmation. */
 export function renderQuestion(t: QuestionTemplate, ctx: GrillContext, bp?: Blueprint): Question {
   const base: Question = {
     id: t.id,
     kind: 'bank',
+    title: t.title,
     section: t.section,
     prefilled: false,
     text: t.text[ctx.expertise] ?? t.text.default,
@@ -70,7 +78,7 @@ export function selectNextQuestion(
   if (confirm) return confirmQuestion(confirm);
 
   const relevant = bankFor(bank, ctx);
-  const bankAnswers = answers.filter((a) => a.kind === 'bank');
+  const bankAnswers = answers.filter((a) => a.kind === 'bank' || a.kind === 'ai');
   const followup = () => {
     const f = pendingFollowups(bp, new Set(answers.map((a) => a.questionId)))[0];
     return f ? followupQuestion(f) : null;

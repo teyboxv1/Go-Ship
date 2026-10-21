@@ -1,12 +1,13 @@
-import { createProject, listProjects } from '@go-ship/services';
+import { listProjects, startProject } from '@go-ship/services';
 import { handle } from '@/server/http';
-import { services } from '@/server/services';
+import { jsonBody } from '@/server/route-helpers';
+import { userContext } from '@/server/session';
 
 export const runtime = 'nodejs';
 
-export const GET = () => handle(() => listProjects(services()));
+export const GET = () => handle(async () => listProjects(await userContext()));
 
 export const POST = async (req: Request) => {
-  const body: unknown = await req.json().catch(() => null);
-  return handle(() => createProject(services(), body), 201);
+  const body = await jsonBody(req);
+  return handle(async () => startProject(await userContext(), body), 201);
 };

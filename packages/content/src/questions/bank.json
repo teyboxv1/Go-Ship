@@ -21,7 +21,9 @@
     "knownFrom": {
       "section": "pages",
       "min": 2
-    }
+    },
+    "technical": false,
+    "title": "Pages"
   },
   {
     "id": "pages-first-screen",
@@ -39,7 +41,9 @@
     },
     "dependsOn": [],
     "priority": 9,
-    "mapsTo": null
+    "mapsTo": null,
+    "technical": false,
+    "title": "First screen"
   },
   {
     "id": "lp-sections",
@@ -66,7 +70,9 @@
     },
     "dependsOn": [],
     "priority": 9,
-    "mapsTo": "pages"
+    "mapsTo": "pages",
+    "technical": false,
+    "title": "Page sections"
   },
   {
     "id": "nav-type",
@@ -85,7 +91,9 @@
     },
     "dependsOn": [],
     "priority": 8,
-    "mapsTo": null
+    "mapsTo": null,
+    "technical": false,
+    "title": "Navigation"
   },
   {
     "id": "nav-main-journey",
@@ -108,7 +116,9 @@
     "knownFrom": {
       "section": "userFlows",
       "min": 1
-    }
+    },
+    "technical": false,
+    "title": "Main journey"
   },
   {
     "id": "ui-style",
@@ -132,7 +142,9 @@
     },
     "dependsOn": [],
     "priority": 7,
-    "mapsTo": null
+    "mapsTo": null,
+    "technical": false,
+    "title": "Visual style"
   },
   {
     "id": "ui-brand",
@@ -150,7 +162,9 @@
     },
     "dependsOn": [],
     "priority": 6,
-    "mapsTo": null
+    "mapsTo": null,
+    "technical": false,
+    "title": "Brand"
   },
   {
     "id": "ui-references",
@@ -168,7 +182,9 @@
     },
     "dependsOn": [],
     "priority": 5,
-    "mapsTo": null
+    "mapsTo": null,
+    "technical": false,
+    "title": "References"
   },
   {
     "id": "comp-key",
@@ -195,7 +211,9 @@
     },
     "dependsOn": [],
     "priority": 7,
-    "mapsTo": null
+    "mapsTo": null,
+    "technical": false,
+    "title": "Key elements"
   },
   {
     "id": "comp-dashboard-widgets",
@@ -213,7 +231,9 @@
     },
     "dependsOn": [],
     "priority": 9,
-    "mapsTo": "coreFeatures"
+    "mapsTo": "coreFeatures",
+    "technical": false,
+    "title": "Dashboard"
   },
   {
     "id": "comp-lp-cta",
@@ -231,7 +251,9 @@
     },
     "dependsOn": [],
     "priority": 8,
-    "mapsTo": null
+    "mapsTo": null,
+    "technical": false,
+    "title": "Main call-to-action"
   },
   {
     "id": "rules-roles",
@@ -253,7 +275,9 @@
     "knownFrom": {
       "section": "targetUsers",
       "min": 2
-    }
+    },
+    "technical": false,
+    "title": "User types"
   },
   {
     "id": "rules-core-actions",
@@ -272,7 +296,9 @@
     },
     "dependsOn": [],
     "priority": 9,
-    "mapsTo": "coreFeatures"
+    "mapsTo": "coreFeatures",
+    "technical": false,
+    "title": "What users can do"
   },
   {
     "id": "rules-lp-interactions",
@@ -296,7 +322,9 @@
     },
     "dependsOn": [],
     "priority": 6,
-    "mapsTo": null
+    "mapsTo": null,
+    "technical": false,
+    "title": "Interactions"
   },
   {
     "id": "forms-list",
@@ -314,7 +342,9 @@
     },
     "dependsOn": [],
     "priority": 8,
-    "mapsTo": null
+    "mapsTo": null,
+    "technical": false,
+    "title": "Forms"
   },
   {
     "id": "forms-validation",
@@ -332,7 +362,9 @@
     },
     "dependsOn": ["forms-list"],
     "priority": 6,
-    "mapsTo": null
+    "mapsTo": null,
+    "technical": true,
+    "title": "Validation"
   },
   {
     "id": "states-empty",
@@ -350,7 +382,9 @@
     },
     "dependsOn": [],
     "priority": 7,
-    "mapsTo": null
+    "mapsTo": null,
+    "technical": false,
+    "title": "Empty screens"
   },
   {
     "id": "states-errors",
@@ -368,7 +402,9 @@
     },
     "dependsOn": [],
     "priority": 6,
-    "mapsTo": null
+    "mapsTo": null,
+    "technical": false,
+    "title": "Feedback"
   },
   {
     "id": "resp-priority",
@@ -386,7 +422,9 @@
     },
     "dependsOn": [],
     "priority": 6,
-    "mapsTo": null
+    "mapsTo": null,
+    "technical": false,
+    "title": "Main device"
   },
   {
     "id": "resp-mobile-nav",
@@ -404,7 +442,9 @@
     },
     "dependsOn": ["nav-type"],
     "priority": 4,
-    "mapsTo": null
+    "mapsTo": null,
+    "technical": false,
+    "title": "Mobile menu"
   },
   {
     "id": "mock-data",
@@ -422,7 +462,9 @@
     },
     "dependsOn": [],
     "priority": 6,
-    "mapsTo": null
+    "mapsTo": null,
+    "technical": false,
+    "title": "Example content"
   },
   {
     "id": "mock-backend",
@@ -440,7 +482,9 @@
     },
     "dependsOn": [],
     "priority": 5,
-    "mapsTo": null
+    "mapsTo": null,
+    "technical": true,
+    "title": "Simulated features"
   },
   {
     "id": "code-stack",
@@ -465,7 +509,9 @@
     },
     "dependsOn": [],
     "priority": 4,
-    "mapsTo": null
+    "mapsTo": null,
+    "technical": true,
+    "title": "Tech stack"
   },
   {
     "id": "code-structure",
@@ -483,6 +529,8 @@
     },
     "dependsOn": [],
     "priority": 3,
-    "mapsTo": null
+    "mapsTo": null,
+    "technical": true,
+    "title": "Code quality"
   }
 ]

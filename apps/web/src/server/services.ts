@@ -8,6 +8,7 @@ let ctx: ServiceContext | undefined;
 export function services(): ServiceContext {
   ctx ??= createServiceContext({
     dbPath: process.env.GO_SHIP_DB_PATH ?? resolve(process.cwd(), '../../go-ship.db'),
+    uploadDir: process.env.GO_SHIP_UPLOAD_DIR ?? resolve(process.cwd(), '../../uploads'),
   });
   return ctx;
 }

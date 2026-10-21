@@ -18,6 +18,9 @@
     "zod": "^4.1.0"
   },
   "devDependencies": {
-    "@go-ship/ai": "workspace:*"
+    "@go-ship/ai": "workspace:*",
+    "@go-ship/content": "workspace:*",
+    "@go-ship/core": "workspace:*",
+    "@go-ship/ingest": "workspace:*"
   }
 }

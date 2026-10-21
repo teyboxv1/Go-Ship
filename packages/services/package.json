@@ -17,6 +17,7 @@
     "@go-ship/ai": "workspace:*",
     "@go-ship/db": "workspace:*",
     "@go-ship/content": "workspace:*",
+    "@go-ship/ingest": "workspace:*",
     "zod": "^4.1.0"
   }
 }

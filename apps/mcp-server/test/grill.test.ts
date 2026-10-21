@@ -1,135 +1,193 @@
+import { createFakeAiClient, type AiClient } from '@go-ship/ai';
 import { describe, expect, it } from 'vitest';
-import { connectTestClient } from './client';
+import { connectTestClient, grillUntil, startAndRefine } from './client';
 
-type Call = Awaited<ReturnType<typeof connectTestClient>>['call'];
-
-async function startGrill(call: Call, ideaText: string) {
-  const { project } = (
-    await call('create_project', {
-      name: 'Notes',
-      ideaText,
-      projectType: 'web-app',
-      expertise: 'semi-technical',
-    })
-  ).data;
-  await call('extract_blueprint', { projectId: project.id });
-  await call('confirm_blueprint', { projectId: project.id, finalize: true });
-  return project.id as string;
-}
-
-/** Answers questions until `stop` matches, accepting recommendations. */
-async function answerUntil(call: Call, projectId: string, stop: (q: any) => boolean) {
-  let { question } = (await call('grill_next_question', { projectId })).data;
-  while (question && !stop(question)) {
-    const r = await call('grill_answer', {
-      projectId,
-      questionId: question.id,
-      value: question.recommended.value,
-    });
-    expect(r.isError, r.text).toBe(false);
-    question = r.data.nextQuestion;
-  }
-  return question;
-}
-
-describe('Grill Up (Stage 2) via MCP', () => {
-  it('asks to confirm AI assumptions first; "No" rejects the item', async () => {
+describe('Grill Up rounds (grill-me)', () => {
+  it('first round confirms the AI’s assumptions; "yes" accepts, skip moves it to open questions', async () => {
     const { call } = await connectTestClient();
-    const id = await startGrill(
+    const id = await startAndRefine(
       call,
       'A notes app for students to organise lecture notes by course.',
     );
-    const { question } = (await call('grill_next_question', { projectId: id })).data;
-    expect(question.kind).toBe('confirm');
-    const r = await call('grill_answer', { projectId: id, questionId: question.id, value: 'No' });
-    expect(r.data.diff.updated).toEqual([question.itemId]);
-    const bp = (await call('get_blueprint', { projectId: id })).data.blueprint;
-    const all = Object.values(bp).filter(Array.isArray).flat() as any[];
-    expect(all.find((i) => i.id === question.itemId).status).toBe('rejected');
+    const { round } = (await call('grill_round', { projectId: id })).data;
+    expect(round.number).toBe(1);
+    expect(round.questions.every((q: any) => q.kind === 'confirm')).toBe(true);
+    const r = await call('grill_answer_round', {
+      projectId: id,
+      answers: round.questions.map((q: any) => ({ questionId: q.id, accept: true })),
+    });
+    expect(r.data.diff.updated.length).toBe(round.questions.length);
+    expect(r.data.round.number).toBe(2);
   });
 
-  it('detects a contradiction, asks to resolve it next, and cannot skip it', async () => {
+  it('a round is stable until answered (refresh returns the same questions)', async () => {
     const { call } = await connectTestClient();
-    const id = await startGrill(
-      call,
-      'A private notes app with no login at all. Notes are stored on the device only.',
-    );
-    // A recommended answer that mentions sign-up/login conflicts with "no login".
-    const challenge = await answerUntil(call, id, (q) => q.kind === 'challenge');
-    expect(challenge.text).toMatch(/no login/i);
-    const answers = (await call('get_blueprint', { projectId: id })).data.answers;
-    expect(answers.at(-1).value).toMatch(/sign[- ]?up|login/i); // raised right after the conflicting answer
-    expect(
-      (await call('grill_answer', { projectId: id, questionId: challenge.id, skip: true })).text,
-    ).toMatch(/VALIDATION/);
-    const resolved = await call('grill_answer', {
-      projectId: id,
-      questionId: challenge.id,
-      value: 'No login — keep device-only',
-    });
-    expect(resolved.isError).toBe(false);
-    const bp = (await call('get_blueprint', { projectId: id })).data.blueprint;
-    expect(bp.constraints.map((c: any) => c.text)).toContain(
-      'Resolved: No login — keep device-only',
-    );
+    const id = await startAndRefine(call, 'A bakery website where customers order custom cakes.');
+    const a = (await call('grill_round', { projectId: id })).data.round;
+    const b = (await call('grill_round', { projectId: id })).data.round;
+    expect(b.questions.map((q: any) => q.id)).toEqual(a.questions.map((q: any) => q.id));
   });
 
-  it('edits a past answer: replaces the items it created and flags dependent answers', async () => {
+  it('partial answers: unanswered questions stay in the frontier', async () => {
     const { call } = await connectTestClient();
-    const id = await startGrill(
+    const id = await startAndRefine(call, 'A portfolio site for a wedding photographer.');
+    await grillUntil(
       call,
-      'A recipe sharing site where home cooks post recipes and others can save them.',
+      id,
+      () => ({ accept: true }),
+      (q) => q.kind === 'bank',
     );
-    const q = await answerUntil(call, id, (q) => q.id === 'pages-list');
-    const first = await call('grill_answer', {
+    const { round } = (await call('grill_round', { projectId: id })).data;
+    expect(round.questions.length).toBeGreaterThan(1);
+    const [first, ...rest] = round.questions;
+    const r = (
+      await call('grill_answer_round', {
+        projectId: id,
+        answers: [{ questionId: first.id, accept: true }],
+      })
+    ).data;
+    expect(r.round.questions.map((q: any) => q.id)).toEqual(rest.map((q: any) => q.id));
+  });
+
+  it('never shows technical questions to non-technical users (offline bank)', async () => {
+    const { call } = await connectTestClient();
+    const id = await startAndRefine(
+      call,
+      'I want an app for my coffee shop with a menu and loyalty stars.',
+    );
+    const { asked, round } = await grillUntil(call, id);
+    expect(round.done).toBe(true);
+    const ids = asked.map((q) => q.id);
+    for (const tech of ['code-stack', 'code-structure', 'forms-validation', 'mock-backend'])
+      expect(ids).not.toContain(tech);
+  });
+
+  it('detects a contradiction and raises it as the next round; conflicts cannot be skipped', async () => {
+    const { call } = await connectTestClient();
+    const id = await startAndRefine(
+      call,
+      'A private notes app with no login at all. Notes stay on the device.',
+    );
+    const { stopped } = await grillUntil(
+      call,
+      id,
+      (q) =>
+        q.id === 'rules-core-actions'
+          ? { value: 'Users sign in to their account to sync notes' }
+          : { accept: true },
+      (q) => q.kind === 'challenge',
+    );
+    expect(stopped?.text).toMatch(/no login/i);
+    const skip = await call('grill_answer_round', {
       projectId: id,
-      questionId: q.id,
-      value: 'Home, Recipe, Profile',
+      answers: [{ questionId: stopped.id, skip: true }],
     });
-    expect(first.data.diff.added).toHaveLength(3);
+    expect(skip.text).toMatch(/VALIDATION/);
+    const ok = await call('grill_answer_round', {
+      projectId: id,
+      answers: [{ questionId: stopped.id, value: 'No login — device only' }],
+    });
+    expect(ok.isError).toBe(false);
+  });
+
+  it('editing a past answer replaces the items it created', async () => {
+    const { call } = await connectTestClient();
+    const id = await startAndRefine(call, 'A recipe sharing site for home cooks.');
+    const { stopped } = await grillUntil(
+      call,
+      id,
+      () => ({ accept: true }),
+      (q) => q.id === 'lp-sections' || q.id === 'pages-list',
+    );
+    const r = await call('grill_answer_round', {
+      projectId: id,
+      answers: [{ questionId: stopped.id, value: 'Home, Recipe, Profile' }],
+    });
+    const ans = r.data.answers[0];
     const edited = await call('grill_edit_answer', {
       projectId: id,
-      answerId: first.data.answer.id,
+      answerId: ans.id,
       value: 'Home, Recipe',
     });
     expect(edited.isError, edited.text).toBe(false);
-    expect(edited.data.diff.removed).toHaveLength(3);
     const pages = (await call('get_blueprint', { projectId: id })).data.blueprint.pages.map(
       (p: any) => p.text,
     );
     expect(pages).toContain('Recipe');
     expect(pages).not.toContain('Profile');
-
-    // forms-validation depends on forms-list
-    const f = await answerUntil(call, id, (q) => q.id === 'forms-list');
-    const formsAnswer = await call('grill_answer', {
-      projectId: id,
-      questionId: f.id,
-      value: 'Recipe form',
-    });
-    await answerUntil(call, id, (q) => q.id === 'forms-validation').then((v) =>
-      call('grill_answer', { projectId: id, questionId: v.id, value: 'On submit only' }),
-    );
-    const e2 = await call('grill_edit_answer', {
-      projectId: id,
-      answerId: formsAnswer.data.answer.id,
-      value: 'Recipe form, Contact form',
-    });
-    expect(e2.data.reviewQuestionIds).toEqual(['forms-validation']);
   });
 
-  it('asks follow-ups for open questions after coverage, then finishes; deeper=true continues', async () => {
+  it('finishes with a shared-understanding summary; deeper=true asks more', async () => {
     const { call } = await connectTestClient();
-    const id = await startGrill(
+    const id = await startAndRefine(call, 'A landing page for a yoga studio with class times.');
+    const { round } = await grillUntil(call, id);
+    expect(round.done).toBe(true);
+    expect(round.understanding).toBeTruthy();
+    expect((await call('get_blueprint', { projectId: id })).data.project.status).toBe('grilled');
+    const more = (await call('grill_round', { projectId: id, deeper: true })).data.round;
+    expect(more.done).toBe(false);
+  });
+});
+
+describe('Grill Up with the AI interviewer', () => {
+  it('uses AI-generated, project-specific questions (in rounds) and records their answers', async () => {
+    const fake = createFakeAiClient();
+    let calls = 0;
+    const scripted: AiClient = {
+      ...fake,
+      canInterview: true,
+      async grillRound() {
+        calls++;
+        if (calls > 2)
+          return {
+            questions: [],
+            done: true,
+            understanding: 'Coffee PWA with pickup ordering and stars.',
+          };
+        return {
+          done: false,
+          understanding: '',
+          questions: [
+            {
+              title: 'Pickup only',
+              section: 'interactions-rules',
+              text: 'Orders are pickup only, no delivery — right?',
+              whyAsking: 'Changes checkout.',
+              answerType: 'yes_no',
+              options: [],
+              recommended: { value: 'Yes, pickup only', reason: 'You said so.' },
+              mapsTo: 'constraints',
+            },
+            {
+              title: 'Stars',
+              section: 'mock-data',
+              text: 'Customers earn 1 star per drink?',
+              whyAsking: 'Loyalty rules.',
+              answerType: 'yes_no',
+              options: [],
+              recommended: { value: '1 star per drink', reason: 'Simple.' },
+              mapsTo: 'coreFeatures',
+            },
+          ],
+        };
+      },
+    };
+    const { call } = await connectTestClient(scripted);
+    const id = await startAndRefine(
       call,
-      'A simple portfolio web app for photographers to show galleries to clients.',
+      'PWA for my coffee shop: menu, location, loyalty stars, receipts.',
     );
-    const followup = await answerUntil(call, id, (q) => q.kind === 'followup');
-    expect(followup).toBeTruthy();
-    const done = await answerUntil(call, id, () => false);
-    expect(done).toBeNull();
-    const deeper = (await call('grill_next_question', { projectId: id, deeper: true })).data
-      .question;
-    expect(deeper?.kind).toBe('bank');
+    const { round, asked } = await grillUntil(call, id);
+    expect(round.done).toBe(true);
+    expect(round.understanding).toMatch(/pickup/);
+    expect(asked.filter((q) => q.kind === 'ai').map((q) => q.title)).toEqual([
+      'Pickup only',
+      'Stars',
+      'Pickup only',
+      'Stars',
+    ]);
+    expect(calls).toBe(3);
+    const bp = (await call('get_blueprint', { projectId: id })).data.blueprint;
+    expect(bp.constraints.map((c: any) => c.text)).toContain('Yes, pickup only');
   });
 });

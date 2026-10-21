@@ -17,9 +17,12 @@ export function parseInput<T extends z.ZodType>(schema: T, raw: unknown): z.infe
   return r.data;
 }
 
+/** Loads a project the current user may access. Other users' projects look like they do not exist. */
 export function requireProject(ctx: ServiceContext, projectId: string): Project {
   const p = ctx.repos.projects.get(projectId);
-  if (!p) throw new DomainError('NOT_FOUND', `Project ${projectId} not found`);
+  if (!p || (ctx.actorId !== null && p.ownerId !== ctx.actorId)) {
+    throw new DomainError('NOT_FOUND', `Project ${projectId} not found`);
+  }
   return p;
 }
 

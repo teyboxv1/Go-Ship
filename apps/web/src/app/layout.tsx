@@ -1,6 +1,11 @@
 import type { Metadata } from 'next';
+import { cookies } from 'next/headers';
 import Link from 'next/link';
 import type { ReactNode } from 'react';
+import { LogoMark } from '@/components/ui/icons';
+import { HeaderMenu } from '@/components/layout/header-menu';
+import { LanguageProvider } from '@/lib/i18n/language-provider';
+import { currentUser } from '@/server/session';
 import '@/styles/globals.css';
 
 export const metadata: Metadata = {
@@ -8,21 +13,26 @@ export const metadata: Metadata = {
   description: 'From idea to a tool-optimized implementation prompt.',
 };
 
-export default function RootLayout({ children }: { children: ReactNode }) {
+export default async function RootLayout({ children }: { children: ReactNode }) {
+  const lang = (await cookies()).get('gs_lang')?.value === 'ar' ? 'ar' : 'en';
+  const user = await currentUser();
   return (
-    <html lang="en">
-      <body className="min-h-screen antialiased">
-        <header className="border-b border-line bg-canvas/80 backdrop-blur">
-          <nav className="mx-auto flex max-w-6xl items-center justify-between px-4 py-3">
-            <Link href="/" className="font-semibold">
-              Go Ship
-            </Link>
-            <Link href="/projects/new" className="text-sm text-brand">
-              New project
-            </Link>
-          </nav>
-        </header>
-        <main className="mx-auto max-w-6xl px-4 py-8">{children}</main>
+    <html lang={lang} dir={lang === 'ar' ? 'rtl' : 'ltr'}>
+      <body className="min-h-dvh antialiased">
+        <LanguageProvider initial={lang}>
+          <header className="sticky top-0 z-30 h-14 border-b border-line bg-canvas/85 backdrop-blur">
+            <nav className="flex h-full items-center justify-between px-4 sm:px-6">
+              <Link href="/" className="flex items-center gap-2 font-serif text-lg text-ink">
+                <span className="flex h-7 w-7 items-center justify-center rounded-lg bg-ink text-canvas">
+                  <LogoMark className="h-4 w-4" />
+                </span>
+                Go Ship
+              </Link>
+              <HeaderMenu user={user} />
+            </nav>
+          </header>
+          <main>{children}</main>
+        </LanguageProvider>
       </body>
     </html>
   );

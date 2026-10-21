@@ -1,16 +1,19 @@
 import { request } from './http';
-import type { AnswerResult, NextQuestionResult } from './types';
+import type { AnswerRoundResult, RoundAnswer, RoundResult } from './types';
 
 const base = (id: string) => `/api/projects/${encodeURIComponent(id)}/grill`;
 
 export const grillApi = {
-  next: (id: string, deeper = false) =>
-    request<NextQuestionResult>(`${base(id)}/next${deeper ? '?deeper=1' : ''}`),
-  answer: (id: string, body: { questionId: string; value?: string; skip?: boolean }) =>
-    request<AnswerResult>(`${base(id)}/answers`, { method: 'POST', body: JSON.stringify(body) }),
-  edit: (id: string, answerId: string, body: { value?: string; skip?: boolean }) =>
-    request<AnswerResult>(`${base(id)}/answers/${encodeURIComponent(answerId)}`, {
+  round: (id: string, deeper = false) =>
+    request<RoundResult>(`${base(id)}${deeper ? '?deeper=1' : ''}`),
+  answer: (id: string, answers: RoundAnswer[]) =>
+    request<AnswerRoundResult>(`${base(id)}/answers`, {
+      method: 'POST',
+      body: JSON.stringify({ answers }),
+    }),
+  edit: (id: string, answerId: string, value: string) =>
+    request<AnswerRoundResult>(`${base(id)}/answers/${encodeURIComponent(answerId)}`, {
       method: 'PATCH',
-      body: JSON.stringify(body),
+      body: JSON.stringify({ value }),
     }),
 };

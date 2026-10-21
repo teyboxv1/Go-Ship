@@ -35,6 +35,7 @@ export function followupQuestion(item: BlueprintItem): Question {
   return {
     id: `${FOLLOWUP_PREFIX}${item.id}`,
     kind: 'followup',
+    title: 'Open question',
     section: null,
     itemId: item.id,
     prefilled: false,
@@ -67,6 +68,7 @@ export function confirmQuestion(item: BlueprintItem): Question {
   return {
     id: `${CONFIRM_PREFIX}${item.id}`,
     kind: 'confirm',
+    title: 'Check my assumption',
     section: null,
     itemId: item.id,
     prefilled: false,
@@ -86,6 +88,7 @@ export function challengeQuestion(item: BlueprintItem): Question {
   return {
     id: `${CHALLENGE_PREFIX}${item.id}`,
     kind: 'challenge',
+    title: 'Resolve a conflict',
     section: null,
     itemId: item.id,
     prefilled: false,

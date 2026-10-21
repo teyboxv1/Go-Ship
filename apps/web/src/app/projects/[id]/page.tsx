@@ -1,6 +1,8 @@
-import { ProjectDetailContainer } from '@/features/project-detail';
+import { WorkspaceContainer } from '@/features/workspace';
+import { requireSignedIn } from '@/server/require-user';
 
 export default async function ProjectPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
-  return <ProjectDetailContainer id={id} />;
+  await requireSignedIn(`/projects/${id}`);
+  return <WorkspaceContainer projectId={id} />;
 }

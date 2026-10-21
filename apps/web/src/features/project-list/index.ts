@@ -1,1 +1,1 @@
-export { ProjectListContainer } from './containers/project-list-container';
+export { RecentProjectsContainer } from './containers/project-list-container';

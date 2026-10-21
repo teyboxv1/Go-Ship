@@ -1,12 +1,12 @@
 export function Progress({ value, label }: { value: number; label: string }) {
   return (
     <div>
-      <div className="mb-1 flex justify-between text-xs text-muted">
+      <div className="mb-1.5 flex justify-between text-xs text-ink-faint">
         <span>{label}</span>
-        <span>{value}%</span>
+        <span className="tabular-nums">{value}%</span>
       </div>
       <div
-        className="h-2 overflow-hidden rounded-full bg-slate-200"
+        className="h-1.5 overflow-hidden rounded-full bg-hover"
         role="progressbar"
         aria-valuenow={value}
         aria-valuemin={0}
@@ -14,7 +14,7 @@ export function Progress({ value, label }: { value: number; label: string }) {
         aria-label={label}
       >
         <div
-          className="h-full rounded-full bg-brand transition-all"
+          className="h-full rounded-full bg-accent transition-all duration-500"
           style={{ width: `${value}%` }}
         />
       </div>

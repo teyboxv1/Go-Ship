@@ -1,106 +1,70 @@
 import { describe, expect, it } from 'vitest';
-import { connectTestClient } from './client';
-
-const idea = {
-  name: 'Bakery site',
-  ideaText: 'A landing page for a family bakery. Customers can order custom cakes with a form.',
-  projectType: 'landing-page',
-  expertise: 'non-technical',
-};
+import { connectTestClient, startAndRefine } from './client';
 
 describe('MCP contract', () => {
-  it('lists all Stage 0.5 tools', async () => {
+  it('lists the Module 01 + Grill Up + output tools', async () => {
     const { client } = await connectTestClient();
-    const names = (await client.listTools()).tools.map((t) => t.name).sort();
-    expect(names).toEqual(
-      [
-        'confirm_blueprint',
-        'create_project',
-        'extract_blueprint',
-        'generate_prompt',
-        'get_blueprint',
-        'get_raw_input',
-        'grill_answer',
-        'grill_edit_answer',
-        'grill_next_question',
-        'list_projects',
-        'recommend_tool',
-        'select_tool',
-      ].sort(),
-    );
+    const names = (await client.listTools()).tools.map((t) => t.name);
+    for (const n of [
+      'start_project',
+      'add_message',
+      'analyze_project',
+      'get_conversation',
+      'refine_idea',
+      'grill_round',
+      'grill_answer_round',
+      'grill_edit_answer',
+      'get_blueprint',
+      'recommend_tool',
+      'select_tool',
+      'generate_prompt',
+      'list_projects',
+    ]) {
+      expect(names).toContain(n);
+    }
   });
 
-  it('create_project: valid input returns a project', async () => {
+  it('start_project: empty message is rejected and nothing is saved', async () => {
     const { call } = await connectTestClient();
-    const r = await call('create_project', idea);
-    expect(r.isError).toBe(false);
-    expect(r.data.project).toMatchObject({ status: 'input', input: { name: 'Bakery site' } });
-  });
-
-  it('create_project: invalid input returns a validation error and saves nothing', async () => {
-    const { call } = await connectTestClient();
-    const r = await call('create_project', { ...idea, ideaText: 'too short' });
+    const r = await call('start_project', { text: '   ' });
     expect(r.isError).toBe(true);
-    expect(r.text).toMatch(/at least 30 characters/);
+    expect(r.text).toMatch(/VALIDATION: text: Describe your idea/);
     expect((await call('list_projects')).data.projects).toHaveLength(0);
   });
 
   it('unknown project returns NOT_FOUND on every project tool', async () => {
     const { call } = await connectTestClient();
     for (const tool of [
-      'get_raw_input',
-      'extract_blueprint',
+      'get_conversation',
+      'analyze_project',
+      'refine_idea',
       'get_blueprint',
-      'grill_next_question',
+      'grill_round',
       'recommend_tool',
       'generate_prompt',
     ]) {
       const r = await call(tool, { projectId: 'prj_missing' });
-      expect(r.isError, tool).toBe(true);
       expect(r.text, tool).toMatch(/NOT_FOUND/);
     }
   });
 
-  it('enforces stage order: no Grill Up before the Blueprint is confirmed', async () => {
+  it('Grill Up never starts by itself: grill_round fails until refine_idea (BR-03/05)', async () => {
     const { call } = await connectTestClient();
-    const { project } = (await call('create_project', idea)).data;
-    await call('extract_blueprint', { projectId: project.id });
-    const r = await call('grill_next_question', { projectId: project.id });
-    expect(r.isError).toBe(true);
-    expect(r.text).toMatch(/INVALID_STATE/);
+    const { project } = (await call('start_project', { text: 'A booking site for my barber shop' }))
+      .data;
+    await call('analyze_project', { projectId: project.id });
+    expect((await call('grill_round', { projectId: project.id })).text).toMatch(/INVALID_STATE/);
+    await call('refine_idea', { projectId: project.id });
+    expect((await call('grill_round', { projectId: project.id })).isError).toBe(false);
   });
 
-  it('grill_answer: rejects empty answers and duplicates', async () => {
-    const { call } = await connectTestClient();
-    const { project } = (await call('create_project', idea)).data;
-    await call('extract_blueprint', { projectId: project.id });
-    await call('confirm_blueprint', { projectId: project.id, finalize: true });
-    const { question } = (await call('grill_next_question', { projectId: project.id })).data;
-    expect(
-      (await call('grill_answer', { projectId: project.id, questionId: question.id, value: '  ' }))
-        .text,
-    ).toMatch(/VALIDATION/);
-    await call('grill_answer', {
-      projectId: project.id,
-      questionId: question.id,
-      value: 'Home, Order',
-    });
-    expect(
-      (await call('grill_answer', { projectId: project.id, questionId: question.id, value: 'x' }))
-        .text,
-    ).toMatch(/CONFLICT/);
-  });
-
-  it('exposes resources and writes every call to the event log', async () => {
+  it('writes every call to the event log resource', async () => {
     const { client, call } = await connectTestClient();
-    const { project } = (await call('create_project', idea)).data;
-    await call('extract_blueprint', { projectId: project.id });
-    const raw = await client.readResource({ uri: `project://${project.id}/raw-input` });
-    expect(JSON.parse((raw.contents[0] as { text: string }).text).ideaText).toBe(idea.ideaText);
-    const log = await client.readResource({ uri: `project://${project.id}/log` });
+    const id = await startAndRefine(call, 'A bakery website with a cake order form');
+    const log = await client.readResource({ uri: `project://${id}/log` });
     const actions = JSON.parse((log.contents[0] as { text: string }).text).events.map(
       (e: any) => e.action,
     );
-    expect(actions).toEqual(['create_project', 'extract_blueprint']);
+    expect(actions).toEqual(['start_project', 'analyze_project', 'refine_idea']);
   });
 });

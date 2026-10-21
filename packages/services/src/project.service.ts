@@ -1,4 +1,10 @@
-import { ProjectIdInputSchema, ProjectInputSchema, type Project } from '@go-ship/schemas';
+import {
+  detectLanguage,
+  extractUrls,
+  ProjectIdInputSchema,
+  ProjectInputSchema,
+  type Project,
+} from '@go-ship/schemas';
 import type { ServiceContext } from './context';
 import { logged, parseInput, requireProject } from './shared';
 
@@ -12,12 +18,31 @@ export function createProject(ctx: ServiceContext, raw: unknown): Promise<{ proj
       const at = ctx.now();
       const project: Project = {
         id: ctx.ids.next('prj'),
+        ownerId: ctx.actorId,
         createdAt: at,
         updatedAt: at,
         status: 'input',
         input,
+        language: detectLanguage(input.ideaText),
+        projectTypeSource: 'user',
       };
-      ctx.repos.projects.insert(project, input.ideaText);
+      ctx.repos.transaction(() => {
+        ctx.repos.projects.insert(project, input.ideaText);
+        // The idea is also the first chat message, so the conversation view is complete.
+        ctx.repos.messages.insert({
+          id: ctx.ids.next('msg'),
+          projectId: project.id,
+          role: 'user',
+          text: input.ideaText,
+          originalText: null,
+          attachmentIds: [],
+          urls: extractUrls(input.ideaText),
+          basedOnMessageId: null,
+          suggestedProjectType: null,
+          createdAt: at,
+          editedAt: null,
+        });
+      });
       return { project };
     },
   );
@@ -34,7 +59,9 @@ export function getRawInput(ctx: ServiceContext, raw: unknown) {
   };
 }
 
-export const listProjects = (ctx: ServiceContext) => ({ projects: ctx.repos.projects.list() });
+export const listProjects = (ctx: ServiceContext) => ({
+  projects: ctx.repos.projects.list(ctx.actorId),
+});
 
 export function getEventLog(ctx: ServiceContext, raw: unknown) {
   const { projectId } = parseInput(ProjectIdInputSchema, raw);

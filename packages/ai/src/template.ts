@@ -3,7 +3,8 @@ import { readFileSync } from 'node:fs';
 const cache = new Map<string, string>();
 
 export function loadPrompt(
-  name: 'extract-blueprint' | 'interpret-answer' | 'tailor-question',
+  name:
+    'extract-blueprint' | 'interpret-answer' | 'tailor-question' | 'analyze-input' | 'grill-round',
 ): string {
   const hit = cache.get(name);
   if (hit) return hit;

@@ -1,5 +1,5 @@
 export type DomainErrorCode =
-  'VALIDATION' | 'NOT_FOUND' | 'INVALID_STATE' | 'AI_FAILURE' | 'CONFLICT';
+  'VALIDATION' | 'NOT_FOUND' | 'INVALID_STATE' | 'AI_FAILURE' | 'CONFLICT' | 'UNAUTHORIZED';
 
 /** Typed error used by core and services; mapped to HTTP/MCP errors only at the edges. */
 export class DomainError extends Error {
