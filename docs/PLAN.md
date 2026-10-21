@@ -36,6 +36,44 @@
 
 ---
 
+## Stage 0.5 — MCP Connection (test the engine before the UI)
+
+**Goal:** expose Go Ship's core logic as an **MCP server** so we can run and verify the full flow from Claude (Claude Desktop / Claude Code) before the website UI is built. The website later calls the same core functions — one engine, two front doors.
+
+**Architecture**
+```
+core/            ← pure logic: schemas, extraction, Grill Up engine, prompt builder
+mcp-server/      ← thin MCP wrapper over core (TypeScript MCP SDK, stdio + HTTP)
+web/             ← Next.js app, calls the same core via API routes
+```
+
+**MCP tools (prototype)**
+| Tool | Purpose |
+|---|---|
+| `create_project` | name, idea text, type, expertise, URLs → saves raw input verbatim, returns `project_id` |
+| `get_raw_input` | returns the stored input exactly as submitted (integrity check) |
+| `extract_blueprint` | runs AI Understanding → validated JSON Blueprint |
+| `confirm_blueprint` | apply user edits / confirm or reject inferred items |
+| `grill_next_question` | next question + recommended answer + coverage section |
+| `grill_answer` | submit answer → returns Blueprint diff + updated coverage |
+| `get_blueprint` | current Blueprint + version + completeness |
+| `recommend_tool` | rule-based tool recommendation with reason |
+| `generate_prompt` | tool-optimized frontend prompt + coverage report |
+
+**MCP resources:** `project://{id}/blueprint`, `project://{id}/raw-input`, `project://{id}/log`.
+
+**Verification checklist ("working perfectly")**
+- Round-trip test: `create_project` → `get_raw_input` returns byte-identical text (incl. long, Arabic/RTL, emoji, lists).
+- All tool inputs/outputs validated by the same shared schemas (Zod) the website uses.
+- Every tool returns clear errors (invalid input, AI failure, unknown project) — never partial silent saves.
+- Full end-to-end run via MCP on the ~20 sample ideas: input → Blueprint → Grill Up → prompt.
+- Automated tests call the MCP server directly (MCP Inspector + scripted test client).
+- Every call is written to the event log.
+
+**Done when:** the full Idea → Blueprint → Grill Up → Prompt flow works through MCP alone and passes the checklist. Only then do we build the web screens on top.
+
+---
+
 ## Stage 1 — Project Input (CURRENT FOCUS)
 
 **Goal:** capture the user's idea completely and turn it into a structured starting Blueprint without losing or distorting anything.
@@ -160,7 +198,8 @@ The original skill: interview the user relentlessly, **one question at a time**,
 | # | Milestone | Contents |
 |---|---|---|
 | M0 | Skeleton | Stage 0 |
-| **M1** | **Input done right** | **Stage 1 complete + test set of sample ideas** |
+| **M0.5** | **MCP engine** | **Stage 0.5: core logic + MCP server + verification checklist** |
+| **M1** | **Input done right** | **Stage 1 via MCP first, then web form + confirmation screen** |
 | M2 | Grill Up MVP | Question bank for 3 project types, one-question loop, live Blueprint |
 | M3 | Grill Up enhanced | Adaptivity, challenge mode, diagrams, edit-past-answers |
 | M4 | Tool + Prompt | Stages 3 & 4 |
