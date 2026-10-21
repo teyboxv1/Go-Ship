@@ -6,9 +6,39 @@
   --color-surface: #ffffff;
   --color-muted: #64748b;
   --color-danger: #dc2626;
+
+  /* Composer (warm, Claude-style input surface) */
+  --color-canvas: #fcfcf9;
+  --color-ink: #1f1e1d;
+  --color-ink-soft: #3d3d3a;
+  --color-ink-faint: #73726c;
+  --color-line: #e8e6dc;
+  --color-hover: #f0eee6;
+  --color-accent: #d97757;
+  --font-serif: 'Source Serif 4', Georgia, 'Times New Roman', serif;
+
+  --animate-fade-in: fade-in 400ms ease-out both;
+  @keyframes fade-in {
+    0% {
+      opacity: 0;
+      filter: blur(4px);
+      transform: translateY(8px) scale(0.98);
+    }
+    100% {
+      opacity: 1;
+      filter: blur(0);
+      transform: translateY(0) scale(1);
+    }
+  }
 }
 
 body {
-  background: #f8fafc;
+  background: var(--color-canvas);
   color: #0f172a;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .animate-fade-in {
+    animation: none;
+  }
 }

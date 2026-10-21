@@ -27,10 +27,24 @@ const EMPTY: FormValues = {
   preferredTool: '',
 };
 
+/** Suggested project name: first words of the idea's first line (user can override). */
+export function deriveName(ideaText: string): string {
+  const firstLine = ideaText.trim().split(/\n/)[0] ?? '';
+  const words = firstLine
+    .replace(/[.!?؟,;:].*$/u, '')
+    .split(/\s+/)
+    .filter(Boolean)
+    .slice(0, 6)
+    .join(' ');
+  return words.length > 60 ? `${words.slice(0, 57)}…` : words;
+}
+
+export const effectiveName = (v: FormValues) => v.name.trim() || deriveName(v.ideaText);
+
 /** Form values → API payload. Idea text is passed through untouched. */
 export function toPayload(v: FormValues): ProjectInputDraft {
   return {
-    name: v.name,
+    name: effectiveName(v),
     ideaText: v.ideaText,
     projectType: v.projectType,
     expertise: v.expertise,
@@ -85,5 +99,22 @@ export function useProjectForm(onCreated: (id: string) => void) {
     }
   }
 
-  return { values, set, errors, submitting, submitError, submit };
+  /** Starter chip: sets the type and, only if the box is empty, inserts a fill-in template. */
+  const applyStarter = (projectType: FormValues['projectType'], template: string) =>
+    setValues((v) => ({ ...v, projectType, ideaText: v.ideaText.trim() ? v.ideaText : template }));
+
+  const canSubmit = !submitting && ProjectInputSchema.safeParse(toPayload(values)).success;
+  const suggestedName = deriveName(values.ideaText);
+
+  return {
+    values,
+    set,
+    errors,
+    submitting,
+    submitError,
+    submit,
+    applyStarter,
+    canSubmit,
+    suggestedName,
+  };
 }
