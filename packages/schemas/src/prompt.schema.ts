@@ -12,6 +12,8 @@ export const GeneratedPromptSchema = z.object({
   blueprintVersion: z.number().int(),
   markdown: z.string(),
   coverage: PromptCoverageSchema,
+  /** The same requirements split into build phases, one prompt each, with acceptance checks. */
+  phases: z.array(z.object({ title: z.string(), markdown: z.string() })).default([]),
   createdAt: z.string(),
 });
 export type GeneratedPrompt = z.infer<typeof GeneratedPromptSchema>;

@@ -19,3 +19,10 @@ export const ContinueInputSchema = z.object({
   /** Proceed although a critical gap remains — the user explicitly acknowledges it (BR-11). */
   acknowledge: z.boolean().default(false),
 });
+
+/** Host mode: the assistant's answer to an AI prompt Go Ship handed it. */
+export const ProvideAiResultInputSchema = z.object({
+  requestId: z.string().min(1),
+  /** JSON object matching the schema that came with the request. */
+  result: z.record(z.string(), z.unknown()),
+});

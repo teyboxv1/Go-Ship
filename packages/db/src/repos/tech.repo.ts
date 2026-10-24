@@ -5,8 +5,7 @@ import type { Db } from '../connection';
 export const createTechRepo = (db: Db) => ({
   get(projectId: string): TechState | null {
     const r = db.prepare('SELECT json FROM tech_states WHERE project_id = ?').get(projectId) as
-      | { json: string }
-      | undefined;
+      { json: string } | undefined;
     return r ? TechStateSchema.parse(JSON.parse(r.json)) : null;
   },
   save(state: TechState, at: string): void {

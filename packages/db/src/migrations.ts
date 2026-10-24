@@ -85,4 +85,8 @@ export const MIGRATIONS: string[] = [
   `CREATE TABLE tech_states (
      project_id TEXT PRIMARY KEY REFERENCES projects(id), json TEXT NOT NULL, updated_at TEXT NOT NULL
    );`,
+  // 7 — Iteration loop: follow-up prompts after the first build.
+  `CREATE TABLE follow_ups (
+     id TEXT PRIMARY KEY, project_id TEXT NOT NULL REFERENCES projects(id), json TEXT NOT NULL, created_at TEXT NOT NULL
+   );`,
 ];

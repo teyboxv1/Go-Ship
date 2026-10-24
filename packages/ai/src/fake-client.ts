@@ -6,10 +6,13 @@ import type {
   ExtractInput,
   InterpretInput,
   InterpretOutput,
+  FollowUpInput,
+  FollowUpOutput,
   ProposeStructureInput,
   TailorInput,
   TailorOutput,
 } from './types';
+import { fakeFollowUp } from './fake-follow-up';
 import { fakeStructure } from './fake-structure';
 
 /**
@@ -87,6 +90,9 @@ export function createFakeAiClient(): AiClient {
     },
     async grillRound() {
       return { questions: [], done: true, understanding: '' }; // fake cannot interview → bank fallback
+    },
+    async followUp(i: FollowUpInput): Promise<FollowUpOutput> {
+      return fakeFollowUp(i);
     },
     async techQuestion() {
       return null; // offline: Go Ship uses its content templates

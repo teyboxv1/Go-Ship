@@ -30,8 +30,7 @@ export const createGrillQuestionRepo = (db: Db) => ({
   get(projectId: string, id: string): StoredQuestion | null {
     const r = db
       .prepare('SELECT json FROM grill_questions WHERE project_id = ? AND id = ?')
-      .get(projectId, id) as
-      { json: string } | undefined;
+      .get(projectId, id) as { json: string } | undefined;
     return r ? StoredQuestionSchema.parse(JSON.parse(r.json)) : null;
   },
   close(projectId: string, id: string): void {

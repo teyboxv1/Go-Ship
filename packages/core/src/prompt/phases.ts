@@ -1,0 +1,134 @@
+import type { Blueprint, BlueprintItem, Project, TechState, ToolProfile } from '@go-ship/schemas';
+import { pageText, requirementText } from './clean-text';
+import { projectTraits } from './rules';
+import { techStackLine } from './tech-text';
+
+export interface PromptPhase {
+  title: string;
+  markdown: string;
+}
+
+const confirmed = (xs: BlueprintItem[]) => xs.filter((x) => x.status === 'confirmed');
+const list = (xs: string[]) => xs.map((x) => `- ${x}`).join('\n');
+const checks = (xs: string[]) => xs.map((x) => `- [ ] ${x}`).join('\n');
+const MAX_JOURNEY_PHASES = 3;
+
+/**
+ * Build order for AI coding tools (one phase per prompt): foundation & navigation →
+ * one phase per main journey → remaining features → states, responsiveness & polish.
+ * Each phase is self-contained, scoped ("do not start later phases") and ends with checks.
+ */
+export function buildPhases(input: {
+  project: Project;
+  blueprint: Blueprint;
+  tech: TechState | null;
+  tool: ToolProfile;
+}): { phases: PromptPhase[]; markdown: string } {
+  const { project, blueprint: bp, tech, tool } = input;
+  const traits = projectTraits(bp);
+  const stack = techStackLine(tech) ?? tool.preferredStack;
+  const modules = bp.modules.filter((m) => m.status !== 'rejected');
+  const pages = confirmed(bp.pages).map((p) => pageText(p.text).replace(/\*\*/g, ''));
+  const journeys = bp.journeys.filter((j) => j.status !== 'rejected' && j.steps.length >= 2);
+  const features = confirmed(bp.coreFeatures);
+  const featureText = new Map(features.map((f) => [f.id, requirementText(f.text)]));
+  const later = tech?.decisions.filter((d) => d.scope === 'future').map((d) => d.choice) ?? [];
+
+  const steps: { title: string; build: string; done: string[] }[] = [
+    {
+      title: 'Foundation & navigation',
+      build: [
+        `Set up the project with ${stack}.`,
+        'Create the app shell, design tokens (colors, type, spacing) and navigation for these sections:',
+        list(modules.length ? modules.map((m) => m.name) : ['Main']),
+        ...(pages.length
+          ? ['Add a route with placeholder content for every page:', list(pages)]
+          : []),
+        'Create typed mock data and service functions (e.g. `src/services/*`) for the main entities — no real backend.',
+      ].join('\n'),
+      done: [
+        'Every page is reachable from the navigation',
+        'Navigation works on a phone and on desktop',
+        ...(traits.rtl ? ['Layout flips correctly for Arabic (RTL)'] : []),
+        'No console errors',
+      ],
+    },
+    ...journeys.slice(0, MAX_JOURNEY_PHASES).map((j) => ({
+      title: `Journey: ${j.role}`,
+      build: [
+        `Make this journey work end to end with mock data: ${j.steps.map((s) => s.label).join(' → ')}.`,
+        'Build the real screens, components and interactions for each step; keep data in the mock services.',
+      ].join('\n'),
+      done: [
+        ...j.steps.map((s) => `${s.label} works`),
+        'The whole journey can be completed without errors',
+      ],
+    })),
+    {
+      title: 'Complete the features',
+      build: [
+        'Make sure every core feature below works (most may already exist from earlier phases):',
+        ...modules.map((m) => {
+          const fs = m.featureIds.map((id) => featureText.get(id)).filter((x): x is string => !!x);
+          return fs.length ? `**${m.name}**\n${list(fs)}` : '';
+        }),
+        ...(modules.length ? [] : [list(features.map((f) => requirementText(f.text)))]),
+      ]
+        .filter(Boolean)
+        .join('\n'),
+      done: features.map((f) => `${requirementText(f.text)}`),
+    },
+    {
+      title: 'States, responsiveness & polish',
+      build: [
+        'Add loading, empty, error and success states to every data view and form.',
+        traits.mobileFirst
+          ? 'Polish the phone layout first (360px), then tablet and desktop.'
+          : 'Make every screen responsive: phone, tablet, desktop.',
+        ...(confirmed(bp.uiDirection).length
+          ? [
+              'Apply the look & feel:',
+              list(confirmed(bp.uiDirection).map((i) => requirementText(i.text))),
+            ]
+          : []),
+        'Check accessibility basics: labels, focus states, contrast.',
+      ].join('\n'),
+      done: [
+        'Every list and form shows loading, empty and error states',
+        'All screens work at 360px and on desktop',
+        'Looks consistent with the look & feel above',
+      ],
+    },
+  ];
+
+  const total = steps.length;
+  const phases = steps.map((s, i) => ({
+    title: s.title,
+    markdown: [
+      `# Phase ${i + 1} of ${total} — ${s.title}`,
+      `Project: **${project.input.name}** · Tool: ${tool.name} · Full requirements: docs/spec.md (paste it first if your tool has no project files).`,
+      '',
+      '## Build',
+      s.build,
+      '',
+      '## Do not',
+      list([
+        'Start later phases yet.',
+        'Build real backend, database, auth or deployment — use mock data and simulated services.',
+        ...(later.length ? [`Implement planned-for-later items: ${later.join('; ')}.`] : []),
+      ]),
+      '',
+      '## Done when',
+      checks(s.done),
+      '',
+    ].join('\n'),
+  }));
+  const markdown = [
+    `# ${project.input.name} — build phases`,
+    '',
+    'Paste one phase at a time into your AI coding tool. Move on only when its checks pass.',
+    '',
+    ...phases.map((p) => p.markdown),
+  ].join('\n');
+  return { phases, markdown };
+}

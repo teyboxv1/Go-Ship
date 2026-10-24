@@ -26,6 +26,13 @@ export const TechQuestionOutputSchema = z.object({
   recommended: z.string().nullable(),
 });
 
+export const FollowUpOutputSchema = z.object({
+  kind: z.enum(['bug', 'change', 'feature']),
+  title: z.string().min(1),
+  prompt: z.string().min(1),
+  addsFeature: z.string().nullable(),
+});
+
 export const TailorOutputSchema = z.object({
   text: z.string().min(1),
   recommended: z.object({ value: z.string().min(1), reason: z.string() }),

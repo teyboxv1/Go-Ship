@@ -1,4 +1,4 @@
-import { createFakeAiClient } from '@go-ship/ai';
+import { createFakeAiClient, isHostAiRequest } from '@go-ship/ai';
 import { mergeStructure } from '@go-ship/core';
 import { StructureProposalSchema, type Blueprint, type Project } from '@go-ship/schemas';
 import type { ServiceContext } from './context';
@@ -18,7 +18,8 @@ export async function refreshStructure(
   let proposal;
   try {
     proposal = StructureProposalSchema.parse(await ctx.ai.proposeStructure(input));
-  } catch {
+  } catch (e) {
+    if (isHostAiRequest(e)) throw e;
     proposal = await createFakeAiClient().proposeStructure(input);
   }
   const merged = mergeStructure(bp, proposal, ctx.ids);

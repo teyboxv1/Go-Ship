@@ -129,7 +129,10 @@ export const TechAnswerInputSchema = z.object({
   skip: z.boolean().default(false),
 });
 
-export const TechDetailInputSchema = z.object({ projectId: IdSchema, detailLevel: ExpertiseSchema });
+export const TechDetailInputSchema = z.object({
+  projectId: IdSchema,
+  detailLevel: ExpertiseSchema,
+});
 
 export const TechCustomizeInputSchema = z.object({
   projectId: IdSchema,

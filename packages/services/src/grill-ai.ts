@@ -1,3 +1,4 @@
+import { isHostAiRequest } from '@go-ship/ai';
 import { bankFor, computeCoverage } from '@go-ship/core';
 import type { StoredQuestion } from '@go-ship/db';
 import type { Answer, Blueprint, Project, TopicMap } from '@go-ship/schemas';
@@ -68,7 +69,8 @@ export async function aiQuestion(
       },
       understanding: out.understanding,
     };
-  } catch {
+  } catch (e) {
+    if (isHostAiRequest(e)) throw e; // host mode: the assistant answers, then the call is repeated
     return null; // fall back to the question bank rather than blocking the interview
   }
 }

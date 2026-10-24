@@ -5,6 +5,7 @@ import { ErrorState, Loading } from '@/components/ui/state';
 import { techDictionary } from '@/lib/i18n/tech-dictionary';
 import { useI18n } from '@/lib/i18n/language-provider';
 import { AnswerHistory } from '../components/answer-history';
+import { FollowUpPanel } from '../components/follow-up-panel';
 import { ProgressHeader } from '../components/progress-header';
 import { PromptPanel } from '../components/prompt-panel';
 import { QuestionCard } from '../components/question-card';
@@ -73,13 +74,22 @@ export function TechGrillContainer({ projectId }: { projectId: string }) {
             />
           )}
           {v.phase === 'confirmed' && (
-            <PromptPanel
-              prompt={g.prompt}
-              busy={busy}
-              generating={g.busy === 'prompt'}
-              onGenerate={g.generatePrompt}
-              onBack={g.backToQuestions}
-            />
+            <>
+              <PromptPanel
+                prompt={g.prompt}
+                files={g.files}
+                busy={busy}
+                generating={g.busy === 'prompt'}
+                onGenerate={g.generatePrompt}
+                onBack={g.backToQuestions}
+              />
+              <FollowUpPanel
+                followUps={g.followUps}
+                busy={busy}
+                writing={g.busy === 'followup'}
+                onWrite={g.writeFollowUp}
+              />
+            </>
           )}
         </>
       )}

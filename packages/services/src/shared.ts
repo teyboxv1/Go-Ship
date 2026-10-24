@@ -1,4 +1,4 @@
-import { AiError } from '@go-ship/ai';
+import { AiError, isHostAiRequest } from '@go-ship/ai';
 import { DomainError } from '@go-ship/core';
 import type { Project } from '@go-ship/schemas';
 import type { z } from 'zod';
@@ -69,8 +69,14 @@ export async function logged<T>(
     write(true, out, pid);
     return out;
   } catch (e) {
-    const err =
-      e instanceof AiError
+    const err = isHostAiRequest(e)
+      ? new DomainError('AI_HOST_REQUIRED', e.message, {
+          requestId: e.requestId,
+          task: e.task,
+          prompt: e.prompt,
+          schema: e.jsonSchema,
+        })
+      : e instanceof AiError
         ? new DomainError('AI_FAILURE', e.message, { cause: String(e.cause ?? '') })
         : e;
     write(false, { error: (err as Error).message }, meta.projectId);

@@ -1,4 +1,4 @@
-import { assemblePrompt, DomainError } from '@go-ship/core';
+import { assemblePrompt, buildPhases, buildProjectFiles, DomainError } from '@go-ship/core';
 import type { GeneratedPrompt } from '@go-ship/schemas';
 import { z } from 'zod';
 import type { ServiceContext } from './context';
@@ -10,43 +10,52 @@ export const GeneratePromptInputSchema = z.object({
   toolId: z.string().optional(),
 });
 
-/** Stage 4: build the tool-optimized frontend prompt and a coverage report. */
+/** Everything a prompt needs; a Technical Blueprint, when present, must be confirmed first (BR-12). */
+function promptContext(ctx: ServiceContext, projectId: string, toolId?: string) {
+  const project = requireProject(ctx, projectId);
+  const id = toolId ?? project.targetTool;
+  if (!id)
+    throw new DomainError('INVALID_STATE', 'No tool selected — call select_tool or pass toolId');
+  const tool = ctx.content.toolProfiles.find((t) => t.id === id);
+  if (!tool) throw new DomainError('NOT_FOUND', `Unknown tool "${id}"`);
+  const tech = ctx.repos.tech.get(projectId);
+  if (tech && !tech.confirmed)
+    throw new DomainError(
+      'INVALID_STATE',
+      'Confirm your Tech Stack first (Accept Recommendations), then generate the prompt',
+    );
+  const blueprint = requireBlueprint(ctx, projectId);
+  const assembled = assemblePrompt({
+    project,
+    blueprint,
+    answers: ctx.repos.answers.list(projectId),
+    tool,
+    sectionTitles: ctx.content.sectionTitles,
+    tech,
+  });
+  const phases = buildPhases({ project, blueprint, tech, tool });
+  return { project, tool, blueprint, tech, assembled, phases };
+}
+
+/** Stage 4: the tool-optimized frontend prompt (full + phased) and a coverage report. */
 export function generatePrompt(ctx: ServiceContext, raw: unknown) {
   const input = parseInput(GeneratePromptInputSchema, raw);
   return logged(
     ctx,
     { stage: 'prompt', action: 'generate_prompt', projectId: input.projectId, input: raw },
     () => {
-      const project = requireProject(ctx, input.projectId);
-      const toolId = input.toolId ?? project.targetTool;
-      if (!toolId)
-        throw new DomainError(
-          'INVALID_STATE',
-          'No tool selected — call select_tool or pass toolId',
-        );
-      const tool = ctx.content.toolProfiles.find((t) => t.id === toolId);
-      if (!tool) throw new DomainError('NOT_FOUND', `Unknown tool "${toolId}"`);
-      const tech = ctx.repos.tech.get(input.projectId);
-      if (tech && !tech.confirmed)
-        throw new DomainError(
-          'INVALID_STATE',
-          'Confirm your Tech Stack first (Accept Recommendations), then generate the prompt',
-        );
-      const blueprint = requireBlueprint(ctx, input.projectId);
-      const { markdown, coverage } = assemblePrompt({
-        project,
-        blueprint,
-        answers: ctx.repos.answers.list(input.projectId),
-        tool,
-        sectionTitles: ctx.content.sectionTitles,
-        tech,
-      });
+      const { project, tool, blueprint, assembled, phases } = promptContext(
+        ctx,
+        input.projectId,
+        input.toolId,
+      );
       const prompt: GeneratedPrompt = {
         projectId: project.id,
         toolId: tool.id,
         blueprintVersion: blueprint.version,
-        markdown,
-        coverage,
+        markdown: assembled.markdown,
+        coverage: assembled.coverage,
+        phases: phases.phases,
         createdAt: ctx.now(),
       };
       ctx.repos.transaction(() => {
@@ -54,6 +63,33 @@ export function generatePrompt(ctx: ServiceContext, raw: unknown) {
         ctx.repos.projects.setStatus(project.id, 'prompt-ready', prompt.createdAt);
       });
       return { prompt };
+    },
+  );
+}
+
+/** Project files that keep the AI tool on track across later prompts (rules file, spec, phases). */
+export function exportProjectFiles(ctx: ServiceContext, raw: unknown) {
+  const input = parseInput(GeneratePromptInputSchema, raw);
+  return logged(
+    ctx,
+    { stage: 'prompt', action: 'export_project_files', projectId: input.projectId, input: raw },
+    () => {
+      const { project, tool, blueprint, tech, assembled, phases } = promptContext(
+        ctx,
+        input.projectId,
+        input.toolId,
+      );
+      return {
+        tool: { id: tool.id, name: tool.name },
+        files: buildProjectFiles({
+          project,
+          blueprint,
+          tech,
+          tool,
+          spec: assembled.markdown,
+          phases: phases.markdown,
+        }),
+      };
     },
   );
 }

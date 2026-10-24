@@ -9,6 +9,7 @@ const STATUS: Record<string, number> = {
   INVALID_STATE: 409,
   CONFLICT: 409,
   AI_FAILURE: 502,
+  AI_HOST_REQUIRED: 501,
 };
 
 /** Runs a service call and maps the result/error to an HTTP response. */

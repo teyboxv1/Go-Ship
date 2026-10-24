@@ -1,0 +1,108 @@
+import type { Blueprint, Project, TechState, ToolProfile } from '@go-ship/schemas';
+import { requirementText } from '../prompt/clean-text';
+import { projectTraits } from '../prompt/rules';
+
+export interface ProjectFile {
+  path: string;
+  /** One line on what the file is for and where to put it. */
+  purpose: string;
+  content: string;
+}
+
+/** Where each tool reads persistent project instructions from. */
+const RULES_FILE: Record<string, { path: string; purpose: string }> = {
+  'claude-code': {
+    path: 'CLAUDE.md',
+    purpose: 'Put at the repo root — Claude Code reads it on every prompt.',
+  },
+  cursor: { path: '.cursor/rules/project.mdc', purpose: 'Cursor project rule, always applied.' },
+  codex: { path: 'AGENTS.md', purpose: 'Put at the repo root — Codex reads it on every task.' },
+};
+const KNOWLEDGE = {
+  path: 'PROJECT_KNOWLEDGE.md',
+  purpose:
+    "Paste into the tool's project knowledge / custom instructions so every prompt keeps this context.",
+};
+
+const live = <T extends { status: string }>(xs: T[]) => xs.filter((x) => x.status === 'confirmed');
+const bullets = (xs: string[]) => xs.map((x) => `- ${x}`).join('\n');
+
+/** Short, persistent rules an AI coding tool should follow on every prompt (not the full spec). */
+function rulesContent(
+  project: Project,
+  bp: Blueprint,
+  tech: TechState | null,
+  tool: ToolProfile,
+): string {
+  const traits = projectTraits(bp);
+  const now = tech?.decisions.filter((d) => d.scope === 'now' && d.area !== 'tool') ?? [];
+  const later = tech?.decisions.filter((d) => d.scope === 'future') ?? [];
+  const stack = now.length ? now.map((d) => `**${d.area}**: ${d.choice}`) : [tool.preferredStack];
+  const sections = [
+    `# ${project.input.name}`,
+    '',
+    bp.summary,
+    '',
+    '## Who it is for',
+    bullets(live(bp.targetUsers).map((i) => requirementText(i.text))),
+    '',
+    '## Main sections',
+    bullets(bp.modules.filter((m) => m.status !== 'rejected').map((m) => m.name)),
+    '',
+    '## Tech stack (use only this)',
+    bullets(stack),
+    '',
+    '## Scope rules',
+    bullets([
+      'Frontend prototype only: simulate backend, sign-in and payments with mock data in typed service functions (e.g. `src/services/*`).',
+      'Keep UI components presentational; put logic in hooks and services; small single-purpose files.',
+      ...(later.length
+        ? [`Do NOT build yet (planned for later): ${later.map((d) => d.choice).join('; ')}.`]
+        : []),
+      ...(traits.mobileFirst
+        ? ['Mobile-first: design for 360px phones first; desktop must still work.']
+        : []),
+      ...(traits.rtl
+        ? ['Support Arabic right-to-left: dir="rtl", logical spacing (start/end).']
+        : []),
+      'Every data view needs loading, empty, error and success states.',
+    ]),
+    '',
+    '## Look & feel',
+    bullets(live(bp.uiDirection).map((i) => requirementText(i.text))),
+    '',
+    '## Working rules',
+    bullets([
+      'The full requirements are in `docs/spec.md` — read it before building a new screen.',
+      'Never remove or change confirmed behaviour unless asked; keep changes small and focused.',
+      'When you add or change a feature, update `docs/spec.md` to match.',
+    ]),
+  ];
+  return sections.filter((s, i, all) => !(s === '' && all[i - 1] === '')).join('\n') + '\n';
+}
+
+/**
+ * Files that keep an AI coding tool on track across all later prompts (export for vibe coders).
+ * `spec` is the generated frontend prompt (Product + Technical Blueprint).
+ */
+export function buildProjectFiles(input: {
+  project: Project;
+  blueprint: Blueprint;
+  tech: TechState | null;
+  tool: ToolProfile;
+  spec: string;
+  phases?: string;
+}): ProjectFile[] {
+  const { project, blueprint, tech, tool, spec, phases } = input;
+  const target = RULES_FILE[tool.id] ?? KNOWLEDGE;
+  let rules = rulesContent(project, blueprint, tech, tool);
+  if (tool.id === 'cursor')
+    rules = `---\ndescription: ${project.input.name} — project rules\nalwaysApply: true\n---\n\n${rules}`;
+  return [
+    { ...target, content: rules },
+    { path: 'docs/spec.md', purpose: 'Full product and technical requirements.', content: spec },
+    ...(phases
+      ? [{ path: 'docs/phases.md', purpose: 'Build order: one phase per prompt.', content: phases }]
+      : []),
+  ];
+}

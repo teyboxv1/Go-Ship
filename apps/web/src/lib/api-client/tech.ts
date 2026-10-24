@@ -1,5 +1,6 @@
 import type {
   Expertise,
+  FollowUp,
   GeneratedPrompt,
   TechAnswer,
   TechArea,
@@ -16,6 +17,14 @@ export interface TechView {
   history: { answer: TechAnswer; question: TechQuestion | null }[];
   technicalBlueprint: TechState;
 }
+
+export interface ProjectFile {
+  path: string;
+  purpose: string;
+  content: string;
+}
+
+export type FollowUpChoice = 'auto' | 'bug' | 'change' | 'feature';
 
 const base = (id: string) => `/api/projects/${encodeURIComponent(id)}`;
 const post = (body: unknown = {}) => ({ method: 'POST', body: JSON.stringify(body) });
@@ -34,4 +43,8 @@ export const techApi = {
     request<TechView>(`${base(id)}/tech/customize`, post({ area, choice })),
   accept: (id: string) => request<TechView>(`${base(id)}/tech/accept`, post()),
   prompt: (id: string) => request<{ prompt: GeneratedPrompt }>(`${base(id)}/prompt`, post()),
+  files: (id: string) => request<{ files: ProjectFile[] }>(`${base(id)}/export`),
+  followUps: (id: string) => request<{ followUps: FollowUp[] }>(`${base(id)}/follow-ups`),
+  followUp: (id: string, body: { feedback: string; kind: FollowUpChoice }) =>
+    request<{ followUp: FollowUp }>(`${base(id)}/follow-ups`, post(body)),
 };

@@ -1,3 +1,4 @@
+import { isHostAiRequest } from '@go-ship/ai';
 import {
   chosenTool,
   dynamicQuestion,
@@ -63,7 +64,8 @@ async function aiDynamic(
       prefill: null,
       recommended: out.recommended ? { value: out.recommended, reason: '' } : null,
     };
-  } catch {
+  } catch (e) {
+    if (isHostAiRequest(e)) throw e;
     return null;
   }
 }

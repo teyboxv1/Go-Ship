@@ -103,6 +103,31 @@ export interface TechQuestionOutput {
   recommended: string | null;
 }
 
+export type FollowUpKind = 'bug' | 'change' | 'feature';
+
+export interface FollowUpInput {
+  language: Language;
+  /** Target AI coding tool name. */
+  tool: string;
+  /** The user's words, verbatim. */
+  feedback: string;
+  /** User-chosen kind, or 'auto' to let the AI decide. */
+  kind: FollowUpKind | 'auto';
+  /** Relevant Product + Technical Blueprint context. */
+  context: string;
+  /** Titles of earlier follow-ups, oldest first. */
+  history: string[];
+}
+
+export interface FollowUpOutput {
+  kind: FollowUpKind;
+  title: string;
+  /** Ready-to-paste follow-up prompt (markdown). */
+  prompt: string;
+  /** A new feature this request adds to the product, to keep the Blueprint in sync; null otherwise. */
+  addsFeature: string | null;
+}
+
 export interface ProposeStructureInput {
   language: Language;
   blueprint: Blueprint;
@@ -130,6 +155,8 @@ export interface AiClient {
   proposeStructure(input: ProposeStructureInput): Promise<StructureProposal>;
   /** Writes one optional Tech Grill question; null = use the content template (FR-03). */
   techQuestion(input: TechQuestionInput): Promise<TechQuestionOutput | null>;
+  /** Writes a targeted follow-up prompt after the first build (iteration loop). */
+  followUp(input: FollowUpInput): Promise<FollowUpOutput>;
 }
 
 export class AiError extends Error {

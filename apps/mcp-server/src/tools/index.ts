@@ -6,7 +6,10 @@ import { registerConfirmBlueprint } from './confirm-blueprint';
 import { registerContinueToTechStack } from './continue-to-tech-stack';
 import { registerCreateProject } from './create-project';
 import { registerEditBlueprint } from './edit-blueprint';
+import { registerExportProjectFiles } from './export-project-files';
 import { registerExtractBlueprint } from './extract-blueprint';
+import { registerFollowUp } from './follow-up';
+import { registerListFollowUps } from './list-follow-ups';
 import { registerGeneratePrompt } from './generate-prompt';
 import { registerGetBlueprint } from './get-blueprint';
 import { registerGetConversation } from './get-conversation';
@@ -16,6 +19,7 @@ import { registerGrillAnswerRound } from './grill-answer-round';
 import { registerGrillEditAnswer } from './grill-edit-answer';
 import { registerGrillRound } from './grill-round';
 import { registerListProjects } from './list-projects';
+import { registerProvideAiResult } from './provide-ai-result';
 import { registerRecommendTool } from './recommend-tool';
 import { registerRefineIdea } from './refine-idea';
 import { registerSelectTool } from './select-tool';
@@ -54,7 +58,11 @@ export function registerTools(server: McpServer, ctx: ServiceContext): void {
     registerRecommendTool,
     registerSelectTool,
     registerGeneratePrompt,
+    registerExportProjectFiles,
+    registerFollowUp,
+    registerListFollowUps,
     registerListProjects,
+    registerProvideAiResult,
     // Legacy structured flow (kept for scripts/tests)
     registerCreateProject,
     registerGetRawInput,
