@@ -10,9 +10,10 @@ export const StoredQuestionSchema = QuestionSchema.extend({
 export type StoredQuestion = z.infer<typeof StoredQuestionSchema>;
 
 export const createGrillQuestionRepo = (db: Db) => ({
+  /** A question asked again in the same project (e.g. after being discarded) is re-opened. */
   insertRound(projectId: string, questions: StoredQuestion[], at: string): void {
     const stmt = db.prepare(
-      "INSERT INTO grill_questions (id, project_id, round, json, status, created_at) VALUES (?, ?, ?, ?, 'open', ?)",
+      "INSERT OR REPLACE INTO grill_questions (id, project_id, round, json, status, created_at) VALUES (?, ?, ?, ?, 'open', ?)",
     );
     for (const q of questions) stmt.run(q.id, projectId, q.round, JSON.stringify(q), at);
   },
@@ -26,13 +27,23 @@ export const createGrillQuestionRepo = (db: Db) => ({
         .all(projectId) as { json: string }[]
     ).map((r) => StoredQuestionSchema.parse(JSON.parse(r.json)));
   },
-  get(id: string): StoredQuestion | null {
-    const r = db.prepare('SELECT json FROM grill_questions WHERE id = ?').get(id) as
+  get(projectId: string, id: string): StoredQuestion | null {
+    const r = db
+      .prepare('SELECT json FROM grill_questions WHERE project_id = ? AND id = ?')
+      .get(projectId, id) as
       { json: string } | undefined;
     return r ? StoredQuestionSchema.parse(JSON.parse(r.json)) : null;
   },
-  close(id: string): void {
-    db.prepare("UPDATE grill_questions SET status = 'answered' WHERE id = ?").run(id);
+  close(projectId: string, id: string): void {
+    db.prepare(
+      "UPDATE grill_questions SET status = 'answered' WHERE project_id = ? AND id = ?",
+    ).run(projectId, id);
+  },
+  /** Drop one open question that became unnecessary (e.g. resolved by a Blueprint edit — FR-10). */
+  discard(projectId: string, id: string): void {
+    db.prepare(
+      "UPDATE grill_questions SET status = 'discarded' WHERE project_id = ? AND id = ? AND status = 'open'",
+    ).run(projectId, id);
   },
   /** Drop unanswered questions (e.g. the context changed and they may be stale). */
   discardOpen(projectId: string): void {

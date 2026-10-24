@@ -1,6 +1,6 @@
 import Anthropic from '@anthropic-ai/sdk';
 import { zodOutputFormat } from '@anthropic-ai/sdk/helpers/zod';
-import { ExtractionSchema } from '@go-ship/schemas';
+import { ExtractionSchema, StructureProposalSchema } from '@go-ship/schemas';
 import type { z } from 'zod';
 import {
   AnalyzeOutputSchema,
@@ -16,8 +16,10 @@ import {
   type ExtractInput,
   type GrillRoundInput,
   type InterpretInput,
+  type ProposeStructureInput,
   type TailorInput,
 } from './types';
+import { structureVars } from './structure-vars';
 
 export interface AnthropicClientOptions {
   model?: string;
@@ -144,8 +146,18 @@ export function createAnthropicClient(opts: AnthropicClientOptions = {}): AiClie
           thinSections: i.thinSections.join(', ') || 'none',
           round: String(i.round),
           maxQuestions: String(i.maxQuestions),
+          phase: i.phase,
+          topics:
+            Object.entries(i.topics)
+              .map(([t, st]) => `${t}: ${st}`)
+              .join('; ') || 'none',
         }),
         GrillRoundOutputSchema,
+      ),
+    proposeStructure: (i: ProposeStructureInput) =>
+      structured(
+        fill('propose-structure', { language: LANG[i.language], ...structureVars(i) }),
+        StructureProposalSchema,
       ),
   };
 }

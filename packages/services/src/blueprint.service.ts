@@ -6,6 +6,8 @@ import {
   bankFor,
   pendingInferred,
   DomainError,
+  computeTopics,
+  assessReadiness,
 } from '@go-ship/core';
 import { BlueprintPatchSchema, ExtractionSchema, ProjectIdInputSchema } from '@go-ship/schemas';
 import { z } from 'zod';
@@ -112,6 +114,8 @@ export function getBlueprint(ctx: ServiceContext, raw: unknown) {
     blueprint,
     completeness: computeCompleteness(blueprint),
     coverage: computeCoverage(bank, answers),
+    topics: computeTopics(blueprint),
+    readiness: assessReadiness(blueprint),
     answers,
     versions: ctx.repos.blueprints.versions(projectId),
   };

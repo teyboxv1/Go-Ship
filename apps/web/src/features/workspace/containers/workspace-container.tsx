@@ -1,19 +1,16 @@
 'use client';
 import type { UserProjectType } from '@go-ship/schemas';
 import { useEffect, useRef, useState } from 'react';
-import { Badge } from '@/components/ui/badge';
-import { Button } from '@/components/ui/button';
-import { PanelIcon } from '@/components/ui/icons';
 import { ErrorState, Loading } from '@/components/ui/state';
 import { InputComposer, useAttachments } from '@/features/conversation';
 import { useI18n } from '@/lib/i18n/language-provider';
+import { LiveBlueprint } from '@/features/live-blueprint';
 import { AckMessage } from '../components/ack-message';
-import { AnswerPair } from '../components/answer-pair';
-import { BlueprintSidebar } from '../components/blueprint-sidebar';
+import { BlueprintDrawer } from '../components/blueprint-drawer';
+import { WorkspaceHeader } from '../components/workspace-header';
 import { DemoBanner } from '../components/demo-banner';
-import { DoneCard } from '../components/done-card';
+import { GrillThread } from '../components/grill-thread';
 import { Thinking } from '../components/message';
-import { RoundCard } from '../components/round-card';
 import { UserTurn } from '../components/user-message';
 import { useWorkspace } from '../hooks/use-workspace';
 
@@ -43,14 +40,20 @@ export function WorkspaceContainer({ projectId }: { projectId: string }) {
     attachments.reset();
   };
   const sidebar = (onClose?: () => void) => (
-    <BlueprintSidebar
+    <LiveBlueprint
       blueprint={w.state?.blueprint ?? null}
-      completeness={w.state?.completeness ?? null}
-      coverage={w.coverage}
+      topics={w.round?.topics ?? w.state?.topics ?? null}
+      projectName={conv?.project.input.name ?? ''}
+      projectType={
+        conv ? (conv.project.input.projectType === 'website' ? t.website : t.webApp) : ''
+      }
       highlight={w.highlight}
+      busy={w.busy !== null}
+      onEdit={w.editBlueprint}
       onClose={onClose}
     />
   );
+  const ready = !!(w.round?.readiness.ready ?? w.state?.readiness.ready);
   const projectType =
     conv && conv.project.projectTypeSource === 'user'
       ? (conv.project.input.projectType as UserProjectType)
@@ -76,42 +79,18 @@ export function WorkspaceContainer({ projectId }: { projectId: string }) {
         className={`grid min-h-0 flex-1 ${inGrill ? 'md:grid-cols-[minmax(0,1fr)_minmax(320px,400px)] xl:grid-cols-[minmax(0,1fr)_440px]' : ''}`}
       >
         <section className="flex min-h-0 flex-col">
-          <header className="flex flex-wrap items-center justify-between gap-3 border-b border-line px-4 py-2.5 sm:px-6">
-            <div className="flex min-w-0 items-center gap-2">
-              <h1 dir="auto" className="truncate font-serif text-xl text-ink">
-                {conv.project.input.name}
-              </h1>
-              <Badge tone="brand">{t.status[conv.project.status]}</Badge>
-            </div>
-            <div className="flex items-center gap-2">
-              {grillStarted && (
-                <div role="tablist" className="inline-flex rounded-xl bg-hover p-0.5 text-[13px]">
-                  {(['idea', 'grill'] as const).map((v) => (
-                    <button
-                      key={v}
-                      role="tab"
-                      aria-selected={w.view === v}
-                      onClick={() => w.setView(v)}
-                      className={`h-7 rounded-[10px] px-3 transition-all ${w.view === v ? 'bg-white text-ink shadow-sm' : 'text-ink-faint hover:text-ink-soft'}`}
-                    >
-                      {v === 'idea' ? t.tabIdea : t.tabGrill}
-                    </button>
-                  ))}
-                </div>
-              )}
-              {inGrill && (
-                <Button
-                  variant="secondary"
-                  size="sm"
-                  className="md:hidden"
-                  onClick={() => setShowSummary(true)}
-                >
-                  <PanelIcon /> {t.summary}
-                  {w.highlight.size > 0 && <span className="h-1.5 w-1.5 rounded-full bg-accent" />}
-                </Button>
-              )}
-            </div>
-          </header>
+          <WorkspaceHeader
+            name={conv.project.input.name}
+            status={conv.project.status}
+            view={w.view}
+            grillStarted={grillStarted}
+            canContinue={ready && !w.round?.done}
+            hasChanges={w.highlight.size > 0}
+            busy={w.busy !== null}
+            onView={w.setView}
+            onContinue={() => w.continueToTechStack(false)}
+            onShowBlueprint={() => setShowSummary(true)}
+          />
 
           <div className="thin-scroll flex-1 overflow-y-auto" aria-live="polite">
             <div className="mx-auto max-w-2xl space-y-6 px-4 py-6 sm:px-6">
@@ -142,33 +121,20 @@ export function WorkspaceContainer({ projectId }: { projectId: string }) {
               )}
               {!inGrill && w.busy === 'refining' && <Thinking label={t.thinking} />}
 
-              {inGrill && answers.length > 0 && (
-                <ol className="space-y-1">
-                  {answers.map((a, i) => (
-                    <AnswerPair
-                      key={a.id}
-                      index={i + 1}
-                      answer={a}
-                      needsReview={w.reviewIds.includes(a.questionId)}
-                      busy={w.busy !== null}
-                      onEdit={w.editAnswer}
-                    />
-                  ))}
-                </ol>
-              )}
-              {inGrill && w.busy === 'thinking' && <Thinking label={t.thinking} />}
-              {inGrill && w.round && !w.round.done && w.busy !== 'thinking' && (
-                <RoundCard
-                  key={w.round.number + w.round.questions.map((q) => q.id).join()}
+              {inGrill && (
+                <GrillThread
+                  answers={answers}
                   round={w.round}
+                  reviewIds={w.reviewIds}
                   busy={w.busy !== null}
-                  onSubmit={w.answerRound}
+                  thinking={w.busy === 'thinking'}
+                  exploring={w.exploring}
+                  onAnswer={w.answerRound}
+                  onEditAnswer={w.editAnswer}
+                  onContinue={w.continueToTechStack}
+                  onExplore={w.askMore}
                 />
               )}
-              {inGrill && w.round?.done && w.busy === null && (
-                <DoneCard understanding={w.round.understanding} busy={false} onMore={w.askMore} />
-              )}
-
               {w.error && (
                 <ErrorState
                   message={w.error.message}
@@ -212,21 +178,9 @@ export function WorkspaceContainer({ projectId }: { projectId: string }) {
       </div>
 
       {inGrill && showSummary && (
-        <div
-          className="fixed inset-0 z-40 md:hidden"
-          role="dialog"
-          aria-modal="true"
-          aria-label={t.summary}
-        >
-          <button
-            className="absolute inset-0 bg-ink/30"
-            aria-label="Close"
-            onClick={() => setShowSummary(false)}
-          />
-          <div className="absolute inset-y-0 end-0 w-[92%] max-w-md animate-fade-in bg-[#f7f6f1] shadow-xl">
-            {sidebar(() => setShowSummary(false))}
-          </div>
-        </div>
+        <BlueprintDrawer label={t.summary} onClose={() => setShowSummary(false)}>
+          {sidebar(() => setShowSummary(false))}
+        </BlueprintDrawer>
       )}
     </div>
   );

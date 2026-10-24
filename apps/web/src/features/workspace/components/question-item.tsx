@@ -1,4 +1,5 @@
 'use client';
+import { MULTI_SEPARATOR } from '@go-ship/schemas';
 import { useState } from 'react';
 import { Badge } from '@/components/ui/badge';
 import { inputClass } from '@/components/ui/field';
@@ -23,11 +24,11 @@ export function QuestionItem({ index, question: q, draft, disabled, onDraft }: Q
   const { t } = useI18n();
   const [writing, setWriting] = useState(false);
   const multi = q.answerType === 'multi';
-  const picked = draft?.value?.split(', ').filter(Boolean) ?? [];
+  const picked = draft?.value?.split(MULTI_SEPARATOR).filter(Boolean) ?? [];
   const choose = (o: string) => {
     if (!multi) return onDraft({ value: o });
     const next = picked.includes(o) ? picked.filter((x) => x !== o) : [...picked, o];
-    onDraft(next.length ? { value: next.join(', ') } : null);
+    onDraft(next.length ? { value: next.join(MULTI_SEPARATOR) } : null);
   };
   const accepted = !!draft?.accept;
   return (
@@ -51,7 +52,7 @@ export function QuestionItem({ index, question: q, draft, disabled, onDraft }: Q
 
       <div className="mt-3 rounded-xl bg-canvas px-3 py-2.5 text-sm">
         <span className="me-1 text-accent">➡️ {t.recommended}:</span>
-        <span dir="auto" className="text-ink">
+        <span dir="auto" className="whitespace-pre-line text-ink">
           {q.recommended.value}
         </span>
         {q.recommended.reason && (
@@ -89,9 +90,9 @@ export function QuestionItem({ index, question: q, draft, disabled, onDraft }: Q
           className={chip(writing)}
           onClick={() => setWriting((w) => !w)}
         >
-          ✎ {t.ownAnswer}
+          ✎ {q.answerType === 'text' ? t.ownAnswer : t.other}
         </button>
-        {q.kind !== 'challenge' && (
+        {q.kind !== 'challenge' && q.kind !== 'structure' && (
           <button
             type="button"
             disabled={disabled}
@@ -99,7 +100,7 @@ export function QuestionItem({ index, question: q, draft, disabled, onDraft }: Q
             aria-pressed={!!draft?.skip}
             onClick={() => onDraft(draft?.skip ? null : { skip: true })}
           >
-            {t.notSure}
+            {q.topic || q.kind === 'confirm-set' ? t.notSure : t.skip}
           </button>
         )}
       </div>

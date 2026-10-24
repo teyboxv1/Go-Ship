@@ -1,8 +1,16 @@
-import { challengePatch, confirmationPatch, DomainError, followupPatch } from '@go-ship/core';
+import {
+  challengePatch,
+  confirmationPatch,
+  confirmSetPatch,
+  CONFIRM_SET_PREFIX,
+  DomainError,
+  followupPatch,
+} from '@go-ship/core';
 import type { StoredQuestion } from '@go-ship/db';
 import {
   BLUEPRINT_SECTIONS,
   BlueprintSectionSchema,
+  MULTI_SEPARATOR,
   type Blueprint,
   type BlueprintItem,
   type BlueprintPatch,
@@ -38,6 +46,7 @@ export async function patchForAnswer(
       'VALIDATION',
       `Answer for "${q.title || q.text}" is empty — answer, accept the recommendation, or skip`,
     );
+  if (q.kind === 'confirm-set') return confirmSetAnswer(q, value, skip, bp);
   const item = findItem(bp, q.itemId);
   if (q.kind !== 'bank' && q.kind !== 'ai' && !item) {
     throw new DomainError(
@@ -59,6 +68,18 @@ export async function patchForAnswer(
       };
     }
     if (q.kind === 'followup') return empty;
+    const mapsTo = q.mapsTo ? BlueprintSectionSchema.parse(q.mapsTo) : null;
+    if (q.topic && mapsTo) {
+      // "I'm not sure" on a critical topic → Go Ship proposes its default; the user confirms it next (FR-05).
+      return {
+        ...empty,
+        add: q.recommended.value
+          .split(MULTI_SEPARATOR)
+          .map((t) => t.trim())
+          .filter(Boolean)
+          .map((text) => ({ section: mapsTo, item: { text, source: 'inferred' as const } })),
+      };
+    }
     return {
       ...empty,
       add: [{ section: 'openQuestions', item: { text: q.text, source: 'inferred' } }],
@@ -87,8 +108,31 @@ export async function patchForAnswer(
       ...out.add.filter((a) => a.section === mapsTo),
       ...out.conflicts.map((text) => ({
         section: 'openQuestions' as const,
-        item: { text, source: 'inferred' as const, tag: 'conflict' as const },
+        item: {
+          text,
+          source: 'inferred' as const,
+          tag: 'conflict' as const,
+          ...(q.topic ? { topic: q.topic } : {}),
+        },
       })),
     ],
   };
+}
+
+/** Keep-which answer: kept suggestions confirmed, the rest rejected; a skip leaves them for the Blueprint. */
+function confirmSetAnswer(
+  q: StoredQuestion,
+  value: string,
+  skip: boolean,
+  bp: Blueprint,
+): BlueprintPatch {
+  const section = BlueprintSectionSchema.parse(q.id.slice(CONFIRM_SET_PREFIX.length).split(':')[0]);
+  const live = new Set(bp[section].map((i) => i.id));
+  const ids = q.optionItemIds ?? [];
+  if (!ids.every((id) => live.has(id))) {
+    throw new DomainError('CONFLICT', 'This question is out of date — load the next question.');
+  }
+  // Not sure → they stay proposals (unconfirmed) in Unresolved and are not asked again.
+  if (skip) return { add: [], update: [], remove: [] };
+  return confirmSetPatch(section, q, value);
 }

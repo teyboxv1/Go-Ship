@@ -1,43 +1,46 @@
 ---
 name: go-ship-grill-up
-description: Go Ship's Grill Up method — the grill-me (mattpocock/skills "grilling") design-tree interview adapted for product requirements. Use when designing, implementing or tuning Grill Up questions, rounds, prompts, ordering, adaptivity or Blueprint updates.
+description: Go Ship's Grill Up method (Module 02 v1.1) — adaptive critical discovery over five topics, AI-generated modules and journeys, Live Blueprint editing, readiness and optional advanced discovery. Use when designing, implementing or tuning Grill Up questions, prompts, ordering, adaptivity, structure generation or Blueprint updates.
 ---
 
-# Grill Up = grill-me, adapted for Go Ship
+# Grill Up (Module 02 v1.1)
 
-Source: mattpocock/skills → productivity/grill-me → "grilling":
-interview relentlessly until shared understanding; map a **design tree**; work it in **rounds**;
-the **frontier** = decisions whose prerequisites are settled; ask the whole frontier, numbered, each with a
-**recommended answer** worded so "yes" accepts it; facts are your job, decisions are the user's;
-done when the frontier is empty and the user confirms the shared understanding.
+Spec: Module 02 Grill Up v1.1. Principle: **Ask Only What Changes the Output.**
 
-## Go Ship enhancements
+## Five critical topics (FR-02) — coverage topics, not five questions
 
-1. **Starts only on user request** — after Module 01 input and the user clicks "Refine my idea" (BR-03/05).
-   Input never asks discovery questions.
-2. **Review first** — every round starts by resolving what Go Ship is unsure of:
-   conflicts (cannot be skipped) → AI guesses to confirm ("I assumed … right?"). Then the interview frontier.
-3. **Rounds of ≤ 4** (`ROUND_SIZE`) for a chat UI; unanswered questions stay in the frontier (partial answers OK).
-   A round is stored and stable until answered (refresh shows the same questions).
-4. **Product-specific** — the AI interviewer (`packages/ai/prompts/grill-round.md`) sees the Blueprint, the
-   verbatim conversation, references and settled decisions; every question must mention this product.
-   Logical order: purpose & users → core journey → pages → rules & permissions → content → look & feel →
-   states & edge cases → devices.
-5. **Expertise-adaptive** — non-technical users are never asked technical questions (framework, backend,
-   validation, code). Go Ship decides those with prototype defaults. Bank questions carry `technical: true`.
-6. **Coverage-tracked** — each question fills one of the 10 frontend-prompt coverage areas; thin areas are
-   passed to the AI; budget 25 interview answers ("Ask me more" = deeper).
-7. **Answers** — "yes" accepts the recommendation; own words are interpreted into Blueprint items for the
-   question's `mapsTo` list (never elsewhere); "not sure" becomes an open item, never a silent guess.
-8. **Challenge** — every interpreted answer is checked for contradictions → next round resolves them.
-9. **Traceability & edits** — each answer returns a Blueprint diff; editing replaces only items that answer
-   created; dependents are flagged. Re-analysis after new input never overwrites settled decisions (BR-12).
-10. **Language** — questions in the project language (Arabic/English).
-11. **Offline fallback** — without a real AI the question bank (`packages/content`) provides the frontier
-    (the UI shows a "Demo mode" banner because results are generic).
+`purpose` (goals) · `targetUsers` · `coreFeatures` · `modules` (structure) · `uiDirection`.
+Each is `covered | partial | missing | conflicting` (`core/src/topics/compute-topics.ts`).
+User Journey is generated, never asked (BR-08) — not a topic.
 
-## Where things live
+## Flow (one primary question at a time — FR-03)
 
-- Order/frontier/coverage rules: `packages/core/src/grill-up/` (`select-round.ts`, `review-questions.ts`)
-- Round orchestration + AI/bank choice: `packages/services/src/grill-round.ts`, `grill.service.ts`
-- Interviewer prompt: `packages/ai/prompts/grill-round.md`
+1. Starts only on "Refine my idea" (BR-01).
+2. Order in `services/src/grill-round.ts`:
+   conflicts (cannot be skipped) → **keep-which** review of AI suggestions, one section at a time
+   (kept = confirmed, unticked = rejected, "not sure" = left proposed and not asked again) →
+   critical topic question (AI with `phase: critical`, bank `topic` questions offline) →
+   **structure confirmation** (covers `modules`) → readiness.
+3. Modules & journeys are proposed by the AI (`prompts/propose-structure.md`) whenever the feature set
+   changes; confirmed modules/journeys are never replaced (`core/src/structure/merge-structure.ts`).
+4. "Not sure" on a topic question → Go Ship proposes its recommended default as an *inferred* item,
+   which the user confirms next (FR-05).
+5. Readiness (FR-11): all topics covered + a journey with ≥2 steps + no open conflict →
+   "Your Core Product Blueprint is Ready!" with Continue to Tech Stack / Explore More Details (FR-12).
+   Never redirects automatically. Continue with gaps needs `acknowledge` (BR-11).
+6. Explore More = `deeper: true` (client keeps it while answering) → advanced questions
+   (AI `phase: advanced`, or bank questions without `topic`). Journeys are never asked here either.
+
+## Live Blueprint (FR-09/10)
+
+Sections A Overview · B Modules & Features · C User Journey · D UI/UX Direction · E Unresolved.
+Edits go through `edit_blueprint` (item `patch` + `structure` ops); they become confirmed and drop
+open questions they resolve (`core/src/grill-up/stale-questions.ts`).
+
+## Rules
+
+- Non-technical users never get technical questions; Go Ship decides with prototype defaults.
+- Answers stored verbatim; AI interprets free text only into the question's `mapsTo` list, may
+  `refine` existing items, and reports conflicts tagged with the question's topic.
+- Wording Go Ship generates itself lives in `packages/content/src/review-copy.json` (en/ar).
+- Module output for Module 03: `get_product_blueprint` (`services/src/discovery-output.service.ts`).

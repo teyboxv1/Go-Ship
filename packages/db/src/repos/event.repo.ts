@@ -22,7 +22,7 @@ export const createEventRepo = (db: Db) => ({
   list(projectId: string): EventLogEntry[] {
     return (
       db
-        .prepare('SELECT * FROM events WHERE project_id = ? ORDER BY created_at, id')
+        .prepare('SELECT * FROM events WHERE project_id = ? ORDER BY created_at, rowid')
         .all(projectId) as Record<string, unknown>[]
     ).map((r) => ({
       id: String(r.id),

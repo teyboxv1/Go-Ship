@@ -6,9 +6,11 @@ import type {
   ExtractInput,
   InterpretInput,
   InterpretOutput,
+  ProposeStructureInput,
   TailorInput,
   TailorOutput,
 } from './types';
+import { fakeStructure } from './fake-structure';
 
 /**
  * Deterministic offline AI used by tests and local runs without an API key.
@@ -28,6 +30,8 @@ const userItem = (text: string, priority?: ExtractedItem['priority']): Extracted
 
 const PAGE_RE = /\b(page|screen|dashboard|landing|profile|settings|checkout|login|sign ?up)\b/i;
 const USER_RE = /\b(users?|customers?|clients?|teams?|students?|visitors?|people|for)\b/i;
+const UI_RE =
+  /\b(look|feel|colou?rs?|style|design|theme|dark mode|minimal|clean|warm|font)\b|ألوان|تصميم|شكل/i;
 const GOAL_RE = /\b(goal|want|aim|help|so that|in order to)\b/i;
 
 export function createFakeAiClient(): AiClient {
@@ -84,6 +88,9 @@ export function createFakeAiClient(): AiClient {
     async grillRound() {
       return { questions: [], done: true, understanding: '' }; // fake cannot interview → bank fallback
     },
+    async proposeStructure(i: ProposeStructureInput) {
+      return fakeStructure(i.blueprint, i.language);
+    },
     async extractBlueprint(i: ExtractInput): Promise<Extraction> {
       const sentences = splitSentences(i.ideaText);
       const out: Extraction = {
@@ -94,6 +101,7 @@ export function createFakeAiClient(): AiClient {
         pages: [],
         userFlows: [],
         constraints: [],
+        uiDirection: [],
         assumptions: [
           {
             text: 'The first version is a clickable demo: sign-in, saving and payments are simulated, not real',
@@ -105,10 +113,13 @@ export function createFakeAiClient(): AiClient {
             text: 'What is the single most important action a user must complete?',
             source: 'inferred',
           },
-          { text: 'What visual style should the product have?', source: 'inferred' },
         ],
       };
       for (const s of sentences) {
+        if (UI_RE.test(s)) {
+          out.uiDirection.push(userItem(s)); // look & feel goes to UI/UX direction only
+          continue;
+        }
         let matched = false;
         const buckets = [
           [GOAL_RE, out.goals],

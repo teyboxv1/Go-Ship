@@ -11,6 +11,7 @@ const ex = (over: Partial<Extraction> = {}): Extraction => ({
   pages: [],
   userFlows: [],
   constraints: [],
+  uiDirection: [],
   assumptions: [],
   openQuestions: [],
   ...over,

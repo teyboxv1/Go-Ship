@@ -71,6 +71,7 @@ export function applyPatch(
       status: item.source === 'user' ? 'confirmed' : 'unconfirmed',
       ...(item.priority ? { priority: item.priority } : {}),
       ...(item.tag ? { tag: item.tag } : {}),
+      ...(item.topic ? { topic: item.topic } : {}),
       ...(answerId ? { answerId } : {}),
     };
     next[section] = [...next[section], created];

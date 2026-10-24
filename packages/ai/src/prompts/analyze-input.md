@@ -36,7 +36,7 @@ Return:
 5. `extraction` — the structured understanding:
    - Every requirement the user stated must appear in at least one item, rewritten as a short, clear statement (one idea per item — never paste whole messages).
    - `source: "user"` only for things the user explicitly said. Anything you infer must be `source: "inferred"`. Facts taken from references/attachments are `inferred` (supporting info, not confirmed).
-   - goals: business outcomes. targetUsers: who uses it (one item per user type). coreFeatures: concrete capabilities with priority must/should/could. pages: screens implied. userFlows: key journeys as "A → B → C". constraints: limits, rules, platform needs (e.g. "Must work as an installable PWA").
+   - goals: business outcomes. targetUsers: who uses it (one item per user type). coreFeatures: concrete capabilities with priority must/should/could. pages: screens implied. userFlows: key journeys as "A → B → C". constraints: limits, rules, platform needs (e.g. "Must work as an installable PWA"). uiDirection: look & feel — visual style, colors, mood, layout expectations, design references (one idea per item; leave empty if the user said nothing about it).
    - assumptions: only assumptions needed to build a frontend prototype, phrased in plain language (no jargon like "backend").
    - openQuestions: the 3–8 most important unknowns, as plain-language questions. Do not ask about anything already answered.
    - Write all items in the user's language ({{language}}).

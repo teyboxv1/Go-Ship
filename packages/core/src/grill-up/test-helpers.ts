@@ -11,8 +11,12 @@ export const emptyBlueprint = (over: Partial<Blueprint> = {}): Blueprint => ({
   pages: [],
   userFlows: [],
   constraints: [],
+  uiDirection: [],
   assumptions: [],
   openQuestions: [],
+  modules: [],
+  journeys: [],
+  structureBasis: '',
   ...over,
 });
 
@@ -22,6 +26,7 @@ export const bankAnswer = (questionId: string, section: Answer['section']): Answ
   questionId,
   kind: 'bank',
   section,
+  topic: null,
   questionText: 'q',
   value: 'v',
   skipped: false,

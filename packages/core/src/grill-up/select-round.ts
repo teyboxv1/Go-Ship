@@ -10,7 +10,8 @@ import {
 } from './review-questions';
 import { bankFor, QUESTION_BUDGET, renderQuestion } from './select-next';
 
-export const ROUND_SIZE = 4;
+/** One primary question at a time (FR-03). */
+export const ROUND_SIZE = 1;
 
 /**
  * grill-me round: the frontier of questions answerable now.

@@ -1,42 +1,56 @@
 'use client';
-import { useState } from 'react';
+import type { Readiness } from '@go-ship/schemas';
 import { Button } from '@/components/ui/button';
 import { useI18n } from '@/lib/i18n/language-provider';
 import { AssistantMessage } from './message';
 
-/** End of the grill-me session: confirm the shared understanding (or ask for more). */
-export function DoneCard({
-  understanding,
-  busy,
-  onMore,
-}: {
-  understanding: string;
+export interface DoneCardProps {
+  readiness: Readiness;
+  /** True while in optional advanced discovery and nothing more is left to ask. */
+  advanced: boolean;
   busy: boolean;
-  onMore: () => void;
-}) {
+  onContinue: (acknowledge: boolean) => void;
+  onExplore: () => void;
+}
+
+/**
+ * End of critical discovery (FR-12): "Core Product Blueprint Ready" with Continue to Tech Stack (primary)
+ * and Explore More Details (secondary). Never redirects by itself. If essentials are still open,
+ * the user may continue anyway — explicitly acknowledging them (BR-11).
+ */
+export function DoneCard({ readiness, advanced, busy, onContinue, onExplore }: DoneCardProps) {
   const { t } = useI18n();
-  const [confirmed, setConfirmed] = useState(false);
+  const ready = readiness.ready;
   return (
     <AssistantMessage>
-      <p className="font-serif text-lg text-ink">{t.doneTitle}</p>
-      <blockquote
-        dir="auto"
-        className="border-s-2 border-accent/60 ps-3 text-[15px] leading-relaxed text-ink-soft"
+      <div
+        className={`rounded-2xl border p-5 ${ready ? 'border-emerald-200 bg-emerald-50/60' : 'border-amber-200 bg-amber-50/60'}`}
       >
-        {understanding}
-      </blockquote>
-      {confirmed ? (
-        <p className="text-sm text-emerald-800">✓ {t.confirmed}</p>
-      ) : (
-        <div className="flex flex-wrap gap-2">
-          <Button disabled={busy} onClick={() => setConfirmed(true)}>
-            {t.doneConfirm}
+        <p className="font-serif text-xl text-ink">
+          {ready ? (advanced ? t.advancedDone : `🎉 ${t.readyTitle}`) : t.almostTitle}
+        </p>
+        <p className="mt-1.5 text-[15px] leading-relaxed text-ink-soft">
+          {ready ? t.readyBody : t.almostBody}
+        </p>
+        {!ready && (
+          <ul className="mt-2 list-disc space-y-0.5 ps-5 text-sm text-amber-900">
+            {readiness.blockers.map((b) => (
+              <li key={b}>{t.blocker[b]}</li>
+            ))}
+          </ul>
+        )}
+        <div className="mt-4 flex flex-wrap gap-2">
+          <Button disabled={busy} onClick={() => onContinue(!ready)}>
+            {ready ? t.continueTech : t.continueAnyway} →
           </Button>
-          <Button variant="secondary" disabled={busy} onClick={onMore}>
-            {t.askMore}
-          </Button>
+          {ready && !advanced && (
+            <Button variant="secondary" disabled={busy} onClick={onExplore}>
+              {t.exploreMore}
+            </Button>
+          )}
         </div>
-      )}
+        {ready && <p className="mt-2 text-xs text-ink-faint">{t.optionalNote}</p>}
+      </div>
     </AssistantMessage>
   );
 }

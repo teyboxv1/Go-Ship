@@ -17,7 +17,7 @@ Inspiration notes: {{inspiration}}
 
 # Task
 
-Extract the product's summary, goals, target users, core features, pages, user flows, constraints, assumptions and open questions.
+Extract the product's summary, goals, target users, core features, pages, user flows, constraints, UI/UX direction (`uiDirection`: visual style, colors, mood, layout, design references), assumptions and open questions.
 
 # Rules
 

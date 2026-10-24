@@ -44,7 +44,12 @@ describe('assemblePrompt', () => {
         { id: 'f3', text: 'Yes — guests can order', source: 'user', status: 'confirmed' },
       ],
       pages: [
-        { id: 'p1', text: 'Admin Orders: live list of orders', source: 'user', status: 'confirmed' },
+        {
+          id: 'p1',
+          text: 'Admin Orders: live list of orders',
+          source: 'user',
+          status: 'confirmed',
+        },
       ],
     });
     const { markdown, coverage } = assemblePrompt({

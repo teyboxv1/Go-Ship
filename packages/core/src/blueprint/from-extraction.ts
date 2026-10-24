@@ -20,5 +20,13 @@ export function blueprintFromExtraction(
     ]),
   ) as Pick<Blueprint, (typeof BLUEPRINT_SECTIONS)[number]>;
 
-  return { projectId, version: 1, summary: extraction.summary, ...sections };
+  return {
+    projectId,
+    version: 1,
+    summary: extraction.summary,
+    ...sections,
+    modules: [],
+    journeys: [],
+    structureBasis: '',
+  };
 }

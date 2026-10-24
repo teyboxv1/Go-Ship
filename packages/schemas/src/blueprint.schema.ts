@@ -1,5 +1,7 @@
 import { z } from 'zod';
 import { IdSchema, ItemStatusSchema, SourceSchema } from './common.schema';
+import { JourneySchema, ModuleSchema } from './structure.schema';
+import { CriticalTopicSchema } from './topics.schema';
 
 export const PrioritySchema = z.enum(['must', 'should', 'could']);
 
@@ -14,6 +16,8 @@ export const BLUEPRINT_SECTIONS = [
   'pages',
   'userFlows',
   'constraints',
+  /** UI/UX direction: visual preferences, references, layout expectations (FR-09 D). */
+  'uiDirection',
   'assumptions',
   'openQuestions',
 ] as const;
@@ -27,20 +31,28 @@ export const BlueprintItemSchema = z.object({
   status: ItemStatusSchema,
   priority: PrioritySchema.optional(),
   tag: ItemTagSchema.optional(),
+  /** Critical topic a conflict or open question belongs to (drives "Conflicting" status). */
+  topic: CriticalTopicSchema.optional(),
   /** Which Grill Up answer created/changed this item (traceability). */
   answerId: z.string().optional(),
 });
 export type BlueprintItem = z.infer<typeof BlueprintItemSchema>;
 
 const sectionShape = Object.fromEntries(
-  BLUEPRINT_SECTIONS.map((s) => [s, z.array(BlueprintItemSchema)]),
-) as Record<BlueprintSection, z.ZodArray<typeof BlueprintItemSchema>>;
+  BLUEPRINT_SECTIONS.map((s) => [s, z.array(BlueprintItemSchema).default([])]),
+) as Record<BlueprintSection, z.ZodDefault<z.ZodArray<typeof BlueprintItemSchema>>>;
 
 export const BlueprintSchema = z.object({
   projectId: IdSchema,
   version: z.number().int().min(1),
   summary: z.string(),
   ...sectionShape,
+  /** AI-proposed, user-editable product areas (FR-07). */
+  modules: z.array(ModuleSchema).default([]),
+  /** AI-proposed, user-editable journeys (FR-08). */
+  journeys: z.array(JourneySchema).default([]),
+  /** Feature set the current structure was generated from; a change triggers regeneration. */
+  structureBasis: z.string().default(''),
 });
 export type Blueprint = z.infer<typeof BlueprintSchema>;
 
@@ -50,6 +62,7 @@ export const ExtractedItemSchema = z.object({
   source: SourceSchema,
   priority: PrioritySchema.optional(),
   tag: ItemTagSchema.optional(),
+  topic: CriticalTopicSchema.optional(),
 });
 export type ExtractedItem = z.infer<typeof ExtractedItemSchema>;
 
@@ -61,6 +74,7 @@ export const ExtractionSchema = z.object({
   pages: z.array(ExtractedItemSchema),
   userFlows: z.array(ExtractedItemSchema),
   constraints: z.array(ExtractedItemSchema),
+  uiDirection: z.array(ExtractedItemSchema).default([]),
   assumptions: z.array(ExtractedItemSchema),
   openQuestions: z.array(ExtractedItemSchema),
 });

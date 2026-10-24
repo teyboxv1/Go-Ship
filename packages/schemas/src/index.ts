@@ -7,3 +7,7 @@ export * from './prompt.schema';
 export * from './event.schema';
 export * from './conversation.schema';
 export * from './user.schema';
+export * from './structure.schema';
+export * from './topics.schema';
+export * from './review-copy.schema';
+export * from './discovery.schema';

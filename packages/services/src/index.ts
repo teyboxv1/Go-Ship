@@ -9,5 +9,7 @@ export * from './auth.service';
 export * from './input.service';
 export * from './analysis.service';
 export * from './attachment.service';
+export * from './blueprint-edit.service';
+export * from './discovery-output.service';
 export type { Round } from './grill-round';
 export { DomainError, isDomainError } from '@go-ship/core';

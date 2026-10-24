@@ -7,6 +7,7 @@ interface Row {
   question_id: string;
   kind: string;
   section: string;
+  topic: string;
   question_text: string;
   value: string;
   skipped: number;
@@ -16,14 +17,15 @@ interface Row {
 export const createAnswerRepo = (db: Db) => ({
   insert(a: Answer): void {
     db.prepare(
-      `INSERT INTO answers (id, project_id, question_id, kind, section, question_text, value, skipped, created_at)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      `INSERT INTO answers (id, project_id, question_id, kind, section, topic, question_text, value, skipped, created_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
     ).run(
       a.id,
       a.projectId,
       a.questionId,
       a.kind,
       a.section ?? '',
+      a.topic ?? '',
       a.questionText,
       a.value,
       a.skipped ? 1 : 0,
@@ -49,6 +51,7 @@ export const createAnswerRepo = (db: Db) => ({
         questionId: r.question_id,
         kind: r.kind,
         section: r.section === '' ? null : r.section,
+        topic: r.topic === '' ? null : r.topic,
         questionText: r.question_text,
         value: r.value,
         skipped: r.skipped === 1,

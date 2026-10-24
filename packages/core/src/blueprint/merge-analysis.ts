@@ -24,7 +24,14 @@ export function mergeAnalysis(
 ): Blueprint {
   const fresh = blueprintFromExtraction(projectId, extraction, ids);
   if (!prev) return fresh;
-  const next: Blueprint = { ...fresh, version: prev.version + 1 };
+  // Modules and journeys are kept; they are reconciled with the new features on the next Grill Up step.
+  const next: Blueprint = {
+    ...fresh,
+    version: prev.version + 1,
+    modules: prev.modules,
+    journeys: prev.journeys,
+    structureBasis: prev.structureBasis,
+  };
   for (const section of BLUEPRINT_SECTIONS) {
     for (const old of prev[section].filter(isSettled)) {
       const key = normalizeText(old.text);

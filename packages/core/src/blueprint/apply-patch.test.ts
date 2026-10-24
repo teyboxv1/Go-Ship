@@ -13,6 +13,7 @@ const extraction: Extraction = {
   pages: [],
   userFlows: [],
   constraints: [],
+  uiDirection: [],
   assumptions: [],
   openQuestions: [],
 };

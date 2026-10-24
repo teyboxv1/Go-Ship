@@ -7,6 +7,7 @@ const PROMPT_URLS = {
   'tailor-question': new URL('./prompts/tailor-question.md', import.meta.url),
   'analyze-input': new URL('./prompts/analyze-input.md', import.meta.url),
   'grill-round': new URL('./prompts/grill-round.md', import.meta.url),
+  'propose-structure': new URL('./prompts/propose-structure.md', import.meta.url),
 } as const;
 
 export type PromptName = keyof typeof PROMPT_URLS;

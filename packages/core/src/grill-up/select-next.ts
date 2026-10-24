@@ -40,6 +40,7 @@ export function renderQuestion(t: QuestionTemplate, ctx: GrillContext, bp?: Blue
     answerType: t.answerType,
     options: t.options,
     recommended: t.recommended,
+    ...(t.topic ? { topic: t.topic } : {}),
   };
   if (!bp || !t.knownFrom) return base;
   const known = bp[t.knownFrom.section].filter((i) => i.status === 'confirmed');

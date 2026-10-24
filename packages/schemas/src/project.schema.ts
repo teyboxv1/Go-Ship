@@ -56,8 +56,10 @@ export const ProjectStatusSchema = z.enum([
   'extracted',
   'confirmed',
   'grilling',
-  /** Grill Up finished: shared understanding reached. */
+  /** Grill Up: core product Blueprint ready (critical discovery done). */
   'grilled',
+  /** User chose "Continue to Tech Stack" (Module 03). */
+  'tech-stack',
   'tool-selected',
   'prompt-ready',
 ]);

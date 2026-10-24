@@ -1,0 +1,96 @@
+{
+  "en": {
+    "confirmSet": {
+      "goals": {
+        "title": "Product purpose",
+        "text": "I understood these goals from your idea. Which should we keep?",
+        "whyAsking": "The purpose decides what the first screens focus on."
+      },
+      "targetUsers": {
+        "title": "Who it is for",
+        "text": "I think these are your users. Which are right?",
+        "whyAsking": "Different users need different screens and wording."
+      },
+      "coreFeatures": {
+        "title": "Core features",
+        "text": "I suggested these features. Which belong in the first version?",
+        "whyAsking": "Only confirmed features become requirements for the build."
+      },
+      "uiDirection": {
+        "title": "Look & feel",
+        "text": "I suggested this look and feel. Which should we keep?",
+        "whyAsking": "The visual direction is applied to every screen."
+      },
+      "pages": {
+        "title": "Pages",
+        "text": "I suggested these pages. Which should the app have?",
+        "whyAsking": "Pages are the skeleton of the app."
+      },
+      "userFlows": {
+        "title": "User flows",
+        "text": "I suggested these flows. Which are right?",
+        "whyAsking": "Flows decide how screens connect."
+      }
+    },
+    "confirmSetDefault": {
+      "title": "Check my suggestions",
+      "text": "I suggested these. Which should we keep?",
+      "whyAsking": "Suggestions only become requirements once you keep them."
+    },
+    "confirmSetReason": "Untick anything that does not fit — unticked suggestions are dropped.",
+    "structure": {
+      "title": "Product structure",
+      "text": "I grouped your features into sections and drafted the main user journey (see the Blueprint). Does this structure look right?",
+      "whyAsking": "Sections and the journey decide the app's navigation and screen order.",
+      "accept": "Yes, it looks right",
+      "acceptReason": "You can still rename, move or remove anything in the Blueprint."
+    }
+  },
+  "ar": {
+    "confirmSet": {
+      "goals": {
+        "title": "هدف المنتج",
+        "text": "فهمت هذه الأهداف من فكرتك. أيّها نُبقي؟",
+        "whyAsking": "الهدف يحدد ما تركز عليه الشاشات الأولى."
+      },
+      "targetUsers": {
+        "title": "لمن المنتج",
+        "text": "أعتقد أن هؤلاء هم مستخدموك. أيّهم صحيح؟",
+        "whyAsking": "المستخدمون المختلفون يحتاجون شاشات وصياغة مختلفة."
+      },
+      "coreFeatures": {
+        "title": "الميزات الأساسية",
+        "text": "اقترحت هذه الميزات. أيّها في النسخة الأولى؟",
+        "whyAsking": "الميزات المؤكدة فقط تصبح متطلبات للبناء."
+      },
+      "uiDirection": {
+        "title": "الشكل والإحساس",
+        "text": "اقترحت هذا الشكل والإحساس. ماذا نُبقي؟",
+        "whyAsking": "الاتجاه البصري يُطبَّق على كل الشاشات."
+      },
+      "pages": {
+        "title": "الصفحات",
+        "text": "اقترحت هذه الصفحات. أيّها يحتاجها التطبيق؟",
+        "whyAsking": "الصفحات هي هيكل التطبيق."
+      },
+      "userFlows": {
+        "title": "مسارات المستخدم",
+        "text": "اقترحت هذه المسارات. أيّها صحيح؟",
+        "whyAsking": "المسارات تحدد كيف ترتبط الشاشات."
+      }
+    },
+    "confirmSetDefault": {
+      "title": "راجع اقتراحاتي",
+      "text": "اقترحت ما يلي. ماذا نُبقي؟",
+      "whyAsking": "الاقتراحات لا تصبح متطلبات إلا إذا أبقيتها."
+    },
+    "confirmSetReason": "ألغِ تحديد ما لا يناسب — الاقتراحات غير المحددة تُحذف.",
+    "structure": {
+      "title": "هيكل المنتج",
+      "text": "جمعت ميزاتك في أقسام وصممت رحلة المستخدم الرئيسية (انظر المخطط). هل يبدو الهيكل صحيحًا؟",
+      "whyAsking": "الأقسام والرحلة تحدد التنقل وترتيب الشاشات.",
+      "accept": "نعم، يبدو صحيحًا",
+      "acceptReason": "يمكنك دائمًا إعادة التسمية أو النقل أو الحذف في المخطط."
+    }
+  }
+}

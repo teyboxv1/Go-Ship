@@ -2,7 +2,8 @@ import type { BlueprintItem } from '@go-ship/schemas';
 
 // Reply words a user types before the actual requirement ("Yes — guests can order…").
 // "No" is deliberately kept: it carries meaning ("No — admin is menu only").
-const REPLY_PREFIX = /^(yes|yeah|yep|sure|ok(ay)?|correct|right|exactly|نعم|أجل|تمام)\s*[—–\-,:.!،]+\s*/i;
+const REPLY_PREFIX =
+  /^(yes|yeah|yep|sure|ok(ay)?|correct|right|exactly|نعم|أجل|تمام)\s*[—–\-,:.!،]+\s*/i;
 
 const capitalize = (s: string) => (s ? s.charAt(0).toUpperCase() + s.slice(1) : s);
 

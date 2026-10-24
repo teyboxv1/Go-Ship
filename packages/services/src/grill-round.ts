@@ -1,75 +1,42 @@
 import {
-  bankFor,
+  askedSuggestionIds,
+  assessReadiness,
   challengeQuestion,
-  computeCoverage,
-  confirmQuestion,
+  computeTopics,
+  confirmSetQuestion,
+  hasJourney,
+  needsStructure,
   pendingChallenges,
-  pendingConfirmations,
+  pendingConfirmSet,
   QUESTION_BUDGET,
   ROUND_SIZE,
   selectRound,
+  selectTopicQuestion,
+  structureQuestion,
+  uncoveredTopics,
 } from '@go-ship/core';
 import type { StoredQuestion } from '@go-ship/db';
-import type { Answer, Blueprint, Project, Question } from '@go-ship/schemas';
+import type {
+  Answer,
+  Blueprint,
+  GrillPhase,
+  Project,
+  Question,
+  Readiness,
+  TopicMap,
+} from '@go-ship/schemas';
 import type { ServiceContext } from './context';
+import { aiQuestion } from './grill-ai';
+import { refreshStructure } from './structure-refresh';
 
 export interface Round {
   number: number;
   questions: StoredQuestion[];
   done: boolean;
   understanding: string;
-}
-
-const conversationText = (ctx: ServiceContext, projectId: string) => {
-  const user = ctx.repos.messages
-    .list(projectId)
-    .filter((m) => m.role === 'user')
-    .map((m, i) => `[${i + 1}] ${m.text}`);
-  const refs = ctx.repos.references
-    .list(projectId)
-    .filter((r) => r.status === 'ok')
-    .map((r) => `Reference: ${r.title ?? r.url} — ${r.excerpt ?? ''}`);
-  return [...user, ...refs].join('\n');
-};
-
-/** AI interviewer (grill-me). Returns null when the AI is unavailable so the bank can take over. */
-async function aiRound(
-  ctx: ServiceContext,
-  project: Project,
-  bp: Blueprint,
-  answers: Answer[],
-  number: number,
-) {
-  if (!ctx.ai.canInterview) return null;
-  const coverage = computeCoverage(bankFor(ctx.content.questionBank, project.input), answers);
-  try {
-    const out = await ctx.ai.grillRound({
-      language: project.language,
-      expertise: project.input.expertise,
-      projectType: project.input.projectType,
-      blueprint: bp,
-      conversation: conversationText(ctx, project.id),
-      history: answers.map((a) => ({
-        question: a.questionText,
-        answer: a.skipped ? '(skipped — not sure)' : a.value,
-      })),
-      thinSections: Object.entries(coverage.sections)
-        .filter(([, s]) => !s.sufficient)
-        .map(([k]) => k),
-      round: number,
-      maxQuestions: ROUND_SIZE,
-    });
-    const questions = out.questions.slice(0, ROUND_SIZE).map((q): StoredQuestion => ({
-      ...q,
-      id: ctx.ids.next('q'),
-      kind: 'ai',
-      prefilled: false,
-      round: number,
-    }));
-    return { questions, understanding: out.understanding };
-  } catch {
-    return null; // fall back to the question bank rather than blocking the interview
-  }
+  phase: GrillPhase;
+  topics: TopicMap;
+  readiness: Readiness;
 }
 
 const toStored = (q: Question, number: number, mapsTo: string | null): StoredQuestion => ({
@@ -78,49 +45,94 @@ const toStored = (q: Question, number: number, mapsTo: string | null): StoredQue
   round: number,
 });
 
-/**
- * The current round: open questions if any (stable across refreshes), else a new frontier.
- * Conflicts and AI guesses are always resolved first; then the AI interviewer (or the bank offline).
- */
-export async function ensureRound(
+/** Critical discovery: the next question for the first uncovered topic (AI first, bank offline). */
+async function criticalQuestion(
   ctx: ServiceContext,
   project: Project,
   bp: Blueprint,
   answers: Answer[],
+  number: number,
+  topics: TopicMap,
+): Promise<{ q: StoredQuestion | null; understanding: string }> {
+  const ai = await aiQuestion(ctx, project, bp, answers, number, 'critical', topics);
+  if (ai?.question) return { q: ai.question, understanding: ai.understanding };
+  const bank = ctx.content.questionBank;
+  const b = selectTopicQuestion(bank, answers, project.input, bp, topics);
+  return {
+    q: b ? toStored(b, number, bank.find((t) => t.id === b.id)?.mapsTo ?? null) : null,
+    understanding: ai?.understanding ?? '',
+  };
+}
+
+/** Optional advanced discovery (FR-13): highest-impact remaining gap. */
+async function advancedQuestion(
+  ctx: ServiceContext,
+  project: Project,
+  bp: Blueprint,
+  answers: Answer[],
+  number: number,
+  topics: TopicMap,
+): Promise<StoredQuestion | null> {
+  const ai = await aiQuestion(ctx, project, bp, answers, number, 'advanced', topics);
+  if (ai) return ai.question;
+  // Journeys are generated and edited in the Blueprint, never described from scratch (FR-08, BR-08).
+  const bank = ctx.content.questionBank.filter((t) => !t.topic && t.mapsTo !== 'userFlows');
+  const [b] = selectRound(bank, answers, project.input, bp, ROUND_SIZE, true);
+  return b ? toStored(b, number, bank.find((t) => t.id === b.id)?.mapsTo ?? null) : null;
+}
+
+/**
+ * The current question (one at a time — FR-03). Open questions stay stable across refreshes.
+ * Order: conflicts → AI suggestions to keep → critical topics → structure confirmation →
+ * readiness (generate a journey if missing) → advanced discovery only when the user asked for it.
+ */
+export async function ensureRound(
+  ctx: ServiceContext,
+  project: Project,
+  initial: Blueprint,
+  answers: Answer[],
   deeper = false,
 ): Promise<Round> {
-  const open = ctx.repos.grillQuestions.open(project.id);
-  const lastRound = ctx.repos.grillQuestions.lastRound(project.id);
-  if (open.length) return { number: lastRound, questions: open, done: false, understanding: '' };
-
-  const number = lastRound + 1;
-  const review = [
-    ...pendingChallenges(bp).map(challengeQuestion),
-    ...pendingConfirmations(bp).map(confirmQuestion),
-  ];
-  let questions: StoredQuestion[] = review
-    .slice(0, ROUND_SIZE)
-    .map((q) => toStored(q, number, null));
-  let understanding = bp.summary;
-
-  const interviewCount = answers.filter((a) => a.kind === 'bank' || a.kind === 'ai').length;
-  if (!questions.length && (interviewCount < QUESTION_BUDGET || deeper)) {
-    const ai = await aiRound(ctx, project, bp, answers, number);
-    if (ai) {
-      questions = ai.questions;
-      understanding = ai.understanding || understanding;
-    } else {
-      const bank = ctx.content.questionBank;
-      questions = selectRound(bank, answers, project.input, bp, ROUND_SIZE, deeper).map((q) =>
-        toStored(q, number, bank.find((t) => t.id === q.id)?.mapsTo ?? null),
-      );
-    }
-  }
-  if (questions.length) ctx.repos.grillQuestions.insertRound(project.id, questions, ctx.now());
-  return {
-    number: questions.length ? number : lastRound,
-    questions,
-    done: questions.length === 0,
-    understanding,
+  let bp = initial;
+  if (needsStructure(bp)) bp = (await refreshStructure(ctx, project, bp)).blueprint;
+  const state = (q: StoredQuestion[], number: number, understanding: string): Round => {
+    const topics = computeTopics(bp);
+    const readiness = assessReadiness(bp, topics);
+    const phase: GrillPhase =
+      deeper && readiness.ready ? 'advanced' : readiness.ready ? 'ready' : 'critical';
+    return { number, questions: q, done: q.length === 0, understanding, phase, topics, readiness };
   };
+
+  const open = ctx.repos.grillQuestions.open(project.id);
+  const last = ctx.repos.grillQuestions.lastRound(project.id);
+  if (open.length) return state(open, last, bp.summary);
+
+  const number = last + 1;
+  const copy = ctx.content.reviewCopy[project.language];
+  let topics = computeTopics(bp);
+  let understanding = bp.summary;
+  let q: StoredQuestion | null = null;
+
+  const challenge = pendingChallenges(bp)[0];
+  const set = pendingConfirmSet(bp, askedSuggestionIds(answers));
+  if (challenge) q = toStored(challengeQuestion(challenge), number, null);
+  else if (set) q = toStored(confirmSetQuestion(set.section, set.items, copy), number, set.section);
+  else if (uncoveredTopics(topics).some((t) => t !== 'modules')) {
+    const c = await criticalQuestion(ctx, project, bp, answers, number, topics);
+    q = c.q;
+    understanding = c.understanding || understanding;
+  }
+  if (!q && topics.modules.status !== 'covered' && bp.modules.length) {
+    q = toStored(structureQuestion(bp, copy), number, null);
+  }
+  if (!q && assessReadiness(bp, topics).coreCovered && !hasJourney(bp)) {
+    bp = (await refreshStructure(ctx, project, bp)).blueprint;
+    topics = computeTopics(bp);
+  }
+  const interview = answers.filter((a) => a.kind === 'bank' || a.kind === 'ai').length;
+  if (!q && deeper && assessReadiness(bp, topics).ready && interview < QUESTION_BUDGET * 2) {
+    q = await advancedQuestion(ctx, project, bp, answers, number, topics);
+  }
+  if (q) ctx.repos.grillQuestions.insertRound(project.id, [q], ctx.now());
+  return state(q ? [q] : [], q ? number : last, understanding);
 }

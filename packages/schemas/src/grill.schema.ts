@@ -2,6 +2,7 @@ import { z } from 'zod';
 import { BlueprintSectionSchema } from './blueprint.schema';
 import { IdSchema } from './common.schema';
 import { ExpertiseSchema, ProjectTypeSchema } from './project.schema';
+import { CriticalTopicSchema } from './topics.schema';
 
 /** Coverage sections = the sections of the final frontend prompt. */
 export const COVERAGE_SECTIONS = [
@@ -40,14 +41,28 @@ export const QuestionTemplateSchema = z.object({
   knownFrom: z.object({ section: BlueprintSectionSchema, min: z.number().int().min(1) }).optional(),
   /** Technical questions are never asked to non-technical users (Go Ship decides with a sensible default). */
   technical: z.boolean().default(false),
+  /** Critical topic this question covers (critical discovery); absent = advanced discovery only. */
+  topic: CriticalTopicSchema.optional(),
   /** Higher = asked earlier. */
   priority: z.number().int().min(1).max(10),
 });
 export type QuestionTemplate = z.infer<typeof QuestionTemplateSchema>;
 export type QuestionTemplateInput = z.input<typeof QuestionTemplateSchema>;
 
-/** bank = coverage question; confirm = check an AI assumption; challenge = resolve a conflict; followup = answer an open question from the idea. */
-export const QuestionKindSchema = z.enum(['bank', 'confirm', 'challenge', 'followup', 'ai']);
+/**
+ * bank = coverage question; confirm = check one AI assumption; confirm-set = keep which of several AI suggestions;
+ * challenge = resolve a conflict; followup = answer an open question from the idea;
+ * structure = confirm the AI-generated modules & journey; ai = AI interviewer question.
+ */
+export const QuestionKindSchema = z.enum([
+  'bank',
+  'confirm',
+  'confirm-set',
+  'challenge',
+  'followup',
+  'structure',
+  'ai',
+]);
 export type QuestionKind = z.infer<typeof QuestionKindSchema>;
 
 /** A question as presented to the user. */
@@ -66,8 +81,15 @@ export const QuestionSchema = z.object({
   answerType: AnswerTypeSchema,
   options: z.array(z.string()),
   recommended: z.object({ value: z.string(), reason: z.string() }),
+  /** Critical topic this question fills, if any. */
+  topic: CriticalTopicSchema.optional(),
+  /** confirm-set: Blueprint item ids, in the same order as `options`. */
+  optionItemIds: z.array(IdSchema).optional(),
 });
 export type Question = z.infer<typeof QuestionSchema>;
+
+/** Separator for multiple-choice answers (option texts may contain commas). */
+export const MULTI_SEPARATOR = '\n';
 
 export const AnswerInputSchema = z.object({
   projectId: IdSchema,
@@ -84,6 +106,7 @@ export const AnswerSchema = z.object({
   questionId: IdSchema,
   kind: QuestionKindSchema,
   section: CoverageSectionSchema.nullable(),
+  topic: CriticalTopicSchema.nullable().default(null),
   questionText: z.string(),
   value: z.string(),
   skipped: z.boolean(),
@@ -102,6 +125,7 @@ export const EditAnswerInputSchema = z.object({
   answerId: IdSchema,
   value: z.string().max(5_000).default(''),
   skip: z.boolean().default(false),
+  deeper: z.boolean().default(false),
 });
 export type EditAnswerInput = z.infer<typeof EditAnswerInputSchema>;
 
@@ -131,6 +155,8 @@ export const AiQuestionSchema = z.object({
   options: z.array(z.string()),
   recommended: z.object({ value: z.string().min(1), reason: z.string() }),
   mapsTo: BlueprintSectionSchema.nullable(),
+  /** Critical topic it fills; null in advanced discovery. */
+  topic: CriticalTopicSchema.nullable(),
 });
 export type AiQuestion = z.infer<typeof AiQuestionSchema>;
 
@@ -145,5 +171,7 @@ export const RoundAnswerSchema = z.object({
 export const AnswerRoundInputSchema = z.object({
   projectId: IdSchema,
   answers: z.array(RoundAnswerSchema).min(1).max(10),
+  /** Stay in optional advanced discovery after this answer (the user chose "Explore More Details"). */
+  deeper: z.boolean().default(false),
 });
 export type AnswerRoundInput = z.infer<typeof AnswerRoundInputSchema>;

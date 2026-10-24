@@ -70,4 +70,15 @@ export const MIGRATIONS: string[] = [
      id TEXT PRIMARY KEY, project_id TEXT NOT NULL REFERENCES projects(id), round INTEGER NOT NULL,
      json TEXT NOT NULL, status TEXT NOT NULL, created_at TEXT NOT NULL
    );`,
+  // 4 — Grill Up v1.1: the critical topic an answer covered ('' = none).
+  `ALTER TABLE answers ADD COLUMN topic TEXT NOT NULL DEFAULT '';`,
+  // 5 — Question ids are unique per project, not globally (bank question ids repeat across projects).
+  `CREATE TABLE grill_questions_v2 (
+     id TEXT NOT NULL, project_id TEXT NOT NULL REFERENCES projects(id), round INTEGER NOT NULL,
+     json TEXT NOT NULL, status TEXT NOT NULL, created_at TEXT NOT NULL,
+     PRIMARY KEY (project_id, id)
+   );
+   INSERT INTO grill_questions_v2 SELECT id, project_id, round, json, status, created_at FROM grill_questions;
+   DROP TABLE grill_questions;
+   ALTER TABLE grill_questions_v2 RENAME TO grill_questions;`,
 ];

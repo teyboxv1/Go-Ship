@@ -15,8 +15,12 @@ const bp: Blueprint = {
   pages: [{ id: 'p1', text: 'Menu', source: 'user', status: 'confirmed' }],
   userFlows: [],
   constraints: [],
+  uiDirection: [],
   assumptions: [],
   openQuestions: [],
+  modules: [],
+  journeys: [],
+  structureBasis: '',
 };
 
 const question = {

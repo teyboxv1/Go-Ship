@@ -29,10 +29,14 @@ export function implementationRules(t: ProjectTraits, tool: ToolProfile): string
       ? 'Mobile-first: design every screen for phones (≥360px) first; tablet and desktop must still work.'
       : 'Fully responsive: mobile (≥360px), tablet, desktop.',
     ...(t.pwa
-      ? ['Installable PWA: web app manifest, app icons, and a service worker so it can be added to the home screen.']
+      ? [
+          'Installable PWA: web app manifest, app icons, and a service worker so it can be added to the home screen.',
+        ]
       : []),
     ...(t.rtl
-      ? ['Right-to-left support: set dir="rtl" for Arabic, use logical spacing (start/end), and mirror icons that point a direction.']
+      ? [
+          'Right-to-left support: set dir="rtl" for Arabic, use logical spacing (start/end), and mirror icons that point a direction.',
+        ]
       : []),
     'Keep UI components presentational; put logic in hooks/services; small single-purpose files.',
     ...tool.promptStyle.notes,

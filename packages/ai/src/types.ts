@@ -7,6 +7,7 @@ import type {
   ExtractedItem,
   Language,
   Question,
+  StructureProposal,
   UserProjectType,
 } from '@go-ship/schemas';
 
@@ -77,6 +78,17 @@ export interface GrillRoundInput {
   thinSections: string[];
   round: number;
   maxQuestions: number;
+  /** critical = cover the five topics; advanced = optional extra details. */
+  phase: 'critical' | 'advanced';
+  /** Status per critical topic, e.g. { purpose: "covered", targetUsers: "partial" }. */
+  topics: Record<string, string>;
+}
+
+export interface ProposeStructureInput {
+  language: Language;
+  blueprint: Blueprint;
+  /** User's change request from the structure question (may be empty). */
+  notes: string;
 }
 
 export interface GrillRoundOutput {
@@ -95,6 +107,8 @@ export interface AiClient {
   interpretAnswer(input: InterpretInput): Promise<InterpretOutput>;
   tailorQuestion(input: TailorInput): Promise<TailorOutput>;
   grillRound(input: GrillRoundInput): Promise<GrillRoundOutput>;
+  /** Proposes modules (feature groups) and user journeys from the Blueprint (FR-07/08). */
+  proposeStructure(input: ProposeStructureInput): Promise<StructureProposal>;
 }
 
 export class AiError extends Error {

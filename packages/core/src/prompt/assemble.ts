@@ -8,6 +8,7 @@ import {
 } from '@go-ship/schemas';
 import { dedupeItems, itemKey, pageText, requirementText } from './clean-text';
 import { checklistExtras, implementationRules, projectTraits } from './rules';
+import { journeysText, modulesText } from './structure-text';
 
 export interface AssembleInput {
   project: Project;
@@ -52,8 +53,11 @@ export function assemblePrompt(input: AssembleInput): {
   parts.push(list('Goals', bp.goals));
   parts.push(list('Target Users', bp.targetUsers));
   parts.push(list('Core Features', bp.coreFeatures));
+  parts.push(modulesText(bp));
   parts.push(list('Pages & Routes', bp.pages, pageText));
+  parts.push(journeysText(bp));
   parts.push(list('User Flows', bp.userFlows));
+  parts.push(list('UI/UX Direction', bp.uiDirection));
   parts.push(list('Constraints', bp.constraints));
 
   const bySection = new Map<string, Answer[]>();
