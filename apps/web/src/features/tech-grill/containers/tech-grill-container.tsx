@@ -6,6 +6,7 @@ import { ErrorState, Loading } from '@/components/ui/state';
 import { techDictionary } from '@/lib/i18n/tech-dictionary';
 import { useI18n } from '@/lib/i18n/language-provider';
 import { AnswerHistory } from '../components/answer-history';
+import { BuildChecksPanel } from '@/features/build-checks';
 import { FollowUpPanel } from '../components/follow-up-panel';
 import { ProgressHeader } from '../components/progress-header';
 import { PromptPanel } from '../components/prompt-panel';
@@ -85,6 +86,9 @@ export function TechGrillContainer({ projectId }: { projectId: string }) {
                 onGenerate={g.generatePrompt}
                 onBack={g.backToQuestions}
               />
+              {g.prompt && (
+                <BuildChecksPanel projectId={projectId} totalPhases={g.prompt.phases.length} />
+              )}
               <FollowUpPanel
                 followUps={g.followUps}
                 busy={busy}

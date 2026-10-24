@@ -8,6 +8,7 @@ import type {
   ReviewCopy,
   TechCopy,
   ToolProfile,
+  ProjectSnapshot,
 } from '@go-ship/schemas';
 
 /** Everything a service needs, injected — so services are testable with fakes. */
@@ -18,6 +19,8 @@ export interface ServiceContext {
   now: () => string;
   storage: FileStorage;
   fetchUrl: (url: string) => Promise<UrlFetchResult>;
+  /** Reads the user's project folder for build checks (local MCP only). */
+  scanProject: (root: string) => Promise<ProjectSnapshot>;
   /** Signed-in user. null = trusted local tool (MCP on the user's own machine) with access to all projects. */
   actorId: string | null;
   content: {

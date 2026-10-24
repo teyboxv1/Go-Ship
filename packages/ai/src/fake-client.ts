@@ -91,6 +91,9 @@ export function createFakeAiClient(): AiClient {
     async grillRound() {
       return { questions: [], done: true, understanding: '' }; // fake cannot interview → bank fallback
     },
+    async reviewBuild() {
+      return { checklist: [], findings: [] }; // offline: the static scan is all there is
+    },
     async followUp(i: FollowUpInput): Promise<FollowUpOutput> {
       return fakeFollowUp(i);
     },

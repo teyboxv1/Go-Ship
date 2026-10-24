@@ -26,6 +26,35 @@ export const TechQuestionOutputSchema = z.object({
   recommended: z.string().nullable(),
 });
 
+export const ReviewBuildOutputSchema = z.object({
+  checklist: z.array(
+    z.object({
+      item: z.string(),
+      status: z.enum(['pass', 'fail', 'unclear']),
+      evidence: z.string(),
+    }),
+  ),
+  findings: z.array(
+    z.object({
+      category: z.enum([
+        'page',
+        'journey',
+        'feature',
+        'state',
+        'design',
+        'rtl',
+        'scope',
+        'checklist',
+      ]),
+      severity: z.enum(['blocker', 'major', 'minor']),
+      title: z.string(),
+      detail: z.string(),
+      path: z.string(),
+      fix: z.string(),
+    }),
+  ),
+});
+
 export const FollowUpOutputSchema = z.object({
   kind: z.enum(['bug', 'change', 'feature']),
   title: z.string().min(1),

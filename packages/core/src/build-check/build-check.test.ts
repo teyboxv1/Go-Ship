@@ -1,0 +1,149 @@
+import type { ProjectSnapshot } from '@go-ship/schemas';
+import { describe, expect, it } from 'vitest';
+import { emptyBlueprint } from '../grill-up/test-helpers';
+import { sequentialIds } from '../shared/deps';
+import { doneWhen } from './checklist';
+import { detectRoutes } from './routes';
+import { runBuildCheck } from './run';
+
+const snap = (
+  files: Record<string, string>,
+  dependencies: Record<string, string> = {},
+): ProjectSnapshot => ({
+  files: Object.entries(files).map(([path, content]) => ({ path, content })),
+  dependencies,
+  skipped: 0,
+  truncated: false,
+});
+
+const phase = (title: string, checks: string[]) => ({
+  title,
+  markdown: `# ${title}\n\n## Done when\n${checks.map((c) => `- [ ] ${c}`).join('\n')}\n`,
+});
+const bp = (over = {}) =>
+  emptyBlueprint({
+    pages: [
+      { id: 'p1', text: 'Menu', source: 'user', status: 'confirmed' },
+      { id: 'p2', text: 'قائمة المشروبات', source: 'user', status: 'confirmed' },
+    ],
+    ...over,
+  });
+const run = (s: ProjectSnapshot, extra: Partial<Parameters<typeof runBuildCheck>[0]> = {}) =>
+  runBuildCheck({
+    projectId: 'p',
+    projectName: 'Cafe',
+    toolName: 'Claude Code',
+    snapshot: s,
+    blueprint: bp(),
+    tech: null,
+    design: null,
+    phases: [
+      phase('Foundation & navigation', [
+        'Every page is reachable from the navigation',
+        'No console errors',
+      ]),
+      phase('Complete the features', ['Order ahead works']),
+    ],
+    phase: 1,
+    now: 't',
+    ids: sequentialIds(),
+    ...extra,
+  });
+
+describe('route detection', () => {
+  it('reads Next.js app/pages routers, React Router and HTML pages', () => {
+    const { routes, framework } = detectRoutes(
+      snap(
+        {
+          'src/app/(shop)/menu/page.tsx': '',
+          'src/app/orders/[id]/page.tsx': '',
+          'pages/about.tsx': '',
+          'pages/_app.tsx': '',
+          'src/router.tsx':
+            'createBrowserRouter([{ path: \'/rewards\', element: <R/> }]); <Route path="cart" />',
+          'contact.html': '<html></html>',
+        },
+        { next: '15' },
+      ),
+    );
+    expect(framework).toBe('Next.js');
+    expect(routes.map((r) => r.route)).toEqual([
+      '/about',
+      '/cart',
+      '/contact',
+      '/menu',
+      '/orders/:id',
+      '/rewards',
+    ]);
+  });
+});
+
+describe('runBuildCheck', () => {
+  it('parses the phase "Done when" list', () => {
+    expect(doneWhen(phase('X', ['A works', 'B works']).markdown)).toEqual(['A works', 'B works']);
+  });
+
+  it('never reports Arabic-only pages as missing (cannot match statically) and treats console errors as unclear', () => {
+    const c = run(
+      snap({
+        'src/app/menu/page.tsx': 'export default 1',
+        'src/app/layout.tsx': '<a href="/menu">Menu</a>',
+      }),
+    );
+    expect(c.findings).toEqual([]);
+    expect(c.passed).toBe(true);
+    expect(c.checklist.find((x) => x.item === 'No console errors')!.status).toBe('unclear');
+    expect(c.fixPrompt).toContain('Phase 1 (Foundation & navigation) is done');
+  });
+
+  it('AI settles unclear checks and adds findings, but cannot overrule a static fail', () => {
+    const s = snap({ 'src/app/page.tsx': 'home' });
+    const c = run(s, {
+      ai: {
+        checklist: [
+          {
+            item: 'Every page is reachable from the navigation',
+            status: 'pass',
+            evidence: 'looks fine',
+            source: 'ai',
+          },
+          { item: 'No console errors', status: 'pass', evidence: 'no risky code', source: 'ai' },
+        ],
+        findings: [
+          {
+            category: 'journey',
+            severity: 'major',
+            title: 'Order button does nothing',
+            detail: 'no handler',
+            evidence: [{ path: 'src/app/page.tsx' }],
+            fix: 'Wire the button to addToCart()',
+          },
+        ],
+      },
+    });
+    expect(c.checklist.find((x) => x.item.startsWith('Every page'))!.status).toBe('fail');
+    expect(c.checklist.find((x) => x.item === 'No console errors')).toMatchObject({
+      status: 'pass',
+      source: 'ai',
+    });
+    expect(c.findings.find((f) => f.source === 'ai')!.title).toBe('Order button does nothing');
+    expect(c.stats.aiReviewed).toBe(true);
+    expect(c.passed).toBe(false);
+    expect(c.score).toBeLessThan(100);
+  });
+
+  it('Arabic projects must set RTL', () => {
+    const arabic = bp({
+      constraints: [{ id: 'c', text: 'Must support Arabic', source: 'user', status: 'confirmed' }],
+    });
+    const files = {
+      'src/app/menu/page.tsx': 'x',
+      'src/app/layout.tsx': '<html><a href="/menu">m</a></html>',
+    };
+    expect(run(snap(files), { blueprint: arabic }).findings.map((f) => f.title)).toContain(
+      'No right-to-left (Arabic) support',
+    );
+    const rtl = { ...files, 'src/app/layout.tsx': '<html dir="rtl"><a href="/menu">m</a></html>' };
+    expect(run(snap(rtl), { blueprint: arabic }).findings).toEqual([]);
+  });
+});

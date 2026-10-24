@@ -93,4 +93,9 @@ export const MIGRATIONS: string[] = [
   `CREATE TABLE designs (
      project_id TEXT PRIMARY KEY REFERENCES projects(id), json TEXT NOT NULL, updated_at TEXT NOT NULL
    );`,
+  // 9 — Build-check loop: results of checking the user's code after each phase.
+  `CREATE TABLE build_checks (
+     id TEXT PRIMARY KEY, project_id TEXT NOT NULL REFERENCES projects(id), phase INTEGER NOT NULL,
+     passed INTEGER NOT NULL, json TEXT NOT NULL, created_at TEXT NOT NULL
+   );`,
 ];

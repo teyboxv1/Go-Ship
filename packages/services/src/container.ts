@@ -8,7 +8,7 @@ import {
   toolProfiles,
 } from '@go-ship/content';
 import { createRepos, openDatabase } from '@go-ship/db';
-import { createFileStorage, fetchUrl, type UrlFetchResult } from '@go-ship/ingest';
+import { createFileStorage, fetchUrl, scanProject, type UrlFetchResult } from '@go-ship/ingest';
 import { randomUUID } from 'node:crypto';
 import type { ServiceContext } from './context';
 
@@ -30,6 +30,7 @@ export function createServiceContext(opts: CreateContextOptions = {}): ServiceCo
     now: opts.now ?? (() => new Date().toISOString()),
     storage: createFileStorage(opts.uploadDir ?? process.env.GO_SHIP_UPLOAD_DIR ?? './uploads'),
     fetchUrl: opts.fetchUrl ?? fetchUrl,
+    scanProject: (root) => scanProject(root),
     actorId: null,
     content: {
       questionBank,

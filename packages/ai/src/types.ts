@@ -128,6 +128,31 @@ export interface FollowUpOutput {
   addsFeature: string | null;
 }
 
+export interface ReviewBuildInput {
+  language: Language;
+  tool: string;
+  phase: number;
+  phaseTitle: string;
+  /** "Done when" items the static scan could not settle. */
+  checks: string[];
+  requirements: string[];
+  staticFindings: string[];
+  /** Most relevant source files (already size-limited). */
+  files: { path: string; content: string }[];
+}
+
+export interface ReviewBuildOutput {
+  checklist: { item: string; status: 'pass' | 'fail' | 'unclear'; evidence: string }[];
+  findings: {
+    category: 'page' | 'journey' | 'feature' | 'state' | 'design' | 'rtl' | 'scope' | 'checklist';
+    severity: 'blocker' | 'major' | 'minor';
+    title: string;
+    detail: string;
+    path: string;
+    fix: string;
+  }[];
+}
+
 export interface ProposeStructureInput {
   language: Language;
   blueprint: Blueprint;
@@ -157,6 +182,8 @@ export interface AiClient {
   techQuestion(input: TechQuestionInput): Promise<TechQuestionOutput | null>;
   /** Writes a targeted follow-up prompt after the first build (iteration loop). */
   followUp(input: FollowUpInput): Promise<FollowUpOutput>;
+  /** Build check: judge the phase checks the static scan could not prove. */
+  reviewBuild(input: ReviewBuildInput): Promise<ReviewBuildOutput>;
 }
 
 export class AiError extends Error {

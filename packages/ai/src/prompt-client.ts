@@ -4,6 +4,7 @@ import {
   AnalyzeOutputSchema,
   FollowUpOutputSchema,
   GrillRoundOutputSchema,
+  ReviewBuildOutputSchema,
   InterpretOutputSchema,
   TailorOutputSchema,
   TechQuestionOutputSchema,
@@ -18,6 +19,7 @@ import type {
   GrillRoundInput,
   InterpretInput,
   ProposeStructureInput,
+  ReviewBuildInput,
   TailorInput,
   TechQuestionInput,
 } from './types';
@@ -165,6 +167,21 @@ export function createPromptClient(
           history: i.history.join('\n') || 'none',
         },
         FollowUpOutputSchema,
+      ),
+    reviewBuild: (i: ReviewBuildInput) =>
+      ask(
+        'review-build',
+        {
+          language: LANG[i.language],
+          tool: i.tool,
+          phase: String(i.phase),
+          phaseTitle: i.phaseTitle,
+          checks: i.checks.map((c) => `- ${c}`).join('\n') || '- (none)',
+          requirements: i.requirements.map((r) => `- ${r}`).join('\n') || '- (none)',
+          staticFindings: i.staticFindings.map((f) => `- ${f}`).join('\n') || '- (none)',
+          files: i.files.map((f) => `=== ${f.path} ===\n${f.content}`).join('\n\n'),
+        },
+        ReviewBuildOutputSchema,
       ),
     ...extra,
   };

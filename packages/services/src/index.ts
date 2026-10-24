@@ -18,3 +18,4 @@ export * from './follow-up.service';
 export * from './design.service';
 export type { Round } from './grill-round';
 export { DomainError, isDomainError } from '@go-ship/core';
+export * from './build-check.service';

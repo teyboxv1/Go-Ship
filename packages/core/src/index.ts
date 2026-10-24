@@ -13,3 +13,4 @@ export * from './export/follow-up-context';
 export * from './export/design-file';
 export * from './design';
 export { projectTraits, type ProjectTraits } from './prompt/rules';
+export * from './build-check';

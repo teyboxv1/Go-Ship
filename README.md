@@ -43,16 +43,19 @@ The website cannot use `host` (there is no assistant); give it `ANTHROPIC_API_KE
 Then ask Claude: _"Use Go Ship to plan my idea: …"_.
 To try tools by hand: `pnpm --filter @go-ship/mcp-server inspect` (MCP Inspector).
 
-| Tool                                                                                                  | Stage                               |
-| ----------------------------------------------------------------------------------------------------- | ----------------------------------- |
-| `start_project`, `add_message`, `analyze_project`, `get_conversation`, `refine_idea`, `list_projects` | 1 — Input                           |
-| `extract_blueprint`, `confirm_blueprint`, `get_blueprint`                                             | 1 — AI Understanding & confirmation |
-| `grill_round`, `grill_answer_round`, `grill_edit_answer`, `edit_blueprint`, `continue_to_tech_stack`, `get_product_blueprint` | 2 — Grill Up |
-| `tech_state`, `tech_answer`, `tech_continue`, `tech_reopen`, `tech_set_detail`, `tech_customize`, `tech_accept`, `get_technical_blueprint` | 3 — Tech Grill |
-| `design_options`, `choose_design` | Design Direction (style, palette, fonts) |
-| `generate_prompt`, `export_project_files`, `follow_up`, `list_follow_ups` | 4 — Prompt, project files, iteration |
-| `provide_ai_result` | Host mode (assistant answers AI steps) |
-| `recommend_tool`, `select_tool` | Legacy tool selection |
+| Tool                                                                                                                                       | Stage                                                                                               |
+| ------------------------------------------------------------------------------------------------------------------------------------------ | --------------------------------------------------------------------------------------------------- |
+| `start_project`, `add_message`, `analyze_project`, `get_conversation`, `refine_idea`, `list_projects`                                      | 1 — Input                                                                                           |
+| `extract_blueprint`, `confirm_blueprint`, `get_blueprint`                                                                                  | 1 — AI Understanding & confirmation                                                                 |
+| `grill_round`, `grill_answer_round`, `grill_edit_answer`, `edit_blueprint`, `continue_to_tech_stack`, `get_product_blueprint`              | 2 — Grill Up                                                                                        |
+| `tech_state`, `tech_answer`, `tech_continue`, `tech_reopen`, `tech_set_detail`, `tech_customize`, `tech_accept`, `get_technical_blueprint` | 3 — Tech Grill                                                                                      |
+| `design_options`, `choose_design`                                                                                                          | Design Direction (style, palette, fonts)                                                            |
+| `generate_prompt`, `export_project_files`, `follow_up`, `list_follow_ups`                                                                  | 4 — Prompt, project files, iteration                                                                |
+| `check_build`, `list_build_checks`                                                                                                         | 5 — Build-check loop: read the project folder after each phase, get findings + the exact fix prompt |
+| `provide_ai_result`                                                                                                                        | Host mode (assistant answers AI steps)                                                              |
+| `recommend_tool`, `select_tool`                                                                                                            | Legacy tool selection                                                                               |
+
+Build checks read your project folder (read-only, no `node_modules`/`.env`/builds, symlinks never followed) and only run through the local MCP server. Optionally limit readable folders with `GO_SHIP_ALLOWED_ROOTS=/home/me/code:/work`.
 
 Resources: `project://{id}/blueprint`, `project://{id}/raw-input`, `project://{id}/log`.
 

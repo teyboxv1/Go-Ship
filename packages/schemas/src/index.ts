@@ -15,3 +15,4 @@ export * from './tech.schema';
 export * from './tech-copy.schema';
 export * from './follow-up.schema';
 export * from './design.schema';
+export * from './build-check.schema';

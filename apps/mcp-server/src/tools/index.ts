@@ -1,5 +1,7 @@
 import type { ServiceContext } from '@go-ship/services';
 import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
+import { registerCheckBuild } from './check-build';
+import { registerListBuildChecks } from './list-build-checks';
 import { registerAddMessage } from './add-message';
 import { registerAnalyzeProject } from './analyze-project';
 import { registerConfirmBlueprint } from './confirm-blueprint';
@@ -64,6 +66,8 @@ export function registerTools(server: McpServer, ctx: ServiceContext): void {
     registerGeneratePrompt,
     registerExportProjectFiles,
     registerFollowUp,
+    registerCheckBuild,
+    registerListBuildChecks,
     registerListFollowUps,
     registerListProjects,
     registerProvideAiResult,

@@ -10,6 +10,7 @@ const PROMPT_URLS = {
   'propose-structure': new URL('./prompts/propose-structure.md', import.meta.url),
   'tech-question': new URL('./prompts/tech-question.md', import.meta.url),
   'follow-up': new URL('./prompts/follow-up.md', import.meta.url),
+  'review-build': new URL('./prompts/review-build.md', import.meta.url),
 } as const;
 
 export type PromptName = keyof typeof PROMPT_URLS;

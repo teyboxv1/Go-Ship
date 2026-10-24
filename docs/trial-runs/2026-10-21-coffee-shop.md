@@ -10,14 +10,14 @@ prompt assembly; Claude (the MCP host) did the AI work by hand, following
 
 Paste **A** into a fresh Lovable project, and **B** into another fresh Lovable project. Compare.
 
-| Check | A (raw idea) | B (Go Ship) |
-|---|---|---|
-| Pages/features missing | | |
-| Broken flows | | |
-| Follow-up fix prompts needed | | |
-| Arabic RTL correct | | |
-| Admin orders screen exists | | |
-| Would show a client? | | |
+| Check                        | A (raw idea) | B (Go Ship) |
+| ---------------------------- | ------------ | ----------- |
+| Pages/features missing       |              |             |
+| Broken flows                 |              |             |
+| Follow-up fix prompts needed |              |             |
+| Arabic RTL correct           |              |             |
+| Admin orders screen exists   |              |             |
+| Would show a client?         |              |             |
 
 ### A — raw idea (paste as-is)
 
@@ -45,20 +45,24 @@ i want it to look clean and warm, like coffee colors. should work in arabic and 
 Target tool: **Lovable** · Preferred stack: React + Vite + Tailwind + shadcn/ui
 
 ## Overview
+
 A PWA for a small coffee shop that customers add to their phone home screen without the app store. Customers browse the menu, order for pickup, collect loyalty stars and see digital receipts; the owner manages the menu, prices and sold-out items from a simple admin page. Clean, warm coffee-colored look, in Arabic and English.
 
 ## Goals
+
 - Give the coffee shop its own app customers can add to their phone home screen without the app store (PWA)
 - Let customers order ahead and pick up at the shop
 - Bring customers back with loyalty stars (every drink = 1 star, 10 stars = free drink)
 - Let the owner manage the menu, prices and sold-out items without help
 
 ## Target Users
+
 - Customers of the coffee shop ordering from their phone
 - The shop owner, managing the menu from an admin page
 - Customers speak Arabic or English
 
 ## Core Features
+
 - [MUST] Menu with prices and pictures, grouped into coffee, cold drinks and sweets
 - [MUST] Order from the app and pick up at the shop — pickup only, no delivery
 - [MUST] Loyalty stars: every drink = 1 star, after 10 stars a free drink
@@ -78,6 +82,7 @@ A PWA for a small coffee shop that customers add to their phone home screen with
 - [MUST] Only drinks earn stars (1 per drink, any size); at 10 stars the customer picks any drink free (options like plant milk still charged); stars added when the order is collected.
 
 ## Pages & Routes
+
 - Menu (home)
 - Item details
 - Cart & checkout
@@ -90,6 +95,7 @@ A PWA for a small coffee shop that customers add to their phone home screen with
 - **Admin has a live Orders screen** — new orders appear with a sound, owner taps Preparing → Ready → Collected, which updates the customer's status and adds stars on Collected.
 
 ## User Flows
+
 - Customer: open menu → pick items → cart → place pickup order → see status → collect at shop → earn stars
 - Customer: reach 10 stars → redeem a free drink on an order
 - Customer: open order history → view a receipt
@@ -98,6 +104,7 @@ A PWA for a small coffee shop that customers add to their phone home screen with
 - Owner: new order arrives (sound) → tap Preparing → Ready → Collected → customer status updates, stars added on Collected
 
 ## Constraints
+
 - Pickup only — no delivery
 - Must work in Arabic and English
 - Look clean and warm, coffee colors
@@ -107,6 +114,7 @@ A PWA for a small coffee shop that customers add to their phone home screen with
 - Cream background, espresso-brown text, caramel accent buttons, rounded cards with big food photos, friendly rounded fonts that support Arabic, light mode only.
 
 ## Implementation Rules
+
 - Frontend only. Simulate backend, auth and data with mock data and local state.
 - Implement loading, empty, success and error states for every data view and form.
 - Mobile-first: design every screen for phones (≥360px) first; tablet and desktop must still work.
@@ -117,6 +125,7 @@ A PWA for a small coffee shop that customers add to their phone home screen with
 - Use shadcn/ui components and Tailwind; avoid custom CSS files.
 
 ## Acceptance Checklist
+
 - [ ] Menu with prices and pictures, grouped into coffee, cold drinks and sweets
 - [ ] Order from the app and pick up at the shop — pickup only, no delivery
 - [ ] Loyalty stars: every drink = 1 star, after 10 stars a free drink
@@ -151,19 +160,18 @@ Plus 13 inferred items the user confirmed (cart, order status, sign-in, page lis
 
 1. **Demo-mode extraction is unusable.** It pasted whole sentences into wrong sections
    ("main stuff:" became a MUST feature, the greeting became a page) and produced zero user flows.
-2. **Verbatim answers leak into the prompt.** *Fixed:* the prompt now drops reply words ("Yes —",
+2. **Verbatim answers leak into the prompt.** _Fixed:_ the prompt now drops reply words ("Yes —",
    "Sure,", "نعم،") when rendering (`core/src/prompt/clean-text.ts`); stored text is unchanged.
    `interpret-answer.md` now also asks the AI to write items as requirements, not replies.
-3. **Pages section mixes a description into a page name.** *Fixed:* page entries render as a bold
+3. **Pages section mixes a description into a page name.** _Fixed:_ page entries render as a bold
    short name followed by the description; the interpreter prompt asks for short page names.
-4. **Duplicates.** *Fixed for exact repeats* (ignoring reply words, case, punctuation) at assembly.
-   *Fixed upstream for refinements:* the interpreter can now return `refine` to update an existing
+4. **Duplicates.** _Fixed for exact repeats_ (ignoring reply words, case, punctuation) at assembly.
+   _Fixed upstream for refinements:_ the interpreter can now return `refine` to update an existing
    item instead of appending a near-duplicate. This run's Blueprint still has two overlaps (star
    rules; account vs guest) because its answers were entered by hand before `refine` existed, and a
    prompt-ready Blueprint is locked.
-5. **Generic implementation rules.** *Fixed:* rules and checklist now adapt to the Blueprint —
+5. **Generic implementation rules.** _Fixed:_ rules and checklist now adapt to the Blueprint —
    mobile-first, PWA install, and right-to-left lines appear only when the project needs them.
 
-Prompt **B** above is the regenerated version (after fixes 2–5).
-6. **Fixed in this session:** web app crashed on Grill Up answers ("Missing template variable:
-   language") because Turbopack resolved the wrong prompt file; fixed in `packages/ai/src/template.ts`.
+Prompt **B** above is the regenerated version (after fixes 2–5). 6. **Fixed in this session:** web app crashed on Grill Up answers ("Missing template variable:
+language") because Turbopack resolved the wrong prompt file; fixed in `packages/ai/src/template.ts`.
