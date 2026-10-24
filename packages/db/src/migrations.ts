@@ -81,4 +81,8 @@ export const MIGRATIONS: string[] = [
    INSERT INTO grill_questions_v2 SELECT id, project_id, round, json, status, created_at FROM grill_questions;
    DROP TABLE grill_questions;
    ALTER TABLE grill_questions_v2 RENAME TO grill_questions;`,
+  // 6 — Module 03 Tech Grill: the Technical Blueprint per project.
+  `CREATE TABLE tech_states (
+     project_id TEXT PRIMARY KEY REFERENCES projects(id), json TEXT NOT NULL, updated_at TEXT NOT NULL
+   );`,
 ];

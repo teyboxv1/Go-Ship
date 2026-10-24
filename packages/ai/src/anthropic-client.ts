@@ -7,6 +7,7 @@ import {
   GrillRoundOutputSchema,
   InterpretOutputSchema,
   TailorOutputSchema,
+  TechQuestionOutputSchema,
 } from './interpret.schema';
 import { fillTemplate, loadPrompt } from './template';
 import {
@@ -17,6 +18,7 @@ import {
   type GrillRoundInput,
   type InterpretInput,
   type ProposeStructureInput,
+  type TechQuestionInput,
   type TailorInput,
 } from './types';
 import { structureVars } from './structure-vars';
@@ -153,6 +155,17 @@ export function createAnthropicClient(opts: AnthropicClientOptions = {}): AiClie
               .join('; ') || 'none',
         }),
         GrillRoundOutputSchema,
+      ),
+    techQuestion: (i: TechQuestionInput) =>
+      structured(
+        fill('tech-question', {
+          language: LANG[i.language],
+          level: i.level,
+          product: i.product,
+          answers: i.answers.map((a) => `- ${a.question} → ${a.answer}`).join('\n') || 'none yet',
+          candidates: i.candidates.join(', '),
+        }),
+        TechQuestionOutputSchema,
       ),
     proposeStructure: (i: ProposeStructureInput) =>
       structured(

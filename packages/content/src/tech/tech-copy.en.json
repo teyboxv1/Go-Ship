@@ -1,0 +1,503 @@
+{
+  "mandatory": {
+    "maturity": {
+      "title": "Project maturity",
+      "text": {
+        "default": "What stage is this project at?",
+        "non-technical": "How far do you want to take this first version?",
+        "vibe-coder": "Target maturity for this build?"
+      },
+      "whyAsking": "A prototype needs far less setup than a product for real users.",
+      "options": [
+        {
+          "value": "prototype",
+          "label": "Prototype — testing the idea"
+        },
+        {
+          "value": "mvp",
+          "label": "MVP — launching essential features"
+        },
+        {
+          "value": "production",
+          "label": "Production — ready for real users"
+        },
+        {
+          "value": "not-sure",
+          "label": "Not sure — recommend for me"
+        }
+      ]
+    },
+    "scale": {
+      "title": "Expected scale",
+      "text": {
+        "default": "How many people do you expect to use it in the first months?",
+        "vibe-coder": "Expected users / load in the first months?"
+      },
+      "whyAsking": "Scale decides whether simple free hosting is enough.",
+      "options": [
+        {
+          "value": "lt100",
+          "label": "Under 100 users"
+        },
+        {
+          "value": "100-1k",
+          "label": "100–1,000 users"
+        },
+        {
+          "value": "1k-10k",
+          "label": "1,000–10,000 users"
+        },
+        {
+          "value": "gt10k",
+          "label": "More than 10,000 users"
+        },
+        {
+          "value": "not-sure",
+          "label": "Not sure"
+        }
+      ]
+    },
+    "budget": {
+      "title": "Budget & infrastructure",
+      "text": {
+        "default": "What can you spend each month on hosting and services?",
+        "vibe-coder": "Monthly infra budget?"
+      },
+      "whyAsking": "Go Ship only recommends services that fit your budget.",
+      "options": [
+        {
+          "value": "free",
+          "label": "Free / minimal cost"
+        },
+        {
+          "value": "lt50",
+          "label": "Under $50/month"
+        },
+        {
+          "value": "50-200",
+          "label": "$50–$200/month"
+        },
+        {
+          "value": "gt200",
+          "label": "More than $200/month"
+        },
+        {
+          "value": "flexible",
+          "label": "Flexible / not sure"
+        }
+      ]
+    },
+    "tool": {
+      "title": "AI coding tool",
+      "text": {
+        "default": "Which AI coding tool will you build with?",
+        "non-technical": "Where do you want to build your app?",
+        "vibe-coder": "Target AI coding tool?"
+      },
+      "whyAsking": "The prompt and the technologies are tailored to the tool.",
+      "options": [
+        {
+          "value": "lovable",
+          "label": "Lovable"
+        },
+        {
+          "value": "replit",
+          "label": "Replit"
+        },
+        {
+          "value": "base44",
+          "label": "Base44"
+        },
+        {
+          "value": "codex",
+          "label": "Codex"
+        },
+        {
+          "value": "claude-code",
+          "label": "Claude Code"
+        },
+        {
+          "value": "other",
+          "label": "Other"
+        },
+        {
+          "value": "recommend",
+          "label": "Recommend for me"
+        }
+      ],
+      "allowOther": true
+    },
+    "preferences": {
+      "title": "Technical preferences",
+      "text": {
+        "default": "Do you have technical preferences?",
+        "non-technical": "Should Go Ship pick the technology for you?",
+        "vibe-coder": "Stack preferences or an existing codebase?"
+      },
+      "whyAsking": "Your preferences come first; Go Ship only warns about conflicts.",
+      "options": [
+        {
+          "value": "recommend",
+          "label": "Recommend the best technologies for me"
+        },
+        {
+          "value": "preferred",
+          "label": "I have preferred technologies"
+        },
+        {
+          "value": "existing",
+          "label": "I have an existing project or codebase"
+        }
+      ],
+      "allowOther": true
+    }
+  },
+  "dynamic": {
+    "data": {
+      "title": "Saving data",
+      "text": {
+        "default": "After the prototype, should the app remember real data like accounts, orders or saved items?",
+        "vibe-coder": "Persistence after the prototype: mock only, or a real backend/database?"
+      },
+      "whyAsking": "Decides whether a database is planned for later.",
+      "options": [
+        {
+          "value": "demo",
+          "label": "Demo data is enough for now"
+        },
+        {
+          "value": "real",
+          "label": "Yes, real data later"
+        },
+        {
+          "value": "not-sure",
+          "label": "Not sure"
+        }
+      ]
+    },
+    "auth": {
+      "title": "Signing in",
+      "text": {
+        "default": "How should people sign in?",
+        "vibe-coder": "Auth method(s)?"
+      },
+      "whyAsking": "Shapes the sign-in screens and the auth service planned for later.",
+      "answerType": "multi",
+      "options": [
+        {
+          "value": "email",
+          "label": "Email & password"
+        },
+        {
+          "value": "phone",
+          "label": "Phone code (SMS)"
+        },
+        {
+          "value": "social",
+          "label": "Google / Apple"
+        },
+        {
+          "value": "none",
+          "label": "No sign-in"
+        }
+      ]
+    },
+    "payments": {
+      "title": "Payments",
+      "text": {
+        "default": "Will people pay inside the app?",
+        "vibe-coder": "Payment provider?"
+      },
+      "whyAsking": "Payments need a provider and test mode in the prototype.",
+      "options": [
+        {
+          "value": "none",
+          "label": "No payments in the app"
+        },
+        {
+          "value": "card",
+          "label": "Card payments (e.g. Stripe)"
+        },
+        {
+          "value": "local",
+          "label": "Local gateway (Moyasar, Tap, HyperPay)"
+        },
+        {
+          "value": "later",
+          "label": "Later"
+        }
+      ]
+    },
+    "integrations": {
+      "title": "Connections",
+      "text": {
+        "default": "Which of these should the app connect to?",
+        "vibe-coder": "Third-party integrations?"
+      },
+      "whyAsking": "Each connection is mocked now and planned for later.",
+      "answerType": "multi",
+      "options": [
+        {
+          "value": "maps",
+          "label": "Maps"
+        },
+        {
+          "value": "email",
+          "label": "Email"
+        },
+        {
+          "value": "notifications",
+          "label": "Phone notifications"
+        },
+        {
+          "value": "calendar",
+          "label": "Calendar"
+        },
+        {
+          "value": "analytics",
+          "label": "Analytics"
+        }
+      ],
+      "allowOther": true
+    },
+    "realtime": {
+      "title": "Live updates",
+      "text": {
+        "default": "Should screens update by themselves when something changes (like an order status)?",
+        "vibe-coder": "Realtime updates needed (websockets / subscriptions)?"
+      },
+      "whyAsking": "Live updates change how data is loaded.",
+      "options": [
+        {
+          "value": "yes",
+          "label": "Yes, update live"
+        },
+        {
+          "value": "no",
+          "label": "No, refreshing is fine"
+        }
+      ]
+    },
+    "security": {
+      "title": "Sensitive data",
+      "text": {
+        "default": "Will the app handle any sensitive information?",
+        "vibe-coder": "Sensitive data / compliance scope?"
+      },
+      "whyAsking": "Sensitive data needs extra care and compliance later.",
+      "answerType": "multi",
+      "options": [
+        {
+          "value": "none",
+          "label": "Nothing sensitive"
+        },
+        {
+          "value": "personal",
+          "label": "Personal details"
+        },
+        {
+          "value": "money",
+          "label": "Money / payments"
+        },
+        {
+          "value": "health",
+          "label": "Health"
+        },
+        {
+          "value": "children",
+          "label": "Children's data"
+        }
+      ]
+    },
+    "hosting": {
+      "title": "Where it lives",
+      "text": {
+        "default": "Where should the app live online?",
+        "vibe-coder": "Hosting / deployment target?"
+      },
+      "whyAsking": "Hosting must fit the tool and your budget.",
+      "options": [
+        {
+          "value": "builder",
+          "label": "Wherever the tool hosts it"
+        },
+        {
+          "value": "vercel",
+          "label": "Vercel / Netlify"
+        },
+        {
+          "value": "own",
+          "label": "My own server or domain"
+        },
+        {
+          "value": "not-sure",
+          "label": "Not sure"
+        }
+      ]
+    },
+    "devices": {
+      "title": "Devices",
+      "text": {
+        "default": "Where will people mostly use it?",
+        "vibe-coder": "Primary viewport?"
+      },
+      "whyAsking": "Decides mobile-first or desktop-first layouts.",
+      "options": [
+        {
+          "value": "phone",
+          "label": "Phone"
+        },
+        {
+          "value": "desktop",
+          "label": "Computer"
+        },
+        {
+          "value": "both",
+          "label": "Both equally"
+        }
+      ]
+    },
+    "existing": {
+      "title": "Existing project",
+      "text": {
+        "default": "What is your existing project built with?",
+        "vibe-coder": "Existing stack (framework, styling, backend, hosting)?"
+      },
+      "whyAsking": "New work must fit what you already have.",
+      "answerType": "text"
+    },
+    "ownership": {
+      "title": "Code ownership",
+      "text": {
+        "default": "Do you want to keep and edit the code yourself later?",
+        "vibe-coder": "Need full code ownership / GitHub export?"
+      },
+      "whyAsking": "Some tools host everything; others give you the code.",
+      "options": [
+        {
+          "value": "yes",
+          "label": "Yes, I want the code"
+        },
+        {
+          "value": "no",
+          "label": "No, a working app is enough"
+        },
+        {
+          "value": "not-sure",
+          "label": "Not sure"
+        }
+      ]
+    },
+    "framework": {
+      "title": "Framework",
+      "text": {
+        "default": "Any frontend framework preference?",
+        "vibe-coder": "Frontend framework preference?"
+      },
+      "whyAsking": "Your preference wins when the tool supports it.",
+      "options": [
+        {
+          "value": "React + Vite",
+          "label": "React + Vite"
+        },
+        {
+          "value": "Next.js",
+          "label": "Next.js"
+        },
+        {
+          "value": "Vue",
+          "label": "Vue"
+        },
+        {
+          "value": "none",
+          "label": "No preference"
+        }
+      ],
+      "allowOther": true
+    },
+    "testing": {
+      "title": "Testing",
+      "text": {
+        "default": "Do you want automated tests in the generated code?",
+        "vibe-coder": "Testing expectations?"
+      },
+      "whyAsking": "Tests add build time; useful for MVP and beyond.",
+      "options": [
+        {
+          "value": "none",
+          "label": "Not for now"
+        },
+        {
+          "value": "unit",
+          "label": "Unit tests"
+        },
+        {
+          "value": "e2e",
+          "label": "End-to-end tests"
+        }
+      ]
+    }
+  },
+  "reasons": {
+    "tool.user": "You chose {x}.",
+    "tool.recommended": "{x} fits your project and experience level.",
+    "frontend.builder": "{x} is what {tool} builds with, so the prompt matches the tool.",
+    "frontend.next": "Next.js gives good SEO and simple routing for a public website.",
+    "frontend.vite": "React + Vite is simple and fast for an app people use after opening it.",
+    "frontend.user": "Your preferred technology.",
+    "ui.default": "Tailwind + shadcn/ui: ready-made, accessible components that are easy to restyle.",
+    "ui.rtl": "It supports right-to-left layouts for Arabic.",
+    "arch.prototype": "One frontend app with a mock service layer — the simplest way to test the idea.",
+    "arch.mvp": "One app plus a managed backend service — no servers to run yourself.",
+    "arch.production": "One modular app with a managed backend. Microservices are not needed at this scale.",
+    "arch.scale": "Even at large scale, start as one app and split only where real bottlenecks appear.",
+    "data.mock": "Mock data behind typed service functions, so a real backend can replace it later without UI changes.",
+    "backend.none": "No backend for the frontend prototype.",
+    "backend.baas": "A managed database and API when you need real accounts and saved data.",
+    "backend.free": "Its free tier fits your budget.",
+    "hosting.builder": "{tool} hosts the app for you — nothing to set up.",
+    "hosting.static": "Static hosting with a free tier fits your budget.",
+    "hosting.own": "Your hosting choice.",
+    "auth.simulated": "Sign-in screens with simulated accounts now; managed auth when you go live.",
+    "auth.none": "No sign-in needed.",
+    "integrations.list": "Shown with mock data now; connect the real services later.",
+    "payments": "Payments in test mode only when you go live.",
+    "realtime": "Live updates simulated now; use the backend's realtime feature later.",
+    "security": "Keep sensitive data minimal and follow PDPL/GDPR when real data is stored.",
+    "scale.small": "No special scaling work needed for under 1,000 users.",
+    "scale.medium": "CDN hosting, paginated lists and caching are enough for up to 10,000 users.",
+    "scale.large": "Plan caching and background jobs when real traffic arrives — still no microservices up front.",
+    "warn.toolStack": "{tool} works best with {stack}; {x} may not be supported.",
+    "warn.complex": "{x} adds complexity this project does not need yet.",
+    "assume.maturity": "Assumed a prototype to test the idea.",
+    "assume.scale": "Assumed a small first audience (under 1,000 users).",
+    "assume.budget": "Assumed a minimal budget: free tiers first.",
+    "unresolved": "Not decided yet: {x}"
+  },
+  "prefill": {
+    "blueprintDemo": "Your Blueprint says the first version is a clickable demo.",
+    "inputTool": "You mentioned {x} earlier.",
+    "targetTool": "You selected {x} earlier.",
+    "existingProject": "You said you already have something built."
+  },
+  "choices": {
+    "arch.prototype": "Single frontend app + mock service layer",
+    "arch.mvp": "Single app + managed backend (BaaS)",
+    "arch.production": "Modular single app + managed backend",
+    "data.mock": "Mock data via typed service functions",
+    "backend.baas": "Supabase (managed Postgres + Auth + Storage)",
+    "backend.none": "None for now (frontend only)",
+    "hosting.own": "Own server / domain",
+    "hosting.builder": "{tool} hosting",
+    "hosting.static": "Vercel or Netlify (free tier)",
+    "auth.simulated": "Simulated sign-in now → managed auth later",
+    "pay.card": "Payments: Stripe (test mode)",
+    "pay.local": "Payments: Moyasar / Tap (test mode)",
+    "live": "Live updates",
+    "sensitive": "Sensitive data: {x}",
+    "sensitive.yes": "yes",
+    "scale.small": "No special scaling work",
+    "scale.medium": "CDN, pagination, caching",
+    "scale.large": "Cache + background jobs when traffic grows"
+  }
+}

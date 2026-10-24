@@ -88,6 +88,9 @@ export function createFakeAiClient(): AiClient {
     async grillRound() {
       return { questions: [], done: true, understanding: '' }; // fake cannot interview → bank fallback
     },
+    async techQuestion() {
+      return null; // offline: Go Ship uses its content templates
+    },
     async proposeStructure(i: ProposeStructureInput) {
       return fakeStructure(i.blueprint, i.language);
     },

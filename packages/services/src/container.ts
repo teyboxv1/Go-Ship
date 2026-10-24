@@ -1,5 +1,5 @@
 import { createAiClientFromEnv, type AiClient } from '@go-ship/ai';
-import { questionBank, reviewCopy, sectionTitles, toolProfiles } from '@go-ship/content';
+import { questionBank, reviewCopy, sectionTitles, techCopy, toolProfiles } from '@go-ship/content';
 import { createRepos, openDatabase } from '@go-ship/db';
 import { createFileStorage, fetchUrl, type UrlFetchResult } from '@go-ship/ingest';
 import { randomUUID } from 'node:crypto';
@@ -24,6 +24,6 @@ export function createServiceContext(opts: CreateContextOptions = {}): ServiceCo
     storage: createFileStorage(opts.uploadDir ?? process.env.GO_SHIP_UPLOAD_DIR ?? './uploads'),
     fetchUrl: opts.fetchUrl ?? fetchUrl,
     actorId: null,
-    content: { questionBank, toolProfiles, sectionTitles, reviewCopy },
+    content: { questionBank, toolProfiles, sectionTitles, reviewCopy, techCopy },
   };
 }

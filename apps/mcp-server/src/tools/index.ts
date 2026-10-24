@@ -20,6 +20,14 @@ import { registerRecommendTool } from './recommend-tool';
 import { registerRefineIdea } from './refine-idea';
 import { registerSelectTool } from './select-tool';
 import { registerStartProject } from './start-project';
+import { registerTechState } from './tech-state';
+import { registerTechAnswer } from './tech-answer';
+import { registerTechContinue } from './tech-continue';
+import { registerTechReopen } from './tech-reopen';
+import { registerTechSetDetail } from './tech-set-detail';
+import { registerTechCustomize } from './tech-customize';
+import { registerTechAccept } from './tech-accept';
+import { registerGetTechnicalBlueprint } from './get-technical-blueprint';
 
 export function registerTools(server: McpServer, ctx: ServiceContext): void {
   for (const register of [
@@ -35,6 +43,14 @@ export function registerTools(server: McpServer, ctx: ServiceContext): void {
     registerEditBlueprint,
     registerContinueToTechStack,
     registerGetProductBlueprint,
+    registerTechState,
+    registerTechAnswer,
+    registerTechContinue,
+    registerTechReopen,
+    registerTechSetDetail,
+    registerTechCustomize,
+    registerTechAccept,
+    registerGetTechnicalBlueprint,
     registerRecommendTool,
     registerSelectTool,
     registerGeneratePrompt,

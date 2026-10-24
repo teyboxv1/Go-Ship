@@ -84,6 +84,25 @@ export interface GrillRoundInput {
   topics: Record<string, string>;
 }
 
+export interface TechQuestionInput {
+  language: Language;
+  level: Expertise;
+  /** Short product description: summary, users, features. */
+  product: string;
+  answers: { question: string; answer: string }[];
+  candidates: string[];
+}
+
+export interface TechQuestionOutput {
+  topic: string;
+  title: string;
+  text: string;
+  whyAsking: string;
+  answerType: 'single' | 'multi' | 'text';
+  options: { value: string; label: string }[];
+  recommended: string | null;
+}
+
 export interface ProposeStructureInput {
   language: Language;
   blueprint: Blueprint;
@@ -109,6 +128,8 @@ export interface AiClient {
   grillRound(input: GrillRoundInput): Promise<GrillRoundOutput>;
   /** Proposes modules (feature groups) and user journeys from the Blueprint (FR-07/08). */
   proposeStructure(input: ProposeStructureInput): Promise<StructureProposal>;
+  /** Writes one optional Tech Grill question; null = use the content template (FR-03). */
+  techQuestion(input: TechQuestionInput): Promise<TechQuestionOutput | null>;
 }
 
 export class AiError extends Error {

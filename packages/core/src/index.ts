@@ -6,3 +6,4 @@ export * from './tools/recommend';
 export * from './prompt/assemble';
 export * from './topics';
 export * from './structure';
+export * from './tech';

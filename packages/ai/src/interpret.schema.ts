@@ -15,6 +15,17 @@ export const InterpretOutputSchema = z.object({
   conflicts: z.array(z.string()),
 });
 
+/** One AI-written optional Tech Grill question (topic must be one of the candidates). */
+export const TechQuestionOutputSchema = z.object({
+  topic: z.string().min(1),
+  title: z.string().min(1),
+  text: z.string().min(1),
+  whyAsking: z.string(),
+  answerType: z.enum(['single', 'multi', 'text']),
+  options: z.array(z.object({ value: z.string().min(1), label: z.string().min(1) })),
+  recommended: z.string().nullable(),
+});
+
 export const TailorOutputSchema = z.object({
   text: z.string().min(1),
   recommended: z.object({ value: z.string().min(1), reason: z.string() }),

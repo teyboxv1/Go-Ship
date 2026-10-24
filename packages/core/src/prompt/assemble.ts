@@ -4,11 +4,13 @@ import {
   type Blueprint,
   type BlueprintItem,
   type Project,
+  type TechState,
   type ToolProfile,
 } from '@go-ship/schemas';
 import { dedupeItems, itemKey, pageText, requirementText } from './clean-text';
 import { checklistExtras, implementationRules, projectTraits } from './rules';
 import { journeysText, modulesText } from './structure-text';
+import { techSetupText, techStackLine } from './tech-text';
 
 export interface AssembleInput {
   project: Project;
@@ -16,6 +18,8 @@ export interface AssembleInput {
   answers: Answer[];
   tool: ToolProfile;
   sectionTitles: Record<string, string>;
+  /** Confirmed Technical Blueprint from Module 03 (optional for older flows). */
+  tech?: TechState | null;
 }
 
 /** Requirements = confirmed items, plus user-stated items. Unconfirmed guesses go to Open Decisions instead. */
@@ -44,11 +48,13 @@ export function assemblePrompt(input: AssembleInput): {
   markdown: string;
   coverage: { totalItems: number; includedItems: number; missingItemIds: string[] };
 } {
-  const { project, blueprint: bp, answers, tool, sectionTitles } = input;
+  const { project, blueprint: bp, answers, tool, sectionTitles, tech } = input;
   const parts: string[] = [];
 
   parts.push(`# Frontend Implementation Prompt — ${project.input.name}\n`);
-  parts.push(`Target tool: **${tool.name}** · Preferred stack: ${tool.preferredStack}\n`);
+  parts.push(
+    `Target tool: **${tool.name}** · Preferred stack: ${techStackLine(tech) ?? tool.preferredStack}\n`,
+  );
   parts.push(`## Overview\n${bp.summary}\n`);
   parts.push(list('Goals', bp.goals));
   parts.push(list('Target Users', bp.targetUsers));
@@ -83,6 +89,7 @@ export function assemblePrompt(input: AssembleInput): {
     );
   }
 
+  parts.push(techSetupText(tech));
   const traits = projectTraits(bp);
   parts.push(
     `## Implementation Rules\n${implementationRules(traits, tool)

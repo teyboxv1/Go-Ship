@@ -11,3 +11,5 @@ export * from './structure.schema';
 export * from './topics.schema';
 export * from './review-copy.schema';
 export * from './discovery.schema';
+export * from './tech.schema';
+export * from './tech-copy.schema';
