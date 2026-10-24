@@ -1,5 +1,6 @@
 'use client';
 import Link from 'next/link';
+import { DesignDirectionPanel } from '@/features/design-direction';
 import { Thinking } from '@/features/workspace/components/message';
 import { ErrorState, Loading } from '@/components/ui/state';
 import { techDictionary } from '@/lib/i18n/tech-dictionary';
@@ -75,6 +76,7 @@ export function TechGrillContainer({ projectId }: { projectId: string }) {
           )}
           {v.phase === 'confirmed' && (
             <>
+              <DesignDirectionPanel projectId={projectId} onChanged={g.clearPrompt} />
               <PromptPanel
                 prompt={g.prompt}
                 files={g.files}

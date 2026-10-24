@@ -31,6 +31,8 @@ import { registerTechReopen } from './tech-reopen';
 import { registerTechSetDetail } from './tech-set-detail';
 import { registerTechCustomize } from './tech-customize';
 import { registerTechAccept } from './tech-accept';
+import { registerDesignOptions } from './design-options';
+import { registerChooseDesign } from './choose-design';
 import { registerGetTechnicalBlueprint } from './get-technical-blueprint';
 
 export function registerTools(server: McpServer, ctx: ServiceContext): void {
@@ -54,6 +56,8 @@ export function registerTools(server: McpServer, ctx: ServiceContext): void {
     registerTechSetDetail,
     registerTechCustomize,
     registerTechAccept,
+    registerDesignOptions,
+    registerChooseDesign,
     registerGetTechnicalBlueprint,
     registerRecommendTool,
     registerSelectTool,

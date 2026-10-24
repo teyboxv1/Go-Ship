@@ -1,6 +1,7 @@
 import type { Blueprint, Project, TechState, ToolProfile } from '@go-ship/schemas';
 import { requirementText } from '../prompt/clean-text';
 import { projectTraits } from '../prompt/rules';
+import { designFile, designRuleLines, type DesignExport } from './design-file';
 
 export interface ProjectFile {
   path: string;
@@ -33,6 +34,7 @@ function rulesContent(
   bp: Blueprint,
   tech: TechState | null,
   tool: ToolProfile,
+  designLines: string[] = [],
 ): string {
   const traits = projectTraits(bp);
   const now = tech?.decisions.filter((d) => d.scope === 'now' && d.area !== 'tool') ?? [];
@@ -69,7 +71,7 @@ function rulesContent(
     ]),
     '',
     '## Look & feel',
-    bullets(live(bp.uiDirection).map((i) => requirementText(i.text))),
+    bullets([...live(bp.uiDirection).map((i) => requirementText(i.text)), ...designLines]),
     '',
     '## Working rules',
     bullets([
@@ -92,10 +94,18 @@ export function buildProjectFiles(input: {
   tool: ToolProfile;
   spec: string;
   phases?: string;
+  design?: DesignExport | null;
 }): ProjectFile[] {
-  const { project, blueprint, tech, tool, spec, phases } = input;
+  const { project, blueprint, tech, tool, spec, phases, design } = input;
   const target = RULES_FILE[tool.id] ?? KNOWLEDGE;
-  let rules = rulesContent(project, blueprint, tech, tool);
+  const ui = design ? designFile(design, tool, project.input.name) : null;
+  let rules = rulesContent(
+    project,
+    blueprint,
+    tech,
+    tool,
+    design && ui ? designRuleLines(design, ui.path) : [],
+  );
   if (tool.id === 'cursor')
     rules = `---\ndescription: ${project.input.name} — project rules\nalwaysApply: true\n---\n\n${rules}`;
   return [
@@ -104,5 +114,6 @@ export function buildProjectFiles(input: {
     ...(phases
       ? [{ path: 'docs/phases.md', purpose: 'Build order: one phase per prompt.', content: phases }]
       : []),
+    ...(ui ? [ui] : []),
   ];
 }

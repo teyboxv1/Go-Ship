@@ -1,0 +1,44 @@
+[
+  {
+    "family": "Cairo",
+    "role": "both",
+    "mood": ["modern", "friendly", "rounded", "playful", "warm", "clean"]
+  },
+  {
+    "family": "Tajawal",
+    "role": "both",
+    "mood": ["clean", "geometric", "minimal", "modern", "simple"]
+  },
+  {
+    "family": "IBM Plex Sans Arabic",
+    "role": "both",
+    "mood": ["professional", "corporate", "technical", "trust", "neutral"]
+  },
+  {
+    "family": "Readex Pro",
+    "role": "both",
+    "mood": ["modern", "tech", "startup", "bold", "geometric"]
+  },
+  { "family": "Almarai", "role": "body", "mood": ["simple", "readable", "neutral", "clean"] },
+  {
+    "family": "Noto Kufi Arabic",
+    "role": "heading",
+    "mood": ["bold", "display", "strong", "impact", "vibrant"]
+  },
+  {
+    "family": "Noto Naskh Arabic",
+    "role": "body",
+    "mood": ["classic", "traditional", "editorial", "readable"]
+  },
+  {
+    "family": "Amiri",
+    "role": "heading",
+    "mood": ["elegant", "luxury", "classic", "serif", "sophisticated"]
+  },
+  {
+    "family": "El Messiri",
+    "role": "heading",
+    "mood": ["elegant", "warm", "friendly", "creative"]
+  },
+  { "family": "Changa", "role": "heading", "mood": ["bold", "sporty", "energetic", "gaming"] }
+]

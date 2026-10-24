@@ -8,6 +8,7 @@ import { createAttachmentRepo } from './repos/attachment.repo';
 import { createGrillQuestionRepo } from './repos/grill-question.repo';
 import { createTechRepo } from './repos/tech.repo';
 import { createFollowUpRepo } from './repos/follow-up.repo';
+import { createDesignRepo } from './repos/design.repo';
 import { createMessageRepo } from './repos/message.repo';
 import { createReferenceRepo } from './repos/reference.repo';
 import { createUserRepo } from './repos/user.repo';
@@ -35,6 +36,7 @@ export function createRepos(db: Db) {
     grillQuestions: createGrillQuestionRepo(db),
     tech: createTechRepo(db),
     followUps: createFollowUpRepo(db),
+    designs: createDesignRepo(db),
     transaction<T>(fn: () => T): T {
       db.exec('BEGIN');
       try {

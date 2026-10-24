@@ -2,7 +2,13 @@ import type { AiClient } from '@go-ship/ai';
 import type { IdGenerator } from '@go-ship/core';
 import type { Repos } from '@go-ship/db';
 import type { FileStorage, UrlFetchResult } from '@go-ship/ingest';
-import type { QuestionTemplate, ReviewCopy, TechCopy, ToolProfile } from '@go-ship/schemas';
+import type {
+  DesignData,
+  QuestionTemplate,
+  ReviewCopy,
+  TechCopy,
+  ToolProfile,
+} from '@go-ship/schemas';
 
 /** Everything a service needs, injected — so services are testable with fakes. */
 export interface ServiceContext {
@@ -22,6 +28,8 @@ export interface ServiceContext {
     reviewCopy: ReviewCopy;
     /** Tech Grill wording (questions, explanations) per language. */
     techCopy: TechCopy;
+    /** Design reference data (styles, palettes, fonts, UX rules) for Design Direction. */
+    design: DesignData;
   };
 }
 

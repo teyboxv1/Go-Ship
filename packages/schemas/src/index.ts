@@ -14,3 +14,4 @@ export * from './discovery.schema';
 export * from './tech.schema';
 export * from './tech-copy.schema';
 export * from './follow-up.schema';
+export * from './design.schema';

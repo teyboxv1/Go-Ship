@@ -23,3 +23,4 @@ export const reviewCopy: ReviewCopy = ReviewCopySchema.parse(copy);
 export const techCopy: TechCopy = TechCopySchema.parse({ en: techEn, ar: techAr });
 
 export const findToolProfile = (id: string) => toolProfiles.find((t) => t.id === id);
+export { designData } from './design';

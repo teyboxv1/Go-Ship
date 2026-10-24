@@ -1,0 +1,35 @@
+[
+  {
+    "priority": "critical",
+    "rule": "Text contrast at least 4.5:1 (3:1 for large text) in every mode"
+  },
+  {
+    "priority": "critical",
+    "rule": "Every interactive element is keyboard-reachable with a visible focus ring"
+  },
+  { "priority": "critical", "rule": "Touch targets at least 44×44px with 8px+ spacing" },
+  { "priority": "critical", "rule": "Icon-only buttons have an aria-label; images have alt text" },
+  { "priority": "high", "rule": "Use an SVG icon set (e.g. Lucide) — never emoji as icons" },
+  {
+    "priority": "high",
+    "rule": "Responsive at 375, 768, 1024 and 1440px with no horizontal scroll"
+  },
+  {
+    "priority": "high",
+    "rule": "Clickable elements show cursor-pointer and a hover/pressed state"
+  },
+  { "priority": "high", "rule": "Navigation shows where the user is; back/close always available" },
+  { "priority": "medium", "rule": "Respect prefers-reduced-motion; keep transitions 150–300ms" },
+  {
+    "priority": "medium",
+    "rule": "Forms: visible labels, inline errors next to the field, clear success feedback"
+  },
+  {
+    "priority": "medium",
+    "rule": "Text, chips and badges reflow without clipping in both languages"
+  },
+  {
+    "priority": "medium",
+    "rule": "Use only the design tokens below — no ad-hoc colors or font sizes"
+  }
+]

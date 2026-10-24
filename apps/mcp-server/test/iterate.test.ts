@@ -42,9 +42,13 @@ describe('Phased prompt, project files and follow-ups', () => {
       'CLAUDE.md',
       'docs/spec.md',
       'docs/phases.md',
+      '.claude/skills/ui-ux/SKILL.md',
     ]);
     expect(out.files[0].content).toContain('## Tech stack (use only this)');
+    expect(out.files[0].content).toContain('.claude/skills/ui-ux/SKILL.md');
     expect(out.files[1].content).toContain('## Technical Setup');
+    expect(out.files[1].content).toContain('## Design System');
+    expect(out.files[3].content).toMatch(/^---\nname: ui-ux\n/);
   });
 
   it('follow_up writes a targeted prompt; a new feature joins the Blueprint; history is kept', async () => {

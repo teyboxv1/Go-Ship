@@ -1,4 +1,13 @@
-import type { Blueprint, BlueprintItem, Project, TechState, ToolProfile } from '@go-ship/schemas';
+import type {
+  Blueprint,
+  BlueprintItem,
+  DesignData,
+  DesignSystem,
+  Project,
+  TechState,
+  ToolProfile,
+} from '@go-ship/schemas';
+import { designSetup } from '../design/text';
 import { pageText, requirementText } from './clean-text';
 import { projectTraits } from './rules';
 import { techStackLine } from './tech-text';
@@ -23,8 +32,11 @@ export function buildPhases(input: {
   blueprint: Blueprint;
   tech: TechState | null;
   tool: ToolProfile;
+  /** Design Direction: tokens go into Phase 1, the UI checklist into the last phase. */
+  design?: { system: DesignSystem; data: DesignData } | null;
 }): { phases: PromptPhase[]; markdown: string } {
-  const { project, blueprint: bp, tech, tool } = input;
+  const { project, blueprint: bp, tech, tool, design } = input;
+  const uiChecks = design ? design.data.checklist.filter((c) => c.priority !== 'medium') : [];
   const traits = projectTraits(bp);
   const stack = techStackLine(tech) ?? tool.preferredStack;
   const modules = bp.modules.filter((m) => m.status !== 'rejected');
@@ -39,7 +51,10 @@ export function buildPhases(input: {
       title: 'Foundation & navigation',
       build: [
         `Set up the project with ${stack}.`,
-        'Create the app shell, design tokens (colors, type, spacing) and navigation for these sections:',
+        ...(design ? [designSetup(design.system)] : []),
+        design
+          ? 'Create the app shell and navigation for these sections:'
+          : 'Create the app shell, design tokens (colors, type, spacing) and navigation for these sections:',
         list(modules.length ? modules.map((m) => m.name) : ['Main']),
         ...(pages.length
           ? ['Add a route with placeholder content for every page:', list(pages)]
@@ -96,7 +111,10 @@ export function buildPhases(input: {
       done: [
         'Every list and form shows loading, empty and error states',
         'All screens work at 360px and on desktop',
-        'Looks consistent with the look & feel above',
+        design
+          ? 'Only the design tokens and fonts from Phase 1 are used'
+          : 'Looks consistent with the look & feel above',
+        ...uiChecks.map((c) => c.rule),
       ],
     },
   ];

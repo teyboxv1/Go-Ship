@@ -3,11 +3,14 @@ import {
   type Answer,
   type Blueprint,
   type BlueprintItem,
+  type DesignData,
+  type DesignSystem,
   type Project,
   type TechState,
   type ToolProfile,
 } from '@go-ship/schemas';
 import { dedupeItems, itemKey, pageText, requirementText } from './clean-text';
+import { designSection } from '../design/text';
 import { checklistExtras, implementationRules, projectTraits } from './rules';
 import { journeysText, modulesText } from './structure-text';
 import { techSetupText, techStackLine } from './tech-text';
@@ -20,6 +23,8 @@ export interface AssembleInput {
   sectionTitles: Record<string, string>;
   /** Confirmed Technical Blueprint from Module 03 (optional for older flows). */
   tech?: TechState | null;
+  /** Design Direction: the chosen (or recommended) design system. */
+  design?: { system: DesignSystem; data: DesignData } | null;
 }
 
 /** Requirements = confirmed items, plus user-stated items. Unconfirmed guesses go to Open Decisions instead. */
@@ -48,7 +53,7 @@ export function assemblePrompt(input: AssembleInput): {
   markdown: string;
   coverage: { totalItems: number; includedItems: number; missingItemIds: string[] };
 } {
-  const { project, blueprint: bp, answers, tool, sectionTitles, tech } = input;
+  const { project, blueprint: bp, answers, tool, sectionTitles, tech, design } = input;
   const parts: string[] = [];
 
   parts.push(`# Frontend Implementation Prompt — ${project.input.name}\n`);
@@ -64,6 +69,7 @@ export function assemblePrompt(input: AssembleInput): {
   parts.push(journeysText(bp));
   parts.push(list('User Flows', bp.userFlows));
   parts.push(list('UI/UX Direction', bp.uiDirection));
+  if (design) parts.push(designSection(design.system, design.data));
   parts.push(list('Constraints', bp.constraints));
 
   const bySection = new Map<string, Answer[]>();

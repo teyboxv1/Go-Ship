@@ -71,6 +71,11 @@ export function useTechGrill(projectId: string) {
         setPrompt(p.prompt);
         setFiles(f.files);
       }),
+    /** The design changed: an already generated prompt no longer matches it. */
+    clearPrompt: () => {
+      setPrompt(null);
+      setFiles([]);
+    },
     writeFollowUp: (feedback: string, kind: FollowUpChoice) =>
       run('followup', async () => {
         const { followUp } = await techApi.followUp(projectId, { feedback, kind });

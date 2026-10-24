@@ -2,6 +2,7 @@ import { assemblePrompt, buildPhases, buildProjectFiles, DomainError } from '@go
 import type { GeneratedPrompt } from '@go-ship/schemas';
 import { z } from 'zod';
 import type { ServiceContext } from './context';
+import { currentDesign } from './design.service';
 import { logged, parseInput, requireBlueprint, requireProject } from './shared';
 
 export const GeneratePromptInputSchema = z.object({
@@ -25,6 +26,7 @@ function promptContext(ctx: ServiceContext, projectId: string, toolId?: string) 
       'Confirm your Tech Stack first (Accept Recommendations), then generate the prompt',
     );
   const blueprint = requireBlueprint(ctx, projectId);
+  const design = { system: currentDesign(ctx, projectId), data: ctx.content.design };
   const assembled = assemblePrompt({
     project,
     blueprint,
@@ -32,9 +34,10 @@ function promptContext(ctx: ServiceContext, projectId: string, toolId?: string) 
     tool,
     sectionTitles: ctx.content.sectionTitles,
     tech,
+    design,
   });
-  const phases = buildPhases({ project, blueprint, tech, tool });
-  return { project, tool, blueprint, tech, assembled, phases };
+  const phases = buildPhases({ project, blueprint, tech, tool, design });
+  return { project, tool, blueprint, tech, design, assembled, phases };
 }
 
 /** Stage 4: the tool-optimized frontend prompt (full + phased) and a coverage report. */
@@ -74,7 +77,7 @@ export function exportProjectFiles(ctx: ServiceContext, raw: unknown) {
     ctx,
     { stage: 'prompt', action: 'export_project_files', projectId: input.projectId, input: raw },
     () => {
-      const { project, tool, blueprint, tech, assembled, phases } = promptContext(
+      const { project, tool, blueprint, tech, design, assembled, phases } = promptContext(
         ctx,
         input.projectId,
         input.toolId,
@@ -88,6 +91,7 @@ export function exportProjectFiles(ctx: ServiceContext, raw: unknown) {
           tool,
           spec: assembled.markdown,
           phases: phases.markdown,
+          design,
         }),
       };
     },

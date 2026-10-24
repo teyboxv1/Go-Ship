@@ -89,4 +89,8 @@ export const MIGRATIONS: string[] = [
   `CREATE TABLE follow_ups (
      id TEXT PRIMARY KEY, project_id TEXT NOT NULL REFERENCES projects(id), json TEXT NOT NULL, created_at TEXT NOT NULL
    );`,
+  // 8 — Design Direction: the chosen design system (palette, fonts, style) per project.
+  `CREATE TABLE designs (
+     project_id TEXT PRIMARY KEY REFERENCES projects(id), json TEXT NOT NULL, updated_at TEXT NOT NULL
+   );`,
 ];

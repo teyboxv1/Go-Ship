@@ -1,0 +1,32 @@
+{
+  "en": {
+    "labels": {
+      "recommended": "Recommended",
+      "alternative": "Alternative",
+      "yourWords": "From your look & feel"
+    },
+    "reasons": {
+      "product": "Built for {x} products.",
+      "style": "{x} style — good for {y}.",
+      "fonts": "{x}: {y}.",
+      "look": "Matches what you asked for: \"{x}\".",
+      "dark": "Dark mode, because you asked for it.",
+      "rtl": "Arabic text uses {x} so both languages look right."
+    }
+  },
+  "ar": {
+    "labels": {
+      "recommended": "الموصى به",
+      "alternative": "بديل",
+      "yourWords": "حسب الشكل الذي طلبته"
+    },
+    "reasons": {
+      "product": "مصمم لمنتجات {x}.",
+      "style": "أسلوب {x} — مناسب لـ {y}.",
+      "fonts": "{x}: {y}.",
+      "look": "يطابق ما طلبته: «{x}».",
+      "dark": "وضع داكن لأنك طلبته.",
+      "rtl": "النص العربي يستخدم {x} ليبدو جيدًا باللغتين."
+    }
+  }
+}
