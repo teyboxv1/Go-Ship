@@ -1,6 +1,14 @@
 import { AiError } from '@go-ship/ai';
-import { pageText, projectTraits, requirementText, type BuildDecision } from '@go-ship/core';
 import {
+  laterFeatures,
+  normalizeBuildSpec,
+  pageText,
+  projectTraits,
+  requirementText,
+  type BuildDecision,
+} from '@go-ship/core';
+import {
+  BuildSpecAiOutputSchema,
   BuildSpecContentSchema,
   type Blueprint,
   type BuildSpec,
@@ -47,7 +55,7 @@ export async function ensureBuildSpec(
     projectName: project.input.name,
     summary: bp.summary,
     users: confirmed(bp.targetUsers).map((i) => requirementText(i.text)),
-    bilingual: projectTraits(bp).rtl,
+    bilingual: projectTraits(bp).bilingual,
     features: features.map((f) => `${moduleOf.get(f.id) ?? 'Main'}: ${requirementText(f.text)}`),
     pages: confirmed(bp.pages).map((p) => pageText(p.text).replace(/\*\*/g, '')),
     journeys: bp.journeys
@@ -55,9 +63,14 @@ export async function ensureBuildSpec(
       .map((j) => `${j.role}: ${j.steps.map((s) => s.label).join(' → ')}`),
     decisions: decisions.map((d) => `${d.question} → ${d.answer}`),
     constraints: confirmed(bp.constraints).map((i) => requirementText(i.text)),
-    later: tech?.decisions.filter((d) => d.scope === 'future').map((d) => d.choice) ?? [],
+    later: laterFeatures(tech).map((d) => d.choice),
   });
-  const parsed = BuildSpecContentSchema.safeParse(raw);
+  // Fix small format slips (routes, rule ids, role names) instead of failing the whole step.
+  const journeyRoles = bp.journeys.filter((j) => j.status !== 'rejected').map((j) => j.role);
+  const shape = BuildSpecAiOutputSchema.safeParse(raw);
+  const parsed = shape.success
+    ? BuildSpecContentSchema.safeParse(normalizeBuildSpec(shape.data, journeyRoles))
+    : shape;
   if (!parsed.success) {
     throw new AiError(
       `The AI returned an invalid build spec (${parsed.error.issues[0]?.message ?? 'schema'}) — try again`,

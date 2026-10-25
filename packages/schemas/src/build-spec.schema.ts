@@ -78,3 +78,21 @@ export const BuildSpecSchema = BuildSpecContentSchema.extend({
   createdAt: z.string(),
 });
 export type BuildSpec = z.infer<typeof BuildSpecSchema>;
+
+/**
+ * What the AI is asked to return: the same shape with no format rules (route prefix, rule ids,
+ * counts). Small slips are fixed by core's `normalizeBuildSpec` instead of failing the whole step.
+ */
+export const BuildSpecAiOutputSchema = z.object({
+  entities: z.array(
+    SpecEntitySchema.extend({
+      name: z.string(),
+      fields: z.array(SpecFieldSchema.extend({ name: z.string(), type: z.string() })),
+      sampleCount: z.number(),
+    }),
+  ),
+  roles: z.array(SpecRoleSchema.extend({ name: z.string() })),
+  screens: z.array(SpecScreenSchema.extend({ name: z.string(), route: z.string() })),
+  rules: z.array(SpecRuleSchema.extend({ id: z.string() })),
+});
+export type BuildSpecAiOutput = z.infer<typeof BuildSpecAiOutputSchema>;

@@ -1,3 +1,4 @@
+import { sameRole } from './role-match';
 import type { BuildSpecContent, SpecEntity, SpecRule, SpecScreen } from '@go-ship/schemas';
 
 const list = (xs: string[]) => xs.map((x) => `- ${x}`).join('\n');
@@ -92,9 +93,7 @@ export function specGaps(s: BuildSpecContent, features: string[], pages: string[
 
 /** Screens and rules that belong to one journey (by journey role). */
 export function journeySpec(s: BuildSpecContent, role: string) {
-  const screens = s.screens.filter((sc) =>
-    sc.journeys.some((j) => j.toLowerCase() === role.toLowerCase()),
-  );
+  const screens = s.screens.filter((sc) => sc.journeys.some((j) => sameRole(j, role)));
   const names = new Set(screens.map((sc) => sc.name.toLowerCase()));
   const rules = s.rules.filter((r) => r.screens.some((n) => names.has(n.toLowerCase())));
   return { screens, rules };

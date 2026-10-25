@@ -2,7 +2,7 @@ import type {
   AiQuestion,
   Blueprint,
   BlueprintSection,
-  BuildSpecContent,
+  BuildSpecAiOutput,
   Expertise,
   ExtractedItem,
   Extraction,
@@ -200,7 +200,7 @@ export interface AiClient {
   /** Writes a targeted follow-up prompt after the first build (iteration loop). */
   followUp(input: FollowUpInput): Promise<FollowUpOutput>;
   /** Step B: data model, roles, screens and business rules for the prompt. */
-  buildSpec(input: BuildSpecInput): Promise<BuildSpecContent>;
+  buildSpec(input: BuildSpecInput): Promise<BuildSpecAiOutput>;
   /** Build check: judge the phase checks the static scan could not prove. */
   reviewBuild(input: ReviewBuildInput): Promise<ReviewBuildOutput>;
 }

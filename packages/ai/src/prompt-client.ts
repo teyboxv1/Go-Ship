@@ -1,5 +1,5 @@
 import {
-  BuildSpecContentSchema,
+  BuildSpecAiOutputSchema,
   ExtractionSchema,
   StructureProposalSchema,
 } from '@go-ship/schemas';
@@ -174,7 +174,7 @@ export function createPromptClient(
         },
         FollowUpOutputSchema,
       ),
-    buildSpec: (i: BuildSpecInput) => ask('build-spec', buildSpecVars(i), BuildSpecContentSchema),
+    buildSpec: (i: BuildSpecInput) => ask('build-spec', buildSpecVars(i), BuildSpecAiOutputSchema),
     reviewBuild: (i: ReviewBuildInput) =>
       ask(
         'review-build',

@@ -194,19 +194,34 @@ describe('Step B — build spec in the prompt', () => {
     expect(counter.n).toBe(2);
   });
 
-  it('an invalid spec from the AI is a clear, retryable AI error', async () => {
+  it('small format slips from the AI are fixed, not rejected', async () => {
     const counter = { n: 0 };
-    const bad = (i: BuildSpecInput) => ({
-      ...coffeeSpec(i),
-      screens: [{ ...coffeeSpec(i).screens[0]!, route: 'menu' }],
-    });
+    const sloppy = (i: BuildSpecInput) => {
+      const s = coffeeSpec(i);
+      return {
+        ...s,
+        screens: s.screens.map((sc, n) => (n === 0 ? { ...sc, route: 'menu' } : sc)),
+        rules: s.rules.map((r, n) => ({ ...r, id: `rule-${n}` })),
+      };
+    };
+    const { call } = await connectTestClient(scripted(counter, sloppy));
+    const id = await planned(call);
+    const r = await call('generate_prompt', { projectId: id });
+    expect(r.isError, r.text).toBe(false);
+    expect(r.data.prompt.markdown).toContain('`/menu`');
+    expect(r.data.prompt.markdown).toContain('**R1**');
+  });
+
+  it('a spec with the wrong shape is a clear, retryable AI error', async () => {
+    const counter = { n: 0 };
+    // Simulates a broken reply (wrong type), as an untyped AI response could be.
+    const bad = (i: BuildSpecInput) =>
+      ({ ...coffeeSpec(i), screens: 'none' }) as unknown as ReturnType<typeof coffeeSpec>;
     const { call } = await connectTestClient(scripted(counter, bad));
     const id = await planned(call);
     const r = await call('generate_prompt', { projectId: id });
     expect(r.isError).toBe(true);
-    expect(r.text).toMatch(
-      /^AI_FAILURE: The AI returned an invalid build spec \(Routes start with \/\)/,
-    );
+    expect(r.text).toMatch(/^AI_FAILURE: The AI returned an invalid build spec \(.+\) — try again/);
   });
 
   it('build-check compares exact spec routes', async () => {

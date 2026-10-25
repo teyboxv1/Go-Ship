@@ -3,15 +3,8 @@
     "id": "lovable",
     "name": "Lovable",
     "kind": "app-builder",
-    "bestFor": [
-      "landing-page",
-      "web-app",
-      "saas-dashboard"
-    ],
-    "expertise": [
-      "non-technical",
-      "semi-technical"
-    ],
+    "bestFor": ["landing-page", "web-app", "saas-dashboard"],
+    "expertise": ["non-technical", "semi-technical"],
     "ownsCode": false,
     "preferredStack": "React + Vite + Tailwind + shadcn/ui",
     "promptStyle": {
@@ -27,13 +20,8 @@
     "id": "base44",
     "name": "Base44",
     "kind": "app-builder",
-    "bestFor": [
-      "web-app",
-      "saas-dashboard"
-    ],
-    "expertise": [
-      "non-technical"
-    ],
+    "bestFor": ["web-app", "saas-dashboard"],
+    "expertise": ["non-technical"],
     "ownsCode": false,
     "preferredStack": "Base44 built-in React stack",
     "promptStyle": {
@@ -49,36 +37,22 @@
     "id": "replit",
     "name": "Replit Agent",
     "kind": "app-builder",
-    "bestFor": [
-      "web-app",
-      "saas-dashboard"
-    ],
-    "expertise": [
-      "semi-technical",
-      "non-technical"
-    ],
+    "bestFor": ["web-app", "saas-dashboard"],
+    "expertise": ["semi-technical", "non-technical"],
     "ownsCode": true,
     "preferredStack": "React + Vite + Tailwind",
     "promptStyle": {
       "phased": true,
       "maxChars": 20000,
-      "notes": [
-        "Show the plan before building and run the app after each phase."
-      ]
+      "notes": ["Show the plan before building and run the app after each phase."]
     }
   },
   {
     "id": "v0",
     "name": "v0",
     "kind": "app-builder",
-    "bestFor": [
-      "landing-page",
-      "saas-dashboard"
-    ],
-    "expertise": [
-      "semi-technical",
-      "vibe-coder"
-    ],
+    "bestFor": ["landing-page", "saas-dashboard"],
+    "expertise": ["semi-technical", "vibe-coder"],
     "ownsCode": true,
     "preferredStack": "Next.js + Tailwind + shadcn/ui",
     "promptStyle": {
@@ -94,14 +68,8 @@
     "id": "claude-code",
     "name": "Claude Code",
     "kind": "cli-agent",
-    "bestFor": [
-      "web-app",
-      "saas-dashboard",
-      "landing-page"
-    ],
-    "expertise": [
-      "vibe-coder"
-    ],
+    "bestFor": ["web-app", "saas-dashboard", "landing-page"],
+    "expertise": ["vibe-coder"],
     "ownsCode": true,
     "preferredStack": "Next.js + TypeScript + Tailwind",
     "promptStyle": {
@@ -118,35 +86,22 @@
     "id": "cursor",
     "name": "Cursor",
     "kind": "ide-agent",
-    "bestFor": [
-      "web-app",
-      "saas-dashboard"
-    ],
-    "expertise": [
-      "vibe-coder",
-      "semi-technical"
-    ],
+    "bestFor": ["web-app", "saas-dashboard"],
+    "expertise": ["vibe-coder", "semi-technical"],
     "ownsCode": true,
     "preferredStack": "Next.js + TypeScript + Tailwind",
     "promptStyle": {
       "phased": true,
       "maxChars": 40000,
-      "notes": [
-        "Split work into small steps and review each diff before continuing."
-      ]
+      "notes": ["Split work into small steps and review each diff before continuing."]
     }
   },
   {
     "id": "codex",
     "name": "Codex",
     "kind": "cli-agent",
-    "bestFor": [
-      "web-app",
-      "saas-dashboard"
-    ],
-    "expertise": [
-      "vibe-coder"
-    ],
+    "bestFor": ["web-app", "saas-dashboard"],
+    "expertise": ["vibe-coder"],
     "ownsCode": true,
     "preferredStack": "React + TypeScript + Tailwind",
     "promptStyle": {
