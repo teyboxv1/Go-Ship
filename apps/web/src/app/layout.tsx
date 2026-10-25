@@ -3,6 +3,7 @@ import { cookies } from 'next/headers';
 import Link from 'next/link';
 import type { ReactNode } from 'react';
 import { LogoMark } from '@/components/ui/icons';
+import { AiStatusBanner } from '@/components/layout/ai-status-banner';
 import { HeaderMenu } from '@/components/layout/header-menu';
 import { LanguageProvider } from '@/lib/i18n/language-provider';
 import { currentUser } from '@/server/session';
@@ -31,6 +32,7 @@ export default async function RootLayout({ children }: { children: ReactNode }) 
               <HeaderMenu user={user} />
             </nav>
           </header>
+          <AiStatusBanner />
           <main>{children}</main>
         </LanguageProvider>
       </body>

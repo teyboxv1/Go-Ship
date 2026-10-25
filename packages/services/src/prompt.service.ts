@@ -1,5 +1,6 @@
 import { assemblePrompt, buildPhases, buildProjectFiles, DomainError } from '@go-ship/core';
-import type { GeneratedPrompt } from '@go-ship/schemas';
+import { CoverageSectionSchema, type GeneratedPrompt } from '@go-ship/schemas';
+import type { BuildDecision } from '@go-ship/core';
 import { z } from 'zod';
 import type { ServiceContext } from './context';
 import { currentDesign } from './design.service';
@@ -10,6 +11,24 @@ export const GeneratePromptInputSchema = z.object({
   /** Overrides the project's selected tool. */
   toolId: z.string().optional(),
 });
+
+/**
+ * Grill Up answers that are build instructions — their question fed no Blueprint list (mapsTo null),
+ * e.g. order statuses, main device, empty screens. Items-producing answers are already in the Blueprint.
+ */
+export function buildDecisions(ctx: ServiceContext, projectId: string): BuildDecision[] {
+  return ctx.repos.answers
+    .list(projectId)
+    .filter((a) => !a.skipped && (a.kind === 'ai' || a.kind === 'bank') && a.value.trim())
+    .filter((a) => !ctx.repos.grillQuestions.get(projectId, a.questionId)?.mapsTo)
+    .map((a) => ({
+      section: CoverageSectionSchema.safeParse(a.section).success
+        ? CoverageSectionSchema.parse(a.section)
+        : null,
+      question: a.questionText,
+      answer: a.value,
+    }));
+}
 
 /** Everything a prompt needs; a Technical Blueprint, when present, must be confirmed first (BR-12). */
 function promptContext(ctx: ServiceContext, projectId: string, toolId?: string) {
@@ -27,16 +46,17 @@ function promptContext(ctx: ServiceContext, projectId: string, toolId?: string) 
     );
   const blueprint = requireBlueprint(ctx, projectId);
   const design = { system: currentDesign(ctx, projectId), data: ctx.content.design };
+  const decisions = buildDecisions(ctx, projectId);
   const assembled = assemblePrompt({
     project,
     blueprint,
-    answers: ctx.repos.answers.list(projectId),
+    decisions,
     tool,
     sectionTitles: ctx.content.sectionTitles,
     tech,
     design,
   });
-  const phases = buildPhases({ project, blueprint, tech, tool, design });
+  const phases = buildPhases({ project, blueprint, tech, tool, design, decisions });
   return { project, tool, blueprint, tech, design, assembled, phases };
 }
 

@@ -1,54 +1,54 @@
-import { createFakeAiClient, type AiClient } from '@go-ship/ai';
+import { createFakeAiClient, type AiClient, type GrillRoundOutput } from '@go-ship/ai';
 import { expect, it } from 'vitest';
 import { connectTestClient, grillUntil, startAndRefine } from './client';
 
-// KNOWN BUG (docs/prompt-quality-review.md): AI questions with mapsTo=null are stored but never
-// reach the prompt. `it.fails` keeps CI green until the fix; then change it to `it`.
-it.fails('AI-mode Grill Up answers reach the final prompt', async () => {
-  const fake = createFakeAiClient();
+const STATUSES = 'RECEIVED_THEN_BARISTA_PREPARING_THEN_READY_AT_COUNTER';
+
+/** Two build-instruction questions (mapsTo: null) — the interviewer asks one per call. */
+const QUESTIONS: GrillRoundOutput['questions'] = [
+  {
+    title: 'Order statuses',
+    section: 'interactions-rules',
+    text: 'Which statuses does an order go through?',
+    whyAsking: 'Drives the order screen.',
+    answerType: 'text',
+    options: [],
+    recommended: { value: 'Received, Preparing, Ready', reason: 'Simple.' },
+    mapsTo: null,
+    topic: null,
+  },
+  {
+    title: 'Main device',
+    section: 'responsiveness',
+    text: 'Which device matters most?',
+    whyAsking: 'Mobile-first or not.',
+    answerType: 'text',
+    options: [],
+    recommended: { value: 'Phones', reason: 'Pickup customers order on the go.' },
+    mapsTo: null,
+    topic: null,
+  },
+];
+
+// Regression guard (was a bug): AI questions whose answer feeds no Blueprint list (mapsTo: null)
+// must still reach the prompt — as "Build Decisions" and in the phase that builds them.
+it('AI-mode Grill Up answers reach the final prompt and the right phase', async () => {
   let calls = 0;
   const ai: AiClient = {
-    ...fake,
+    ...createFakeAiClient(),
     canInterview: true,
     async grillRound() {
       calls++;
-      if (calls > 1) return { questions: [], done: true, understanding: 'ok' };
-      return {
-        done: false,
-        understanding: '',
-        questions: [
-          {
-            title: 'Order statuses',
-            section: 'interactions-rules',
-            text: 'Which statuses does an order go through?',
-            whyAsking: 'x',
-            answerType: 'text',
-            options: [],
-            recommended: { value: 'Received, Preparing, Ready', reason: 'x' },
-            mapsTo: null,
-            topic: null,
-          },
-          {
-            title: 'Main device',
-            section: 'responsiveness',
-            text: 'Which device matters most?',
-            whyAsking: 'x',
-            answerType: 'text',
-            options: [],
-            recommended: { value: 'Phones', reason: 'x' },
-            mapsTo: null,
-            topic: null,
-          },
-        ],
-      };
+      const q = QUESTIONS[calls - 1];
+      return q
+        ? { done: false, understanding: '', questions: [q] }
+        : { done: true, understanding: 'ok', questions: [] };
     },
   };
   const { call } = await connectTestClient(ai);
   const id = await startAndRefine(call, 'A coffee shop app: menu, pickup orders, loyalty stars.');
   await grillUntil(call, id, (q) =>
-    q.title === 'Order statuses'
-      ? { value: 'RECEIVED_THEN_BARISTA_PREPARING_THEN_READY_AT_COUNTER' }
-      : { accept: true },
+    q.title === 'Order statuses' ? { value: STATUSES } : { accept: true },
   );
   await call('continue_to_tech_stack', { projectId: id, acknowledge: true });
   for (const [q, v] of [
@@ -62,8 +62,14 @@ it.fails('AI-mode Grill Up answers reach the final prompt', async () => {
   await call('tech_continue', { projectId: id });
   await call('tech_accept', { projectId: id });
   const { prompt } = (await call('generate_prompt', { projectId: id })).data;
-  const all = prompt.markdown + prompt.phases.map((p: any) => p.markdown).join('');
-  const answers = (await call('get_blueprint', { projectId: id })).data.answers;
-  expect(answers.some((a: any) => a.value.includes('RECEIVED_THEN'))).toBe(true); // stored
-  expect(all).toContain('RECEIVED_THEN_BARISTA_PREPARING_THEN_READY_AT_COUNTER'); // …but not in the prompt yet
+  const phase = (t: string) => prompt.phases.find((p: { title: string }) => p.title === t).markdown;
+
+  expect(prompt.markdown).toContain('## Build Decisions');
+  expect(prompt.markdown).toContain(`Which statuses does an order go through? → **${STATUSES}**`);
+  expect(prompt.markdown).toContain('Which device matters most? → **Phones**');
+  expect(phase('Complete the features')).toContain(STATUSES);
+  expect(phase('States, responsiveness & polish')).toContain(
+    'Which device matters most? → **Phones**',
+  );
+  expect(phase('Foundation & navigation')).not.toContain(STATUSES);
 });

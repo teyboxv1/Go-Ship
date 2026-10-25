@@ -5,6 +5,7 @@ export * from './grill-up';
 export * from './tools/recommend';
 export * from './prompt/assemble';
 export * from './prompt/phases';
+export * from './prompt/decisions';
 export * from './topics';
 export * from './structure';
 export * from './tech';

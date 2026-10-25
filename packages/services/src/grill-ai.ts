@@ -1,4 +1,3 @@
-import { isHostAiRequest } from '@go-ship/ai';
 import { bankFor, computeCoverage } from '@go-ship/core';
 import type { StoredQuestion } from '@go-ship/db';
 import type { Answer, Blueprint, Project, TopicMap } from '@go-ship/schemas';
@@ -23,7 +22,7 @@ export interface AiAsk {
 
 /**
  * One question from the AI interviewer for the given phase.
- * Returns null when the AI is unavailable or fails, so the question bank can take over.
+ * Returns null only for the offline test client (canInterview false). AI errors are thrown.
  */
 export async function aiQuestion(
   ctx: ServiceContext,
@@ -36,41 +35,37 @@ export async function aiQuestion(
 ): Promise<AiAsk | null> {
   if (!ctx.ai.canInterview) return null;
   const coverage = computeCoverage(bankFor(ctx.content.questionBank, project.input), answers);
-  try {
-    const out = await ctx.ai.grillRound({
-      language: project.language,
-      expertise: project.input.expertise,
-      projectType: project.input.projectType,
-      blueprint: bp,
-      conversation: conversationText(ctx, project.id),
-      history: answers.map((a) => ({
-        question: a.questionText,
-        answer: a.skipped ? '(not sure)' : a.value,
-      })),
-      thinSections: Object.entries(coverage.sections)
-        .filter(([, s]) => !s.sufficient)
-        .map(([k]) => k),
+  // Go Ship always uses AI: failures surface with a retry, never as generic bank questions.
+  const out = await ctx.ai.grillRound({
+    language: project.language,
+    expertise: project.input.expertise,
+    projectType: project.input.projectType,
+    blueprint: bp,
+    conversation: conversationText(ctx, project.id),
+    history: answers.map((a) => ({
+      question: a.questionText,
+      answer: a.skipped ? '(not sure)' : a.value,
+    })),
+    thinSections: Object.entries(coverage.sections)
+      .filter(([, s]) => !s.sufficient)
+      .map(([k]) => k),
+    round: number,
+    maxQuestions: 1,
+    phase,
+    topics: Object.fromEntries(Object.entries(topics).map(([k, v]) => [k, v.status])),
+  });
+  const q = out.questions[0];
+  if (!q) return { question: null, understanding: out.understanding };
+  const { topic, ...rest } = q;
+  return {
+    question: {
+      ...rest,
+      ...(topic && phase === 'critical' ? { topic } : {}),
+      id: ctx.ids.next('q'),
+      kind: 'ai',
+      prefilled: false,
       round: number,
-      maxQuestions: 1,
-      phase,
-      topics: Object.fromEntries(Object.entries(topics).map(([k, v]) => [k, v.status])),
-    });
-    const q = out.questions[0];
-    if (!q) return { question: null, understanding: out.understanding };
-    const { topic, ...rest } = q;
-    return {
-      question: {
-        ...rest,
-        ...(topic && phase === 'critical' ? { topic } : {}),
-        id: ctx.ids.next('q'),
-        kind: 'ai',
-        prefilled: false,
-        round: number,
-      },
-      understanding: out.understanding,
-    };
-  } catch (e) {
-    if (isHostAiRequest(e)) throw e; // host mode: the assistant answers, then the call is repeated
-    return null; // fall back to the question bank rather than blocking the interview
-  }
+    },
+    understanding: out.understanding,
+  };
 }

@@ -8,5 +8,5 @@ export const authApi = {
       body: JSON.stringify({ email, name }),
     }),
   signOut: () => request<{ ok: true }>('/api/auth/signout', { method: 'POST' }),
-  health: () => request<{ ai: string; demo: boolean }>('/api/health'),
+  health: () => request<{ ai: string; configured: boolean }>('/api/health'),
 };

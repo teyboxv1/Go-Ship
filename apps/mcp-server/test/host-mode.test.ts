@@ -81,8 +81,9 @@ describe('Host mode: the MCP assistant does the AI work (no API key)', () => {
   it('chooses providers from env: explicit setting, else a key means real Claude, else demo', () => {
     expect(aiProviderFromEnv({ GO_SHIP_AI_PROVIDER: 'host' })).toBe('host');
     expect(aiProviderFromEnv({ ANTHROPIC_API_KEY: 'sk-ant-x' })).toBe('anthropic');
-    expect(aiProviderFromEnv({ ANTHROPIC_API_KEY: ' ' })).toBe('fake');
-    expect(aiProviderFromEnv({})).toBe('fake');
+    expect(aiProviderFromEnv({ ANTHROPIC_API_KEY: ' ' })).toBe('none');
+    expect(aiProviderFromEnv({})).toBe('none');
+    expect(aiProviderFromEnv({ GO_SHIP_AI_PROVIDER: 'fake' })).toBe('none'); // no offline mode in the app
   });
 
   it('hands the prompt and schema to the assistant, validates the answer, then continues', async () => {

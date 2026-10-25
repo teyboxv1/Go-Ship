@@ -1,4 +1,4 @@
-import { isHostAiRequest } from '@go-ship/ai';
+import { isAiNotConfigured, isHostAiRequest } from '@go-ship/ai';
 import {
   chosenTool,
   dynamicQuestion,
@@ -65,7 +65,8 @@ async function aiDynamic(
       recommended: out.recommended ? { value: out.recommended, reason: '' } : null,
     };
   } catch (e) {
-    if (isHostAiRequest(e)) throw e;
+    // Optional questions may fall back to the curated template; a missing AI is always reported.
+    if (isHostAiRequest(e) || isAiNotConfigured(e)) throw e;
     return null;
   }
 }

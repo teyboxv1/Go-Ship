@@ -8,7 +8,6 @@ import { LiveBlueprint } from '@/features/live-blueprint';
 import { AckMessage } from '../components/ack-message';
 import { BlueprintDrawer } from '../components/blueprint-drawer';
 import { WorkspaceHeader } from '../components/workspace-header';
-import { DemoBanner } from '../components/demo-banner';
 import { GrillThread } from '../components/grill-thread';
 import { Thinking } from '../components/message';
 import { UserTurn } from '../components/user-message';
@@ -74,7 +73,6 @@ export function WorkspaceContainer({ projectId }: { projectId: string }) {
 
   return (
     <div className="flex h-[calc(100dvh-3.5rem)] flex-col">
-      <DemoBanner />
       <div
         className={`grid min-h-0 flex-1 ${inGrill ? 'md:grid-cols-[minmax(0,1fr)_minmax(320px,400px)] xl:grid-cols-[minmax(0,1fr)_440px]' : ''}`}
       >

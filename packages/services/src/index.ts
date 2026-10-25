@@ -19,3 +19,6 @@ export * from './design.service';
 export type { Round } from './grill-round';
 export { DomainError, isDomainError } from '@go-ship/core';
 export * from './build-check.service';
+
+/** Which AI provider the environment selects ('none' = not configured; the app never runs offline). */
+export { aiProviderFromEnv, AI_NOT_CONFIGURED_MESSAGE } from '@go-ship/ai';

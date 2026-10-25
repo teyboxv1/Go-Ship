@@ -55,9 +55,9 @@ const en = {
     'Great — your requirements are ready for the next step: choosing your AI coding tool and generating the prompt.',
   yourAnswers: 'Your answer',
   skipped: 'Skipped — not sure yet',
-  demoTitle: 'Demo mode — offline AI',
+  demoTitle: 'AI is not configured',
   demoBody:
-    'Analysis and questions are rule-based and rough. Add an Anthropic API key (GO_SHIP_AI_PROVIDER=anthropic) for real understanding.',
+    'Go Ship needs AI to understand your idea and write the prompt. Add ANTHROPIC_API_KEY to .env and restart the app.',
   signInTitle: 'Sign in to Go Ship',
   signInBody: 'Prototype sign-in: your email and name. Your projects stay private to you.',
   email: 'Email',
@@ -154,9 +154,9 @@ const ar: Dict = {
     'رائع — متطلباتك جاهزة للخطوة التالية: اختيار أداة البرمجة بالذكاء الاصطناعي وتوليد البرومبت.',
   yourAnswers: 'إجابتك',
   skipped: 'تم التخطي — غير متأكد بعد',
-  demoTitle: 'وضع تجريبي — ذكاء اصطناعي محلي',
+  demoTitle: 'الذكاء الاصطناعي غير مُعدّ',
   demoBody:
-    'التحليل والأسئلة مبنية على قواعد بسيطة. أضف مفتاح Anthropic API ‏(GO_SHIP_AI_PROVIDER=anthropic) لفهم حقيقي.',
+    'يحتاج Go Ship إلى الذكاء الاصطناعي لفهم فكرتك وكتابة البرومبت. أضف ANTHROPIC_API_KEY إلى ملف ‎.env ثم أعد تشغيل التطبيق.',
   signInTitle: 'تسجيل الدخول إلى Go Ship',
   signInBody: 'تسجيل دخول تجريبي: بريدك واسمك. مشاريعك خاصة بك.',
   email: 'البريد الإلكتروني',

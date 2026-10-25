@@ -1,4 +1,4 @@
-import { AiError, isHostAiRequest } from '@go-ship/ai';
+import { AiError, isAiNotConfigured, isHostAiRequest } from '@go-ship/ai';
 import { DomainError } from '@go-ship/core';
 import type { Project } from '@go-ship/schemas';
 import type { z } from 'zod';
@@ -76,9 +76,11 @@ export async function logged<T>(
           prompt: e.prompt,
           schema: e.jsonSchema,
         })
-      : e instanceof AiError
-        ? new DomainError('AI_FAILURE', e.message, { cause: String(e.cause ?? '') })
-        : e;
+      : isAiNotConfigured(e)
+        ? new DomainError('AI_NOT_CONFIGURED', e.message)
+        : e instanceof AiError
+          ? new DomainError('AI_FAILURE', e.message, { cause: String(e.cause ?? '') })
+          : e;
     write(false, { error: (err as Error).message }, meta.projectId);
     throw err;
   }

@@ -9,6 +9,7 @@ import type {
 } from '@go-ship/schemas';
 import { designSetup } from '../design/text';
 import { pageText, requirementText } from './clean-text';
+import { decisionLines, type BuildDecision } from './decisions';
 import { projectTraits } from './rules';
 import { techStackLine } from './tech-text';
 
@@ -34,8 +35,11 @@ export function buildPhases(input: {
   tool: ToolProfile;
   /** Design Direction: tokens go into Phase 1, the UI checklist into the last phase. */
   design?: { system: DesignSystem; data: DesignData } | null;
+  /** Grill Up build decisions; each goes into the phase that builds it. */
+  decisions?: BuildDecision[];
 }): { phases: PromptPhase[]; markdown: string } {
   const { project, blueprint: bp, tech, tool, design } = input;
+  const decisions = input.decisions ?? [];
   const uiChecks = design ? design.data.checklist.filter((c) => c.priority !== 'medium') : [];
   const traits = projectTraits(bp);
   const stack = techStackLine(tech) ?? tool.preferredStack;
@@ -60,6 +64,7 @@ export function buildPhases(input: {
           ? ['Add a route with placeholder content for every page:', list(pages)]
           : []),
         'Create typed mock data and service functions (e.g. `src/services/*`) for the main entities — no real backend.',
+        ...decisionLines(decisions, 'foundation'),
       ].join('\n'),
       done: [
         'Every page is reachable from the navigation',
@@ -88,6 +93,7 @@ export function buildPhases(input: {
           return fs.length ? `**${m.name}**\n${list(fs)}` : '';
         }),
         ...(modules.length ? [] : [list(features.map((f) => requirementText(f.text)))]),
+        ...decisionLines(decisions, 'features'),
       ]
         .filter(Boolean)
         .join('\n'),
@@ -107,6 +113,7 @@ export function buildPhases(input: {
             ]
           : []),
         'Check accessibility basics: labels, focus states, contrast.',
+        ...decisionLines(decisions, 'polish'),
       ].join('\n'),
       done: [
         'Every list and form shows loading, empty and error states',

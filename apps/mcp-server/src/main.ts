@@ -1,5 +1,9 @@
 #!/usr/bin/env -S npx tsx
-import { createServiceContext } from '@go-ship/services';
+import {
+  AI_NOT_CONFIGURED_MESSAGE,
+  aiProviderFromEnv,
+  createServiceContext,
+} from '@go-ship/services';
 import { StdioServerTransport } from '@modelcontextprotocol/sdk/server/stdio.js';
 import { fileURLToPath } from 'node:url';
 import { createMcpServer } from './server';
@@ -10,4 +14,5 @@ const server = createMcpServer(
   createServiceContext({ dbPath: process.env.GO_SHIP_DB_PATH ?? defaultDb }),
 );
 await server.connect(new StdioServerTransport());
-console.error('Go Ship MCP server running on stdio');
+console.error(`Go Ship MCP server running on stdio (AI: ${aiProviderFromEnv()})`);
+if (aiProviderFromEnv() === 'none') console.error(`WARNING: ${AI_NOT_CONFIGURED_MESSAGE}`);

@@ -1,6 +1,5 @@
 import {
   BLUEPRINT_SECTIONS,
-  type Answer,
   type Blueprint,
   type BlueprintItem,
   type DesignData,
@@ -11,6 +10,7 @@ import {
 } from '@go-ship/schemas';
 import { dedupeItems, itemKey, pageText, requirementText } from './clean-text';
 import { designSection } from '../design/text';
+import { decisionsText, type BuildDecision } from './decisions';
 import { checklistExtras, implementationRules, projectTraits } from './rules';
 import { journeysText, modulesText } from './structure-text';
 import { techSetupText, techStackLine } from './tech-text';
@@ -18,7 +18,8 @@ import { techSetupText, techStackLine } from './tech-text';
 export interface AssembleInput {
   project: Project;
   blueprint: Blueprint;
-  answers: Answer[];
+  /** Every Grill Up answer that is a build instruction (no Blueprint list) — see decisions.ts. */
+  decisions: BuildDecision[];
   tool: ToolProfile;
   sectionTitles: Record<string, string>;
   /** Confirmed Technical Blueprint from Module 03 (optional for older flows). */
@@ -53,7 +54,7 @@ export function assemblePrompt(input: AssembleInput): {
   markdown: string;
   coverage: { totalItems: number; includedItems: number; missingItemIds: string[] };
 } {
-  const { project, blueprint: bp, answers, tool, sectionTitles, tech, design } = input;
+  const { project, blueprint: bp, decisions, tool, sectionTitles, tech, design } = input;
   const parts: string[] = [];
 
   parts.push(`# Frontend Implementation Prompt — ${project.input.name}\n`);
@@ -72,15 +73,7 @@ export function assemblePrompt(input: AssembleInput): {
   if (design) parts.push(designSection(design.system, design.data));
   parts.push(list('Constraints', bp.constraints));
 
-  const bySection = new Map<string, Answer[]>();
-  for (const a of answers.filter((x) => !x.skipped && x.kind === 'bank' && x.section)) {
-    bySection.set(a.section!, [...(bySection.get(a.section!) ?? []), a]);
-  }
-  for (const [section, items] of bySection) {
-    parts.push(
-      `## ${sectionTitles[section] ?? section}\n${items.map((a) => `- **${a.questionText}** ${a.value}`).join('\n')}\n`,
-    );
-  }
+  parts.push(decisionsText(decisions, sectionTitles));
 
   // Open = unresolved open questions (skips land here too) + guesses never confirmed. Each listed once.
   const open = [

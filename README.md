@@ -8,7 +8,7 @@ See [`docs/PLAN.md`](docs/PLAN.md) for the staged plan and architecture rules, a
 
 ```bash
 pnpm install
-cp .env.example .env          # optional — defaults work offline
+cp .env.example .env          # add ANTHROPIC_API_KEY — Go Ship needs AI (no offline mode)
 pnpm check                    # typecheck + lint (incl. layer boundaries) + tests
 pnpm dev                      # web app on http://localhost:3000 (sign in with any email + name)
 pnpm mcp                      # MCP server on stdio
@@ -36,7 +36,7 @@ AI options (`GO_SHIP_AI_PROVIDER`):
 
 - **`host` — no API key needed (recommended for MCP).** The assistant you are talking to (Claude Code / Claude Desktop) does Go Ship's AI steps: when a tool needs AI it returns the prompt and JSON schema, the assistant answers with `provide_ai_result` and repeats the call. Use `"env": { "GO_SHIP_AI_PROVIDER": "host" }`.
 - **`anthropic`** — Go Ship calls the Claude API itself (`ANTHROPIC_API_KEY`). Chosen automatically when a key is set and no provider is given.
-- **`fake`** — offline demo, rule-based and rough (default with no key; used by tests).
+- No provider and no key → every AI step stops with **“AI is not configured”** (the app shows a red banner). Go Ship never produces fake output; the offline stand-in client exists only inside automated tests.
 
 The website cannot use `host` (there is no assistant); give it `ANTHROPIC_API_KEY` in `apps/web/.env.local` for real AI.
 
@@ -67,7 +67,7 @@ apps/mcp-server     thin MCP wrapper over services
 packages/schemas    Zod schemas = single source of truth for data shapes
 packages/core       pure business rules (no I/O)
 packages/services   use-cases: wire core + ai + db + content
-packages/ai         Claude client, fake client, prompts/*.md
+packages/ai         Claude + host clients, prompts/*.md (fake client: tests only)
 packages/db         SQLite repositories + migrations
 packages/content    question bank, tool profiles, design data (data)
 tests/fixtures      sample ideas used by integrity + end-to-end tests

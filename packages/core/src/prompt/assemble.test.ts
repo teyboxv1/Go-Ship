@@ -22,7 +22,7 @@ describe('assemblePrompt', () => {
     const { markdown, coverage } = assemblePrompt({
       project,
       blueprint: bp,
-      answers: [],
+      decisions: [],
       tool: toolProfiles[0]!,
       sectionTitles: {},
     });
@@ -55,7 +55,7 @@ describe('assemblePrompt', () => {
     const { markdown, coverage } = assemblePrompt({
       project,
       blueprint: bp,
-      answers: [],
+      decisions: [],
       tool: toolProfiles[0]!,
       sectionTitles: {},
     });

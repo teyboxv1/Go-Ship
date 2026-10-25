@@ -23,7 +23,7 @@ User Journey is generated, never asked (BR-08) — not a topic.
    **structure confirmation** (covers `modules`) → readiness.
 3. Modules & journeys are proposed by the AI (`prompts/propose-structure.md`) whenever the feature set
    changes; confirmed modules/journeys are never replaced (`core/src/structure/merge-structure.ts`).
-4. "Not sure" on a topic question → Go Ship proposes its recommended default as an *inferred* item,
+4. "Not sure" on a topic question → Go Ship proposes its recommended default as an _inferred_ item,
    which the user confirms next (FR-05).
 5. Readiness (FR-11): all topics covered + a journey with ≥2 steps + no open conflict →
    "Your Core Product Blueprint is Ready!" with Continue to Tech Stack / Explore More Details (FR-12).

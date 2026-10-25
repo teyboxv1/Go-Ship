@@ -3,21 +3,21 @@ import { useEffect, useState } from 'react';
 import { authApi } from '@/lib/api-client/auth';
 import { useI18n } from '@/lib/i18n/language-provider';
 
-/** Warns clearly when the offline demo AI is running (its results are rough by design). */
-export function DemoBanner() {
+/** Shown when no AI is configured: Go Ship cannot work without AI (no fake fallback). */
+export function AiStatusBanner() {
   const { t } = useI18n();
-  const [demo, setDemo] = useState(false);
+  const [missing, setMissing] = useState(false);
   useEffect(() => {
     authApi.health().then(
-      (h) => setDemo(h.demo),
+      (h) => setMissing(!h.configured),
       () => {},
     );
   }, []);
-  if (!demo) return null;
+  if (!missing) return null;
   return (
     <div
       role="status"
-      className="border-b border-amber-200 bg-amber-50 px-4 py-2 text-center text-xs text-amber-900"
+      className="border-b border-red-200 bg-red-50 px-4 py-2 text-center text-xs text-red-900"
     >
       <b>{t.demoTitle}.</b> {t.demoBody}
     </div>

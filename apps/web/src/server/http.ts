@@ -9,6 +9,7 @@ const STATUS: Record<string, number> = {
   INVALID_STATE: 409,
   CONFLICT: 409,
   AI_FAILURE: 502,
+  AI_NOT_CONFIGURED: 503,
   AI_HOST_REQUIRED: 501,
 };
 

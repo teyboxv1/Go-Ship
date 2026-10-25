@@ -6,7 +6,8 @@ export type DomainErrorCode =
   /** Host mode: the calling assistant must answer an AI prompt, then repeat the call. */
   | 'AI_HOST_REQUIRED'
   | 'CONFLICT'
-  | 'UNAUTHORIZED';
+  | 'UNAUTHORIZED'
+  | 'AI_NOT_CONFIGURED';
 
 /** Typed error used by core and services; mapped to HTTP/MCP errors only at the edges. */
 export class DomainError extends Error {
