@@ -1,4 +1,5 @@
 import type { Blueprint, BlueprintItem, TechState } from '@go-ship/schemas';
+import { laterFeatures } from '../prompt/tech-text';
 import { requirementText } from '../prompt/clean-text';
 
 const words = (t: string) =>
@@ -25,7 +26,7 @@ export function followUpContext(bp: Blueprint, tech: TechState | null, feedback:
       .slice(0, max)
       .map((x) => `- ${x.text}`);
   const now = tech?.decisions.filter((d) => d.scope === 'now' && d.area !== 'tool') ?? [];
-  const later = tech?.decisions.filter((d) => d.scope === 'future') ?? [];
+  const later = laterFeatures(tech);
   // A heading only when it has lines under it.
   const group = (title: string, lines: string[]) => (lines.length ? [title, ...lines] : []);
   return [

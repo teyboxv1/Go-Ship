@@ -28,6 +28,22 @@ const options = (rtl = true, bp = coffee) =>
   });
 
 describe('buildDesignOptions', () => {
+  it('the user\'s style words win over the category default ("clean" → minimalism)', () => {
+    const [rec, alt] = options();
+    expect(rec!.style.name).toBe('Minimalism & Swiss Style');
+    expect(alt!.style.name).toBe('Vibrant & Block-based'); // the café default stays available
+  });
+
+  it('warm palettes get warm neutrals instead of cool slate greys', () => {
+    const [rec] = options();
+    for (const k of ['muted', 'mutedForeground'] as const) {
+      expect(rec!.palette[k]).not.toBe(k === 'muted' ? '#EDEEF0' : '#475569');
+    }
+    expect(contrast(rec!.palette.mutedForeground, rec!.palette.background)).toBeGreaterThanOrEqual(
+      4.5,
+    );
+  });
+
   it('returns three distinct directions, best product first', () => {
     const [rec, alt, own] = options();
     expect([rec!.id, alt!.id, own!.id]).toEqual(['recommended', 'alternative', 'your-words']);

@@ -14,13 +14,15 @@ describe('project rules', () => {
       ],
     });
     const t = projectTraits(bp);
-    expect(t).toEqual({ mobileFirst: true, pwa: true, rtl: true });
+    expect(t).toEqual({ mobileFirst: true, pwa: true, rtl: true, bilingual: true });
     const rules = implementationRules(t, tool).join('\n');
     expect(rules).toContain('Mobile-first');
     expect(rules).not.toContain('Fully responsive');
     expect(rules).toContain('Installable PWA');
     expect(rules).toContain('Right-to-left');
     expect(checklistExtras(t).join('\n')).toContain('right-to-left');
+    expect(rules).toContain('language switcher');
+    expect(rules).toContain('src/i18n/ar.json');
   });
 
   it('keeps the generic responsive rule otherwise, and ignores rejected items', () => {
@@ -28,7 +30,7 @@ describe('project rules', () => {
       constraints: [{ id: 'c1', text: 'Arabic support', source: 'inferred', status: 'rejected' }],
     });
     const t = projectTraits(bp);
-    expect(t).toEqual({ mobileFirst: false, pwa: false, rtl: false });
+    expect(t).toEqual({ mobileFirst: false, pwa: false, rtl: false, bilingual: false });
     expect(implementationRules(t, tool).join('\n')).toContain('Fully responsive');
   });
 });

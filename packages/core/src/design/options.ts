@@ -7,7 +7,7 @@ import type {
   FontPairing,
   Language,
 } from '@go-ship/schemas';
-import { darkPalette, ensureContrast } from './color';
+import { darkPalette, ensureContrast, harmonizeNeutrals } from './color';
 import { arabicFor, candidateStyles, designSignals, rankFonts, rankProducts } from './match';
 
 export interface DesignInput {
@@ -34,7 +34,8 @@ function option(
   extra: string[] = [],
 ): DesignOption {
   const r = input.data.copy[input.language].reasons;
-  const { palette, checks } = ensureContrast(dark ? darkPalette(product.palette) : product.palette);
+  const base = harmonizeNeutrals(product.palette);
+  const { palette, checks } = ensureContrast(dark ? darkPalette(base) : base);
   const arabic = input.rtl
     ? arabicFor(input.data.arabicFonts, fonts.mood)
     : { heading: null, body: null };
@@ -81,8 +82,9 @@ function option(
 
 /**
  * Three distinct design directions for this product (UI UX Pro Max reasoning, adapted):
- * 1) recommended — best-matching product type, its primary style and best font pairing;
- * 2) alternative — same palette, its secondary style and the next pairing;
+ * 1) recommended — best-matching product type and font pairing; the style the user's words name
+ *    ("clean" → Minimalism) wins over the category default;
+ * 2) alternative — same palette with the category's own style (or the next one);
  * 3) from your words — palette and style that best match the user's look & feel.
  * Every palette is contrast-checked (WCAG AA); RTL projects get Arabic-capable fonts.
  */
@@ -115,14 +117,24 @@ export function buildDesignOptions(input: DesignInput): DesignOption[] {
   const thirdStyle =
     styles.byLook.find((x) => x.id !== styles.named[0]?.id) ?? styles.named[1] ?? styles.named[0];
   const r = data.copy[input.language].reasons;
+  // The user's own style words decide the style; the product category is only the default.
+  const userStyle = styles.byLook[0];
 
   return [
-    option('recommended', labels.recommended!, best, styles.named[0], fonts[0]!, input, dark),
+    option(
+      'recommended',
+      labels.recommended!,
+      best,
+      userStyle ?? styles.named[0],
+      fonts[0]!,
+      input,
+      dark,
+    ),
     option(
       'alternative',
       labels.alternative!,
       best,
-      styles.named[1] ?? styles.byLook[0],
+      userStyle ? styles.named[0] : (styles.named[1] ?? styles.byLook[0]),
       fonts[1] ?? fonts[0]!,
       input,
       dark,

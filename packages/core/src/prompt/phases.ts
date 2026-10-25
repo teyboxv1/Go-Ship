@@ -11,16 +11,10 @@ import type {
 import { designSetup } from '../design/text';
 import { pageText, requirementText } from './clean-text';
 import { decisionLines, type BuildDecision } from './decisions';
-import {
-  dataModelText,
-  journeySpec,
-  rolesText,
-  ruleChecks,
-  rulesText,
-  screensText,
-} from './spec-text';
-import { projectTraits } from './rules';
-import { techStackLine } from './tech-text';
+import { dataModelText, rolesText, ruleChecks, rulesText, screensText } from './spec-text';
+import { i18nRules, projectTraits } from './rules';
+import { journeySteps } from './journey-phases';
+import { laterFeatures, techStackLine } from './tech-text';
 
 export interface PromptPhase {
   title: string;
@@ -30,7 +24,6 @@ export interface PromptPhase {
 const confirmed = (xs: BlueprintItem[]) => xs.filter((x) => x.status === 'confirmed');
 const list = (xs: string[]) => xs.map((x) => `- ${x}`).join('\n');
 const checks = (xs: string[]) => xs.map((x) => `- [ ] ${x}`).join('\n');
-const MAX_JOURNEY_PHASES = 3;
 
 /**
  * Build order for AI coding tools (one phase per prompt): foundation & navigation →
@@ -57,10 +50,11 @@ export function buildPhases(input: {
   const stack = techStackLine(tech) ?? tool.preferredStack;
   const modules = bp.modules.filter((m) => m.status !== 'rejected');
   const pages = confirmed(bp.pages).map((p) => pageText(p.text).replace(/\*\*/g, ''));
-  const journeys = bp.journeys.filter((j) => j.status !== 'rejected' && j.steps.length >= 2);
+  const journey = journeySteps(bp, spec);
+  const otherRules = spec?.rules.filter((r) => !journey.coveredRuleIds.has(r.id)) ?? [];
   const features = confirmed(bp.coreFeatures);
   const featureText = new Map(features.map((f) => [f.id, requirementText(f.text)]));
-  const later = tech?.decisions.filter((d) => d.scope === 'future').map((d) => d.choice) ?? [];
+  const later = laterFeatures(tech).map((d) => d.choice);
 
   const steps: { title: string; build: string; done: string[] }[] = [
     {
@@ -86,36 +80,18 @@ export function buildPhases(input: {
               'Create typed mock data and service functions (e.g. `src/services/*`) for the main entities — no real backend.',
             ]),
         ...(spec?.roles.length ? [rolesText(spec)] : []),
+        ...(traits.bilingual ? ['Set up both languages from the start:', list(i18nRules())] : []),
         ...decisionLines(decisions, 'foundation'),
       ].join('\n'),
       done: [
         'Every page is reachable from the navigation',
         'Navigation works on a phone and on desktop',
         ...(traits.rtl ? ['Layout flips correctly for Arabic (RTL)'] : []),
+        ...(traits.bilingual ? ['The language switcher changes all text and the direction'] : []),
         'No console errors',
       ],
     },
-    ...journeys.slice(0, MAX_JOURNEY_PHASES).map((j) => {
-      const js = spec ? journeySpec(spec, j.role) : { screens: [], rules: [] };
-      return {
-        title: `Journey: ${j.role}`,
-        build: [
-          `Make this journey work end to end with mock data: ${j.steps.map((s) => s.label).join(' → ')}.`,
-          'Build the real screens, components and interactions for each step; keep data in the mock services.',
-          screensText(js.screens, '### Screens in this journey'),
-          ...(js.rules.length
-            ? ['Rules that apply here:', rulesText(js.rules).split('\n').slice(2).join('\n')]
-            : []),
-        ]
-          .filter(Boolean)
-          .join('\n'),
-        done: [
-          ...j.steps.map((s) => `${s.label} works`),
-          ...ruleChecks(js.rules),
-          'The whole journey can be completed without errors',
-        ],
-      };
-    }),
+    ...journey.steps,
     {
       title: 'Complete the features',
       build: [
@@ -125,7 +101,7 @@ export function buildPhases(input: {
           return fs.length ? `**${m.name}**\n${list(fs)}` : '';
         }),
         ...(modules.length ? [] : [list(features.map((f) => requirementText(f.text)))]),
-        ...(spec?.rules.length ? [rulesText(spec.rules)] : []),
+        ...(otherRules.length ? [rulesText(otherRules)] : []),
         ...(spec
           ? [
               screensText(
@@ -139,7 +115,7 @@ export function buildPhases(input: {
         .filter(Boolean)
         .join('\n'),
       done: spec?.rules.length
-        ? ruleChecks(spec.rules)
+        ? [...ruleChecks(otherRules), 'Every core feature listed above works']
         : features.map((f) => `${requirementText(f.text)}`),
     },
     {

@@ -1,4 +1,5 @@
 import type { Blueprint, Project, TechState, ToolProfile } from '@go-ship/schemas';
+import { laterFeatures } from '../prompt/tech-text';
 import { requirementText } from '../prompt/clean-text';
 import { projectTraits } from '../prompt/rules';
 import { designFile, designRuleLines, type DesignExport } from './design-file';
@@ -38,7 +39,7 @@ function rulesContent(
 ): string {
   const traits = projectTraits(bp);
   const now = tech?.decisions.filter((d) => d.scope === 'now' && d.area !== 'tool') ?? [];
-  const later = tech?.decisions.filter((d) => d.scope === 'future') ?? [];
+  const later = laterFeatures(tech);
   const stack = now.length ? now.map((d) => `**${d.area}**: ${d.choice}`) : [tool.preferredStack];
   const sections = [
     `# ${project.input.name}`,

@@ -1,4 +1,5 @@
 import type { CheckContext, Draft } from './context';
+import { laterFeatures } from '../prompt/tech-text';
 import { codeFiles, findAll } from './text';
 
 const RTL =
@@ -74,9 +75,7 @@ export function checkScope(ctx: CheckContext): Draft[] {
     .filter((d) => d.scope === 'now')
     .map((d) => d.choice.toLowerCase())
     .join(' ');
-  const later = (ctx.tech?.decisions ?? [])
-    .filter((d) => d.scope === 'future')
-    .map((d) => d.choice);
+  const later = laterFeatures(ctx.tech).map((d) => d.choice);
   const hits = Object.keys(ctx.snapshot.dependencies).flatMap((dep) => {
     const area = OUT_OF_SCOPE.find((o) => o.names.test(dep))?.area;
     const vendor = dep.replace(/^@/, '').split(/[/-]/)[0]!;

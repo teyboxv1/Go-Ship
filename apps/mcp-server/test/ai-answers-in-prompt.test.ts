@@ -64,6 +64,7 @@ it('AI-mode Grill Up answers reach the final prompt and the right phase', async 
   const { prompt } = (await call('generate_prompt', { projectId: id })).data;
   const phase = (t: string) => prompt.phases.find((p: { title: string }) => p.title === t).markdown;
 
+  expect(prompt.recommended).toBe('phases'); // Lovable builds in phases
   expect(prompt.markdown).toContain('## Build Decisions');
   expect(prompt.markdown).toContain(`Which statuses does an order go through? → **${STATUSES}**`);
   expect(prompt.markdown).toContain('Which device matters most? → **Phones**');

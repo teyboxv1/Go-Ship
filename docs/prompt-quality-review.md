@@ -56,4 +56,12 @@ Then measure (quality bench: fixed ideas → prompts scored on entities/screens/
 
 - **Step A — done (a4c50c1):** every Grill Up answer reaches the prompt (“Build Decisions” + the phase that builds it); Go Ship runs only with AI (no fake output, AI failures surfaced for retry).
 - **Step B — done:** new AI step `build-spec` (data model, roles & permissions, screens, Given/When/Then business rules), schema-validated and cached per Blueprint + decisions. Placed where it is built: data model + roles + exact routes in Phase 1, each journey’s screens and rules in its phase, all rules in the features phase, exact empty/error texts in polish. “Done when” and the acceptance checklist come from the rules’ testable “then”. Gaps (feature without a rule, page without a screen) are reported in `prompt.specGaps`. `check_build` compares exact spec routes.
-- Next: Step C (#7 real tool profiles, #8 design style words, #10–#14 cleanup).
+- **Step C — done:**
+  - #7 Tool profiles are used: the full prompt and each phase are fitted to `maxChars` (trims UI checklist → design “Avoid” → screen layout lines; never features, rules, data model, roles or decisions) with `prompt.warnings`; `prompt.recommended` is `phases` for phased tools or when the full prompt can’t fit. Per-tool notes: Base44 entities first, v0 screen by screen, Claude Code/Codex plan + file structure + lint/build after each phase, Lovable tokens in `src/index.css`.
+  - #8 The user’s style words (e.g. “clean”) pick the recommended style before the category default; warm palettes get warm neutrals.
+  - #10 “Planned for later” lists only real features (no hosting or scaling notes).
+  - #11 UI checklist appears once in the full prompt and is the first thing trimmed.
+  - #12 Lovable note no longer contradicts the tokens CSS; open decisions already answered in Grill Up are dropped.
+  - #13 Bilingual projects get an i18n spec (switcher, string files, bilingual mock content, `Intl` formats) in the rules and Phase 1.
+  - #14 Every role gets a journey phase (up to 4; extras are merged, never dropped); the features phase lists only rules no journey covered.
+- Next: Step D (#15 prompt quality score, #16 quality bench) — when asked.

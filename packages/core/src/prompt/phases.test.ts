@@ -60,6 +60,14 @@ const tech: TechState = {
       source: 'recommended',
     },
     { area: 'backend', choice: 'Supabase', reason: 'r', scope: 'future', source: 'recommended' },
+    { area: 'hosting', choice: 'Vercel', reason: 'r', scope: 'future', source: 'recommended' },
+    {
+      area: 'scalability',
+      choice: 'No special scaling work',
+      reason: 'r',
+      scope: 'future',
+      source: 'recommended',
+    },
   ],
   assumptions: [],
   unresolved: [],
@@ -86,9 +94,51 @@ describe('buildPhases', () => {
     expect(phases[2]!.markdown).toContain('**Ordering**');
     for (const p of phases) {
       expect(p.markdown).toContain('## Done when');
-      expect(p.markdown).toContain('Implement planned-for-later items: Supabase');
+      expect(p.markdown).toContain('Implement planned-for-later items: Supabase.');
+      expect(p.markdown).not.toMatch(/Vercel|scaling work/); // not features
     }
+    expect(phases[0]!.markdown).toContain('language switcher'); // bilingual: i18n set up first
+    expect(phases[0]!.markdown).toContain('src/i18n/ar.json');
     expect(markdown).toContain('Paste one phase at a time');
+  });
+});
+
+describe('journey phases', () => {
+  const journey = (id: string, role: string) => ({
+    id,
+    role,
+    source: 'inferred' as const,
+    status: 'confirmed' as const,
+    steps: ['Open', 'Finish'].map((label, i) => ({
+      id: `${id}${i}`,
+      label: `${role} ${label}`,
+      source: 'inferred' as const,
+      status: 'confirmed' as const,
+    })),
+  });
+  const titles = (roles: string[]) =>
+    buildPhases({
+      project,
+      blueprint: { ...bp, journeys: roles.map((r, i) => journey(`j${i}`, r)) },
+      tech,
+      tool: tool('lovable'),
+    }).phases.map((p) => p.title);
+
+  it('gives every role its own journey phase (same role = one phase)', () => {
+    expect(titles(['Customer', 'Barista', 'Owner', 'customer'])).toEqual([
+      'Foundation & navigation',
+      'Journey: Customer',
+      'Journey: Barista',
+      'Journey: Owner',
+      'Complete the features',
+      'States, responsiveness & polish',
+    ]);
+  });
+
+  it('merges extra roles into the last journey phase instead of dropping them', () => {
+    const t = titles(['A', 'B', 'C', 'D', 'E']);
+    expect(t).toContain('Journey: D & E');
+    expect(t.filter((x) => x.startsWith('Journey'))).toHaveLength(4);
   });
 });
 
@@ -117,7 +167,7 @@ describe('buildProjectFiles', () => {
   it('keeps rules short and scoped: stack now, later items forbidden, RTL, spec pointer', () => {
     const rules = files('claude-code')[0]!.content;
     expect(rules).toContain('**frontend**: React + Vite');
-    expect(rules).toContain('Do NOT build yet (planned for later): Supabase');
+    expect(rules).toContain('Do NOT build yet (planned for later): Supabase.');
     expect(rules).toContain('right-to-left');
     expect(rules).toContain('docs/spec.md');
     expect(rules.split('\n').length).toBeLessThan(60);

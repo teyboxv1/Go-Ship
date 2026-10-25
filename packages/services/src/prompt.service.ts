@@ -1,6 +1,7 @@
 import {
   assemblePrompt,
   buildPhases,
+  fitPromptToTool,
   buildProjectFiles,
   DomainError,
   pageText,
@@ -77,8 +78,10 @@ async function promptContext(ctx: ServiceContext, projectId: string, toolId?: st
     tech,
     design,
   });
-  const phases = buildPhases({ project, blueprint, tech, tool, design, decisions, spec });
-  return { project, tool, blueprint, tech, design, assembled, phases, spec, gaps };
+  const built = buildPhases({ project, blueprint, tech, tool, design, decisions, spec });
+  const fit = fitPromptToTool(assembled.markdown, built.phases, tool);
+  const phases = { phases: fit.phases, markdown: built.markdown };
+  return { project, tool, blueprint, tech, design, assembled, phases, spec, gaps, fit };
 }
 
 /** Stage 4: the tool-optimized frontend prompt (full + phased) and a coverage report. */
@@ -94,7 +97,7 @@ export function generatePrompt(ctx: ServiceContext, raw: unknown) {
       usesAi: true,
     },
     async () => {
-      const { project, tool, blueprint, assembled, phases, gaps } = await promptContext(
+      const { project, tool, blueprint, assembled, phases, gaps, fit } = await promptContext(
         ctx,
         input.projectId,
         input.toolId,
@@ -103,10 +106,12 @@ export function generatePrompt(ctx: ServiceContext, raw: unknown) {
         projectId: project.id,
         toolId: tool.id,
         blueprintVersion: blueprint.version,
-        markdown: assembled.markdown,
+        markdown: fit.markdown,
         coverage: assembled.coverage,
         phases: phases.phases,
         specGaps: gaps,
+        recommended: fit.recommended,
+        warnings: fit.warnings,
         createdAt: ctx.now(),
       };
       ctx.repos.transaction(() => {

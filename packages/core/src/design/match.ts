@@ -52,8 +52,8 @@ export function designSignals(
 }
 
 /** Words that say nothing about color or mood ("clean colors", "nice look"). */
+// "clean", "simple", "minimal" are kept on purpose: they name a style (minimalism / flat).
 const LOOK_FILLER = new Set([
-  'clean',
   'color',
   'colors',
   'colour',
@@ -62,7 +62,6 @@ const LOOK_FILLER = new Set([
   'looks',
   'feel',
   'style',
-  'simple',
   'nice',
   'good',
   'beautiful',

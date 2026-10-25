@@ -8,6 +8,14 @@ export function techStackLine(tech: TechState | null | undefined): string | null
   return parts.length ? parts.join(' + ') : null;
 }
 
+/** Areas that are infrastructure notes, not features — never listed as "planned for later". */
+const NOT_FEATURES = new Set(['hosting', 'scalability']);
+
+/** Real future features from the Technical Blueprint (excludes hosting and scaling notes). */
+export function laterFeatures(tech: TechState | null | undefined): TechState['decisions'] {
+  return tech?.decisions.filter((d) => d.scope === 'future' && !NOT_FEATURES.has(d.area)) ?? [];
+}
+
 /**
  * "## Technical Setup": what to build now vs. what is only planned (FR-10, BR-11).
  * Future items are listed so the code leaves room for them — never implemented.
@@ -15,7 +23,7 @@ export function techStackLine(tech: TechState | null | undefined): string | null
 export function techSetupText(tech: TechState | null | undefined): string {
   if (!tech?.confirmed) return '';
   const now = tech.decisions.filter((d) => d.scope === 'now' && d.area !== 'tool');
-  const later = tech.decisions.filter((d) => d.scope === 'future');
+  const later = laterFeatures(tech);
   const line = (d: (typeof now)[number]) => `- **${d.area}**: ${d.choice} — ${d.reason}`;
   const parts = [`## Technical Setup\n${now.map(line).join('\n')}\n`];
   if (later.length)

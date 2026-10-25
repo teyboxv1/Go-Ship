@@ -87,12 +87,13 @@ export function assemblePrompt(input: AssembleInput): {
   parts.push(decisionsText(decisions, sectionTitles));
 
   // Open = unresolved open questions (skips land here too) + guesses never confirmed. Each listed once.
+  const answered = new Set(decisions.map((d) => itemKey(d.question)));
   const open = [
     ...new Set([
       ...bp.openQuestions.filter((i) => i.status === 'unconfirmed').map((i) => i.text),
       ...unconfirmedGuesses(bp).map((i) => `Assumption to verify: ${i.text}`),
     ]),
-  ];
+  ].filter((t) => !answered.has(itemKey(t)));
   if (open.length) {
     parts.push(
       `## Open Decisions\nUse sensible defaults and keep them easy to change:\n${open.map((t) => `- ${t}`).join('\n')}\n`,

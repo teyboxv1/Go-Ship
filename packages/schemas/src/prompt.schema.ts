@@ -16,6 +16,10 @@ export const GeneratedPromptSchema = z.object({
   phases: z.array(z.object({ title: z.string(), markdown: z.string() })).default([]),
   /** Requirements the spec could not cover (features without a rule, pages without a screen). */
   specGaps: z.array(z.string()).default([]),
+  /** What to paste: one phase at a time (tool prefers phases, or the full prompt is too long) or the full prompt. */
+  recommended: z.enum(['phases', 'full']).default('phases'),
+  /** Length notes: what was trimmed to fit the tool's limit, or that it still does not fit. */
+  warnings: z.array(z.string()).default([]),
   createdAt: z.string(),
 });
 export type GeneratedPrompt = z.infer<typeof GeneratedPromptSchema>;

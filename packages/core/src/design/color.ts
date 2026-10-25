@@ -90,3 +90,39 @@ export function ensureContrast(p: Palette): {
     }),
   };
 }
+
+/** Hue (0–360) and saturation (0–1) of a hex color. */
+function hsl(hex: string): { h: number; s: number } {
+  const [r, g, b] = rgb(hex).map((v) => v / 255) as [number, number, number];
+  const max = Math.max(r, g, b);
+  const min = Math.min(r, g, b);
+  const d = max - min;
+  if (d === 0) return { h: 0, s: 0 };
+  const l = (max + min) / 2;
+  const s = d / (1 - Math.abs(2 * l - 1));
+  const h = max === r ? ((g - b) / d) % 6 : max === g ? (b - r) / d + 2 : (r - g) / d + 4;
+  return { h: (h * 60 + 360) % 360, s };
+}
+
+const isWarm = (hex: string) => {
+  const { h, s } = hsl(hex);
+  return s > 0.25 && (h < 70 || h > 330);
+};
+const isCoolGrey = (hex: string) => {
+  const { h, s } = hsl(hex);
+  return s < 0.35 && h > 180 && h < 270;
+};
+
+/**
+ * Go Ship addition: reference palettes reuse cool slate greys (#EDEEF0, #475569) even for warm brands.
+ * On a warm palette, those neutrals are tinted from the primary so the whole UI feels coherent.
+ */
+export function harmonizeNeutrals(p: Palette): Palette {
+  if (!isWarm(p.primary)) return p;
+  const out = { ...p };
+  if (isCoolGrey(p.muted)) out.muted = mix(p.primary, '#FFFFFF', 0.9);
+  if (isCoolGrey(p.mutedForeground)) out.mutedForeground = mix(p.primary, '#1C1917', 0.55);
+  if (isCoolGrey(p.border)) out.border = mix(p.primary, '#FFFFFF', 0.8);
+  if (isCoolGrey(p.onAccent)) out.onAccent = '#1C1917';
+  return out;
+}

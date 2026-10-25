@@ -4,6 +4,8 @@ export interface ProjectTraits {
   mobileFirst: boolean;
   pwa: boolean;
   rtl: boolean;
+  /** Two languages (e.g. Arabic + English): needs a language switcher and string files. */
+  bilingual: boolean;
 }
 
 /** Reads build-relevant traits from confirmed or user-stated Blueprint text. */
@@ -13,10 +15,14 @@ export function projectTraits(bp: Blueprint): ProjectTraits {
     .filter((i) => i.status !== 'rejected')
     .map((i) => i.text)
     .join('\n');
+  const rtl = /arabic|hebrew|persian|farsi|urdu|عربي|rtl|right-to-left/i.test(text);
   return {
     mobileFirst: /mobile[- ]first|\bpwa\b|home screen|phones?\b/i.test(text),
     pwa: /\bpwa\b|home screen|installable/i.test(text),
-    rtl: /arabic|hebrew|persian|farsi|urdu|عربي|rtl|right-to-left/i.test(text),
+    rtl,
+    bilingual:
+      /bilingual|two languages|both languages|multi-?lingual|ثنائي اللغة/i.test(text) ||
+      (rtl && /\benglish\b|إنجليزي/i.test(text)),
   };
 }
 
@@ -38,6 +44,7 @@ export function implementationRules(t: ProjectTraits, tool: ToolProfile): string
           'Right-to-left support: set dir="rtl" for Arabic, use logical spacing (start/end), and mirror icons that point a direction.',
         ]
       : []),
+    ...(t.bilingual ? i18nRules() : []),
     'Keep UI components presentational; put logic in hooks/services; small single-purpose files.',
     ...tool.promptStyle.notes,
   ];
@@ -52,5 +59,18 @@ export function checklistExtras(t: ProjectTraits): string[] {
       : 'No console errors; responsive at all breakpoints',
     ...(t.pwa ? ['App can be installed to the home screen'] : []),
     ...(t.rtl ? ['Layout is correct in both left-to-right and right-to-left'] : []),
+    ...(t.bilingual
+      ? ['Switching language changes every text on screen — no untranslated strings']
+      : []),
+  ];
+}
+
+/** i18n spec for bilingual projects: switcher, string files, bilingual content, locale formats. */
+export function i18nRules(): string[] {
+  return [
+    'Two languages: a language switcher in the header; the choice is remembered and also switches `dir` (rtl/ltr).',
+    'No hard-coded UI text: every label, button, message and empty/error text lives in string files (e.g. `src/i18n/en.json`, `src/i18n/ar.json`) with the same keys.',
+    'Mock content (names, descriptions, categories) exists in both languages.',
+    'Dates, numbers and prices use `Intl` formatting for the active language.',
   ];
 }
