@@ -51,3 +51,9 @@ The _delivery_ layer is strong (phases, persistent rules file, UI skill, scope g
 |     | **Expected after 1–6**                                                                                                                                                                                           | **≈ 85–88** |
 
 Then measure (quality bench: fixed ideas → prompts scored on entities/screens/rules/testable criteria, a few built vs the raw idea).
+
+## Status
+
+- **Step A — done (a4c50c1):** every Grill Up answer reaches the prompt (“Build Decisions” + the phase that builds it); Go Ship runs only with AI (no fake output, AI failures surfaced for retry).
+- **Step B — done:** new AI step `build-spec` (data model, roles & permissions, screens, Given/When/Then business rules), schema-validated and cached per Blueprint + decisions. Placed where it is built: data model + roles + exact routes in Phase 1, each journey’s screens and rules in its phase, all rules in the features phase, exact empty/error texts in polish. “Done when” and the acceptance checklist come from the rules’ testable “then”. Gaps (feature without a rule, page without a screen) are reported in `prompt.specGaps`. `check_build` compares exact spec routes.
+- Next: Step C (#7 real tool profiles, #8 design style words, #10–#14 cleanup).

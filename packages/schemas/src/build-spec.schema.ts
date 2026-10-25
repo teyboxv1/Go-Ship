@@ -1,0 +1,80 @@
+import { z } from 'zod';
+
+/* What the AI coding tool must know to build it right the first time (Step B). */
+
+export const SpecFieldSchema = z.object({
+  name: z.string().min(1),
+  /** Plain type for a TypeScript model: string, number, boolean, date, enum(a|b|c), Entity id, list of … */
+  type: z.string().min(1),
+  notes: z.string(),
+});
+
+export const SpecEntitySchema = z.object({
+  name: z.string().min(1),
+  description: z.string(),
+  fields: z.array(SpecFieldSchema).min(1),
+  relations: z.array(z.string()),
+  /** How many mock records to seed. */
+  sampleCount: z.number().int().min(0).max(200),
+  /** 2–4 short example records, written the way they appear in the app (both languages when bilingual). */
+  sampleExamples: z.array(z.string()),
+});
+export type SpecEntity = z.infer<typeof SpecEntitySchema>;
+
+export const SpecRoleSchema = z.object({
+  name: z.string().min(1),
+  description: z.string(),
+  can: z.array(z.string()),
+  cannot: z.array(z.string()),
+});
+export type SpecRole = z.infer<typeof SpecRoleSchema>;
+
+export const SpecScreenSchema = z.object({
+  name: z.string().min(1),
+  route: z.string().regex(/^\//, 'Routes start with /'),
+  roles: z.array(z.string()),
+  /** Journey roles (as named in the Blueprint) whose steps happen on this screen. */
+  journeys: z.array(z.string()),
+  purpose: z.string(),
+  /** Sections / components from top to bottom. */
+  sections: z.array(z.string()),
+  /** Entities (and which fields) shown. */
+  shows: z.array(z.string()),
+  actions: z.array(z.object({ label: z.string(), result: z.string() })),
+  emptyState: z.string(),
+  errorState: z.string(),
+});
+export type SpecScreen = z.infer<typeof SpecScreenSchema>;
+
+/** A business rule as Given / When / Then — its "then" is a testable acceptance check. */
+export const SpecRuleSchema = z.object({
+  id: z.string().regex(/^R\d+$/, 'Rule ids look like R1, R2'),
+  feature: z.string(),
+  given: z.string(),
+  when: z.string(),
+  then: z.string(),
+  edgeCases: z.array(z.string()),
+  /** user = stated by the user; default = Go Ship's sensible default (shown as such). */
+  source: z.enum(['user', 'default']),
+  /** Screen names where the rule applies. */
+  screens: z.array(z.string()),
+});
+export type SpecRule = z.infer<typeof SpecRuleSchema>;
+
+/** AI output (validated). */
+export const BuildSpecContentSchema = z.object({
+  entities: z.array(SpecEntitySchema),
+  roles: z.array(SpecRoleSchema),
+  screens: z.array(SpecScreenSchema),
+  rules: z.array(SpecRuleSchema),
+});
+export type BuildSpecContent = z.infer<typeof BuildSpecContentSchema>;
+
+/** Stored spec: generated from one Blueprint version + the build decisions at that time. */
+export const BuildSpecSchema = BuildSpecContentSchema.extend({
+  projectId: z.string(),
+  /** Changes when the Blueprint or decisions change → the spec is regenerated. */
+  basis: z.string(),
+  createdAt: z.string(),
+});
+export type BuildSpec = z.infer<typeof BuildSpecSchema>;

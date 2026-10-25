@@ -1,5 +1,6 @@
 import type {
   Blueprint,
+  BuildSpecContent,
   BuildCheck,
   ChecklistResult,
   DesignSystem,
@@ -29,6 +30,7 @@ export interface BuildCheckInput {
   tech: TechState | null;
   design: DesignSystem | null;
   phases: { title: string; markdown: string }[];
+  spec?: BuildSpecContent | null;
   phase: number;
   /** Results of an AI review of the code (optional): they settle checks the scan could not. */
   ai?: { checklist: ChecklistResult[]; findings: Draft[] } | null;
@@ -57,6 +59,7 @@ export function runBuildCheck(i: BuildCheckInput): BuildCheck {
     routes,
     vocab: codeVocabulary(i.snapshot),
     traits: projectTraits(i.blueprint),
+    spec: i.spec ?? null,
   };
   const pages = checkPages(ctx);
   const design = checkDesign(ctx);

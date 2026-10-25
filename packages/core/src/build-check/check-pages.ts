@@ -11,6 +11,7 @@ export function checkPages(ctx: CheckContext): {
   missing: string[];
   unlinked: string[];
 } {
+  if (ctx.spec?.screens.length && ctx.routes.length) return checkScreens(ctx);
   const pages = ctx.blueprint.pages
     .filter((p) => p.status === 'confirmed')
     .map((p) => pageText(p.text).replace(/\*\*/g, ''));
@@ -67,4 +68,38 @@ export function checkPages(ctx: CheckContext): {
     });
   }
   return { findings, missing, unlinked };
+}
+
+const normRoute = (r: string) => r.replace(/\/+$/, '').replace(/\/(:|\[)[^/]*/g, '/:p') || '/';
+
+/** With a build spec, every screen has an exact route: compare routes, not names. */
+function checkScreens(ctx: CheckContext): {
+  findings: Draft[];
+  missing: string[];
+  unlinked: string[];
+} {
+  const built = new Set(ctx.routes.map((r) => normRoute(r.route)));
+  const missingScreens = ctx.spec!.screens.filter((sc) => !built.has(normRoute(sc.route)));
+  const unlinked = ctx.routes.filter((r) => !isLinked(ctx.snapshot, r.route)).map((r) => r.route);
+  const findings: Draft[] = missingScreens.map((sc) => ({
+    category: 'page',
+    severity: 'major',
+    title: `Page missing: ${sc.name}`,
+    detail: `The spec has the "${sc.name}" screen at \`${sc.route}\` but that route does not exist.`,
+    evidence: [],
+    fix: `Add the route \`${sc.route}\` for "${sc.name}" (${sc.purpose}) and link it from the navigation. Placeholder content is fine if a later phase builds it.`,
+  }));
+  if (unlinked.length) {
+    findings.push({
+      category: 'page',
+      severity: 'minor',
+      title: `${unlinked.length} page(s) not linked from anywhere`,
+      detail: 'These routes exist but no link, button or navigation item points to them.',
+      evidence: unlinked
+        .slice(0, 8)
+        .map((r) => ({ path: ctx.routes.find((x) => x.route === r)!.file, excerpt: r })),
+      fix: `Make these pages reachable from the navigation (or from the screen that leads to them): ${unlinked.join(', ')}.`,
+    });
+  }
+  return { findings, missing: missingScreens.map((sc) => sc.name), unlinked };
 }

@@ -1,5 +1,6 @@
 import type {
   Blueprint,
+  BuildSpecContent,
   DesignSystem,
   Finding,
   ProjectSnapshot,
@@ -28,6 +29,8 @@ export interface CheckContext {
   routes: DetectedRoute[];
   vocab: Set<string>;
   traits: ProjectTraits;
+  /** Step B spec: exact screen routes, when available. */
+  spec: BuildSpecContent | null;
 }
 
 export type Draft = Omit<Finding, 'id' | 'source'>;

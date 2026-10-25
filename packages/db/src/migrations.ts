@@ -98,4 +98,8 @@ export const MIGRATIONS: string[] = [
      id TEXT PRIMARY KEY, project_id TEXT NOT NULL REFERENCES projects(id), phase INTEGER NOT NULL,
      passed INTEGER NOT NULL, json TEXT NOT NULL, created_at TEXT NOT NULL
    );`,
+  // 10 — Step B build spec (data model, roles, screens, rules), cached per Blueprint + decisions.
+  `CREATE TABLE build_specs (
+     project_id TEXT PRIMARY KEY REFERENCES projects(id), basis TEXT NOT NULL, json TEXT NOT NULL, created_at TEXT NOT NULL
+   );`,
 ];

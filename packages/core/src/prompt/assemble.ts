@@ -1,6 +1,7 @@
 import {
   BLUEPRINT_SECTIONS,
   type Blueprint,
+  type BuildSpecContent,
   type BlueprintItem,
   type DesignData,
   type DesignSystem,
@@ -11,6 +12,7 @@ import {
 import { dedupeItems, itemKey, pageText, requirementText } from './clean-text';
 import { designSection } from '../design/text';
 import { decisionsText, type BuildDecision } from './decisions';
+import { dataModelText, rolesText, ruleChecks, rulesText, screensText } from './spec-text';
 import { checklistExtras, implementationRules, projectTraits } from './rules';
 import { journeysText, modulesText } from './structure-text';
 import { techSetupText, techStackLine } from './tech-text';
@@ -20,6 +22,8 @@ export interface AssembleInput {
   blueprint: Blueprint;
   /** Every Grill Up answer that is a build instruction (no Blueprint list) — see decisions.ts. */
   decisions: BuildDecision[];
+  /** Step B: data model, roles, screens, business rules. */
+  spec?: BuildSpecContent | null;
   tool: ToolProfile;
   sectionTitles: Record<string, string>;
   /** Confirmed Technical Blueprint from Module 03 (optional for older flows). */
@@ -55,6 +59,7 @@ export function assemblePrompt(input: AssembleInput): {
   coverage: { totalItems: number; includedItems: number; missingItemIds: string[] };
 } {
   const { project, blueprint: bp, decisions, tool, sectionTitles, tech, design } = input;
+  const spec = input.spec ?? null;
   const parts: string[] = [];
 
   parts.push(`# Frontend Implementation Prompt — ${project.input.name}\n`);
@@ -69,6 +74,12 @@ export function assemblePrompt(input: AssembleInput): {
   parts.push(list('Pages & Routes', bp.pages, pageText));
   parts.push(journeysText(bp));
   parts.push(list('User Flows', bp.userFlows));
+  if (spec) {
+    parts.push(rolesText(spec));
+    parts.push(dataModelText(spec));
+    parts.push(screensText(spec.screens));
+    parts.push(rulesText(spec.rules));
+  }
   parts.push(list('UI/UX Direction', bp.uiDirection));
   if (design) parts.push(designSection(design.system, design.data));
   parts.push(list('Constraints', bp.constraints));
@@ -97,7 +108,9 @@ export function assemblePrompt(input: AssembleInput): {
   );
   parts.push(
     `## Acceptance Checklist\n${[
-      ...usable(bp.coreFeatures).map((f) => requirementText(f.text)),
+      ...(spec?.rules.length
+        ? ruleChecks(spec.rules)
+        : usable(bp.coreFeatures).map((f) => requirementText(f.text))),
       ...checklistExtras(traits),
     ]
       .map((t) => `- [ ] ${t}`)

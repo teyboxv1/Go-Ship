@@ -2,9 +2,10 @@ import type {
   AiQuestion,
   Blueprint,
   BlueprintSection,
+  BuildSpecContent,
   Expertise,
-  Extraction,
   ExtractedItem,
+  Extraction,
   Language,
   Question,
   StructureProposal,
@@ -128,6 +129,22 @@ export interface FollowUpOutput {
   addsFeature: string | null;
 }
 
+export interface BuildSpecInput {
+  language: Language;
+  tool: string;
+  projectName: string;
+  summary: string;
+  users: string[];
+  bilingual: boolean;
+  /** "Section: feature" lines. */
+  features: string[];
+  pages: string[];
+  journeys: string[];
+  decisions: string[];
+  constraints: string[];
+  later: string[];
+}
+
 export interface ReviewBuildInput {
   language: Language;
   tool: string;
@@ -182,6 +199,8 @@ export interface AiClient {
   techQuestion(input: TechQuestionInput): Promise<TechQuestionOutput | null>;
   /** Writes a targeted follow-up prompt after the first build (iteration loop). */
   followUp(input: FollowUpInput): Promise<FollowUpOutput>;
+  /** Step B: data model, roles, screens and business rules for the prompt. */
+  buildSpec(input: BuildSpecInput): Promise<BuildSpecContent>;
   /** Build check: judge the phase checks the static scan could not prove. */
   reviewBuild(input: ReviewBuildInput): Promise<ReviewBuildOutput>;
 }

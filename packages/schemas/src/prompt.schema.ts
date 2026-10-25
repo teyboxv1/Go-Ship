@@ -14,6 +14,8 @@ export const GeneratedPromptSchema = z.object({
   coverage: PromptCoverageSchema,
   /** The same requirements split into build phases, one prompt each, with acceptance checks. */
   phases: z.array(z.object({ title: z.string(), markdown: z.string() })).default([]),
+  /** Requirements the spec could not cover (features without a rule, pages without a screen). */
+  specGaps: z.array(z.string()).default([]),
   createdAt: z.string(),
 });
 export type GeneratedPrompt = z.infer<typeof GeneratedPromptSchema>;

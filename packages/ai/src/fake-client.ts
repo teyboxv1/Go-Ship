@@ -1,3 +1,4 @@
+import { fakeBuildSpec } from './fake-build-spec';
 import type { Extraction, ExtractedItem } from '@go-ship/schemas';
 import type {
   AiClient,
@@ -90,6 +91,9 @@ export function createFakeAiClient(): AiClient {
     },
     async grillRound() {
       return { questions: [], done: true, understanding: '' }; // fake cannot interview → bank fallback
+    },
+    async buildSpec(i) {
+      return fakeBuildSpec(i);
     },
     async reviewBuild() {
       return { checklist: [], findings: [] }; // offline: the static scan is all there is

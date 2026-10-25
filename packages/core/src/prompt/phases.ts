@@ -1,6 +1,7 @@
 import type {
   Blueprint,
   BlueprintItem,
+  BuildSpecContent,
   DesignData,
   DesignSystem,
   Project,
@@ -10,6 +11,14 @@ import type {
 import { designSetup } from '../design/text';
 import { pageText, requirementText } from './clean-text';
 import { decisionLines, type BuildDecision } from './decisions';
+import {
+  dataModelText,
+  journeySpec,
+  rolesText,
+  ruleChecks,
+  rulesText,
+  screensText,
+} from './spec-text';
 import { projectTraits } from './rules';
 import { techStackLine } from './tech-text';
 
@@ -37,9 +46,12 @@ export function buildPhases(input: {
   design?: { system: DesignSystem; data: DesignData } | null;
   /** Grill Up build decisions; each goes into the phase that builds it. */
   decisions?: BuildDecision[];
+  /** Step B build spec: data model + roles (Phase 1), screens per journey, rules (features). */
+  spec?: BuildSpecContent | null;
 }): { phases: PromptPhase[]; markdown: string } {
   const { project, blueprint: bp, tech, tool, design } = input;
   const decisions = input.decisions ?? [];
+  const spec = input.spec ?? null;
   const uiChecks = design ? design.data.checklist.filter((c) => c.priority !== 'medium') : [];
   const traits = projectTraits(bp);
   const stack = techStackLine(tech) ?? tool.preferredStack;
@@ -60,10 +72,20 @@ export function buildPhases(input: {
           ? 'Create the app shell and navigation for these sections:'
           : 'Create the app shell, design tokens (colors, type, spacing) and navigation for these sections:',
         list(modules.length ? modules.map((m) => m.name) : ['Main']),
-        ...(pages.length
-          ? ['Add a route with placeholder content for every page:', list(pages)]
-          : []),
-        'Create typed mock data and service functions (e.g. `src/services/*`) for the main entities — no real backend.',
+        ...(spec?.screens.length
+          ? [
+              'Add a route with placeholder content for every screen:',
+              list(spec.screens.map((sc) => `${sc.name} — \`${sc.route}\``)),
+            ]
+          : pages.length
+            ? ['Add a route with placeholder content for every page:', list(pages)]
+            : []),
+        ...(spec?.entities.length
+          ? [dataModelText(spec)]
+          : [
+              'Create typed mock data and service functions (e.g. `src/services/*`) for the main entities — no real backend.',
+            ]),
+        ...(spec?.roles.length ? [rolesText(spec)] : []),
         ...decisionLines(decisions, 'foundation'),
       ].join('\n'),
       done: [
@@ -73,17 +95,27 @@ export function buildPhases(input: {
         'No console errors',
       ],
     },
-    ...journeys.slice(0, MAX_JOURNEY_PHASES).map((j) => ({
-      title: `Journey: ${j.role}`,
-      build: [
-        `Make this journey work end to end with mock data: ${j.steps.map((s) => s.label).join(' → ')}.`,
-        'Build the real screens, components and interactions for each step; keep data in the mock services.',
-      ].join('\n'),
-      done: [
-        ...j.steps.map((s) => `${s.label} works`),
-        'The whole journey can be completed without errors',
-      ],
-    })),
+    ...journeys.slice(0, MAX_JOURNEY_PHASES).map((j) => {
+      const js = spec ? journeySpec(spec, j.role) : { screens: [], rules: [] };
+      return {
+        title: `Journey: ${j.role}`,
+        build: [
+          `Make this journey work end to end with mock data: ${j.steps.map((s) => s.label).join(' → ')}.`,
+          'Build the real screens, components and interactions for each step; keep data in the mock services.',
+          screensText(js.screens, '### Screens in this journey'),
+          ...(js.rules.length
+            ? ['Rules that apply here:', rulesText(js.rules).split('\n').slice(2).join('\n')]
+            : []),
+        ]
+          .filter(Boolean)
+          .join('\n'),
+        done: [
+          ...j.steps.map((s) => `${s.label} works`),
+          ...ruleChecks(js.rules),
+          'The whole journey can be completed without errors',
+        ],
+      };
+    }),
     {
       title: 'Complete the features',
       build: [
@@ -93,11 +125,22 @@ export function buildPhases(input: {
           return fs.length ? `**${m.name}**\n${list(fs)}` : '';
         }),
         ...(modules.length ? [] : [list(features.map((f) => requirementText(f.text)))]),
+        ...(spec?.rules.length ? [rulesText(spec.rules)] : []),
+        ...(spec
+          ? [
+              screensText(
+                spec.screens.filter((sc) => !sc.journeys.length),
+                '### Other screens',
+              ),
+            ]
+          : []),
         ...decisionLines(decisions, 'features'),
       ]
         .filter(Boolean)
         .join('\n'),
-      done: features.map((f) => `${requirementText(f.text)}`),
+      done: spec?.rules.length
+        ? ruleChecks(spec.rules)
+        : features.map((f) => `${requirementText(f.text)}`),
     },
     {
       title: 'States, responsiveness & polish',
@@ -113,6 +156,16 @@ export function buildPhases(input: {
             ]
           : []),
         'Check accessibility basics: labels, focus states, contrast.',
+        ...(spec?.screens.length
+          ? [
+              'Use these exact empty and error texts:',
+              list(
+                spec.screens.map(
+                  (sc) => `${sc.name}: empty “${sc.emptyState}” · error “${sc.errorState}”`,
+                ),
+              ),
+            ]
+          : []),
         ...decisionLines(decisions, 'polish'),
       ].join('\n'),
       done: [

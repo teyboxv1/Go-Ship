@@ -6,6 +6,8 @@ export * from './tools/recommend';
 export * from './prompt/assemble';
 export * from './prompt/phases';
 export * from './prompt/decisions';
+export * from './prompt/spec-text';
+export { pageText, requirementText } from './prompt/clean-text';
 export * from './topics';
 export * from './structure';
 export * from './tech';

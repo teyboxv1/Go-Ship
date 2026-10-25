@@ -1,4 +1,13 @@
-import { assemblePrompt, buildPhases, buildProjectFiles, DomainError } from '@go-ship/core';
+import {
+  assemblePrompt,
+  buildPhases,
+  buildProjectFiles,
+  DomainError,
+  pageText,
+  requirementText,
+  specGaps,
+} from '@go-ship/core';
+import { ensureBuildSpec } from './build-spec.service';
 import { CoverageSectionSchema, type GeneratedPrompt } from '@go-ship/schemas';
 import type { BuildDecision } from '@go-ship/core';
 import { z } from 'zod';
@@ -31,7 +40,7 @@ export function buildDecisions(ctx: ServiceContext, projectId: string): BuildDec
 }
 
 /** Everything a prompt needs; a Technical Blueprint, when present, must be confirmed first (BR-12). */
-function promptContext(ctx: ServiceContext, projectId: string, toolId?: string) {
+async function promptContext(ctx: ServiceContext, projectId: string, toolId?: string) {
   const project = requireProject(ctx, projectId);
   const id = toolId ?? project.targetTool;
   if (!id)
@@ -47,17 +56,29 @@ function promptContext(ctx: ServiceContext, projectId: string, toolId?: string) 
   const blueprint = requireBlueprint(ctx, projectId);
   const design = { system: currentDesign(ctx, projectId), data: ctx.content.design };
   const decisions = buildDecisions(ctx, projectId);
+  // Step B: data model, roles, screens and rules (AI, cached per Blueprint + decisions).
+  const spec = await ensureBuildSpec(ctx, project, blueprint, decisions, tool, tech);
+  const gaps = specGaps(
+    spec,
+    blueprint.coreFeatures
+      .filter((f) => f.status === 'confirmed')
+      .map((f) => requirementText(f.text)),
+    blueprint.pages
+      .filter((p) => p.status === 'confirmed')
+      .map((p) => pageText(p.text).replace(/\*\*/g, '').split(/[—:(]/)[0]!.trim()),
+  );
   const assembled = assemblePrompt({
     project,
     blueprint,
     decisions,
+    spec,
     tool,
     sectionTitles: ctx.content.sectionTitles,
     tech,
     design,
   });
-  const phases = buildPhases({ project, blueprint, tech, tool, design, decisions });
-  return { project, tool, blueprint, tech, design, assembled, phases };
+  const phases = buildPhases({ project, blueprint, tech, tool, design, decisions, spec });
+  return { project, tool, blueprint, tech, design, assembled, phases, spec, gaps };
 }
 
 /** Stage 4: the tool-optimized frontend prompt (full + phased) and a coverage report. */
@@ -65,9 +86,15 @@ export function generatePrompt(ctx: ServiceContext, raw: unknown) {
   const input = parseInput(GeneratePromptInputSchema, raw);
   return logged(
     ctx,
-    { stage: 'prompt', action: 'generate_prompt', projectId: input.projectId, input: raw },
-    () => {
-      const { project, tool, blueprint, assembled, phases } = promptContext(
+    {
+      stage: 'prompt',
+      action: 'generate_prompt',
+      projectId: input.projectId,
+      input: raw,
+      usesAi: true,
+    },
+    async () => {
+      const { project, tool, blueprint, assembled, phases, gaps } = await promptContext(
         ctx,
         input.projectId,
         input.toolId,
@@ -79,6 +106,7 @@ export function generatePrompt(ctx: ServiceContext, raw: unknown) {
         markdown: assembled.markdown,
         coverage: assembled.coverage,
         phases: phases.phases,
+        specGaps: gaps,
         createdAt: ctx.now(),
       };
       ctx.repos.transaction(() => {
@@ -95,9 +123,15 @@ export function exportProjectFiles(ctx: ServiceContext, raw: unknown) {
   const input = parseInput(GeneratePromptInputSchema, raw);
   return logged(
     ctx,
-    { stage: 'prompt', action: 'export_project_files', projectId: input.projectId, input: raw },
-    () => {
-      const { project, tool, blueprint, tech, design, assembled, phases } = promptContext(
+    {
+      stage: 'prompt',
+      action: 'export_project_files',
+      projectId: input.projectId,
+      input: raw,
+      usesAi: true,
+    },
+    async () => {
+      const { project, tool, blueprint, tech, design, assembled, phases } = await promptContext(
         ctx,
         input.projectId,
         input.toolId,

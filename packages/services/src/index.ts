@@ -22,3 +22,4 @@ export * from './build-check.service';
 
 /** Which AI provider the environment selects ('none' = not configured; the app never runs offline). */
 export { aiProviderFromEnv, AI_NOT_CONFIGURED_MESSAGE } from '@go-ship/ai';
+export { ensureBuildSpec } from './build-spec.service';

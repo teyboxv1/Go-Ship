@@ -1,4 +1,8 @@
-import { ExtractionSchema, StructureProposalSchema } from '@go-ship/schemas';
+import {
+  BuildSpecContentSchema,
+  ExtractionSchema,
+  StructureProposalSchema,
+} from '@go-ship/schemas';
 import type { z } from 'zod';
 import {
   AnalyzeOutputSchema,
@@ -9,6 +13,7 @@ import {
   TailorOutputSchema,
   TechQuestionOutputSchema,
 } from './interpret.schema';
+import { buildSpecVars } from './build-spec-vars';
 import { structureVars } from './structure-vars';
 import { fillTemplate, loadPrompt, type PromptName } from './template';
 import type {
@@ -18,6 +23,7 @@ import type {
   FollowUpInput,
   GrillRoundInput,
   InterpretInput,
+  BuildSpecInput,
   ProposeStructureInput,
   ReviewBuildInput,
   TailorInput,
@@ -168,6 +174,7 @@ export function createPromptClient(
         },
         FollowUpOutputSchema,
       ),
+    buildSpec: (i: BuildSpecInput) => ask('build-spec', buildSpecVars(i), BuildSpecContentSchema),
     reviewBuild: (i: ReviewBuildInput) =>
       ask(
         'review-build',

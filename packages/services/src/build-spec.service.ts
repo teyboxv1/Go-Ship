@@ -1,0 +1,70 @@
+import { AiError } from '@go-ship/ai';
+import { pageText, projectTraits, requirementText, type BuildDecision } from '@go-ship/core';
+import {
+  BuildSpecContentSchema,
+  type Blueprint,
+  type BuildSpec,
+  type Project,
+  type TechState,
+  type ToolProfile,
+} from '@go-ship/schemas';
+import { createHash } from 'node:crypto';
+import type { ServiceContext } from './context';
+
+const confirmed = <T extends { status: string }>(xs: T[]) =>
+  xs.filter((x) => x.status === 'confirmed');
+
+/** What the spec is generated from; a different basis means the spec is stale. */
+const basisOf = (bp: Blueprint, decisions: BuildDecision[], toolId: string) =>
+  createHash('sha256')
+    .update(JSON.stringify({ v: bp.version, decisions, toolId }))
+    .digest('hex')
+    .slice(0, 16);
+
+/**
+ * Step B: data model, roles, screens and business rules for the prompt, written by the AI from the
+ * confirmed Blueprint + build decisions. Cached until the Blueprint or decisions change.
+ */
+export async function ensureBuildSpec(
+  ctx: ServiceContext,
+  project: Project,
+  bp: Blueprint,
+  decisions: BuildDecision[],
+  tool: ToolProfile,
+  tech: TechState | null,
+): Promise<BuildSpec> {
+  const basis = basisOf(bp, decisions, tool.id);
+  const cached = ctx.repos.buildSpecs.get(project.id);
+  if (cached?.basis === basis) return cached;
+
+  const features = confirmed(bp.coreFeatures);
+  const moduleOf = new Map(
+    bp.modules.flatMap((m) => m.featureIds.map((id) => [id, m.name] as const)),
+  );
+  const raw = await ctx.ai.buildSpec({
+    language: project.language,
+    tool: tool.name,
+    projectName: project.input.name,
+    summary: bp.summary,
+    users: confirmed(bp.targetUsers).map((i) => requirementText(i.text)),
+    bilingual: projectTraits(bp).rtl,
+    features: features.map((f) => `${moduleOf.get(f.id) ?? 'Main'}: ${requirementText(f.text)}`),
+    pages: confirmed(bp.pages).map((p) => pageText(p.text).replace(/\*\*/g, '')),
+    journeys: bp.journeys
+      .filter((j) => j.status !== 'rejected')
+      .map((j) => `${j.role}: ${j.steps.map((s) => s.label).join(' → ')}`),
+    decisions: decisions.map((d) => `${d.question} → ${d.answer}`),
+    constraints: confirmed(bp.constraints).map((i) => requirementText(i.text)),
+    later: tech?.decisions.filter((d) => d.scope === 'future').map((d) => d.choice) ?? [],
+  });
+  const parsed = BuildSpecContentSchema.safeParse(raw);
+  if (!parsed.success) {
+    throw new AiError(
+      `The AI returned an invalid build spec (${parsed.error.issues[0]?.message ?? 'schema'}) — try again`,
+    );
+  }
+  const content = parsed.data;
+  const spec: BuildSpec = { ...content, projectId: project.id, basis, createdAt: ctx.now() };
+  ctx.repos.buildSpecs.save(spec);
+  return spec;
+}

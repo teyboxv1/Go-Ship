@@ -121,6 +121,7 @@ export function checkBuild(ctx: ServiceContext, raw: unknown) {
         tech: ctx.repos.tech.get(input.projectId),
         design: currentDesign(ctx, input.projectId),
         phases: prompt.phases,
+        spec: ctx.repos.buildSpecs.get(input.projectId),
         phase,
         now: ctx.now(),
         ids: ctx.ids,
