@@ -32,7 +32,7 @@ export function HeaderMenu({ user }: { user: User | null }) {
           </Link>
           <Link
             href="/"
-            className="rounded-md bg-ink px-3 py-1 text-[13px] font-medium text-canvas hover:bg-white"
+            className="rounded-md bg-ink px-3 py-1 text-[13px] font-medium text-canvas hover:bg-accent-hover"
           >
             {t.newIdea}
           </Link>

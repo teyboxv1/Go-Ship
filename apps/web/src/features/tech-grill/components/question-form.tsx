@@ -61,7 +61,7 @@ export function QuestionForm({
             >
               {o.label}
               {rec.includes(o.value) && (
-                <span className="ms-1.5 rounded-full bg-emerald-500/10 px-1.5 text-[10px] text-emerald-400">
+                <span className="ms-1.5 rounded-full bg-ok/10 px-1.5 text-[10px] text-ok">
                   {d.recommended}
                 </span>
               )}

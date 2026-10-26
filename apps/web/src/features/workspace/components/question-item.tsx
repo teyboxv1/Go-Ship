@@ -47,7 +47,7 @@ export function QuestionItem({ label, question: q, disabled, onAnswer }: Questio
     <li className="rounded-xl border border-line bg-surface p-4 sm:p-5">
       <div className="mb-2 flex flex-wrap items-center gap-2">
         <span className="text-xs font-medium text-brand">{label}</span>
-        {q.title && <span className="text-sm font-semibold text-ink">· {q.title}</span>}
+        {q.title && <span className="text-sm font-medium text-ink">· {q.title}</span>}
         {q.kind === 'challenge' && <Badge tone="danger">!</Badge>}
       </div>
       <p dir="auto" className="text-[15px] leading-relaxed text-ink">
@@ -66,7 +66,7 @@ export function QuestionItem({ label, question: q, disabled, onAnswer }: Questio
           className={`${chip(false, true)} rounded-xl`}
           onClick={() => onAnswer({ accept: true })}
         >
-          <span className="me-2 rounded-full bg-accent px-2 py-0.5 text-[11px] font-medium text-on-accent">
+          <span className="me-2 rounded-full bg-accent px-2 py-0.5 text-xs font-medium text-on-accent">
             {t.recommended}
           </span>
           <span dir="auto" className="whitespace-pre-line">

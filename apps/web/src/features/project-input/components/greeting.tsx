@@ -6,7 +6,7 @@ export function Greeting() {
   const { t } = useI18n();
   return (
     <div className="animate-fade-in text-center">
-      <h1 className="text-3xl font-semibold tracking-tight text-ink sm:text-[2.5rem] sm:leading-tight">
+      <h1 className="text-3xl font-medium tracking-tight text-ink sm:text-[2.5rem] sm:leading-tight">
         {t.headline}
       </h1>
       <p className="mx-auto mt-3 max-w-xl text-[15px] leading-relaxed text-ink-faint">

@@ -9,7 +9,7 @@ export const Loading = ({ label = 'Loading…' }: { label?: string }) => (
 export const ErrorState = ({ message, action }: { message: string; action?: ReactNode }) => (
   <div
     role="alert"
-    className="rounded-xl border border-red-500/25 bg-red-500/10 px-4 py-3 text-sm text-red-400"
+    className="rounded-xl border border-bad/25 bg-bad/10 px-4 py-3 text-sm text-bad"
   >
     {message} {action}
   </div>

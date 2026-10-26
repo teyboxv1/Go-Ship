@@ -1,66 +1,148 @@
+/* Hallmark · v2.0.0 · theme: Console (graphite), dealt 2/3 · genre: modern-minimal · shape: app screen · redesign: restyle · scope: app
+ * critique: a working instrument for turning an idea into a build prompt; graphite in three steps, hairline panels, amber only for the person's next move.
+ * answered: 64 (mono stays on code, prompts and ids only) */
 @import 'tailwindcss';
 
+/*
+ * Console theme, mapped onto the project's existing token names so every
+ * screen restyles without touching layout. Meanings:
+ *   accent / brand / warn = amber: the person (primary action, current step, a deviation to review)
+ *   cool                  = blue:  what the system measured (versions, ids, readings)
+ *   ok / bad              = status only
+ */
 @theme {
-  /* Dark, neutral, product-grade palette (one source for every screen). */
-  --color-canvas: #09090b; /* page */
-  --color-panel: #0c0c0e; /* side panels */
-  --color-surface: #111113; /* cards, inputs */
-  --color-raised: #18181b; /* menus, selected rows */
-  --color-hover: #1c1c20;
-  --color-line: #242428;
-  --color-line-strong: #34343a;
-  --color-ink: #ededef;
-  --color-ink-soft: #a1a1aa;
-  --color-ink-faint: #71717a;
-  /* Primary actions are light on dark (no colorful gradients). */
-  --color-accent: #ededef;
-  --color-on-accent: #09090b;
-  /* One restrained brand hue for focus, progress and "next" markers. */
-  --color-brand: #7c8cff;
-  --color-brand-soft: rgba(124, 140, 255, 0.12);
-  --color-selected: #1d1d22;
-  --color-danger: #f87171;
-  --color-muted: #71717a;
-  --font-sans:
-    'Inter', 'IBM Plex Sans Arabic', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', sans-serif;
-  --font-mono: 'JetBrains Mono', ui-monospace, 'SFMono-Regular', Menlo, monospace;
+  /* Graphite ground in three steps. */
+  --color-canvas: oklch(15.5% 0.008 250); /* page */
+  --color-panel: oklch(13.5% 0.007 250); /* side panels, code wells */
+  --color-surface: oklch(19% 0.009 250); /* cards, inputs */
+  --color-raised: oklch(22% 0.009 250); /* menus, selected rows */
+  --color-hover: oklch(23.5% 0.01 250);
+  --color-selected: oklch(25% 0.012 250);
+  --color-line: oklch(29% 0.01 250);
+  --color-line-strong: oklch(40% 0.012 250);
 
-  --animate-fade-in: fade-in 200ms ease-out both;
+  --color-ink: oklch(95% 0.005 250);
+  --color-ink-soft: oklch(83% 0.008 250);
+  --color-ink-faint: oklch(71% 0.01 250);
+  --color-muted: oklch(71% 0.01 250);
+
+  /* The person: one amber signal. */
+  --color-accent: oklch(82% 0.15 80);
+  --color-accent-hover: oklch(86% 0.13 82);
+  --color-on-accent: oklch(18% 0.04 75);
+  --color-accent-ink: oklch(18% 0.04 75);
+  --color-brand: oklch(82% 0.15 80);
+  --color-brand-soft: oklch(29% 0.05 80 / 0.55);
+  --color-warn: oklch(82% 0.15 80);
+
+  /* The instrument. */
+  --color-cool: oklch(77% 0.12 245);
+  --color-cool-soft: oklch(29% 0.05 245 / 0.6);
+
+  /* Status only. */
+  --color-ok: oklch(76% 0.15 150);
+  --color-bad: oklch(70% 0.17 25);
+  --color-danger: oklch(70% 0.17 25);
+
+  --color-scrollbar: oklch(31% 0.01 250);
+
+  --font-sans:
+    'Host Grotesk', 'IBM Plex Sans Arabic', ui-sans-serif, system-ui, -apple-system, 'Segoe UI',
+    sans-serif;
+  --font-mono: 'Atkinson Hyperlegible Mono', ui-monospace, 'SFMono-Regular', Menlo, monospace;
+
+  /* Console radii: 10px panels, 6px controls. */
+  --radius-lg: 6px;
+  --radius-xl: 10px;
+  --radius-2xl: 12px;
+
+  --ease-out-quart: cubic-bezier(0.25, 1, 0.5, 1);
+
+  --animate-fade-in: fade-in 160ms cubic-bezier(0.25, 1, 0.5, 1) both;
   @keyframes fade-in {
     0% {
       opacity: 0;
-      transform: translateY(4px);
     }
     100% {
       opacity: 1;
-      transform: translateY(0);
     }
   }
 }
 
 html {
   color-scheme: dark;
+  overflow-x: clip;
 }
 
 body {
+  overflow-x: clip;
   font-family: var(--font-sans);
-  font-feature-settings: 'cv11', 'ss01';
+  font-size: 15px;
+  line-height: 1.55;
   -webkit-font-smoothing: antialiased;
   background: var(--color-canvas);
   color: var(--color-ink);
 }
 
+h1,
+h2,
+h3 {
+  font-weight: 500;
+  letter-spacing: -0.02em;
+  overflow-wrap: break-word;
+  min-width: 0;
+  text-wrap: balance;
+}
+
+h1 {
+  letter-spacing: -0.03em;
+  line-height: 1.08;
+}
+
+code,
+pre,
+kbd,
+samp,
+.font-mono {
+  font-variant-numeric: tabular-nums slashed-zero;
+}
+
+/* Focus appears instantly, in the person's colour. */
+:where(a, button, input, textarea, select, summary, [tabindex]):focus-visible {
+  outline: 2px solid var(--color-accent);
+  outline-offset: 2px;
+  transition: none;
+}
+
 .thin-scroll {
   scrollbar-width: thin;
-  scrollbar-color: #2e2e33 transparent;
+  scrollbar-color: var(--color-scrollbar) transparent;
+}
+
+/* Bars grow by transform, never by width. */
+.bar-fill {
+  transform-origin: left center;
+  transition: transform 400ms var(--ease-out-quart);
+}
+[dir='rtl'] .bar-fill {
+  transform-origin: right center;
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .animate-fade-in {
-    animation: none;
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
   }
 }
 
+/* Pressed state for every control. */
+:where(button, [role='button'], a[href]):active:not(:disabled) {
+  transform: translateY(0.5px);
+}
+
 ::selection {
-  background: rgba(124, 140, 255, 0.35);
+  background: color-mix(in oklab, var(--color-accent) 28%, transparent);
 }

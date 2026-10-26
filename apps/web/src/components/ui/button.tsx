@@ -3,7 +3,7 @@ import type { ButtonHTMLAttributes } from 'react';
 type Variant = 'primary' | 'secondary' | 'ghost';
 type Size = 'sm' | 'md';
 const variants: Record<Variant, string> = {
-  primary: 'bg-accent text-on-accent hover:bg-white',
+  primary: 'bg-accent text-on-accent hover:bg-accent-hover',
   secondary: 'border border-line bg-surface text-ink hover:border-line-strong hover:bg-hover',
   ghost: 'text-ink-faint hover:bg-hover hover:text-ink-soft',
 };

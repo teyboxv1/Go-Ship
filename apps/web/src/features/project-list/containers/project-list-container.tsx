@@ -26,7 +26,7 @@ export function RecentProjectsContainer({ limit }: { limit?: number }) {
   return (
     <section className="space-y-3">
       {!limit && (
-        <h1 className="mb-4 font-semibold tracking-tight text-2xl font-light text-ink-soft">
+        <h1 className="mb-4 font-medium tracking-tight text-2xl font-light text-ink-soft">
           {t.projects}
         </h1>
       )}

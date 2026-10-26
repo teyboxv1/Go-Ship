@@ -8,8 +8,8 @@ export function PromptNotes({ warnings, gaps }: { warnings: string[]; gaps: stri
   const d = stepsDictionary[lang];
   if (!warnings.length && !gaps.length) return null;
   return (
-    <section className="rounded-xl border border-amber-500/25 bg-amber-500/10 p-4 text-sm text-amber-300">
-      <p className="font-semibold">{d.notesTitle}</p>
+    <section className="rounded-xl border border-warn/25 bg-warn/10 p-4 text-sm text-warn">
+      <p className="font-medium">{d.notesTitle}</p>
       <ul className="mt-1 list-disc space-y-0.5 ps-5">
         {warnings.map((w) => (
           <li key={w} dir="auto">

@@ -17,10 +17,10 @@ export function BpSection({
   return (
     <details open className="group rounded-xl border border-line bg-surface">
       <summary className="flex cursor-pointer list-none items-center gap-2 px-3.5 py-2.5 [&::-webkit-details-marker]:hidden">
-        <span className="flex h-5 w-5 items-center justify-center rounded-md bg-ink text-[10px] font-semibold text-canvas">
+        <span className="flex h-5 w-5 items-center justify-center rounded-md bg-ink text-[10px] font-medium text-canvas">
           {letter}
         </span>
-        <h3 className="flex-1 text-[13px] font-semibold text-ink">
+        <h3 className="flex-1 text-[13px] font-medium text-ink">
           {title}
           {count !== undefined && (
             <span className="ms-1 font-normal text-ink-faint">· {count}</span>

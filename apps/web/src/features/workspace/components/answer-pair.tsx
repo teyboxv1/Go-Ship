@@ -21,7 +21,7 @@ export function AnswerPair({ index, answer: a, needsReview, busy, onEdit }: Answ
   const [value, setValue] = useState(a.value);
   return (
     <li
-      className={`group rounded-xl px-3 py-2.5 ${needsReview ? 'bg-amber-500/10 ring-1 ring-amber-500/25' : 'hover:bg-surface'}`}
+      className={`group rounded-xl px-3 py-2.5 ${needsReview ? 'bg-warn/10 ring-1 ring-warn/25' : 'hover:bg-surface'}`}
     >
       <p dir="auto" className="text-sm text-ink-faint">
         <span className="me-1 font-mono text-[12px] text-ink-faint">{index}.</span>

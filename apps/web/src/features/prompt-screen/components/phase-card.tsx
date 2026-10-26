@@ -31,13 +31,13 @@ export function PhaseCard({
   const [open, setOpen] = useState(false);
   return (
     <li
-      className={`rounded-xl border bg-surface p-4 ${isNext ? 'border-brand/50' : 'border-line'} ${done ? 'bg-emerald-500/10' : ''}`}
+      className={`rounded-xl border bg-surface p-4 ${isNext ? 'border-brand/50' : 'border-line'} ${done ? 'bg-ok/10' : ''}`}
     >
       <div className="flex flex-wrap items-start gap-3">
         <label className="mt-0.5 flex cursor-pointer items-center gap-2 text-xs text-ink-faint">
           <input
             type="checkbox"
-            className="h-5 w-5 accent-emerald-500"
+            className="h-5 w-5 accent-ok"
             checked={done}
             disabled={busy}
             onChange={(e) => onDone(e.target.checked)}
@@ -48,7 +48,7 @@ export function PhaseCard({
           <p className="text-xs text-ink-faint">{d.phase(n, total)}</p>
           <p
             dir="ltr"
-            className={`font-semibold text-ink ${done ? 'line-through opacity-70' : ''}`}
+            className={`font-medium text-ink ${done ? 'line-through opacity-70' : ''}`}
           >
             {title}
           </p>

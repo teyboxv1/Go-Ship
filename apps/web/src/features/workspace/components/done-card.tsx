@@ -24,16 +24,16 @@ export function DoneCard({ readiness, advanced, busy, onContinue, onExplore }: D
   return (
     <AssistantMessage>
       <div
-        className={`rounded-xl border p-5 ${ready ? 'border-emerald-500/25 bg-emerald-500/10' : 'border-amber-500/25 bg-amber-500/10'}`}
+        className={`rounded-xl border p-5 ${ready ? 'border-ok/25 bg-ok/10' : 'border-warn/25 bg-warn/10'}`}
       >
-        <p className="font-semibold tracking-tight text-[17px] text-ink">
+        <p className="font-medium tracking-tight text-[17px] text-ink">
           {ready ? (advanced ? t.advancedDone : t.readyTitle) : t.almostTitle}
         </p>
         <p className="mt-1.5 text-[15px] leading-relaxed text-ink-soft">
           {ready ? t.readyBody : t.almostBody}
         </p>
         {!ready && (
-          <ul className="mt-2 list-disc space-y-0.5 ps-5 text-sm text-amber-300">
+          <ul className="mt-2 list-disc space-y-0.5 ps-5 text-sm text-warn">
             {readiness.blockers.map((b) => (
               <li key={b}>{t.blocker[b]}</li>
             ))}

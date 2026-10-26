@@ -38,7 +38,7 @@ export function ItemList({ items, section, addLabel, highlight, busy, onEdit }: 
 }
 
 const Label = ({ children }: { children: string }) => (
-  <p className="px-2.5 pt-1.5 text-[11px] font-medium uppercase tracking-wider text-ink-faint">
+  <p className="px-2.5 pt-1.5 text-xs font-medium text-ink-faint">
     {children}
   </p>
 );

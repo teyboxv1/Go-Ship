@@ -28,7 +28,7 @@ export function AnswerHistory({
   };
   return (
     <section>
-      <h2 className="mb-1 text-[11px] font-semibold uppercase tracking-wider text-ink-faint">
+      <h2 className="mb-1 text-xs font-medium text-ink-faint">
         {d.answers}
       </h2>
       <ol className="space-y-1">

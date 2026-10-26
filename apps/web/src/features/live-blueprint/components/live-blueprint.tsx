@@ -40,7 +40,7 @@ export function LiveBlueprint({
     <div className="flex h-full flex-col">
       <div className="flex items-center justify-between border-b border-line px-5 py-3.5">
         <div>
-          <h2 className="font-semibold tracking-tight text-lg text-ink">{d.title}</h2>
+          <h2 className="font-medium tracking-tight text-lg text-ink">{d.title}</h2>
           <p className="text-xs text-ink-faint">
             {d.hint}
             {bp ? ` · v${bp.version}` : ''}

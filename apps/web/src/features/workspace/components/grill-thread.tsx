@@ -73,12 +73,12 @@ export function GrillThread({
       )}
       {locked && (
         <AssistantMessage>
-          <div className="rounded-xl border border-emerald-500/25 bg-emerald-500/10 p-5">
-            <p className="font-semibold tracking-tight text-[17px] text-ink">✓ {g.finishedTitle}</p>
+          <div className="rounded-xl border border-ok/25 bg-ok/10 p-5">
+            <p className="font-medium tracking-tight text-[17px] text-ink">✓ {g.finishedTitle}</p>
             <p className="mt-1 text-sm text-ink-soft">{g.finishedBody}</p>
             <Link
               href={nextHref}
-              className="mt-3 inline-flex h-9 items-center rounded-xl bg-accent px-4 text-sm font-medium text-on-accent hover:bg-white"
+              className="mt-3 inline-flex h-9 items-center rounded-xl bg-accent px-4 text-sm font-medium text-on-accent hover:bg-accent-hover"
             >
               {g.openNext} →
             </Link>

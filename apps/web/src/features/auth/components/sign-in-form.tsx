@@ -24,7 +24,7 @@ export function SignInForm() {
         >
           <LogoMark className="h-5 w-5" />
         </div>
-        <h1 className="font-semibold tracking-tight text-xl text-ink">{t.signInTitle}</h1>
+        <h1 className="font-medium tracking-tight text-xl text-ink">{t.signInTitle}</h1>
         <p className="mt-2 text-sm text-ink-faint">{t.signInBody}</p>
       </div>
       <Card>

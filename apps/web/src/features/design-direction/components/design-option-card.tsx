@@ -22,8 +22,8 @@ export function DesignOptionCard({ option, chosen, busy, onChoose }: DesignOptio
       className={`flex flex-col gap-3 rounded-xl border bg-surface p-4 ${chosen ? 'border-brand ring-2 ring-brand/30' : 'border-line'}`}
     >
       <div>
-        <p className="text-xs font-semibold uppercase tracking-wide text-brand">{option.label}</p>
-        <h3 className="text-sm font-semibold text-ink">{option.style.name}</h3>
+        <p className="text-xs font-medium text-brand">{option.label}</p>
+        <h3 className="text-sm font-medium text-ink">{option.style.name}</h3>
         <p className="text-xs text-ink-faint">
           {option.productType} · {option.mode === 'dark' ? d.dark : d.light}
         </p>
@@ -34,7 +34,7 @@ export function DesignOptionCard({ option, chosen, busy, onChoose }: DesignOptio
           <li key={r}>{r}</li>
         ))}
       </ul>
-      <p className={`text-xs ${failing ? 'text-amber-300' : 'text-emerald-400'}`}>
+      <p className={`text-xs ${failing ? 'text-warn' : 'text-ok'}`}>
         {failing ? `⚠ ${d.contrastFixed(failing)}` : `✓ ${d.contrastOk}`}
       </p>
       <Button

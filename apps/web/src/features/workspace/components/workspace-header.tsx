@@ -27,7 +27,7 @@ export function WorkspaceHeader(p: WorkspaceHeaderProps) {
       className={`flex flex-wrap items-center justify-between gap-3 border-b border-line px-4 py-2.5 sm:px-6 ${inGrill && p.canContinue ? '' : 'md:hidden'}`}
     >
       <div className="flex min-w-0 items-center gap-2">
-        <h1 dir="auto" className="truncate font-semibold tracking-tight text-lg text-ink md:hidden">
+        <h1 dir="auto" className="truncate font-medium tracking-tight text-lg text-ink md:hidden">
           {p.name}
         </h1>
         <Badge tone="brand">{t.status[p.status]}</Badge>

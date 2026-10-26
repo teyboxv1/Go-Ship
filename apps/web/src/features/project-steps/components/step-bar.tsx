@@ -31,7 +31,7 @@ export function StepBar({
       <Link
         href={homeHref}
         dir="auto"
-        className="hidden max-w-[14rem] shrink-0 truncate text-sm font-semibold text-ink hover:underline md:block"
+        className="hidden max-w-[14rem] shrink-0 truncate text-sm font-medium text-ink hover:underline md:block"
         title={d.homeTitle}
       >
         {progress?.projectName ?? '…'}
@@ -47,12 +47,12 @@ export function StepBar({
             const locked = s.status === 'locked';
             const dot =
               s.status === 'done' ? (
-                <span className="flex h-5 w-5 items-center justify-center rounded-full bg-emerald-500/15 text-[10px] text-emerald-400">
+                <span className="flex h-5 w-5 items-center justify-center rounded-full bg-ok/15 text-[10px] text-ok">
                   ✓
                 </span>
               ) : (
                 <span
-                  className={`flex h-5 w-5 items-center justify-center rounded-full text-[11px] ${isActive || s.status === 'current' ? 'bg-brand font-semibold text-canvas' : 'border border-line-strong text-ink-faint'}`}
+                  className={`flex h-5 w-5 items-center justify-center rounded-full text-[11px] ${isActive || s.status === 'current' ? 'bg-brand font-medium text-canvas' : 'border border-line-strong text-ink-faint'}`}
                 >
                   {i + 1}
                 </span>

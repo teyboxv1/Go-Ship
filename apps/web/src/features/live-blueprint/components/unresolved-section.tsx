@@ -26,7 +26,7 @@ function Group({
   if (!items.length) return null;
   return (
     <div>
-      <p className="px-2.5 pt-1.5 text-[11px] font-medium uppercase tracking-wider text-ink-faint">
+      <p className="px-2.5 pt-1.5 text-xs font-medium text-ink-faint">
         {title} · {items.length}
       </p>
       <ul className="space-y-0.5">

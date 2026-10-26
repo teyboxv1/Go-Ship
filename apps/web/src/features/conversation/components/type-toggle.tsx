@@ -32,7 +32,7 @@ export function TypeToggle({
             role="radio"
             aria-checked={on}
             onClick={() => onChange(v)}
-            className={`relative h-7 whitespace-nowrap rounded-md px-2.5 text-[13px] transition-all duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand/50 ${on ? 'bg-surface text-ink ' : 'text-ink-faint hover:text-ink-soft'}`}
+            className={`relative h-7 whitespace-nowrap rounded-md px-2.5 text-[13px] transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand/50 ${on ? 'bg-surface text-ink ' : 'text-ink-faint hover:text-ink-soft'}`}
           >
             {label}
             {!value && suggested === v && (

@@ -5,7 +5,7 @@ import { stepsDictionary } from '@/lib/i18n/steps-dictionary';
 import { useI18n } from '@/lib/i18n/language-provider';
 
 const tone = {
-  done: 'bg-emerald-500/10 text-emerald-400',
+  done: 'bg-ok/10 text-ok',
   current: 'bg-selected text-ink',
   open: 'bg-hover text-ink-faint',
   locked: 'bg-hover text-ink-faint/70',
@@ -29,11 +29,11 @@ export function StepCard({
   const inner = (
     <>
       <div className="flex items-center justify-between gap-2">
-        <p className="text-sm font-semibold text-ink">
+        <p className="text-sm font-medium text-ink">
           <span className="me-2 text-ink-faint">{n}</span>
           {d.steps[step.id]}
         </p>
-        <span className={`rounded-full px-2 py-0.5 text-[11px] font-medium ${tone[step.status]}`}>
+        <span className={`rounded-full px-2 py-0.5 text-xs font-medium ${tone[step.status]}`}>
           {step.status === 'done' ? '✓ ' : ''}
           {d.status[step.status]}
         </span>

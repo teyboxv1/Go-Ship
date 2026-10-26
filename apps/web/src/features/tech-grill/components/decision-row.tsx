@@ -29,7 +29,7 @@ export function DecisionRow({
   return (
     <li className="rounded-xl border border-line bg-surface p-3">
       <div className="flex flex-wrap items-center gap-2">
-        <span className="text-xs font-medium uppercase tracking-wider text-ink-faint">
+        <span className="text-xs font-medium text-ink-faint">
           {d.areas[x.area]}
         </span>
         {x.source === 'user' && <Badge tone="brand">{d.yourChoice}</Badge>}
@@ -58,7 +58,7 @@ export function DecisionRow({
           }}
         />
       ) : (
-        <p dir="auto" className="mt-0.5 font-semibold text-ink">
+        <p dir="auto" className="mt-0.5 font-medium text-ink">
           {x.choice}
         </p>
       )}
@@ -66,7 +66,7 @@ export function DecisionRow({
         {x.reason}
       </p>
       {x.warning && (
-        <p className="mt-1.5 rounded-lg bg-amber-500/10 px-2.5 py-1.5 text-sm text-amber-300">
+        <p className="mt-1.5 rounded-lg bg-warn/10 px-2.5 py-1.5 text-sm text-warn">
           ⚠ {x.warning}
         </p>
       )}

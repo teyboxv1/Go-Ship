@@ -100,14 +100,14 @@ export function ModulesSection({ blueprint: bp, highlight, busy, onEdit }: Props
       {bp.modules.map((m, i) => (
         <div
           key={m.id}
-          className={`rounded-xl p-1.5 ${m.status === 'confirmed' ? '' : 'border border-dashed border-amber-500/25'} ${highlight.has(m.id) ? 'bg-selected' : ''}`}
+          className={`rounded-xl p-1.5 ${m.status === 'confirmed' ? '' : 'border border-dashed border-warn/25'} ${highlight.has(m.id) ? 'bg-selected' : ''}`}
         >
           <div className="flex items-center gap-1.5 px-1">
             <InlineEdit
               value={m.name}
               label={d.rename}
               disabled={busy}
-              className="text-sm font-semibold text-ink"
+              className="text-sm font-medium text-ink"
               onSave={(name) =>
                 onEdit(edits.structure({ op: 'module.rename', moduleId: m.id, name }))
               }
@@ -161,7 +161,7 @@ export function ModulesSection({ blueprint: bp, highlight, busy, onEdit }: Props
       ))}
       {unassigned.length > 0 && (
         <div className="rounded-xl p-1.5">
-          <p className="px-1 text-[11px] font-medium uppercase tracking-wider text-ink-faint">
+          <p className="px-1 text-xs font-medium text-ink-faint">
             {d.unassigned}
           </p>
           {unassigned.map((f) => row(f, null))}

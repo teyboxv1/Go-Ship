@@ -30,7 +30,7 @@ export function FollowUpPanel({
   return (
     <section className="space-y-3 rounded-xl border border-line bg-surface p-5">
       <div>
-        <h2 className="font-semibold tracking-tight text-[17px] text-ink">{d.nextTitle}</h2>
+        <h2 className="font-medium tracking-tight text-[17px] text-ink">{d.nextTitle}</h2>
         <p className="text-sm text-ink-soft">{d.nextIntro}</p>
       </div>
       <textarea
@@ -74,7 +74,7 @@ export function FollowUpPanel({
                 {d.kinds[f.kind]}
               </Badge>
               {f.featureItemId && (
-                <span className="text-xs text-emerald-400">✓ {d.addedFeature}</span>
+                <span className="text-xs text-ok">✓ {d.addedFeature}</span>
               )}
             </div>
             <CopyBlock title={f.title} note={f.feedback} content={f.prompt} maxHeight="max-h-56" />

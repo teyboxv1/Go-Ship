@@ -38,7 +38,7 @@ export function CopyBlock({
     <div className="rounded-xl border border-line bg-surface">
       <div className="flex flex-wrap items-center gap-2 border-b border-line px-3 py-2">
         <div className="min-w-0 flex-1">
-          <p dir="ltr" className="truncate text-sm font-semibold text-ink">
+          <p dir="ltr" className="truncate text-sm font-medium text-ink">
             {title}
           </p>
           {note && <p className="text-xs text-ink-faint">{note}</p>}

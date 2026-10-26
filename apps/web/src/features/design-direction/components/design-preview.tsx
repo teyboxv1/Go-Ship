@@ -24,7 +24,7 @@ export function DesignPreview({ option, sample, rtl }: DesignPreviewProps) {
       <link rel="stylesheet" href={fontsUrl} precedence="default" />
       <div className="rounded-lg p-3" style={{ background: p.card, color: p.cardForeground }}>
         <p
-          className="text-base font-bold"
+          className="text-base font-medium"
           style={{ fontFamily: stack(f.heading, f.arabicHeading, 'serif') }}
         >
           {sample}
@@ -41,13 +41,13 @@ export function DesignPreview({ option, sample, rtl }: DesignPreviewProps) {
         </p>
         <div className="mt-3 flex gap-2">
           <span
-            className="rounded-lg px-3 py-1.5 text-xs font-semibold"
+            className="rounded-lg px-3 py-1.5 text-xs font-medium"
             style={{ background: p.primary, color: p.onPrimary }}
           >
             ✓ Order
           </span>
           <span
-            className="rounded-lg px-3 py-1.5 text-xs font-semibold"
+            className="rounded-lg px-3 py-1.5 text-xs font-medium"
             style={{ background: p.accent, color: p.onAccent }}
           >
             ★ 4.9

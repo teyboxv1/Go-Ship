@@ -83,7 +83,7 @@ export function PromptBox(p: PromptBoxProps) {
             aria-label={p.sendLabel ?? 'Send'}
             disabled={!p.canSubmit}
             onClick={p.onSubmit}
-            className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-accent text-on-accent transition-colors duration-150 hover:bg-white disabled:cursor-default disabled:bg-raised disabled:text-ink-faint focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand/60"
+            className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-accent text-on-accent transition-colors duration-150 hover:bg-accent-hover disabled:cursor-default disabled:bg-raised disabled:text-ink-faint focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand/60"
           >
             {p.submitting ? (
               <span className="h-3.5 w-3.5 animate-spin rounded-full border-2 border-on-accent/30 border-t-on-accent" />

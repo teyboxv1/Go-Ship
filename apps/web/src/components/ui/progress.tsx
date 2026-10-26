@@ -14,8 +14,8 @@ export function Progress({ value, label }: { value: number; label: string }) {
         aria-label={label}
       >
         <div
-          className="h-full rounded-full bg-brand transition-all duration-500"
-          style={{ width: `${value}%` }}
+          className="bar-fill h-full rounded-full bg-brand"
+          style={{ transform: `scaleX(${value / 100})` }}
         />
       </div>
     </div>

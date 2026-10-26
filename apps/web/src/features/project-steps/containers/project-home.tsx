@@ -9,7 +9,7 @@ import { stepDetail } from '../step-detail';
 import { stepHref } from '../step-links';
 
 const primary =
-  'inline-flex h-10 items-center justify-center rounded-xl bg-accent px-4 text-sm font-medium text-on-accent  hover:bg-white';
+  'inline-flex h-10 items-center justify-center rounded-xl bg-accent px-4 text-sm font-medium text-on-accent  hover:bg-accent-hover';
 const secondary =
   'inline-flex h-10 items-center justify-center rounded-xl border border-line bg-surface px-4 text-sm font-medium text-ink-soft hover:bg-hover';
 
@@ -35,15 +35,15 @@ export function ProjectHome({ projectId }: { projectId: string }) {
   const nextStep = progress.steps.find((s) => s.id === progress.next)!;
   return (
     <div className="mx-auto max-w-3xl space-y-6 px-4 py-8 sm:px-6">
-      <h1 dir="auto" className="font-semibold tracking-tight text-2xl text-ink">
+      <h1 dir="auto" className="font-medium tracking-tight text-2xl text-ink">
         {progress.projectName}
       </h1>
       <Card className="flex flex-wrap items-center justify-between gap-4">
         <div className="min-w-0">
-          <p className="text-xs font-medium uppercase tracking-wide text-brand">
+          <p className="text-xs font-medium text-brand">
             {allDone ? d.status.done : d.status.current}
           </p>
-          <p className="mt-0.5 text-lg font-semibold text-ink">
+          <p className="mt-0.5 text-lg font-medium text-ink">
             {allDone ? d.allDone : d.steps[nextStep.id]}
           </p>
           {!allDone && <p className="text-sm text-ink-soft">{d.stepAbout[nextStep.id]}</p>}

@@ -24,7 +24,7 @@ export function ProjectList({ projects }: { projects: Project[] }) {
                 ? `/projects/${p.id}`
                 : `/projects/${p.id}/home`
             }
-            className="group block h-full rounded-xl border border-line bg-surface p-4 transition-all duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand/50"
+            className="group block h-full rounded-xl border border-line bg-surface p-4 transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand/50"
           >
             <div className="mb-1 flex items-start justify-between gap-2">
               <span dir="auto" className="line-clamp-1 font-medium text-ink">

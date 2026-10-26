@@ -28,10 +28,10 @@ function JourneyDiagram({
   const op = edits.structure;
   return (
     <div
-      className={`rounded-xl p-2 ${j.status === 'confirmed' ? 'bg-surface' : 'border border-dashed border-amber-500/25'}`}
+      className={`rounded-xl p-2 ${j.status === 'confirmed' ? 'bg-surface' : 'border border-dashed border-warn/25'}`}
     >
       <div className="mb-2 flex items-center gap-1.5 px-1">
-        <span dir="auto" className="text-sm font-semibold text-ink">
+        <span dir="auto" className="text-sm font-medium text-ink">
           {j.role}
         </span>
         <Badge tone={j.status === 'confirmed' ? 'success' : 'warn'}>

@@ -28,7 +28,7 @@ export function BlueprintPanel({
         if (items.length === 0) return null;
         return (
           <section key={section}>
-            <h3 className="mb-1 px-2.5 text-[11px] font-semibold uppercase tracking-wider text-ink-faint">
+            <h3 className="mb-1 px-2.5 text-xs font-medium text-ink-faint">
               {label} <span className="font-normal">· {items.length}</span>
             </h3>
             <ul className="space-y-0.5">

@@ -25,7 +25,7 @@ export default async function RootLayout({ children }: { children: ReactNode }) 
         <link rel="preconnect" href="https://fonts.gstatic.com" crossOrigin="anonymous" />
         <link
           rel="stylesheet"
-          href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&family=IBM+Plex+Sans+Arabic:wght@400;500;600&display=swap"
+          href="https://fonts.googleapis.com/css2?family=Host+Grotesk:wght@400;500&family=Atkinson+Hyperlegible+Mono:wght@400;500&family=IBM+Plex+Sans+Arabic:wght@400;500;600&display=swap"
         />
       </head>
       <body className="min-h-dvh antialiased">
@@ -34,7 +34,7 @@ export default async function RootLayout({ children }: { children: ReactNode }) 
             <nav className="flex h-full items-center justify-between px-4 sm:px-6">
               <Link
                 href="/"
-                className="flex items-center gap-2 text-[15px] font-semibold tracking-tight text-ink"
+                className="flex items-center gap-2 text-[15px] font-medium text-ink"
               >
                 <span className="flex h-6 w-6 items-center justify-center rounded-md bg-ink text-canvas">
                   <LogoMark className="h-4 w-4" />

@@ -40,7 +40,7 @@ export function PromptScreen({ projectId }: { projectId: string }) {
   return (
     <div className="mx-auto max-w-3xl space-y-6 px-4 py-6 sm:px-6">
       <div>
-        <h1 className="font-semibold tracking-tight text-xl text-ink">{d.promptTitle}</h1>
+        <h1 className="font-medium tracking-tight text-xl text-ink">{d.promptTitle}</h1>
         {p && <p className="text-sm text-ink-soft">{d.promptIntro(tool)}</p>}
       </div>
       {s.error && <ErrorState message={s.error} />}

@@ -29,7 +29,7 @@ export function QuestionCard({
     <div className="animate-fade-in rounded-xl border border-brand/30 bg-surface p-5 ">
       <div className="mb-2 flex flex-wrap items-center gap-2">
         <Badge tone={required ? 'brand' : 'neutral'}>{required ? d.required : d.optional}</Badge>
-        <span className="text-sm font-semibold text-ink">{q.title}</span>
+        <span className="text-sm font-medium text-ink">{q.title}</span>
       </div>
       <p dir="auto" className="text-[16px] leading-relaxed text-ink">
         {q.text}
@@ -38,7 +38,7 @@ export function QuestionCard({
         {d.why}: {q.whyAsking}
       </p>
       {q.prefill && (
-        <p className="mt-3 rounded-xl bg-emerald-500/10 px-3 py-2 text-sm text-emerald-400">
+        <p className="mt-3 rounded-xl bg-ok/10 px-3 py-2 text-sm text-ok">
           ✓ {d.known}: {q.prefill.reason}
         </p>
       )}

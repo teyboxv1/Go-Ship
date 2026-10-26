@@ -26,7 +26,7 @@ export function OtherFormats({
         if ((e.target as HTMLDetailsElement).open && !files && !loadingFiles) onLoadFiles();
       }}
     >
-      <summary className="cursor-pointer list-none text-sm font-semibold text-ink">
+      <summary className="cursor-pointer list-none text-sm font-medium text-ink">
         <span className="me-1 inline-block transition-transform group-open:rotate-90">›</span>
         {d.otherFormats}
       </summary>
