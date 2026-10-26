@@ -30,7 +30,7 @@ Items the user already CONFIRMED during Grill Up (must be preserved; flag contra
 Return:
 
 1. `acknowledgment` — 1–2 sentences in {{language}} showing you understood the core idea (who it is for, what it does). Do not repeat their whole message. Do NOT ask any question. Do not mention internal terms like "Blueprint". End with a short invitation to either refine the idea or add more details.
-2. `projectName` — a short, human name for the project (2–5 words) in the user's language. Keep the current name if it is still good.
+2. `projectName` — a short, human name for the project (2–5 words) in the user's language. If the user already named it (e.g. "Bean There"), use that name. Otherwise make a name like "Gym Class Booking" — never the first words of their sentence. Keep the current name if it is still good.
 3. `suggestedProjectType` — `website` (mostly content/marketing pages) or `web-application` (users log in, create, order, manage data).
 4. `expertise` — guess the user's technical level from how they write: `non-technical`, `semi-technical` or `vibe-coder`.
 5. `extraction` — the structured understanding:

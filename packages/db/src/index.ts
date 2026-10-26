@@ -11,6 +11,7 @@ import { createFollowUpRepo } from './repos/follow-up.repo';
 import { createBuildCheckRepo } from './repos/build-check.repo';
 import { createBuildSpecRepo } from './repos/build-spec.repo';
 import { createDesignRepo } from './repos/design.repo';
+import { createPhaseMarkRepo } from './repos/phase-mark.repo';
 import { createMessageRepo } from './repos/message.repo';
 import { createReferenceRepo } from './repos/reference.repo';
 import { createUserRepo } from './repos/user.repo';
@@ -41,6 +42,7 @@ export function createRepos(db: Db) {
     buildChecks: createBuildCheckRepo(db),
     buildSpecs: createBuildSpecRepo(db),
     designs: createDesignRepo(db),
+    phaseMarks: createPhaseMarkRepo(db),
     transaction<T>(fn: () => T): T {
       db.exec('BEGIN');
       try {

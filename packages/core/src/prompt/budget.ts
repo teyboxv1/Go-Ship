@@ -67,12 +67,12 @@ export function budgetWarnings(r: BudgetResult, toolName: string, what: string):
  */
 export function fitPromptToTool(
   full: string,
-  phases: { title: string; markdown: string }[],
+  phases: { title: string; markdown: string; summary: string }[],
   tool: { name: string; promptStyle: { phased: boolean; maxChars: number } },
 ) {
   const max = tool.promptStyle.maxChars;
   const f = fitToBudget(full, max);
-  const fitted = phases.map((p) => ({ title: p.title, r: fitToBudget(p.markdown, max) }));
+  const fitted = phases.map((p) => ({ ...p, r: fitToBudget(p.markdown, max) }));
   const warnings = [
     ...budgetWarnings(f, tool.name, 'The full prompt'),
     ...fitted.flatMap((p) => budgetWarnings(p.r, tool.name, `Phase “${p.title}”`)),
@@ -81,7 +81,7 @@ export function fitPromptToTool(
     phases.length && (tool.promptStyle.phased || f.overBy > 0) ? 'phases' : 'full';
   return {
     markdown: f.markdown,
-    phases: fitted.map((p) => ({ title: p.title, markdown: p.r.markdown })),
+    phases: fitted.map((p) => ({ title: p.title, summary: p.summary, markdown: p.r.markdown })),
     recommended,
     warnings,
   };

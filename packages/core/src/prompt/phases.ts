@@ -19,6 +19,7 @@ import { laterFeatures, techStackLine } from './tech-text';
 export interface PromptPhase {
   title: string;
   markdown: string;
+  summary: string;
 }
 
 const confirmed = (xs: BlueprintItem[]) => xs.filter((x) => x.status === 'confirmed');
@@ -56,9 +57,11 @@ export function buildPhases(input: {
   const featureText = new Map(features.map((f) => [f.id, requirementText(f.text)]));
   const later = laterFeatures(tech).map((d) => d.choice);
 
-  const steps: { title: string; build: string; done: string[] }[] = [
+  const screenCount = spec?.screens.length ?? pages.length;
+  const steps: { title: string; summary: string; build: string; done: string[] }[] = [
     {
       title: 'Foundation & navigation',
+      summary: `Set up the app, its look and the navigation${screenCount ? ` with all ${screenCount} screens as placeholders` : ''}.`,
       build: [
         `Set up the project with ${stack}.`,
         ...(design ? [designSetup(design.system)] : []),
@@ -94,6 +97,7 @@ export function buildPhases(input: {
     ...journey.steps,
     {
       title: 'Complete the features',
+      summary: 'Finish every feature and make each business rule work exactly as written.',
       build: [
         'Make sure every core feature below works (most may already exist from earlier phases):',
         ...modules.map((m) => {
@@ -120,6 +124,7 @@ export function buildPhases(input: {
     },
     {
       title: 'States, responsiveness & polish',
+      summary: `Add loading, empty and error states, make every screen work on ${traits.mobileFirst ? 'phones first' : 'phones and desktop'}, and polish the look.`,
       build: [
         'Add loading, empty, error and success states to every data view and form.',
         traits.mobileFirst
@@ -158,6 +163,7 @@ export function buildPhases(input: {
   const total = steps.length;
   const phases = steps.map((s, i) => ({
     title: s.title,
+    summary: s.summary,
     markdown: [
       `# Phase ${i + 1} of ${total} — ${s.title}`,
       `Project: **${project.input.name}** · Tool: ${tool.name} · Full requirements: docs/spec.md (paste it first if your tool has no project files).`,

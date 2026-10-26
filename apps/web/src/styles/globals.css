@@ -16,7 +16,9 @@
   --color-line: #e8e6dc;
   --color-hover: #f0eee6;
   --color-accent: #d97757;
-  --font-serif: 'Source Serif 4', Georgia, 'Times New Roman', serif;
+  --font-serif: 'Source Serif 4', 'IBM Plex Sans Arabic', Georgia, serif;
+  --font-sans:
+    'Inter', 'IBM Plex Sans Arabic', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', sans-serif;
 
   --animate-fade-in: fade-in 400ms ease-out both;
   @keyframes fade-in {
@@ -34,6 +36,7 @@
 }
 
 body {
+  font-family: var(--font-sans);
   background: var(--color-canvas);
   color: var(--color-ink);
 }

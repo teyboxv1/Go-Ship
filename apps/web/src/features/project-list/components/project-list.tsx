@@ -19,7 +19,11 @@ export function ProjectList({ projects }: { projects: Project[] }) {
       {projects.map((p) => (
         <li key={p.id}>
           <Link
-            href={`/projects/${p.id}`}
+            href={
+              ['input', 'extracted'].includes(p.status)
+                ? `/projects/${p.id}`
+                : `/projects/${p.id}/home`
+            }
             className="group block h-full rounded-2xl border border-line bg-white p-4 shadow-[0_0_15px_rgba(0,0,0,0.04)] transition-all duration-200 hover:shadow-[0_0_20px_rgba(0,0,0,0.1)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/50"
           >
             <div className="mb-1 flex items-start justify-between gap-2">

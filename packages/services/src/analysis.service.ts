@@ -1,4 +1,10 @@
-import { applyPatch, DomainError, mergeAnalysis, settledTexts } from '@go-ship/core';
+import {
+  applyPatch,
+  cleanProjectName,
+  DomainError,
+  mergeAnalysis,
+  settledTexts,
+} from '@go-ship/core';
 import { ProjectIdInputSchema, type Message } from '@go-ship/schemas';
 import type { ServiceContext } from './context';
 import { getConversation } from './input.service';
@@ -119,7 +125,7 @@ export function analyzeProject(ctx: ServiceContext, raw: unknown) {
           projectId,
           {
             ...project.input,
-            name: out.projectName.slice(0, 80) || project.input.name,
+            name: cleanProjectName(out.projectName) || project.input.name,
             expertise: out.expertise,
             projectType: userChoseType ? project.input.projectType : out.suggestedProjectType,
           },

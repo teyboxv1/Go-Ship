@@ -17,7 +17,13 @@ export interface StackSummaryProps {
 export function StackSummary({ tech, busy, onCustomize, onAccept, onBack }: StackSummaryProps) {
   const { lang } = useI18n();
   const d = techDictionary[lang];
-  const group = (scope: 'now' | 'future') => tech.decisions.filter((x) => x.scope === scope);
+  // Hosting and scaling are notes, not features to build later — shown as one line instead of cards.
+  const NOTES = ['hosting', 'scalability'];
+  const group = (scope: 'now' | 'future') =>
+    tech.decisions.filter(
+      (x) => x.scope === scope && !(scope === 'future' && NOTES.includes(x.area)),
+    );
+  const notes = tech.decisions.filter((x) => x.scope === 'future' && NOTES.includes(x.area));
   const open = [...tech.assumptions, ...tech.unresolved];
   const editable = !tech.confirmed;
   const section = (title: string, note: string, scope: 'now' | 'future') => (
@@ -44,7 +50,10 @@ export function StackSummary({ tech, busy, onCustomize, onAccept, onBack }: Stac
         <p className="text-sm text-ink-soft">{d.summaryIntro}</p>
       </div>
       {section(d.now, d.nowNote, 'now')}
-      {section(d.later, d.laterNote, 'future')}
+      {group('future').length > 0 && section(d.later, d.laterNote, 'future')}
+      {notes.length > 0 && (
+        <p className="text-xs text-ink-faint">{notes.map((x) => x.choice).join(' · ')}</p>
+      )}
       {open.length > 0 && (
         <section className="rounded-xl bg-amber-50/60 p-3">
           <h3 className="text-sm font-semibold text-amber-900">{d.assumptions}</h3>

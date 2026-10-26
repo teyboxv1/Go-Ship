@@ -1,0 +1,13 @@
+import { markPhase } from '@go-ship/services';
+import { handle } from '@/server/http';
+import { jsonBody, type IdParams } from '@/server/route-helpers';
+import { userContext } from '@/server/session';
+
+export const runtime = 'nodejs';
+
+/** Tick a build phase as done (or not): { phase, done }. */
+export const POST = async (req: Request, { params }: IdParams) => {
+  const { id } = await params;
+  const body = await jsonBody(req);
+  return handle(async () => markPhase(await userContext(), { ...body, projectId: id }));
+};

@@ -2,44 +2,53 @@
 import { MULTI_SEPARATOR } from '@go-ship/schemas';
 import { useState } from 'react';
 import { Badge } from '@/components/ui/badge';
+import { Button } from '@/components/ui/button';
 import { inputClass } from '@/components/ui/field';
 import type { RoundAnswer, RoundQuestion } from '@/lib/api-client/types';
+import { grillDictionary } from '@/lib/i18n/grill-dictionary';
 import { useI18n } from '@/lib/i18n/language-provider';
 
-export type Draft = Omit<RoundAnswer, 'questionId'> | null;
+export type Draft = Omit<RoundAnswer, 'questionId'>;
 
 export interface QuestionItemProps {
-  index: number;
+  /** "Question 3 of about 10". */
+  label: string;
   question: RoundQuestion;
-  draft: Draft;
   disabled: boolean;
-  onDraft: (d: Draft) => void;
+  /** Sends the answer right away (one tap). */
+  onAnswer: (d: Draft) => void;
 }
 
-const chip = (on: boolean) =>
-  `rounded-full border px-3 py-1.5 text-sm transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/50 disabled:opacity-50 ${on ? 'border-accent bg-[#fbeee8] text-[#9a4a2f]' : 'border-line bg-white text-ink-soft hover:bg-hover'}`;
+const chip = (on: boolean, strong = false) =>
+  `rounded-full border px-3.5 py-2 text-start text-sm transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/50 disabled:opacity-50 ${
+    on || strong
+      ? 'border-accent bg-[#fbeee8] text-[#9a4a2f]'
+      : 'border-line bg-white text-ink-soft hover:bg-hover'
+  }`;
+const same = (a: string, b: string) => a.trim().toLowerCase() === b.trim().toLowerCase();
 
-/** One numbered question of a round (grill-me format): question, why, recommendation; "Yes" accepts it. */
-export function QuestionItem({ index, question: q, draft, disabled, onDraft }: QuestionItemProps) {
-  const { t } = useI18n();
+/**
+ * One question, answered in one tap: the recommended answer first (with its reason), the other
+ * options, "Other" to type, and "Not sure". Multi-choice questions toggle, then send.
+ */
+export function QuestionItem({ label, question: q, disabled, onAnswer }: QuestionItemProps) {
+  const { t, lang } = useI18n();
+  const g = grillDictionary[lang];
   const [writing, setWriting] = useState(false);
+  const [text, setText] = useState('');
+  const [picked, setPicked] = useState<string[]>([]);
   const multi = q.answerType === 'multi';
-  const picked = draft?.value?.split(MULTI_SEPARATOR).filter(Boolean) ?? [];
-  const choose = (o: string) => {
-    if (!multi) return onDraft({ value: o });
-    const next = picked.includes(o) ? picked.filter((x) => x !== o) : [...picked, o];
-    onDraft(next.length ? { value: next.join(MULTI_SEPARATOR) } : null);
-  };
-  const accepted = !!draft?.accept;
+  const showOptions = q.answerType !== 'text' && q.answerType !== 'yes_no';
+  // The recommendation is shown once, as the first answer — not repeated among the options.
+  const options = showOptions ? q.options.filter((o) => !same(o, q.recommended.value)) : [];
+  const toggle = (o: string) =>
+    setPicked((p) => (p.includes(o) ? p.filter((x) => x !== o) : [...p, o]));
   return (
-    <li
-      className={`rounded-2xl border bg-white p-4 transition-colors sm:p-5 ${draft ? 'border-accent/40' : 'border-line'}`}
-    >
+    <li className="rounded-2xl border border-line bg-white p-4 sm:p-5">
       <div className="mb-2 flex flex-wrap items-center gap-2">
-        <span className="font-serif text-[15px] text-accent">Q{index}</span>
-        {q.title && <span className="text-sm font-semibold text-ink">{q.title}</span>}
+        <span className="text-xs font-medium text-accent">{label}</span>
+        {q.title && <span className="text-sm font-semibold text-ink">· {q.title}</span>}
         {q.kind === 'challenge' && <Badge tone="danger">!</Badge>}
-        {draft && <span className="ms-auto text-xs text-emerald-700">✓</span>}
       </div>
       <p dir="auto" className="text-[15px] leading-relaxed text-ink">
         {q.text}
@@ -50,71 +59,95 @@ export function QuestionItem({ index, question: q, draft, disabled, onDraft }: Q
         </p>
       )}
 
-      <div className="mt-3 rounded-xl bg-canvas px-3 py-2.5 text-sm">
-        <span className="me-1 text-accent">➡️ {t.recommended}:</span>
-        <span dir="auto" className="whitespace-pre-line text-ink">
-          {q.recommended.value}
-        </span>
-        {q.recommended.reason && (
-          <span className="block text-xs text-ink-faint">{q.recommended.reason}</span>
+      <div className="mt-4 flex flex-col gap-2">
+        <button
+          type="button"
+          disabled={disabled}
+          className={`${chip(false, true)} rounded-2xl`}
+          onClick={() => onAnswer({ accept: true })}
+        >
+          <span className="me-2 rounded-full bg-accent px-2 py-0.5 text-[11px] font-medium text-white">
+            {t.recommended}
+          </span>
+          <span dir="auto" className="whitespace-pre-line">
+            {q.recommended.value}
+          </span>
+          {q.recommended.reason && (
+            <span dir="auto" className="mt-0.5 block text-xs text-ink-faint">
+              {q.recommended.reason}
+            </span>
+          )}
+        </button>
+        {options.length > 0 && (
+          <div className="flex flex-wrap gap-2">
+            {options.map((o) => (
+              <button
+                key={o}
+                type="button"
+                disabled={disabled}
+                className={chip(picked.includes(o))}
+                aria-pressed={multi ? picked.includes(o) : undefined}
+                onClick={() => (multi ? toggle(o) : onAnswer({ value: o }))}
+              >
+                {multi && picked.includes(o) ? '✓ ' : ''}
+                <span dir="auto">{o}</span>
+              </button>
+            ))}
+          </div>
         )}
-      </div>
-
-      <div className="mt-3 flex flex-wrap gap-2">
-        <button
-          type="button"
-          disabled={disabled}
-          className={chip(accepted)}
-          aria-pressed={accepted}
-          onClick={() => onDraft(accepted ? null : { accept: true })}
-        >
-          ✓ {t.yes}
-        </button>
-        {q.answerType !== 'text' &&
-          q.answerType !== 'yes_no' &&
-          q.options.map((o) => (
-            <button
-              key={o}
-              type="button"
-              disabled={disabled}
-              className={chip(!accepted && picked.includes(o))}
-              aria-pressed={picked.includes(o)}
-              onClick={() => choose(o)}
-            >
-              {o}
-            </button>
-          ))}
-        <button
-          type="button"
-          disabled={disabled}
-          className={chip(writing)}
-          onClick={() => setWriting((w) => !w)}
-        >
-          ✎ {q.answerType === 'text' ? t.ownAnswer : t.other}
-        </button>
-        {q.kind !== 'challenge' && q.kind !== 'structure' && (
+        <div className="flex flex-wrap gap-2">
           <button
             type="button"
             disabled={disabled}
-            className={chip(!!draft?.skip)}
-            aria-pressed={!!draft?.skip}
-            onClick={() => onDraft(draft?.skip ? null : { skip: true })}
+            className={chip(writing)}
+            aria-expanded={writing}
+            onClick={() => setWriting((w) => !w)}
           >
-            {q.topic || q.kind === 'confirm-set' ? t.notSure : t.skip}
+            ✎ {q.answerType === 'text' ? t.ownAnswer : t.other}
           </button>
+          {q.kind !== 'challenge' && q.kind !== 'structure' && (
+            <button
+              type="button"
+              disabled={disabled}
+              className={chip(false)}
+              onClick={() => onAnswer({ skip: true })}
+            >
+              {q.topic || q.kind === 'confirm-set' ? t.notSure : t.skip}
+            </button>
+          )}
+        </div>
+        {multi && picked.length > 0 && (
+          <Button
+            className="self-start"
+            disabled={disabled}
+            onClick={() => onAnswer({ value: picked.join(MULTI_SEPARATOR) })}
+          >
+            {g.sendSelected(picked.length)}
+          </Button>
+        )}
+        {writing && (
+          <div className="space-y-2">
+            <textarea
+              dir="auto"
+              rows={2}
+              autoFocus
+              disabled={disabled}
+              className={inputClass}
+              value={text}
+              onChange={(e) => setText(e.target.value)}
+              onKeyDown={(e) => {
+                if (e.key === 'Enter' && !e.shiftKey && text.trim()) {
+                  e.preventDefault();
+                  onAnswer({ value: text });
+                }
+              }}
+            />
+            <Button disabled={disabled || !text.trim()} onClick={() => onAnswer({ value: text })}>
+              {t.sendAnswer}
+            </Button>
+          </div>
         )}
       </div>
-      {writing && (
-        <textarea
-          dir="auto"
-          rows={2}
-          autoFocus
-          disabled={disabled}
-          className={`${inputClass} mt-3`}
-          value={!draft?.accept && !draft?.skip ? (draft?.value ?? '') : ''}
-          onChange={(e) => onDraft(e.target.value.trim() ? { value: e.target.value } : null)}
-        />
-      )}
     </li>
   );
 }

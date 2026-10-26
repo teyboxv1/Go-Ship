@@ -1,39 +1,35 @@
 'use client';
 import Link from 'next/link';
-import { DesignDirectionPanel } from '@/features/design-direction';
+import { useEffect } from 'react';
+import { notifyProgress, stepHref } from '@/features/project-steps';
 import { Thinking } from '@/features/workspace/components/message';
 import { ErrorState, Loading } from '@/components/ui/state';
+import { stepsDictionary } from '@/lib/i18n/steps-dictionary';
 import { techDictionary } from '@/lib/i18n/tech-dictionary';
 import { useI18n } from '@/lib/i18n/language-provider';
 import { AnswerHistory } from '../components/answer-history';
-import { BuildChecksPanel } from '@/features/build-checks';
-import { FollowUpPanel } from '../components/follow-up-panel';
 import { ProgressHeader } from '../components/progress-header';
-import { PromptPanel } from '../components/prompt-panel';
 import { QuestionCard } from '../components/question-card';
 import { StackSummary } from '../components/stack-summary';
 import { useTechGrill } from '../hooks/use-tech-grill';
 
-/** Module 03 Tech Grill: five required questions → optional questions → Tech Stack review → prompt. */
+/** Module 03 Tech step: five required questions → optional questions → Tech Stack review → confirm. */
 export function TechGrillContainer({ projectId }: { projectId: string }) {
   const { lang } = useI18n();
   const d = techDictionary[lang];
+  const sd = stepsDictionary[lang];
   const g = useTechGrill(projectId);
   const v = g.view;
   const busy = g.busy !== null;
+  const confirmed = v?.phase === 'confirmed';
+  useEffect(() => {
+    if (v) notifyProgress();
+  }, [v?.phase, v]);
   return (
     <div className="mx-auto max-w-3xl space-y-6 px-4 py-6 sm:px-6">
-      <div className="flex flex-wrap items-end justify-between gap-2">
-        <div>
-          <h1 className="font-serif text-2xl text-ink">{d.title}</h1>
-          <p className="text-sm text-ink-soft">{d.intro}</p>
-        </div>
-        <Link
-          href={`/projects/${encodeURIComponent(projectId)}`}
-          className="text-sm text-accent underline"
-        >
-          ← {d.backToGrill}
-        </Link>
+      <div>
+        <h1 className="font-serif text-2xl text-ink">{d.title}</h1>
+        <p className="text-sm text-ink-soft">{d.intro}</p>
       </div>
       {g.error && (
         <ErrorState
@@ -45,7 +41,7 @@ export function TechGrillContainer({ projectId }: { projectId: string }) {
           }
         />
       )}
-      {!v && g.busy === 'loading' && <Loading />}
+      {!v && g.busy === 'loading' && <Loading label={sd.loading} />}
       {v && (
         <>
           <ProgressHeader
@@ -66,7 +62,7 @@ export function TechGrillContainer({ projectId }: { projectId: string }) {
               onContinue={g.continueWithRecommendations}
             />
           )}
-          {(v.phase === 'review' || v.phase === 'confirmed') && (
+          {(v.phase === 'review' || confirmed) && (
             <StackSummary
               tech={v.technicalBlueprint}
               busy={busy}
@@ -75,27 +71,28 @@ export function TechGrillContainer({ projectId }: { projectId: string }) {
               onBack={g.backToQuestions}
             />
           )}
-          {v.phase === 'confirmed' && (
-            <>
-              <DesignDirectionPanel projectId={projectId} onChanged={g.clearPrompt} />
-              <PromptPanel
-                prompt={g.prompt}
-                files={g.files}
-                busy={busy}
-                generating={g.busy === 'prompt'}
-                onGenerate={g.generatePrompt}
-                onBack={g.backToQuestions}
-              />
-              {g.prompt && (
-                <BuildChecksPanel projectId={projectId} totalPhases={g.prompt.phases.length} />
-              )}
-              <FollowUpPanel
-                followUps={g.followUps}
-                busy={busy}
-                writing={g.busy === 'followup'}
-                onWrite={g.writeFollowUp}
-              />
-            </>
+          {confirmed && (
+            <section className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-emerald-200 bg-emerald-50/60 p-5">
+              <div>
+                <p className="font-serif text-xl text-ink">✓ {d.confirmedTitle}</p>
+                <p className="text-sm text-ink-soft">{d.confirmedBody}</p>
+              </div>
+              <div className="flex flex-wrap gap-2">
+                <button
+                  className="h-10 rounded-xl px-3 text-sm text-ink-faint hover:bg-hover"
+                  disabled={busy}
+                  onClick={g.backToQuestions}
+                >
+                  ← {d.back}
+                </button>
+                <Link
+                  href={stepHref(projectId, 'design')}
+                  className="inline-flex h-10 items-center rounded-xl bg-accent px-4 text-sm font-medium text-white shadow-sm hover:brightness-95"
+                >
+                  {sd.next}: {sd.steps.design} →
+                </Link>
+              </div>
+            </section>
           )}
         </>
       )}

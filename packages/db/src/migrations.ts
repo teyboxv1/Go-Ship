@@ -102,4 +102,9 @@ export const MIGRATIONS: string[] = [
   `CREATE TABLE build_specs (
      project_id TEXT PRIMARY KEY REFERENCES projects(id), basis TEXT NOT NULL, json TEXT NOT NULL, created_at TEXT NOT NULL
    );`,
+  // 11 — Build phases the user ticked as done on the prompt screen.
+  `CREATE TABLE phase_marks (
+     project_id TEXT NOT NULL REFERENCES projects(id), phase INTEGER NOT NULL, done_at TEXT NOT NULL,
+     PRIMARY KEY (project_id, phase)
+   );`,
 ];

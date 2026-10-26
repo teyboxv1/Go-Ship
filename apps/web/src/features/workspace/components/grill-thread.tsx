@@ -1,19 +1,25 @@
 'use client';
 import type { Answer } from '@go-ship/schemas';
+import Link from 'next/link';
 import type { Round, RoundAnswer } from '@/lib/api-client/types';
+import { grillDictionary } from '@/lib/i18n/grill-dictionary';
 import { useI18n } from '@/lib/i18n/language-provider';
 import { AnswerPair } from './answer-pair';
 import { DoneCard } from './done-card';
-import { Thinking } from './message';
+import { AssistantMessage, Thinking } from './message';
 import { RoundCard } from './round-card';
 
 export interface GrillThreadProps {
   answers: Answer[];
   round: Round | null;
+  estimatedTotal: number;
   reviewIds: string[];
   busy: boolean;
   thinking: boolean;
   exploring: boolean;
+  /** Finished Grill Up: read-only answers and a note instead of the done card. */
+  locked: boolean;
+  nextHref: string;
   onAnswer: (answers: RoundAnswer[]) => void;
   onEditAnswer: (answerId: string, value: string) => void;
   onContinue: (acknowledge: boolean) => void;
@@ -24,16 +30,20 @@ export interface GrillThreadProps {
 export function GrillThread({
   answers,
   round,
+  estimatedTotal,
   reviewIds,
   busy,
   thinking,
   exploring,
+  locked,
+  nextHref,
   onAnswer,
   onEditAnswer,
   onContinue,
   onExplore,
 }: GrillThreadProps) {
-  const { t } = useI18n();
+  const { t, lang } = useI18n();
+  const g = grillDictionary[lang];
   return (
     <>
       {answers.length > 0 && (
@@ -44,7 +54,7 @@ export function GrillThread({
               index={i + 1}
               answer={a}
               needsReview={reviewIds.includes(a.questionId)}
-              busy={busy}
+              busy={busy || locked}
               onEdit={onEditAnswer}
             />
           ))}
@@ -56,11 +66,26 @@ export function GrillThread({
           key={round.questions.map((q) => q.id).join()}
           round={round}
           answeredCount={answers.length}
+          estimatedTotal={estimatedTotal}
           busy={busy}
           onSubmit={onAnswer}
         />
       )}
-      {round?.done && !thinking && (
+      {locked && (
+        <AssistantMessage>
+          <div className="rounded-2xl border border-emerald-200 bg-emerald-50/60 p-5">
+            <p className="font-serif text-xl text-ink">✓ {g.finishedTitle}</p>
+            <p className="mt-1 text-sm text-ink-soft">{g.finishedBody}</p>
+            <Link
+              href={nextHref}
+              className="mt-3 inline-flex h-9 items-center rounded-xl bg-accent px-4 text-sm font-medium text-white hover:brightness-95"
+            >
+              {g.openNext} →
+            </Link>
+          </div>
+        </AssistantMessage>
+      )}
+      {round?.done && !thinking && !locked && (
         <DoneCard
           readiness={round.readiness}
           advanced={exploring}

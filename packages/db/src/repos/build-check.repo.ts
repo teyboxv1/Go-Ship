@@ -16,6 +16,15 @@ export const createBuildCheckRepo = (db: Db) => ({
     ).map((r) => BuildCheckSchema.parse(JSON.parse(r.json)));
   },
   /** Highest phase number that passed (0 = none). */
+  /** Phases that passed at least one build check. */
+  passedPhases(projectId: string): number[] {
+    const rows = db
+      .prepare(
+        'SELECT DISTINCT phase FROM build_checks WHERE project_id = ? AND passed = 1 ORDER BY phase',
+      )
+      .all(projectId) as { phase: number }[];
+    return rows.map((r) => r.phase);
+  },
   lastPassedPhase(projectId: string): number {
     return (
       (

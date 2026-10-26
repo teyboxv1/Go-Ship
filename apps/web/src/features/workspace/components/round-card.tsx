@@ -1,48 +1,40 @@
 'use client';
-import { useState } from 'react';
-import { Button } from '@/components/ui/button';
 import type { Round, RoundAnswer } from '@/lib/api-client/types';
+import { grillDictionary } from '@/lib/i18n/grill-dictionary';
 import { useI18n } from '@/lib/i18n/language-provider';
 import { AssistantMessage } from './message';
-import { QuestionItem, type Draft } from './question-item';
+import { QuestionItem } from './question-item';
 
-/** One primary question at a time (FR-03) with suggested answers, Other, and Not sure / Skip. */
+/** The current question (one at a time — FR-03); tapping an answer sends it. */
 export function RoundCard({
   round,
   answeredCount,
+  estimatedTotal,
   busy,
   onSubmit,
 }: {
   round: Round;
   answeredCount: number;
+  estimatedTotal: number;
   busy: boolean;
   onSubmit: (answers: RoundAnswer[]) => void;
 }) {
-  const { t } = useI18n();
-  const [drafts, setDrafts] = useState<Record<string, Draft>>({});
-  const answers = round.questions.flatMap((q) =>
-    drafts[q.id] ? [{ questionId: q.id, ...drafts[q.id]! }] : [],
-  );
+  const { lang } = useI18n();
+  const g = grillDictionary[lang];
   return (
     <AssistantMessage>
       <ol className="space-y-3">
         {round.questions.map((q, i) => (
           <QuestionItem
             key={q.id}
-            index={answeredCount + i + 1}
+            label={g.questionOf(answeredCount + i + 1, estimatedTotal)}
             question={q}
-            draft={drafts[q.id] ?? null}
             disabled={busy}
-            onDraft={(d) => setDrafts((all) => ({ ...all, [q.id]: d }))}
+            onAnswer={(d) => onSubmit([{ questionId: q.id, ...d }])}
           />
         ))}
       </ol>
-      <div className="sticky bottom-0 -mx-1 flex flex-wrap items-center gap-2 bg-gradient-to-t from-canvas via-canvas to-transparent px-1 pb-1 pt-4">
-        <Button disabled={busy || answers.length === 0} onClick={() => onSubmit(answers)}>
-          {t.sendAnswer}
-        </Button>
-        <span className="text-xs text-ink-faint">{t.roundIntro}</span>
-      </div>
+      <p className="mt-2 text-xs text-ink-faint">{g.tapHint}</p>
     </AssistantMessage>
   );
 }

@@ -47,7 +47,7 @@ describe('fitToBudget', () => {
 });
 
 describe('fitPromptToTool', () => {
-  const phases = [{ title: 'Foundation', markdown: '# Phase 1' }];
+  const phases = [{ title: 'Foundation', markdown: '# Phase 1', summary: 'Set up' }];
   const tool = (phased: boolean, maxChars: number) => ({
     name: 'T',
     promptStyle: { phased, maxChars },

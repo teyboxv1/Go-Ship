@@ -1,4 +1,11 @@
-import { bankFor, computeCoverage, dependentsOf, DomainError, itemsCreatedBy } from '@go-ship/core';
+import {
+  bankFor,
+  computeCoverage,
+  estimateTotalQuestions,
+  dependentsOf,
+  DomainError,
+  itemsCreatedBy,
+} from '@go-ship/core';
 import {
   AnswerRoundInputSchema,
   EditAnswerInputSchema,
@@ -7,6 +14,7 @@ import {
   type BlueprintDiff,
 } from '@go-ship/schemas';
 import { applyAnswer } from './answer-apply';
+import { FINISHED_STATES, finishedRound } from './grill-finished';
 import type { ServiceContext } from './context';
 import { answerValue } from './grill-resolve';
 import { ensureRound } from './grill-round';
@@ -17,6 +25,12 @@ const GRILL_STATES = ['confirmed', 'grilling', 'grilled', 'tech-stack'];
 
 function grillState(ctx: ServiceContext, projectId: string) {
   const project = requireProject(ctx, projectId);
+  if (FINISHED_STATES.includes(project.status)) {
+    throw new DomainError(
+      'INVALID_STATE',
+      'Grill Up is finished for this project. To change answers, reopen the Tech Stack step first.',
+    );
+  }
   if (!GRILL_STATES.includes(project.status)) {
     throw new DomainError('INVALID_STATE', 'Grill Up starts when you choose "Refine my idea"');
   }
@@ -30,12 +44,21 @@ function grillState(ctx: ServiceContext, projectId: string) {
 
 /** Current question + topic coverage + readiness. Marks the core ready (status "grilled") when it is. */
 export async function roundResult(ctx: ServiceContext, projectId: string, deeper = false) {
-  const { project, answers, bank, blueprint } = grillState(ctx, projectId);
+  const project = requireProject(ctx, projectId);
+  if (FINISHED_STATES.includes(project.status)) return finishedRound(ctx, projectId);
+  const { answers, bank, blueprint } = grillState(ctx, projectId);
   const round = await ensureRound(ctx, project, blueprint, answers, deeper);
   const status = round.readiness.ready ? 'grilled' : 'grilling';
   if (project.status !== 'tech-stack' && project.status !== status)
     ctx.repos.projects.setStatus(projectId, status, ctx.now());
-  return { round, coverage: computeCoverage(bank, answers), answeredCount: answers.length };
+  return {
+    round,
+    coverage: computeCoverage(bank, answers),
+    answeredCount: answers.length,
+    /** "Question 3 of about 10" (rough, for the progress label). */
+    estimatedTotal: estimateTotalQuestions(round.topics, answers.length, round.done),
+    locked: false,
+  };
 }
 
 /** Stage 2: the current question (one at a time). Same question until it is answered. */

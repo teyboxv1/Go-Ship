@@ -6,12 +6,14 @@
       "yourWords": "From your look & feel"
     },
     "reasons": {
-      "product": "Built for {x} products.",
-      "style": "{x} style — good for {y}.",
-      "fonts": "{x}: {y}.",
+      "product": "Fits {name}: a {x} product.",
+      "style": "{x} style — common for {y} products.",
+      "fonts": "{x} fonts: {y}.",
       "look": "Matches what you asked for: \"{x}\".",
       "dark": "Dark mode, because you asked for it.",
-      "rtl": "Arabic text uses {x} so both languages look right."
+      "rtl": "Arabic text uses {x} so both languages look right.",
+      "styleWords": "{x} style, because you asked for “{y}”.",
+      "palette": "Colors picked from your words: “{x}”."
     }
   },
   "ar": {
@@ -21,12 +23,14 @@
       "yourWords": "حسب الشكل الذي طلبته"
     },
     "reasons": {
-      "product": "مصمم لمنتجات {x}.",
-      "style": "أسلوب {x} — مناسب لـ {y}.",
-      "fonts": "{x}: {y}.",
+      "product": "يناسب {name}: منتج من نوع {x}.",
+      "style": "أسلوب {x} — شائع في منتجات {y}.",
+      "fonts": "خطوط {x}: {y}.",
       "look": "يطابق ما طلبته: «{x}».",
       "dark": "وضع داكن لأنك طلبته.",
-      "rtl": "النص العربي يستخدم {x} ليبدو جيدًا باللغتين."
+      "rtl": "النص العربي يستخدم {x} ليبدو جيدًا باللغتين.",
+      "styleWords": "أسلوب {x} لأنك طلبت «{y}».",
+      "palette": "ألوان مختارة من كلماتك: «{x}»."
     }
   }
 }

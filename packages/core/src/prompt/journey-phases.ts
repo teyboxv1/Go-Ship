@@ -6,6 +6,7 @@ export const MAX_JOURNEY_PHASES = 4;
 
 export interface JourneyStep {
   title: string;
+  summary: string;
   build: string;
   done: string[];
 }
@@ -54,6 +55,9 @@ export function journeySteps(
     rules.forEach((r) => covered.add(r.id));
     return {
       title: `Journey: ${g.roles.join(' & ')}`,
+      summary: g.journeys
+        .map((j) => `Make the ${j.role} journey work: ${j.steps.map((s) => s.label).join(' → ')}.`)
+        .join(' '),
       build: [
         ...g.journeys.map(
           (j) =>

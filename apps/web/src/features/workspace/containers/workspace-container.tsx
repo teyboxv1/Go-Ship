@@ -1,8 +1,11 @@
 'use client';
 import type { UserProjectType } from '@go-ship/schemas';
+import { useRouter, useSearchParams } from 'next/navigation';
 import { useEffect, useRef, useState } from 'react';
+import { homeHref, notifyProgress } from '@/features/project-steps';
 import { ErrorState, Loading } from '@/components/ui/state';
 import { InputComposer, useAttachments } from '@/features/conversation';
+import { grillDictionary } from '@/lib/i18n/grill-dictionary';
 import { useI18n } from '@/lib/i18n/language-provider';
 import { LiveBlueprint } from '@/features/live-blueprint';
 import { AckMessage } from '../components/ack-message';
@@ -15,13 +18,26 @@ import { useWorkspace } from '../hooks/use-workspace';
 
 /** One project: idea conversation (Module 01) and Grill Up with the live Project Summary side by side. */
 export function WorkspaceContainer({ projectId }: { projectId: string }) {
-  const { t } = useI18n();
+  const { t, lang } = useI18n();
+  const g = grillDictionary[lang];
   const w = useWorkspace(projectId);
   const attachments = useAttachments();
   const [text, setText] = useState('');
   const [focusKey, setFocusKey] = useState(0);
   const [showSummary, setShowSummary] = useState(false);
   const endRef = useRef<HTMLDivElement>(null);
+  const router = useRouter();
+  const param = useSearchParams().get('view');
+
+  // The step bar links to ?view=idea / ?view=grill; the workspace follows, and reports its own changes.
+  useEffect(() => {
+    if (param === 'idea' || param === 'grill') w.setView(param);
+  }, [param]);
+  useEffect(() => {
+    if (w.busy === 'loading' || param === w.view) return;
+    router.replace(`?view=${w.view}`, { scroll: false });
+    notifyProgress();
+  }, [w.view, w.busy === 'loading']);
   const conv = w.conv;
   const messages = conv?.messages ?? [];
   const lastAckId = [...messages].reverse().find((m) => m.role === 'assistant')?.id;
@@ -47,7 +63,7 @@ export function WorkspaceContainer({ projectId }: { projectId: string }) {
         conv ? (conv.project.input.projectType === 'website' ? t.website : t.webApp) : ''
       }
       highlight={w.highlight}
-      busy={w.busy !== null}
+      busy={w.busy !== null || w.locked}
       onEdit={w.editBlueprint}
       onClose={onClose}
     />
@@ -66,13 +82,15 @@ export function WorkspaceContainer({ projectId }: { projectId: string }) {
         <ErrorState message={w.error.message} />
       </div>
     ) : (
-      <div className="p-6">
-        <Loading />
+      <div className="mx-auto max-w-2xl space-y-4 px-4 py-6 sm:px-6" aria-busy="true">
+        <Loading label={g.loadingProject} />
+        <div className="ms-auto h-16 w-3/4 animate-pulse rounded-2xl bg-hover" />
+        <div className="h-24 w-5/6 animate-pulse rounded-2xl bg-hover" />
       </div>
     );
 
   return (
-    <div className="flex h-[calc(100dvh-3.5rem)] flex-col">
+    <div className="flex h-[calc(100dvh-6.5rem)] flex-col">
       <div
         className={`grid min-h-0 flex-1 ${inGrill ? 'md:grid-cols-[minmax(0,1fr)_minmax(320px,400px)] xl:grid-cols-[minmax(0,1fr)_440px]' : ''}`}
       >
@@ -81,11 +99,9 @@ export function WorkspaceContainer({ projectId }: { projectId: string }) {
             name={conv.project.input.name}
             status={conv.project.status}
             view={w.view}
-            grillStarted={grillStarted}
-            canContinue={ready && !w.round?.done}
+            canContinue={ready && !w.round?.done && !w.locked}
             hasChanges={w.highlight.size > 0}
             busy={w.busy !== null}
-            onView={w.setView}
             onContinue={() => w.continueToTechStack(false)}
             onShowBlueprint={() => setShowSummary(true)}
           />
@@ -123,10 +139,13 @@ export function WorkspaceContainer({ projectId }: { projectId: string }) {
                 <GrillThread
                   answers={answers}
                   round={w.round}
+                  estimatedTotal={w.estimatedTotal}
                   reviewIds={w.reviewIds}
                   busy={w.busy !== null}
                   thinking={w.busy === 'thinking'}
                   exploring={w.exploring}
+                  locked={w.locked}
+                  nextHref={homeHref(projectId)}
                   onAnswer={w.answerRound}
                   onEditAnswer={w.editAnswer}
                   onContinue={w.continueToTechStack}

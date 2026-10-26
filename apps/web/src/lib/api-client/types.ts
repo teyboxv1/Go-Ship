@@ -65,6 +65,10 @@ export interface RoundResult {
   round: Round;
   coverage: CoverageState;
   answeredCount: number;
+  /** Rough total for "Question 3 of about 10". */
+  estimatedTotal: number;
+  /** Grill Up is finished (stack confirmed): answers can be read, not changed. */
+  locked?: boolean;
 }
 
 export interface AnswerRoundResult extends RoundResult {

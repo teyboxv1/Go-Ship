@@ -33,6 +33,8 @@ export function useWorkspace(projectId: string) {
   const [reviewIds, setReviewIds] = useState<string[]>([]);
   const [busy, setBusy] = useState<Busy>('loading');
   const [error, setError] = useState<{ message: string; retry: () => void } | null>(null);
+  const [locked, setLocked] = useState(false);
+  const [estimatedTotal, setEstimatedTotal] = useState(0);
   const started = useRef(false);
 
   const run = useCallback(
@@ -63,6 +65,8 @@ export function useWorkspace(projectId: string) {
       const r = await grillApi.round(projectId, deeper);
       setRound(r.round);
       setCoverage(r.coverage);
+      setLocked(!!r.locked);
+      setEstimatedTotal(r.estimatedTotal);
     },
     [projectId],
   );
@@ -107,11 +111,14 @@ export function useWorkspace(projectId: string) {
   const applyRound = async (r: AnswerRoundResult) => {
     setRound(r.round);
     setCoverage(r.coverage);
+    setEstimatedTotal(r.estimatedTotal);
     setHighlight(new Set([...r.diff.added, ...r.diff.updated]));
     await loadSummary();
   };
 
   return {
+    locked,
+    estimatedTotal,
     conv,
     state,
     round,

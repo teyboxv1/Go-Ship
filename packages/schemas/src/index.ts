@@ -17,3 +17,4 @@ export * from './follow-up.schema';
 export * from './design.schema';
 export * from './build-check.schema';
 export * from './build-spec.schema';
+export * from './progress.schema';

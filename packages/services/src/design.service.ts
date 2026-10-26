@@ -49,6 +49,9 @@ export function chooseDesign(ctx: ServiceContext, raw: unknown) {
       if (!option) throw new DomainError('NOT_FOUND', `Unknown design option "${input.optionId}"`);
       const design = applyDesignChoice(input.projectId, option, input.overrides);
       ctx.repos.designs.save(design, ctx.now());
+      // A new design makes the saved prompt stale; it is regenerated from the prompt screen.
+      if (requireProject(ctx, input.projectId).status === 'prompt-ready')
+        ctx.repos.projects.setStatus(input.projectId, 'tool-selected', ctx.now());
       return { design };
     },
   );

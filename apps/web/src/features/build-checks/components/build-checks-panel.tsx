@@ -1,53 +1,57 @@
 'use client';
 import { useI18n } from '@/lib/i18n/language-provider';
+import { stepsDictionary } from '@/lib/i18n/steps-dictionary';
 import { buildCheckCopy } from '../copy';
 import { useBuildChecks } from '../hooks/use-build-checks';
 import { BuildCheckCard } from './build-check-card';
 import { PromptCopy } from './prompt-copy';
 
-/** Build-check loop on the web: how to run it from Claude, the latest result and its fix prompt. */
-export function BuildChecksPanel({
-  projectId,
-  totalPhases,
-}: {
-  projectId: string;
-  totalPhases: number;
-}) {
+/**
+ * Build checks read the user's project folder, so they only run through Claude + the Go Ship MCP
+ * server on the user's computer. The website explains how to connect it and shows past results.
+ */
+export function BuildChecksPanel({ projectId }: { projectId: string }) {
   const { lang } = useI18n();
   const t = buildCheckCopy[lang];
-  const { latest, lastPassed } = useBuildChecks(projectId);
+  const d = stepsDictionary[lang];
+  const { latest } = useBuildChecks(projectId);
+  const help = (
+    <div className="space-y-2 text-sm text-ink-soft">
+      <p>{d.checkBody}</p>
+      <p className="font-medium text-ink">{d.checkHow}</p>
+      <ol className="list-decimal space-y-1 ps-5">
+        {d.checkSteps.map((s) => (
+          <li key={s} dir="auto">
+            {s}
+          </li>
+        ))}
+      </ol>
+    </div>
+  );
+  if (!latest)
+    return (
+      <details className="group rounded-2xl border border-line bg-white/70 p-4">
+        <summary className="cursor-pointer list-none text-sm font-semibold text-ink">
+          <span className="me-1 inline-block transition-transform group-open:rotate-90">›</span>
+          {d.checkTitle}
+        </summary>
+        <div className="mt-3">{help}</div>
+      </details>
+    );
   return (
     <section className="space-y-4 rounded-2xl border border-line bg-white/70 p-5">
-      <div className="flex flex-wrap items-start justify-between gap-3">
-        <div>
-          <h2 className="font-serif text-xl text-ink">{t.title}</h2>
-          <p className="max-w-xl text-sm text-ink-soft">{t.intro}</p>
-        </div>
-        {totalPhases > 0 && (
-          <span className="rounded-full bg-hover px-3 py-1 text-xs text-ink-soft">
-            {t.progress}: {lastPassed}/{totalPhases}
-          </span>
-        )}
-      </div>
-      <div className="rounded-xl bg-canvas px-3 py-2.5 text-sm">
-        <span className="text-ink-faint">{t.howTo} </span>
-        <code dir="auto" className="text-ink">
-          “{t.say}”
-        </code>
-      </div>
-      {latest ? (
-        <>
-          <BuildCheckCard check={latest} t={t} />
-          <PromptCopy
-            title={latest.passed ? t.nextPrompt! : t.fixPrompt!}
-            content={latest.fixPrompt}
-            copyLabel={t.copy!}
-            copiedLabel={t.copied!}
-          />
-        </>
-      ) : (
-        <p className="text-sm text-ink-faint">{t.none}</p>
-      )}
+      <h2 className="font-serif text-xl text-ink">{d.checkHistory}</h2>
+      <BuildCheckCard check={latest} t={t} />
+      <PromptCopy
+        title={latest.passed ? t.nextPrompt! : t.fixPrompt!}
+        content={latest.fixPrompt}
+        copyLabel={t.copy!}
+        copiedLabel={t.copied!}
+      />
+      <details className="text-sm">
+        <summary className="cursor-pointer text-ink-faint">{d.checkHow}</summary>
+        <div className="mt-2">{help}</div>
+      </details>
     </section>
   );
 }

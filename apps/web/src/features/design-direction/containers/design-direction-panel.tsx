@@ -23,9 +23,9 @@ export function DesignDirectionPanel({
   return (
     <section className="space-y-4" aria-labelledby="design-direction-title">
       <div>
-        <h2 id="design-direction-title" className="font-serif text-2xl text-ink">
+        <h1 id="design-direction-title" className="font-serif text-2xl text-ink">
           {d.title}
-        </h2>
+        </h1>
         <p className="text-sm text-ink-soft">{d.intro}</p>
       </div>
       {g.error && (

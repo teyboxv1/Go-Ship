@@ -1,21 +1,13 @@
 'use client';
-import type { Expertise, FollowUp, GeneratedPrompt, TechArea } from '@go-ship/schemas';
+import type { Expertise, TechArea } from '@go-ship/schemas';
 import { useCallback, useEffect, useState } from 'react';
-import {
-  techApi,
-  type FollowUpChoice,
-  type ProjectFile,
-  type TechView,
-} from '@/lib/api-client/tech';
+import { techApi, type TechView } from '@/lib/api-client/tech';
 
-type Busy = null | 'loading' | 'saving' | 'prompt' | 'followup';
+type Busy = null | 'loading' | 'saving';
 
-/** Tech Grill screen state: questions → recommended stack → confirm → prompt, files, follow-ups. */
+/** Tech step state: questions → recommended stack → confirm (design and prompt have their own screens). */
 export function useTechGrill(projectId: string) {
   const [view, setView] = useState<TechView | null>(null);
-  const [prompt, setPrompt] = useState<GeneratedPrompt | null>(null);
-  const [files, setFiles] = useState<ProjectFile[]>([]);
-  const [followUps, setFollowUps] = useState<FollowUp[]>([]);
   const [busy, setBusy] = useState<Busy>('loading');
   const [error, setError] = useState<{ message: string; retry: () => void } | null>(null);
 
@@ -34,9 +26,7 @@ export function useTechGrill(projectId: string) {
   const load = useCallback(
     () =>
       run('loading', async () => {
-        const v = await techApi.state(projectId);
-        setView(v);
-        if (v.phase === 'confirmed') setFollowUps((await techApi.followUps(projectId)).followUps);
+        setView(await techApi.state(projectId));
       }),
     [run, projectId],
   );
@@ -45,15 +35,10 @@ export function useTechGrill(projectId: string) {
   const act = (fn: () => Promise<TechView>) =>
     run('saving', async () => {
       setView(await fn());
-      setPrompt(null); // any change makes an old prompt stale
-      setFiles([]);
     });
 
   return {
     view,
-    prompt,
-    files,
-    followUps,
     busy,
     error,
     answer: (questionId: string, value: string, detail = '') =>
@@ -65,21 +50,5 @@ export function useTechGrill(projectId: string) {
     customize: (area: TechArea, choice: string) =>
       act(() => techApi.customize(projectId, area, choice)),
     accept: () => act(() => techApi.accept(projectId)),
-    generatePrompt: () =>
-      run('prompt', async () => {
-        const [p, f] = await Promise.all([techApi.prompt(projectId), techApi.files(projectId)]);
-        setPrompt(p.prompt);
-        setFiles(f.files);
-      }),
-    /** The design changed: an already generated prompt no longer matches it. */
-    clearPrompt: () => {
-      setPrompt(null);
-      setFiles([]);
-    },
-    writeFollowUp: (feedback: string, kind: FollowUpChoice) =>
-      run('followup', async () => {
-        const { followUp } = await techApi.followUp(projectId, { feedback, kind });
-        setFollowUps((all) => [...all, followUp]);
-      }),
   };
 }

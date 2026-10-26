@@ -16,6 +16,15 @@ pnpm mcp                      # MCP server on stdio
 
 Requires Node ≥ 22.5 and pnpm 10.
 
+## The website flow
+
+Every project shows a step bar: **Idea · Grill Up · Tech · Design · Prompt · Build**. Opening a project from the list goes to its **project home** (status of each step, “View my prompt”).
+
+- **Grill Up** — one question at a time; tap an answer to send it (the first is the recommendation). After the stack is confirmed it stays readable, not editable.
+- **Tech** and **Design** — each on its own screen.
+- **Prompt** — “Start here” copies the next phase into your tool; tick phases as done; the raw prompt, full prompt and project files are folded away. Length warnings and spec gaps show as notes.
+- **Build checks** run only through Claude + the MCP server (they read your project folder); the website explains how to connect it.
+
 ## Use Go Ship through MCP (Stage 0.5)
 
 Add this to Claude Desktop's `claude_desktop_config.json` (or `.mcp.json` for Claude Code), with your own absolute path:

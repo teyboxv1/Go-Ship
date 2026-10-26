@@ -21,51 +21,70 @@ export interface DesignInput {
 
 const fill = (s: string, vars: Record<string, string>) =>
   s.replace(/\{(\w+)\}/g, (m, k: string) => vars[k] ?? m);
-const short = (s: string, n = 70) => (s.length > n ? `${s.slice(0, n - 1)}…` : s);
+/** First n comma-separated items — whole words, never cut mid-word. */
+const firstItems = (s: string, n: number) =>
+  s
+    .split(/[,;]/)
+    .map((x) => x.trim())
+    .filter(Boolean)
+    .slice(0, n)
+    .join(', ');
 
-function option(
-  id: string,
-  label: string,
-  product: DesignProduct,
-  style: DesignStyle | undefined,
-  fonts: FontPairing,
-  input: DesignInput,
-  dark: boolean,
-  extra: string[] = [],
-): DesignOption {
+interface Pick {
+  id: string;
+  label: string;
+  /** The user's product type (name, anti-patterns). */
+  product: DesignProduct;
+  /** Where the colors come from (the product itself, or a palette matched to the user's words). */
+  palette: DesignProduct;
+  style: DesignStyle | undefined;
+  /** Look words that chose this style (empty = the product category's default). */
+  styleWords: string[];
+  fonts: FontPairing;
+  extra?: string[];
+}
+
+function option(p: Pick, input: DesignInput, dark: boolean): DesignOption {
   const r = input.data.copy[input.language].reasons;
-  const base = harmonizeNeutrals(product.palette);
+  const base = harmonizeNeutrals(p.palette.palette);
   const { palette, checks } = ensureContrast(dark ? darkPalette(base) : base);
   const arabic = input.rtl
-    ? arabicFor(input.data.arabicFonts, fonts.mood)
+    ? arabicFor(input.data.arabicFonts, p.fonts.mood)
     : { heading: null, body: null };
+  const style = p.style;
   return {
-    id,
-    label,
-    productType: product.name,
+    id: p.id,
+    label: p.label,
+    productType: p.product.name,
     style: {
       id: style?.id ?? 'flat-design',
       name: style?.name ?? 'Flat Design',
-      effects: style?.effects ?? product.effects,
+      effects: style?.effects ?? p.product.effects,
     },
     palette,
     mode: dark ? 'dark' : 'light',
     fonts: {
-      pairing: fonts.name,
-      heading: fonts.heading,
-      body: fonts.body,
-      googleFontsUrl: fonts.googleFontsUrl,
+      pairing: p.fonts.name,
+      heading: p.fonts.heading,
+      body: p.fonts.body,
+      googleFontsUrl: p.fonts.googleFontsUrl,
       arabicHeading: arabic.heading,
       arabicBody: arabic.body,
     },
     reasons: [
-      fill(r.product!, { x: product.name }),
-      ...(style ? [fill(r.style!, { x: style.name, y: short(style.bestFor) })] : []),
+      fill(r.product!, { name: input.projectName, x: p.product.name }),
+      ...(style
+        ? [
+            p.styleWords.length
+              ? fill(r.styleWords!, { x: style.name, y: p.styleWords.join(', ') })
+              : fill(r.style!, { x: style.name, y: p.product.name }),
+          ]
+        : []),
       fill(r.fonts!, {
-        x: `${fonts.heading} + ${fonts.body}`,
-        y: short(fonts.mood.slice(0, 4).join(', ')),
+        x: `${p.fonts.heading} + ${p.fonts.body}`,
+        y: firstItems(p.fonts.mood.join(', '), 3),
       }),
-      ...extra,
+      ...(p.extra ?? []),
       ...(dark ? [r.dark!] : []),
       ...(arabic.body
         ? [
@@ -75,18 +94,25 @@ function option(
           ]
         : []),
     ],
-    antiPatterns: product.antiPatterns,
+    antiPatterns: p.product.antiPatterns,
     contrast: checks,
   };
 }
 
+/** Look words that appear in a style's name or keywords. */
+const wordsFor = (style: DesignStyle | undefined, look: Set<string>) =>
+  style
+    ? [...look].filter((w) => `${style.name} ${style.keywords.join(' ')}`.toLowerCase().includes(w))
+    : [];
+
 /**
  * Three distinct design directions for this product (UI UX Pro Max reasoning, adapted):
- * 1) recommended — best-matching product type and font pairing; the style the user's words name
+ * 1) recommended — best-matching product type and fonts; the style the user's words name
  *    ("clean" → Minimalism) wins over the category default;
- * 2) alternative — same palette with the category's own style (or the next one);
- * 3) from your words — palette and style that best match the user's look & feel.
- * Every palette is contrast-checked (WCAG AA); RTL projects get Arabic-capable fonts.
+ * 2) alternative — same colors, a different style (the category's own, or the next one);
+ * 3) from your words — colors matched to the user's look & feel, with a third style.
+ * The three styles are always different. Every palette is contrast-checked (WCAG AA);
+ * RTL projects get Arabic-capable fonts.
  */
 export function buildDesignOptions(input: DesignInput): DesignOption[] {
   const { data, blueprint } = input;
@@ -113,43 +139,48 @@ export function buildDesignOptions(input: DesignInput): DesignOption[] {
         }))
         .sort((a, b) => b.score - a.score)[0]
     : undefined;
-  const third = lookPalette && lookPalette.score > 0 ? lookPalette.p : (ranked[1]?.p ?? fallback);
-  const thirdStyle =
-    styles.byLook.find((x) => x.id !== styles.named[0]?.id) ?? styles.named[1] ?? styles.named[0];
+  const thirdPalette =
+    lookPalette && lookPalette.score > 0 ? lookPalette.p : (ranked[1]?.p ?? fallback);
+
+  // Three different styles: the user's words first, then the category's own, then any other.
+  const pool = [
+    ...new Map(
+      [styles.byLook[0], ...styles.named, ...styles.byLook, ...data.styles]
+        .filter((x): x is DesignStyle => !!x)
+        .map((x) => [x.id, x]),
+    ).values(),
+  ];
+  const [first, second] = pool;
+  const third =
+    styles.byLook.find((x) => x.id !== first?.id && x.id !== second?.id) ??
+    pool.find((x) => x.id !== first?.id && x.id !== second?.id);
   const r = data.copy[input.language].reasons;
-  // The user's own style words decide the style; the product category is only the default.
-  const userStyle = styles.byLook[0];
+  const look = s.lookText.trim().replace(/[.!،,]+$/u, '');
 
   return [
-    option(
-      'recommended',
-      labels.recommended!,
-      best,
-      userStyle ?? styles.named[0],
-      fonts[0]!,
-      input,
-      dark,
-    ),
-    option(
-      'alternative',
-      labels.alternative!,
-      best,
-      userStyle ? styles.named[0] : (styles.named[1] ?? styles.byLook[0]),
-      fonts[1] ?? fonts[0]!,
-      input,
-      dark,
-    ),
-    option(
-      'your-words',
-      labels.yourWords!,
-      third,
-      thirdStyle,
-      fonts[2] ?? fonts[0]!,
-      input,
-      dark,
-      s.lookText
-        ? [fill(r.look!, { x: short(s.lookText.trim().replace(/[.!،,]+$/u, ''), 60) })]
-        : [],
-    ),
-  ];
+    {
+      id: 'recommended',
+      label: labels.recommended!,
+      palette: best,
+      style: first,
+      fonts: fonts[0]!,
+    },
+    {
+      id: 'alternative',
+      label: labels.alternative!,
+      palette: best,
+      style: second,
+      fonts: fonts[1] ?? fonts[0]!,
+    },
+    {
+      id: 'your-words',
+      label: labels.yourWords!,
+      palette: thirdPalette,
+      style: third,
+      fonts: fonts[2] ?? fonts[0]!,
+      extra: look ? [fill(r.palette!, { x: look })] : [],
+    },
+  ].map((o) =>
+    option({ ...o, product: best, styleWords: wordsFor(o.style, s.lookWords) }, input, dark),
+  );
 }

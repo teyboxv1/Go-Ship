@@ -54,6 +54,20 @@ describe('buildDesignOptions', () => {
     );
   });
 
+  it("three different styles, all for the user's own product, with whole-word reasons", () => {
+    const all = options();
+    expect(new Set(all.map((o) => o.style.id)).size).toBe(3);
+    expect(all.map((o) => o.productType)).toEqual(['Bakery/Cafe', 'Bakery/Cafe', 'Bakery/Cafe']);
+    for (const o of all) {
+      expect(o.reasons[0]).toBe('Fits Bean There: a Bakery/Cafe product.');
+      for (const r of o.reasons) expect(r).not.toMatch(/…|\.\.\./);
+    }
+    expect(all[0]!.reasons[1]).toMatch(/because you asked for “.*clean.*”/);
+    expect(all[2]!.reasons).toContain(
+      'Colors picked from your words: “Clean and warm, coffee colors”.',
+    );
+  });
+
   it('ignores generic words like "shop" when matching the product', () => {
     const [rec] = options();
     expect(rec!.productType).not.toMatch(/florist/i);

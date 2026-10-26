@@ -42,6 +42,10 @@ export const loadTech = (ctx: ServiceContext, project: Project): TechState =>
 export const saveTech = (ctx: ServiceContext, s: TechState): TechState => {
   const next = { ...s, version: s.version + 1 };
   ctx.repos.tech.save(next, ctx.now());
+  // An unconfirmed stack means the saved prompt no longer matches the plan.
+  const status = ctx.repos.projects.get(s.projectId)?.status;
+  if (!next.confirmed && (status === 'tool-selected' || status === 'prompt-ready'))
+    ctx.repos.projects.setStatus(s.projectId, 'tech-stack', ctx.now());
   return next;
 };
 

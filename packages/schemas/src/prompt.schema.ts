@@ -13,7 +13,16 @@ export const GeneratedPromptSchema = z.object({
   markdown: z.string(),
   coverage: PromptCoverageSchema,
   /** The same requirements split into build phases, one prompt each, with acceptance checks. */
-  phases: z.array(z.object({ title: z.string(), markdown: z.string() })).default([]),
+  phases: z
+    .array(
+      z.object({
+        title: z.string(),
+        markdown: z.string(),
+        /** One plain sentence: what this phase builds (shown to non-technical users). */
+        summary: z.string().default(''),
+      }),
+    )
+    .default([]),
   /** Requirements the spec could not cover (features without a rule, pages without a screen). */
   specGaps: z.array(z.string()).default([]),
   /** What to paste: one phase at a time (tool prefers phases, or the full prompt is too long) or the full prompt. */
