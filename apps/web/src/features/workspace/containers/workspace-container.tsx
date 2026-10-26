@@ -84,13 +84,13 @@ export function WorkspaceContainer({ projectId }: { projectId: string }) {
     ) : (
       <div className="mx-auto max-w-2xl space-y-4 px-4 py-6 sm:px-6" aria-busy="true">
         <Loading label={g.loadingProject} />
-        <div className="ms-auto h-16 w-3/4 animate-pulse rounded-2xl bg-hover" />
-        <div className="h-24 w-5/6 animate-pulse rounded-2xl bg-hover" />
+        <div className="ms-auto h-16 w-3/4 animate-pulse rounded-xl bg-hover" />
+        <div className="h-24 w-5/6 animate-pulse rounded-xl bg-hover" />
       </div>
     );
 
   return (
-    <div className="flex h-[calc(100dvh-6.5rem)] flex-col">
+    <div className="flex h-[calc(100dvh-6rem)] flex-col">
       <div
         className={`grid min-h-0 flex-1 ${inGrill ? 'md:grid-cols-[minmax(0,1fr)_minmax(320px,400px)] xl:grid-cols-[minmax(0,1fr)_440px]' : ''}`}
       >
@@ -188,7 +188,7 @@ export function WorkspaceContainer({ projectId }: { projectId: string }) {
         </section>
 
         {inGrill && (
-          <aside className="hidden min-h-0 border-s border-line bg-[#f7f6f1] md:block">
+          <aside className="hidden min-h-0 border-s border-line bg-panel md:block">
             {sidebar()}
           </aside>
         )}

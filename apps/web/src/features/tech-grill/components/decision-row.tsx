@@ -27,7 +27,7 @@ export function DecisionRow({
     if (choice.trim() && choice.trim() !== x.choice) onCustomize(choice.trim());
   };
   return (
-    <li className="rounded-xl border border-line bg-white p-3">
+    <li className="rounded-xl border border-line bg-surface p-3">
       <div className="flex flex-wrap items-center gap-2">
         <span className="text-xs font-medium uppercase tracking-wider text-ink-faint">
           {d.areas[x.area]}
@@ -35,7 +35,7 @@ export function DecisionRow({
         {x.source === 'user' && <Badge tone="brand">{d.yourChoice}</Badge>}
         {editable && x.area !== 'tool' && !editing && (
           <button
-            className="ms-auto rounded-md px-1.5 py-0.5 text-xs text-accent hover:bg-hover"
+            className="ms-auto rounded-md px-1.5 py-0.5 text-xs text-brand hover:bg-hover"
             disabled={busy}
             onClick={() => setEditing(true)}
           >
@@ -66,7 +66,7 @@ export function DecisionRow({
         {x.reason}
       </p>
       {x.warning && (
-        <p className="mt-1.5 rounded-lg bg-amber-50 px-2.5 py-1.5 text-sm text-amber-900">
+        <p className="mt-1.5 rounded-lg bg-amber-500/10 px-2.5 py-1.5 text-sm text-amber-300">
           ⚠ {x.warning}
         </p>
       )}

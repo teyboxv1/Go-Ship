@@ -12,7 +12,7 @@ export interface DesignCustomizeProps {
   onSave: (overrides: DesignOverrides) => void;
 }
 
-const field = 'h-9 w-full rounded-lg border border-line bg-white px-2 text-sm text-ink';
+const field = 'h-9 w-full rounded-lg border border-line bg-surface px-2 text-sm text-ink';
 
 /** Tweak the chosen design: main/accent color, fonts, light/dark. */
 export function DesignCustomize({ design, busy, onSave }: DesignCustomizeProps) {
@@ -49,7 +49,7 @@ export function DesignCustomize({ design, busy, onSave }: DesignCustomizeProps) 
   );
   return (
     <form
-      className="grid gap-3 rounded-2xl border border-line bg-white p-4 sm:grid-cols-2"
+      className="grid gap-3 rounded-xl border border-line bg-surface p-4 sm:grid-cols-2"
       onSubmit={(e) => {
         e.preventDefault();
         onSave({

@@ -72,7 +72,7 @@ export function OverviewSection({
         <dd className="text-ink">{type}</dd>
       </dl>
       {bp.summary && (
-        <p dir="auto" className="px-2.5 font-serif text-[14px] leading-relaxed text-ink-soft">
+        <p dir="auto" className="px-2.5 text-[14px] leading-relaxed text-ink-soft">
           {bp.summary}
         </p>
       )}

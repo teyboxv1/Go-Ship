@@ -21,7 +21,7 @@ export function AddInput({
         type="button"
         disabled={disabled}
         onClick={() => setOpen(true)}
-        className="rounded-md px-2.5 py-1 text-xs text-accent hover:bg-hover disabled:opacity-50"
+        className="rounded-md px-2.5 py-1 text-xs text-brand hover:bg-hover disabled:opacity-50"
       >
         + {label}
       </button>
@@ -44,9 +44,9 @@ export function AddInput({
           if (e.key === 'Enter') submit();
           if (e.key === 'Escape') setOpen(false);
         }}
-        className="min-w-0 flex-1 rounded-md border border-line bg-white px-2 py-1 text-sm outline-none focus:border-accent/50"
+        className="min-w-0 flex-1 rounded-md border border-line bg-surface px-2 py-1 text-sm outline-none focus:border-brand/50"
       />
-      <button type="button" onClick={submit} className="text-xs text-accent">
+      <button type="button" onClick={submit} className="text-xs text-brand">
         ✓
       </button>
     </div>

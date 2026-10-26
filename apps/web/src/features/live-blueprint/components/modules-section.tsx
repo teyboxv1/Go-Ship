@@ -48,7 +48,7 @@ function MoveSelect({
           }),
         )
       }
-      className="max-w-[7.5rem] shrink-0 rounded-md border border-line bg-white px-1 py-0.5 text-[11px] text-ink-faint"
+      className="max-w-[7.5rem] shrink-0 rounded-md border border-line bg-surface px-1 py-0.5 text-[11px] text-ink-faint"
     >
       <option value="">{d.noModule}</option>
       {modules.map((m) => (
@@ -85,7 +85,7 @@ export function ModulesSection({ blueprint: bp, highlight, busy, onEdit }: Props
       action={
         proposed && (
           <button
-            className={`${act} text-accent`}
+            className={`${act} text-brand`}
             disabled={busy}
             onClick={(e) => {
               e.preventDefault();
@@ -100,7 +100,7 @@ export function ModulesSection({ blueprint: bp, highlight, busy, onEdit }: Props
       {bp.modules.map((m, i) => (
         <div
           key={m.id}
-          className={`rounded-xl p-1.5 ${m.status === 'confirmed' ? '' : 'border border-dashed border-amber-300/70'} ${highlight.has(m.id) ? 'bg-[#fbeee8]' : ''}`}
+          className={`rounded-xl p-1.5 ${m.status === 'confirmed' ? '' : 'border border-dashed border-amber-500/25'} ${highlight.has(m.id) ? 'bg-selected' : ''}`}
         >
           <div className="flex items-center gap-1.5 px-1">
             <InlineEdit

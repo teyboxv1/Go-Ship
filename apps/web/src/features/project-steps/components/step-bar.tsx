@@ -27,7 +27,7 @@ export function StepBar({
       ?.scrollIntoView({ block: 'nearest', inline: 'center' });
   }, [active, progress]);
   return (
-    <div className="flex h-12 items-center gap-3 border-b border-line bg-canvas px-4 sm:px-6">
+    <div className="flex h-12 items-center gap-4 border-b border-line bg-canvas px-4 sm:px-6">
       <Link
         href={homeHref}
         dir="auto"
@@ -47,12 +47,12 @@ export function StepBar({
             const locked = s.status === 'locked';
             const dot =
               s.status === 'done' ? (
-                <span className="flex h-5 w-5 items-center justify-center rounded-full bg-emerald-600 text-[11px] text-white">
+                <span className="flex h-5 w-5 items-center justify-center rounded-full bg-emerald-500/15 text-[10px] text-emerald-400">
                   ✓
                 </span>
               ) : (
                 <span
-                  className={`flex h-5 w-5 items-center justify-center rounded-full text-[11px] ${isActive || s.status === 'current' ? 'bg-accent text-white' : 'border border-line text-ink-faint'}`}
+                  className={`flex h-5 w-5 items-center justify-center rounded-full text-[11px] ${isActive || s.status === 'current' ? 'bg-brand font-semibold text-canvas' : 'border border-line-strong text-ink-faint'}`}
                 >
                   {i + 1}
                 </span>
@@ -63,7 +63,7 @@ export function StepBar({
                 <span>{d.steps[s.id]}</span>
               </>
             );
-            const cls = `flex items-center gap-1.5 rounded-lg px-2 py-1 ${isActive ? 'bg-white font-medium text-ink shadow-sm' : locked ? 'cursor-not-allowed text-ink-faint/60' : 'text-ink-soft hover:bg-hover'}`;
+            const cls = `flex items-center gap-1.5 rounded-md px-2 py-1 ${isActive ? 'bg-raised font-medium text-ink' : locked ? 'cursor-not-allowed text-ink-faint/60' : 'text-ink-soft hover:bg-hover'}`;
             return (
               <li key={s.id} className="flex items-center gap-1">
                 {i > 0 && <span className="h-px w-3 bg-line" aria-hidden />}

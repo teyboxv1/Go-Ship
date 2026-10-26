@@ -18,7 +18,7 @@ export function PillSelect<T extends string>({
 }: PillSelectProps<T>) {
   const current = options.find(([v]) => v === value)?.[1] ?? value;
   return (
-    <div className="relative inline-flex h-8 shrink-0 items-center gap-1 rounded-xl pl-2.5 pr-2 text-[13px] text-ink-faint transition-colors duration-200 focus-within:ring-2 focus-within:ring-accent/40 hover:bg-hover hover:text-ink-soft">
+    <div className="relative inline-flex h-8 shrink-0 items-center gap-1 rounded-xl pl-2.5 pr-2 text-[13px] text-ink-faint transition-colors duration-200 focus-within:ring-2 focus-within:ring-brand/40 hover:bg-hover hover:text-ink-soft">
       <span className="whitespace-nowrap">{current}</span>
       <ChevronIcon className="h-3.5 w-3.5 opacity-75" />
       <select

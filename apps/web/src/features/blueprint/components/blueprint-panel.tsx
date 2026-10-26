@@ -20,7 +20,7 @@ export function BlueprintPanel({
 }: BlueprintPanelProps) {
   return (
     <div className="space-y-5">
-      <p dir="auto" className="font-serif text-[15px] leading-relaxed text-ink-soft">
+      <p dir="auto" className="text-[15px] leading-relaxed text-ink-soft">
         {blueprint.summary}
       </p>
       {SECTION_LABELS.map(([section, label]) => {

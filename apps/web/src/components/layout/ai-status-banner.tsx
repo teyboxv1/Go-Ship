@@ -17,7 +17,7 @@ export function AiStatusBanner() {
   return (
     <div
       role="status"
-      className="border-b border-red-200 bg-red-50 px-4 py-2 text-center text-xs text-red-900"
+      className="border-b border-red-500/25 bg-red-500/10 px-4 py-2 text-center text-xs text-red-400"
     >
       <b>{t.demoTitle}.</b> {t.demoBody}
     </div>

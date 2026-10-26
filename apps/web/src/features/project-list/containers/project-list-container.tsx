@@ -16,7 +16,7 @@ export function RecentProjectsContainer({ limit }: { limit?: number }) {
       <EmptyState
         title={t.emptyProjects}
         action={
-          <Link className="text-sm text-accent underline" href="/">
+          <Link className="text-sm text-brand underline" href="/">
             {t.describeFirst}
           </Link>
         }
@@ -26,7 +26,9 @@ export function RecentProjectsContainer({ limit }: { limit?: number }) {
   return (
     <section className="space-y-3">
       {!limit && (
-        <h1 className="mb-4 font-serif text-3xl font-light text-ink-soft">{t.projects}</h1>
+        <h1 className="mb-4 font-semibold tracking-tight text-2xl font-light text-ink-soft">
+          {t.projects}
+        </h1>
       )}
       {limit && (
         <div className="flex items-baseline justify-between">

@@ -32,7 +32,7 @@ export function ProgressHeader({
             <li
               key={i}
               aria-current={i === answered ? 'step' : undefined}
-              className={`h-1.5 flex-1 rounded-full ${i < answered ? 'bg-accent' : i === answered ? 'bg-accent/40' : 'bg-hover'}`}
+              className={`h-1.5 flex-1 rounded-full ${i < answered ? 'bg-brand' : i === answered ? 'bg-brand/40' : 'bg-hover'}`}
             />
           ))}
         </ol>
@@ -43,7 +43,7 @@ export function ProgressHeader({
           value={level}
           disabled={busy}
           onChange={(e) => onLevel(e.target.value as Expertise)}
-          className="rounded-lg border border-line bg-white px-2 py-1 text-xs text-ink"
+          className="rounded-lg border border-line bg-surface px-2 py-1 text-xs text-ink"
         >
           {LEVELS.map((l) => (
             <option key={l} value={l}>

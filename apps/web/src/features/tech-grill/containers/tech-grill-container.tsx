@@ -28,7 +28,7 @@ export function TechGrillContainer({ projectId }: { projectId: string }) {
   return (
     <div className="mx-auto max-w-3xl space-y-6 px-4 py-6 sm:px-6">
       <div>
-        <h1 className="font-serif text-2xl text-ink">{d.title}</h1>
+        <h1 className="font-semibold tracking-tight text-xl text-ink">{d.title}</h1>
         <p className="text-sm text-ink-soft">{d.intro}</p>
       </div>
       {g.error && (
@@ -72,9 +72,11 @@ export function TechGrillContainer({ projectId }: { projectId: string }) {
             />
           )}
           {confirmed && (
-            <section className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-emerald-200 bg-emerald-50/60 p-5">
+            <section className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-emerald-500/25 bg-emerald-500/10 p-5">
               <div>
-                <p className="font-serif text-xl text-ink">✓ {d.confirmedTitle}</p>
+                <p className="font-semibold tracking-tight text-[17px] text-ink">
+                  ✓ {d.confirmedTitle}
+                </p>
                 <p className="text-sm text-ink-soft">{d.confirmedBody}</p>
               </div>
               <div className="flex flex-wrap gap-2">
@@ -87,7 +89,7 @@ export function TechGrillContainer({ projectId }: { projectId: string }) {
                 </button>
                 <Link
                   href={stepHref(projectId, 'design')}
-                  className="inline-flex h-10 items-center rounded-xl bg-accent px-4 text-sm font-medium text-white shadow-sm hover:brightness-95"
+                  className="inline-flex h-10 items-center rounded-xl bg-accent px-4 text-sm font-medium text-on-accent hover:bg-white"
                 >
                   {sd.next}: {sd.steps.design} →
                 </Link>

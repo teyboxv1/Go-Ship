@@ -15,7 +15,7 @@ export function BpSection({
   children: ReactNode;
 }) {
   return (
-    <details open className="group rounded-2xl border border-line bg-white/60">
+    <details open className="group rounded-xl border border-line bg-surface">
       <summary className="flex cursor-pointer list-none items-center gap-2 px-3.5 py-2.5 [&::-webkit-details-marker]:hidden">
         <span className="flex h-5 w-5 items-center justify-center rounded-md bg-ink text-[10px] font-semibold text-canvas">
           {letter}

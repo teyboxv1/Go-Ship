@@ -18,7 +18,7 @@ export function BlueprintItemRow({
   const isGuess = item.source === 'inferred' && !item.tag && !isQuestion;
   return (
     <li
-      className={`flex items-start gap-2 rounded-lg px-2.5 py-2 text-sm transition-colors duration-700 ${highlighted ? 'bg-[#fbeee8]' : 'hover:bg-white'}`}
+      className={`flex items-start gap-2 rounded-lg px-2.5 py-2 text-sm transition-colors duration-700 ${highlighted ? 'bg-selected' : 'hover:bg-surface'}`}
     >
       <span
         dir="auto"

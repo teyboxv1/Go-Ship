@@ -1,11 +1,9 @@
 import type { ReactNode } from 'react';
 
-/** Surface used across screens: white, warm border, soft shadow (same family as the prompt box). */
+/** Surface used across screens: dark card with a hairline border. */
 export function Card({ children, className = '' }: { children: ReactNode; className?: string }) {
   return (
-    <div
-      className={`rounded-2xl border border-line bg-white p-4 shadow-[0_0_15px_rgba(0,0,0,0.05)] sm:p-5 ${className}`}
-    >
+    <div className={`rounded-xl border border-line bg-surface p-4 sm:p-5 ${className}`}>
       {children}
     </div>
   );

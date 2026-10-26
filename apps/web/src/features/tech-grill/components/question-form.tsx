@@ -7,7 +7,7 @@ import { techDictionary } from '@/lib/i18n/tech-dictionary';
 import { useI18n } from '@/lib/i18n/language-provider';
 
 const chip = (on: boolean) =>
-  `rounded-xl border px-3 py-2 text-start text-sm transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/50 disabled:opacity-50 ${on ? 'border-accent bg-[#fbeee8] text-[#9a4a2f]' : 'border-line bg-white text-ink-soft hover:bg-hover'}`;
+  `rounded-xl border px-3 py-2 text-start text-sm transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand/50 disabled:opacity-50 ${on ? 'border-brand bg-selected text-ink' : 'border-line bg-surface text-ink-soft hover:bg-hover'}`;
 
 /** Free text is needed for "Other" and for preferred technologies / an existing codebase. */
 const needsDetail = (v: string) => ['other', 'preferred', 'existing'].includes(v);
@@ -61,7 +61,7 @@ export function QuestionForm({
             >
               {o.label}
               {rec.includes(o.value) && (
-                <span className="ms-1.5 rounded-full bg-emerald-50 px-1.5 text-[10px] text-emerald-700">
+                <span className="ms-1.5 rounded-full bg-emerald-500/10 px-1.5 text-[10px] text-emerald-400">
                   {d.recommended}
                 </span>
               )}

@@ -20,7 +20,7 @@ export function AttachmentChips({
       {files.map((f) => (
         <li
           key={f.localId}
-          className={`relative flex max-w-[16rem] items-center gap-2 overflow-hidden rounded-lg border px-2.5 py-1.5 text-xs ${f.status === 'failed' ? 'border-red-200 bg-red-50 text-red-800' : 'border-line bg-canvas text-ink-soft'}`}
+          className={`relative flex max-w-[16rem] items-center gap-2 overflow-hidden rounded-lg border px-2.5 py-1.5 text-xs ${f.status === 'failed' ? 'border-red-500/25 bg-red-500/10 text-red-400' : 'border-line bg-canvas text-ink-soft'}`}
         >
           <span aria-hidden>{icon(f.name)}</span>
           <span className="min-w-0">
@@ -45,7 +45,7 @@ export function AttachmentChips({
           </button>
           {f.status === 'uploading' && (
             <span
-              className="absolute inset-x-0 bottom-0 h-0.5 bg-accent transition-all"
+              className="absolute inset-x-0 bottom-0 h-0.5 bg-brand transition-all"
               style={{ width: `${f.progress}%` }}
             />
           )}

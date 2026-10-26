@@ -28,9 +28,9 @@ export function FollowUpPanel({
   const [text, setText] = useState('');
   const [kind, setKind] = useState<FollowUpChoice>('auto');
   return (
-    <section className="space-y-3 rounded-2xl border border-line bg-white/70 p-5">
+    <section className="space-y-3 rounded-xl border border-line bg-surface p-5">
       <div>
-        <h2 className="font-serif text-xl text-ink">{d.nextTitle}</h2>
+        <h2 className="font-semibold tracking-tight text-[17px] text-ink">{d.nextTitle}</h2>
         <p className="text-sm text-ink-soft">{d.nextIntro}</p>
       </div>
       <textarea
@@ -49,7 +49,7 @@ export function FollowUpPanel({
             type="button"
             aria-pressed={kind === k}
             onClick={() => setKind(k)}
-            className={`rounded-full border px-3 py-1 text-xs ${kind === k ? 'border-accent bg-[#fbeee8] text-[#9a4a2f]' : 'border-line bg-white text-ink-soft hover:bg-hover'}`}
+            className={`rounded-full border px-3 py-1 text-xs ${kind === k ? 'border-brand bg-selected text-ink' : 'border-line bg-surface text-ink-soft hover:bg-hover'}`}
           >
             {d.kinds[k]}
           </button>
@@ -74,7 +74,7 @@ export function FollowUpPanel({
                 {d.kinds[f.kind]}
               </Badge>
               {f.featureItemId && (
-                <span className="text-xs text-emerald-700">✓ {d.addedFeature}</span>
+                <span className="text-xs text-emerald-400">✓ {d.addedFeature}</span>
               )}
             </div>
             <CopyBlock title={f.title} note={f.feedback} content={f.prompt} maxHeight="max-h-56" />

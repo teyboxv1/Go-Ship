@@ -56,7 +56,7 @@ export function PromptBox(p: PromptBoxProps) {
 
   return (
     <div
-      className="relative flex cursor-text flex-col rounded-2xl border border-line bg-white shadow-[0_0_15px_rgba(0,0,0,0.08)] transition-shadow duration-200 hover:shadow-[0_0_20px_rgba(0,0,0,0.12)] focus-within:shadow-[0_0_25px_rgba(0,0,0,0.15)]"
+      className="relative flex cursor-text flex-col rounded-xl border border-line bg-surface transition-colors duration-150 focus-within:border-line-strong"
       onClick={(e) => e.target === e.currentTarget && ref.current?.focus()}
     >
       <div className="flex flex-col gap-2 px-3 pb-2 pt-3">
@@ -83,10 +83,10 @@ export function PromptBox(p: PromptBoxProps) {
             aria-label={p.sendLabel ?? 'Send'}
             disabled={!p.canSubmit}
             onClick={p.onSubmit}
-            className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-accent text-white transition-all duration-200 hover:brightness-95 active:scale-95 disabled:cursor-default disabled:bg-accent/30 disabled:text-white/70 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/50 focus-visible:ring-offset-2"
+            className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-accent text-on-accent transition-colors duration-150 hover:bg-white disabled:cursor-default disabled:bg-raised disabled:text-ink-faint focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand/60"
           >
             {p.submitting ? (
-              <span className="h-3.5 w-3.5 animate-spin rounded-full border-2 border-white/40 border-t-white" />
+              <span className="h-3.5 w-3.5 animate-spin rounded-full border-2 border-on-accent/30 border-t-on-accent" />
             ) : (
               <ArrowUpIcon />
             )}
@@ -100,4 +100,4 @@ export function PromptBox(p: PromptBoxProps) {
 
 /** Square icon button used in prompt toolbars. */
 export const toolbarIconClass =
-  'inline-flex h-8 shrink-0 items-center justify-center gap-1 rounded-lg px-2 text-[13px] text-ink-faint transition-colors duration-200 hover:bg-hover hover:text-ink-soft active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/50 disabled:opacity-40';
+  'inline-flex h-8 shrink-0 items-center justify-center gap-1 rounded-lg px-2 text-[13px] text-ink-faint transition-colors duration-200 hover:bg-hover hover:text-ink-soft active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand/50 disabled:opacity-40';

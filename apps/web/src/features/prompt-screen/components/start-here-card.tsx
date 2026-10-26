@@ -19,8 +19,8 @@ export function StartHereCard({
   const { lang } = useI18n();
   const d = stepsDictionary[lang];
   return (
-    <section className="rounded-2xl border border-accent/40 bg-white p-5 shadow-[0_0_15px_rgba(217,119,87,0.12)]">
-      <p className="text-xs font-semibold uppercase tracking-wide text-accent">{d.startHere}</p>
+    <section className="rounded-xl border border-brand/40 bg-surface p-5 ">
+      <p className="text-xs font-semibold uppercase tracking-wide text-brand">{d.startHere}</p>
       <h2 className="mt-1 text-xl font-semibold text-ink">
         {phase ? d.startPhase(phase, tool) : d.startFull(tool)}
       </h2>

@@ -4,10 +4,10 @@ import { blueprintDictionary } from '@/lib/i18n/blueprint-dictionary';
 import { useI18n } from '@/lib/i18n/language-provider';
 
 const tone: Record<TopicStatus, string> = {
-  covered: 'bg-emerald-50 text-emerald-700 ring-emerald-200',
-  partial: 'bg-amber-50 text-amber-800 ring-amber-200',
+  covered: 'bg-emerald-500/10 text-emerald-400 ring-emerald-500/25',
+  partial: 'bg-amber-500/10 text-amber-300 ring-amber-500/25',
   missing: 'bg-hover text-ink-faint ring-line',
-  conflicting: 'bg-red-50 text-red-700 ring-red-200',
+  conflicting: 'bg-red-500/10 text-red-400 ring-red-500/25',
 };
 const mark: Record<TopicStatus, string> = {
   covered: '✓',
@@ -24,14 +24,14 @@ export function TopicChips({ topics }: { topics: TopicMap }) {
   return (
     <div className="space-y-2">
       <div
-        className="h-1.5 overflow-hidden rounded-full bg-hover"
+        className="h-1 overflow-hidden rounded-full bg-hover"
         role="progressbar"
         aria-valuenow={done}
         aria-valuemin={0}
         aria-valuemax={5}
       >
         <div
-          className="h-full rounded-full bg-accent transition-all duration-500"
+          className="h-full rounded-full bg-brand transition-all duration-500"
           style={{ width: `${(done / 5) * 100}%` }}
         />
       </div>
@@ -42,7 +42,7 @@ export function TopicChips({ topics }: { topics: TopicMap }) {
             <li
               key={t}
               title={d.topicStatus[s]}
-              className={`rounded-full px-2 py-0.5 text-[11px] ring-1 ${tone[s]}`}
+              className={`rounded-md px-1.5 py-0.5 text-[11px] ring-1 ${tone[s]}`}
             >
               <span aria-hidden className="me-1">
                 {mark[s]}

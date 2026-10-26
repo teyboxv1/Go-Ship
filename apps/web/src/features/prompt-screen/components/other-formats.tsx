@@ -21,7 +21,7 @@ export function OtherFormats({
   const d = stepsDictionary[lang];
   return (
     <details
-      className="group rounded-2xl border border-line bg-white/70 p-4"
+      className="group rounded-xl border border-line bg-surface p-4"
       onToggle={(e) => {
         if ((e.target as HTMLDetailsElement).open && !files && !loadingFiles) onLoadFiles();
       }}

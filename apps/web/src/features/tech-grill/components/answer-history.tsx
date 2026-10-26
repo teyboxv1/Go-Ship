@@ -33,7 +33,7 @@ export function AnswerHistory({
       </h2>
       <ol className="space-y-1">
         {history.map((h) => (
-          <li key={h.answer.questionId} className="group rounded-xl px-3 py-2 hover:bg-white">
+          <li key={h.answer.questionId} className="group rounded-xl px-3 py-2 hover:bg-surface">
             <div className="flex items-start justify-between gap-2">
               <div className="min-w-0">
                 <p className="text-xs text-ink-faint">{h.question?.title ?? h.answer.topic}</p>

@@ -67,6 +67,6 @@ export const PanelIcon = ({ className = 'h-4 w-4' }) => (
 export const LogoMark = ({ className = 'h-5 w-5' }) => (
   <svg viewBox="0 0 32 32" className={className} aria-hidden>
     <path d="M7 21l9-12 9 12H7z" fill="currentColor" />
-    <path d="M5 24.5h22" stroke="var(--color-accent)" strokeWidth="2.5" strokeLinecap="round" />
+    <path d="M5 24.5h22" stroke="var(--color-brand)" strokeWidth="2.5" strokeLinecap="round" />
   </svg>
 );

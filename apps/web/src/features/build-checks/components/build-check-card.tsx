@@ -23,7 +23,7 @@ export function BuildCheckCard({ check, t }: { check: BuildCheck; t: Record<stri
       {check.findings.length > 0 && (
         <ul className="space-y-2">
           {check.findings.map((f) => (
-            <li key={f.id} className="rounded-xl border border-line bg-white px-3 py-2">
+            <li key={f.id} className="rounded-xl border border-line bg-surface px-3 py-2">
               <div className="flex items-start gap-2">
                 <Badge tone={TONE[f.severity]}>{f.severity}</Badge>
                 <span dir="auto" className="text-sm font-medium text-ink">

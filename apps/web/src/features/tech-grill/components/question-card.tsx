@@ -26,7 +26,7 @@ export function QuestionCard({
   const d = techDictionary[lang];
   const required = q.kind === 'mandatory';
   return (
-    <div className="animate-fade-in rounded-2xl border border-accent/30 bg-white p-5 shadow-sm">
+    <div className="animate-fade-in rounded-xl border border-brand/30 bg-surface p-5 ">
       <div className="mb-2 flex flex-wrap items-center gap-2">
         <Badge tone={required ? 'brand' : 'neutral'}>{required ? d.required : d.optional}</Badge>
         <span className="text-sm font-semibold text-ink">{q.title}</span>
@@ -38,13 +38,13 @@ export function QuestionCard({
         {d.why}: {q.whyAsking}
       </p>
       {q.prefill && (
-        <p className="mt-3 rounded-xl bg-emerald-50 px-3 py-2 text-sm text-emerald-800">
+        <p className="mt-3 rounded-xl bg-emerald-500/10 px-3 py-2 text-sm text-emerald-400">
           ✓ {d.known}: {q.prefill.reason}
         </p>
       )}
       {q.recommended?.reason && !q.prefill && (
         <p className="mt-3 rounded-xl bg-canvas px-3 py-2 text-sm text-ink-soft">
-          ➡️ {d.recommended}: {q.recommended.reason}
+          {d.recommended}: {q.recommended.reason}
         </p>
       )}
       <div className="mt-4">

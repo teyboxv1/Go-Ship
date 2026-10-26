@@ -20,11 +20,11 @@ export function SignInForm() {
       <div className="mb-6 text-center">
         <div
           aria-hidden
-          className="mx-auto mb-4 flex h-12 w-12 items-center justify-center rounded-2xl bg-ink text-canvas"
+          className="mx-auto mb-5 flex h-9 w-9 items-center justify-center rounded-lg border border-line bg-raised text-ink"
         >
-          <LogoMark className="h-6 w-6" />
+          <LogoMark className="h-5 w-5" />
         </div>
-        <h1 className="font-serif text-2xl text-ink-soft">{t.signInTitle}</h1>
+        <h1 className="font-semibold tracking-tight text-xl text-ink">{t.signInTitle}</h1>
         <p className="mt-2 text-sm text-ink-faint">{t.signInBody}</p>
       </div>
       <Card>

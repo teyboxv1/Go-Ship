@@ -18,7 +18,7 @@ export function BlueprintDrawer({
       aria-label={label}
     >
       <button className="absolute inset-0 bg-ink/30" aria-label="Close" onClick={onClose} />
-      <div className="absolute inset-y-0 end-0 w-[92%] max-w-md animate-fade-in bg-[#f7f6f1] shadow-xl">
+      <div className="absolute inset-y-0 end-0 w-[92%] max-w-md animate-fade-in bg-panel shadow-xl">
         {children}
       </div>
     </div>

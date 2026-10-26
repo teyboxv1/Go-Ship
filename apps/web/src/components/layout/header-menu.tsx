@@ -18,7 +18,8 @@ export function HeaderMenu({ user }: { user: User | null }) {
     setLang(next);
     if (projectId) await projectsApi.update(projectId, { language: next }).catch(() => {});
   };
-  const link = 'rounded-lg px-3 py-1.5 text-ink-faint hover:bg-hover hover:text-ink-soft';
+  const link =
+    'rounded-md px-2.5 py-1 text-[13px] text-ink-faint transition-colors hover:bg-hover hover:text-ink';
   return (
     <div className="flex items-center gap-1 text-sm">
       <button className={link} onClick={switchLang} aria-label="Switch language">
@@ -29,7 +30,10 @@ export function HeaderMenu({ user }: { user: User | null }) {
           <Link href="/projects" className={`${link} hidden sm:inline-block`}>
             {t.projects}
           </Link>
-          <Link href="/" className="rounded-lg bg-ink px-3 py-1.5 text-canvas hover:opacity-90">
+          <Link
+            href="/"
+            className="rounded-md bg-ink px-3 py-1 text-[13px] font-medium text-canvas hover:bg-white"
+          >
             {t.newIdea}
           </Link>
           <button

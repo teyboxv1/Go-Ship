@@ -28,7 +28,7 @@ function JourneyDiagram({
   const op = edits.structure;
   return (
     <div
-      className={`rounded-xl p-2 ${j.status === 'confirmed' ? 'bg-white' : 'border border-dashed border-amber-300/70'}`}
+      className={`rounded-xl p-2 ${j.status === 'confirmed' ? 'bg-surface' : 'border border-dashed border-amber-500/25'}`}
     >
       <div className="mb-2 flex items-center gap-1.5 px-1">
         <span dir="auto" className="text-sm font-semibold text-ink">
@@ -61,7 +61,7 @@ function JourneyDiagram({
         {j.steps.map((s, i) => (
           <li key={s.id} className="flex items-center">
             <div
-              className={`group flex items-center gap-0.5 rounded-lg border px-2 py-1 text-[13px] ${highlight.has(s.id) ? 'border-accent bg-[#fbeee8]' : 'border-line bg-canvas'}`}
+              className={`group flex items-center gap-0.5 rounded-lg border px-2 py-1 text-[13px] ${highlight.has(s.id) ? 'border-brand bg-selected' : 'border-line bg-canvas'}`}
             >
               <span className="me-1 text-[10px] text-ink-faint">{i + 1}</span>
               <InlineEdit
@@ -105,7 +105,7 @@ function JourneyDiagram({
               </span>
             </div>
             {i < j.steps.length - 1 && (
-              <span aria-hidden className="mx-1 text-accent rtl:rotate-180">
+              <span aria-hidden className="mx-1 text-brand rtl:rotate-180">
                 →
               </span>
             )}

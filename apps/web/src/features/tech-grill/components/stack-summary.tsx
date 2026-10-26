@@ -46,7 +46,7 @@ export function StackSummary({ tech, busy, onCustomize, onAccept, onBack }: Stac
   return (
     <div className="space-y-5">
       <div>
-        <h2 className="font-serif text-2xl text-ink">{d.summary}</h2>
+        <h2 className="font-semibold tracking-tight text-xl text-ink">{d.summary}</h2>
         <p className="text-sm text-ink-soft">{d.summaryIntro}</p>
       </div>
       {section(d.now, d.nowNote, 'now')}
@@ -55,9 +55,9 @@ export function StackSummary({ tech, busy, onCustomize, onAccept, onBack }: Stac
         <p className="text-xs text-ink-faint">{notes.map((x) => x.choice).join(' · ')}</p>
       )}
       {open.length > 0 && (
-        <section className="rounded-xl bg-amber-50/60 p-3">
-          <h3 className="text-sm font-semibold text-amber-900">{d.assumptions}</h3>
-          <ul className="mt-1 list-disc space-y-0.5 ps-5 text-sm text-amber-900">
+        <section className="rounded-xl bg-amber-500/10 p-3">
+          <h3 className="text-sm font-semibold text-amber-300">{d.assumptions}</h3>
+          <ul className="mt-1 list-disc space-y-0.5 ps-5 text-sm text-amber-300">
             {open.map((t) => (
               <li key={t}>{t}</li>
             ))}

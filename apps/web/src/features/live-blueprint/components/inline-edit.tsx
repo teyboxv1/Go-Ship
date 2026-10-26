@@ -24,7 +24,7 @@ export function InlineEdit({ value, onSave, disabled, className = '', label }: I
           setDraft(value);
           setEditing(true);
         }}
-        className={`min-w-0 break-words rounded text-start hover:bg-hover/70 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/40 disabled:cursor-default ${className}`}
+        className={`min-w-0 break-words rounded text-start hover:bg-hover/70 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand/40 disabled:cursor-default ${className}`}
       >
         {value}
       </button>
@@ -46,7 +46,7 @@ export function InlineEdit({ value, onSave, disabled, className = '', label }: I
         if (e.key === 'Enter') save();
         if (e.key === 'Escape') setEditing(false);
       }}
-      className={`min-w-0 flex-1 rounded-md border border-accent/40 bg-white px-1.5 py-0.5 text-sm text-ink outline-none ${className}`}
+      className={`min-w-0 flex-1 rounded-md border border-brand/40 bg-surface px-1.5 py-0.5 text-sm text-ink outline-none ${className}`}
     />
   );
 }

@@ -27,7 +27,7 @@ export function ItemRow({
   const proposed = item.status === 'unconfirmed';
   return (
     <li
-      className={`group flex items-start gap-2 rounded-lg px-2.5 py-1.5 text-sm transition-colors duration-700 ${highlighted ? 'bg-[#fbeee8]' : 'hover:bg-white'} ${proposed ? 'border border-dashed border-amber-300/70' : 'border border-transparent'}`}
+      className={`group flex items-start gap-2 rounded-lg px-2.5 py-1.5 text-sm transition-colors duration-700 ${highlighted ? 'bg-selected' : 'hover:bg-surface'} ${proposed ? 'border border-dashed border-amber-500/25' : 'border border-transparent'}`}
     >
       <span
         className={`flex min-w-0 flex-1 ${rejected ? 'text-ink-faint line-through' : 'text-ink'}`}

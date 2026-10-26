@@ -59,7 +59,7 @@ export function UserTurn({ message: m, attachments, references, busy, onEdit }: 
           {files.map((f) => (
             <span
               key={f.id}
-              className={`rounded-lg border px-2 py-0.5 text-[11px] ${f.status === 'failed' ? 'border-red-200 bg-red-50 text-red-700' : 'border-line bg-white text-ink-faint'}`}
+              className={`rounded-lg border px-2 py-0.5 text-[11px] ${f.status === 'failed' ? 'border-red-500/25 bg-red-500/10 text-red-400' : 'border-line bg-surface text-ink-faint'}`}
               title={f.error ?? undefined}
             >
               📎 {f.name}
@@ -69,7 +69,7 @@ export function UserTurn({ message: m, attachments, references, busy, onEdit }: 
           {links.map((r) => (
             <span
               key={r.id}
-              className={`max-w-[18rem] truncate rounded-lg border px-2 py-0.5 text-[11px] ${r.status === 'failed' ? 'border-amber-200 bg-amber-50 text-amber-800' : 'border-line bg-white text-ink-faint'}`}
+              className={`max-w-[18rem] truncate rounded-lg border px-2 py-0.5 text-[11px] ${r.status === 'failed' ? 'border-amber-500/25 bg-amber-500/10 text-amber-300' : 'border-line bg-surface text-ink-faint'}`}
               title={r.error ?? r.url}
             >
               🔗{' '}

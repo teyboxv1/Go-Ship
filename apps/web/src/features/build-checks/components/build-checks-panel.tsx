@@ -30,7 +30,7 @@ export function BuildChecksPanel({ projectId }: { projectId: string }) {
   );
   if (!latest)
     return (
-      <details className="group rounded-2xl border border-line bg-white/70 p-4">
+      <details className="group rounded-xl border border-line bg-surface p-4">
         <summary className="cursor-pointer list-none text-sm font-semibold text-ink">
           <span className="me-1 inline-block transition-transform group-open:rotate-90">›</span>
           {d.checkTitle}
@@ -39,8 +39,8 @@ export function BuildChecksPanel({ projectId }: { projectId: string }) {
       </details>
     );
   return (
-    <section className="space-y-4 rounded-2xl border border-line bg-white/70 p-5">
-      <h2 className="font-serif text-xl text-ink">{d.checkHistory}</h2>
+    <section className="space-y-4 rounded-xl border border-line bg-surface p-5">
+      <h2 className="font-semibold tracking-tight text-[17px] text-ink">{d.checkHistory}</h2>
       <BuildCheckCard check={latest} t={t} />
       <PromptCopy
         title={latest.passed ? t.nextPrompt! : t.fixPrompt!}

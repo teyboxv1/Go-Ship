@@ -5,8 +5,8 @@ import { stepsDictionary } from '@/lib/i18n/steps-dictionary';
 import { useI18n } from '@/lib/i18n/language-provider';
 
 const tone = {
-  done: 'bg-emerald-50 text-emerald-700',
-  current: 'bg-[#fbeee8] text-[#b0583a]',
+  done: 'bg-emerald-500/10 text-emerald-400',
+  current: 'bg-selected text-ink',
   open: 'bg-hover text-ink-faint',
   locked: 'bg-hover text-ink-faint/70',
 } as const;
@@ -42,7 +42,7 @@ export function StepCard({
       {detail && <p className="mt-2 text-xs text-ink-faint">{detail}</p>}
     </>
   );
-  const cls = `block rounded-2xl border p-4 transition-colors ${step.status === 'current' ? 'border-accent/50 bg-white shadow-sm' : 'border-line bg-white'} ${locked ? 'opacity-60' : 'hover:border-accent/40'}`;
+  const cls = `block rounded-xl border p-4 transition-colors ${step.status === 'current' ? 'border-brand/50 bg-surface ' : 'border-line bg-surface'} ${locked ? 'opacity-60' : 'hover:border-brand/40'}`;
   return locked ? (
     <div className={cls} aria-disabled>
       {inner}

@@ -1,53 +1,66 @@
 @import 'tailwindcss';
 
 @theme {
-  /* One warm palette for every screen (matches the prompt composer). */
-  --color-brand: #d97757;
-  --color-brand-fg: #ffffff;
-  --color-surface: #ffffff;
-  --color-muted: #73726c;
-  --color-danger: #c2410c;
-
-  /* Composer (warm, Claude-style input surface) */
-  --color-canvas: #fcfcf9;
-  --color-ink: #1f1e1d;
-  --color-ink-soft: #3d3d3a;
-  --color-ink-faint: #73726c;
-  --color-line: #e8e6dc;
-  --color-hover: #f0eee6;
-  --color-accent: #d97757;
-  --font-serif: 'Source Serif 4', 'IBM Plex Sans Arabic', Georgia, serif;
+  /* Dark, neutral, product-grade palette (one source for every screen). */
+  --color-canvas: #09090b; /* page */
+  --color-panel: #0c0c0e; /* side panels */
+  --color-surface: #111113; /* cards, inputs */
+  --color-raised: #18181b; /* menus, selected rows */
+  --color-hover: #1c1c20;
+  --color-line: #242428;
+  --color-line-strong: #34343a;
+  --color-ink: #ededef;
+  --color-ink-soft: #a1a1aa;
+  --color-ink-faint: #71717a;
+  /* Primary actions are light on dark (no colorful gradients). */
+  --color-accent: #ededef;
+  --color-on-accent: #09090b;
+  /* One restrained brand hue for focus, progress and "next" markers. */
+  --color-brand: #7c8cff;
+  --color-brand-soft: rgba(124, 140, 255, 0.12);
+  --color-selected: #1d1d22;
+  --color-danger: #f87171;
+  --color-muted: #71717a;
   --font-sans:
     'Inter', 'IBM Plex Sans Arabic', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', sans-serif;
+  --font-mono: 'JetBrains Mono', ui-monospace, 'SFMono-Regular', Menlo, monospace;
 
-  --animate-fade-in: fade-in 400ms ease-out both;
+  --animate-fade-in: fade-in 200ms ease-out both;
   @keyframes fade-in {
     0% {
       opacity: 0;
-      filter: blur(4px);
-      transform: translateY(8px) scale(0.98);
+      transform: translateY(4px);
     }
     100% {
       opacity: 1;
-      filter: blur(0);
-      transform: translateY(0) scale(1);
+      transform: translateY(0);
     }
   }
 }
 
+html {
+  color-scheme: dark;
+}
+
 body {
   font-family: var(--font-sans);
+  font-feature-settings: 'cv11', 'ss01';
+  -webkit-font-smoothing: antialiased;
   background: var(--color-canvas);
   color: var(--color-ink);
 }
 
 .thin-scroll {
   scrollbar-width: thin;
-  scrollbar-color: #d6d3c7 transparent;
+  scrollbar-color: #2e2e33 transparent;
 }
 
 @media (prefers-reduced-motion: reduce) {
   .animate-fade-in {
     animation: none;
   }
+}
+
+::selection {
+  background: rgba(124, 140, 255, 0.35);
 }

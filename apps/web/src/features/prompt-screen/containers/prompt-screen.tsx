@@ -17,9 +17,9 @@ import { usePromptScreen } from '../hooks/use-prompt-screen';
 const Skeleton = () => (
   <div className="space-y-3" aria-busy="true">
     <div className="h-8 w-48 animate-pulse rounded-lg bg-hover" />
-    <div className="h-36 animate-pulse rounded-2xl bg-hover" />
+    <div className="h-36 animate-pulse rounded-xl bg-hover" />
     {[0, 1, 2].map((i) => (
-      <div key={i} className="h-20 animate-pulse rounded-2xl bg-hover" />
+      <div key={i} className="h-20 animate-pulse rounded-xl bg-hover" />
     ))}
   </div>
 );
@@ -40,14 +40,14 @@ export function PromptScreen({ projectId }: { projectId: string }) {
   return (
     <div className="mx-auto max-w-3xl space-y-6 px-4 py-6 sm:px-6">
       <div>
-        <h1 className="font-serif text-2xl text-ink">{d.promptTitle}</h1>
+        <h1 className="font-semibold tracking-tight text-xl text-ink">{d.promptTitle}</h1>
         {p && <p className="text-sm text-ink-soft">{d.promptIntro(tool)}</p>}
       </div>
       {s.error && <ErrorState message={s.error} />}
       {s.busy === 'loading' && <Skeleton />}
 
       {s.busy !== 'loading' && !p && (
-        <section className="space-y-3 rounded-2xl border border-line bg-white p-5">
+        <section className="space-y-3 rounded-xl border border-line bg-surface p-5">
           {s.techConfirmed ? (
             <>
               <p className="text-sm text-ink-soft">{d.stepAbout.prompt}</p>
@@ -58,7 +58,7 @@ export function PromptScreen({ projectId }: { projectId: string }) {
           ) : (
             <>
               <p className="text-sm text-ink-soft">{d.notReady}</p>
-              <Link href={stepHref(projectId, 'tech')} className="text-sm text-accent underline">
+              <Link href={stepHref(projectId, 'tech')} className="text-sm text-brand underline">
                 {d.goTech} →
               </Link>
             </>

@@ -20,10 +20,10 @@ export interface QuestionItemProps {
 }
 
 const chip = (on: boolean, strong = false) =>
-  `rounded-full border px-3.5 py-2 text-start text-sm transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/50 disabled:opacity-50 ${
+  `rounded-full border px-3.5 py-2 text-start text-sm transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand/50 disabled:opacity-50 ${
     on || strong
-      ? 'border-accent bg-[#fbeee8] text-[#9a4a2f]'
-      : 'border-line bg-white text-ink-soft hover:bg-hover'
+      ? 'border-brand bg-selected text-ink'
+      : 'border-line bg-surface text-ink-soft hover:bg-hover'
   }`;
 const same = (a: string, b: string) => a.trim().toLowerCase() === b.trim().toLowerCase();
 
@@ -44,9 +44,9 @@ export function QuestionItem({ label, question: q, disabled, onAnswer }: Questio
   const toggle = (o: string) =>
     setPicked((p) => (p.includes(o) ? p.filter((x) => x !== o) : [...p, o]));
   return (
-    <li className="rounded-2xl border border-line bg-white p-4 sm:p-5">
+    <li className="rounded-xl border border-line bg-surface p-4 sm:p-5">
       <div className="mb-2 flex flex-wrap items-center gap-2">
-        <span className="text-xs font-medium text-accent">{label}</span>
+        <span className="text-xs font-medium text-brand">{label}</span>
         {q.title && <span className="text-sm font-semibold text-ink">· {q.title}</span>}
         {q.kind === 'challenge' && <Badge tone="danger">!</Badge>}
       </div>
@@ -63,10 +63,10 @@ export function QuestionItem({ label, question: q, disabled, onAnswer }: Questio
         <button
           type="button"
           disabled={disabled}
-          className={`${chip(false, true)} rounded-2xl`}
+          className={`${chip(false, true)} rounded-xl`}
           onClick={() => onAnswer({ accept: true })}
         >
-          <span className="me-2 rounded-full bg-accent px-2 py-0.5 text-[11px] font-medium text-white">
+          <span className="me-2 rounded-full bg-accent px-2 py-0.5 text-[11px] font-medium text-on-accent">
             {t.recommended}
           </span>
           <span dir="auto" className="whitespace-pre-line">

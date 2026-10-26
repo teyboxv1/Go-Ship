@@ -29,7 +29,7 @@ export function OptionChips({
               disabled={disabled}
               aria-pressed={multi ? on : undefined}
               onClick={() => (multi ? toggle(o) : onPick(o))}
-              className={`rounded-full border px-3 py-1.5 text-sm transition-colors duration-150 disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/50 ${on ? 'border-accent bg-[#fbeee8] text-[#9a4a2f]' : 'border-line bg-white text-ink-soft hover:bg-hover'}`}
+              className={`rounded-full border px-3 py-1.5 text-sm transition-colors duration-150 disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand/50 ${on ? 'border-brand bg-selected text-ink' : 'border-line bg-surface text-ink-soft hover:bg-hover'}`}
             >
               {multi && on ? '✓ ' : ''}
               {o}

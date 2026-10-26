@@ -34,7 +34,7 @@ export function PromptCopy({
       </div>
       <pre
         dir="auto"
-        className="thin-scroll max-h-72 overflow-auto whitespace-pre-wrap bg-white p-3 text-xs leading-relaxed text-ink-soft"
+        className="thin-scroll max-h-72 overflow-auto whitespace-pre-wrap bg-surface p-3 text-xs leading-relaxed text-ink-soft"
       >
         {content}
       </pre>
