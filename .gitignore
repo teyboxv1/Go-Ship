@@ -9,3 +9,5 @@ coverage
 .turbo
 next-env.d.ts
 uploads
+*.db-shm
+*.db-wal
