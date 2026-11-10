@@ -1,6 +1,7 @@
 import {
   assemblePrompt,
   buildPhases,
+  pickArchitecture,
   fitPromptToTool,
   buildProjectFiles,
   DomainError,
@@ -57,6 +58,7 @@ async function promptContext(ctx: ServiceContext, projectId: string, toolId?: st
   const blueprint = requireBlueprint(ctx, projectId);
   const design = { system: currentDesign(ctx, projectId), data: ctx.content.design };
   const decisions = buildDecisions(ctx, projectId);
+  const architecture = pickArchitecture(ctx.content.architectures, tool, tech);
   // Step B: data model, roles, screens and rules (AI, cached per Blueprint + decisions).
   const spec = await ensureBuildSpec(ctx, project, blueprint, decisions, tool, tech);
   const gaps = specGaps(
@@ -78,10 +80,31 @@ async function promptContext(ctx: ServiceContext, projectId: string, toolId?: st
     tech,
     design,
   });
-  const built = buildPhases({ project, blueprint, tech, tool, design, decisions, spec });
+  const built = buildPhases({
+    project,
+    blueprint,
+    tech,
+    tool,
+    design,
+    decisions,
+    spec,
+    architecture,
+  });
   const fit = fitPromptToTool(assembled.markdown, built.phases, tool);
   const phases = { phases: fit.phases, markdown: built.markdown };
-  return { project, tool, blueprint, tech, design, assembled, phases, spec, gaps, fit };
+  return {
+    project,
+    tool,
+    blueprint,
+    tech,
+    design,
+    architecture,
+    assembled,
+    phases,
+    spec,
+    gaps,
+    fit,
+  };
 }
 
 /** Stage 4: the tool-optimized frontend prompt (full + phased) and a coverage report. */
@@ -136,11 +159,8 @@ export function exportProjectFiles(ctx: ServiceContext, raw: unknown) {
       usesAi: true,
     },
     async () => {
-      const { project, tool, blueprint, tech, design, assembled, phases } = await promptContext(
-        ctx,
-        input.projectId,
-        input.toolId,
-      );
+      const { project, tool, blueprint, tech, design, architecture, assembled, phases, spec } =
+        await promptContext(ctx, input.projectId, input.toolId);
       return {
         tool: { id: tool.id, name: tool.name },
         files: buildProjectFiles({
@@ -151,6 +171,8 @@ export function exportProjectFiles(ctx: ServiceContext, raw: unknown) {
           spec: assembled.markdown,
           phases: phases.markdown,
           design,
+          architecture,
+          buildSpec: spec,
         }),
       };
     },

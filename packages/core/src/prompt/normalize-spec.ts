@@ -1,7 +1,52 @@
-import type { BuildSpecAiOutput, BuildSpecContent } from '@go-ship/schemas';
+import type { BuildSpecAiOutput, BuildSpecContent, SpecStructure } from '@go-ship/schemas';
 import { canonicalName, roleKey } from './role-match';
 
 const clean = (s: string) => s.trim();
+const folderName = (s: string) =>
+  (s.trim().split('/').pop() ?? '')
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/^-|-$/g, '');
+
+/**
+ * The AI's tailored structure, made safe: unique feature folder names, screens that exist, and
+ * extra folders only under the base root, never a base folder again, never more than three.
+ */
+function normalizeStructure(
+  raw: BuildSpecAiOutput['structure'],
+  screenOf: (name: string) => string,
+  screenNames: string[],
+  baseFolders: string[],
+): SpecStructure | undefined {
+  if (!raw) return undefined;
+  const seen = new Set<string>();
+  const features = raw.features
+    .map((f) => ({
+      folder: folderName(f.folder),
+      purpose: clean(f.purpose),
+      screens: [...new Set(f.screens.map(screenOf))].filter((x) => screenNames.includes(x)),
+    }))
+    .filter((f) => f.folder && !seen.has(f.folder) && !!seen.add(f.folder))
+    .slice(0, 8);
+  const base = new Set(baseFolders.map((p) => p.split('/{')[0]));
+  const root = baseFolders[0]?.split('/')[0] ?? 'src';
+  const extraFolders = raw.extraFolders
+    .map((e) => ({
+      path: clean(e.path)
+        .replace(/^\.?\//, '')
+        .replace(/\/+$/, ''),
+      purpose: clean(e.purpose),
+    }))
+    .filter(
+      (e) =>
+        e.path.startsWith(`${root}/`) &&
+        !e.path.includes('..') &&
+        !/[{}*<>]/.test(e.path) &&
+        !base.has(e.path),
+    )
+    .slice(0, 3);
+  return { features, extraFolders };
+}
 
 /** "Order details", "orders/:id", " /Menu " → "/order-details", "/orders/:id", "/menu". */
 export function normalizeRoute(route: string, name: string): string {
@@ -24,6 +69,8 @@ export function normalizeRoute(route: string, name: string): string {
 export function normalizeBuildSpec(
   raw: BuildSpecAiOutput,
   journeyRoles: string[],
+  /** Base folder paths of the stack (extra folders must not repeat them). */
+  baseFolders: string[] = [],
 ): BuildSpecContent {
   const entities = raw.entities
     .filter((e) => clean(e.name))
@@ -68,5 +115,6 @@ export function normalizeBuildSpec(
     roles: raw.roles.filter((r) => clean(r.name)).map((r) => ({ ...r, name: clean(r.name) })),
     screens,
     rules,
+    structure: normalizeStructure(raw.structure, screenByKey, screenNames, baseFolders),
   };
 }

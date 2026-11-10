@@ -143,6 +143,8 @@ export interface BuildSpecInput {
   decisions: string[];
   constraints: string[];
   later: string[];
+  /** Base folder structure as Markdown (empty = the tool has its own structure). */
+  structure: string;
 }
 
 export interface ReviewBuildInput {

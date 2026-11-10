@@ -1,5 +1,6 @@
 import { createAiClientFromEnv, type AiClient } from '@go-ship/ai';
 import {
+  architectures,
   designData,
   questionBank,
   reviewCopy,
@@ -39,6 +40,7 @@ export function createServiceContext(opts: CreateContextOptions = {}): ServiceCo
       reviewCopy,
       techCopy,
       design: designData,
+      architectures,
     },
   };
 }

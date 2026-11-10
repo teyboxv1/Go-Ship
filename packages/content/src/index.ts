@@ -1,13 +1,16 @@
 import {
+  ArchitectureSchema,
   QuestionTemplateSchema,
   ReviewCopySchema,
   TechCopySchema,
   ToolProfileSchema,
+  type Architecture,
   type QuestionTemplate,
   type ReviewCopy,
   type TechCopy,
   type ToolProfile,
 } from '@go-ship/schemas';
+import archs from './architectures.json' with { type: 'json' };
 import bank from './questions/bank.json' with { type: 'json' };
 import copy from './review-copy.json' with { type: 'json' };
 import techAr from './tech/tech-copy.ar.json' with { type: 'json' };
@@ -18,6 +21,8 @@ import titles from './section-titles.json' with { type: 'json' };
 /** Content is data; it is validated once at load so bad edits fail fast. */
 export const questionBank: QuestionTemplate[] = QuestionTemplateSchema.array().parse(bank);
 export const toolProfiles: ToolProfile[] = ToolProfileSchema.array().parse(tools);
+/** Folder structure + code rules per stack family (Next.js, React + Vite). */
+export const architectures: Architecture[] = ArchitectureSchema.array().parse(archs);
 export const sectionTitles: Record<string, string> = titles;
 export const reviewCopy: ReviewCopy = ReviewCopySchema.parse(copy);
 export const techCopy: TechCopy = TechCopySchema.parse({ en: techEn, ar: techAr });

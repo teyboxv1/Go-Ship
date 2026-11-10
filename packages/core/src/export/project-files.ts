@@ -1,4 +1,12 @@
-import type { Blueprint, Project, TechState, ToolProfile } from '@go-ship/schemas';
+import type {
+  Architecture,
+  Blueprint,
+  BuildSpecContent,
+  Project,
+  TechState,
+  ToolProfile,
+} from '@go-ship/schemas';
+import { architectureText, projectStructure } from '../prompt/architecture';
 import { laterFeatures } from '../prompt/tech-text';
 import { requirementText } from '../prompt/clean-text';
 import { projectTraits } from '../prompt/rules';
@@ -19,6 +27,10 @@ const RULES_FILE: Record<string, { path: string; purpose: string }> = {
   },
   cursor: { path: '.cursor/rules/project.mdc', purpose: 'Cursor project rule, always applied.' },
   codex: { path: 'AGENTS.md', purpose: 'Put at the repo root — Codex reads it on every task.' },
+  replit: {
+    path: 'replit.md',
+    purpose: 'Put at the repo root — Replit Agent loads it into every conversation.',
+  },
 };
 const KNOWLEDGE = {
   path: 'PROJECT_KNOWLEDGE.md',
@@ -36,6 +48,8 @@ function rulesContent(
   tech: TechState | null,
   tool: ToolProfile,
   designLines: string[] = [],
+  arch: Architecture | null = null,
+  buildSpec: BuildSpecContent | null = null,
 ): string {
   const traits = projectTraits(bp);
   const now = tech?.decisions.filter((d) => d.scope === 'now' && d.area !== 'tool') ?? [];
@@ -58,7 +72,11 @@ function rulesContent(
     '## Scope rules',
     bullets([
       'Frontend prototype only: simulate backend, sign-in and payments with mock data in typed service functions (e.g. `src/services/*`).',
-      'Keep UI components presentational; put logic in hooks and services; small single-purpose files.',
+      ...(arch
+        ? []
+        : [
+            'Keep UI components presentational; put logic in hooks and services; small single-purpose files.',
+          ]),
       ...(later.length
         ? [`Do NOT build yet (planned for later): ${later.map((d) => d.choice).join('; ')}.`]
         : []),
@@ -71,6 +89,13 @@ function rulesContent(
       'Every data view needs loading, empty, error and success states.',
     ]),
     '',
+    ...(arch
+      ? [
+          '## Folder structure (keep to it in every phase)',
+          architectureText(arch, projectStructure(arch, { spec: buildSpec, blueprint: bp })),
+          '',
+        ]
+      : []),
     '## Look & feel',
     bullets([...live(bp.uiDirection).map((i) => requirementText(i.text)), ...designLines]),
     '',
@@ -79,6 +104,7 @@ function rulesContent(
       'The full requirements are in `docs/spec.md` — read it before building a new screen.',
       'Never remove or change confirmed behaviour unless asked; keep changes small and focused.',
       'When you add or change a feature, update `docs/spec.md` to match.',
+      ...tool.promptStyle.notes,
     ]),
   ];
   return sections.filter((s, i, all) => !(s === '' && all[i - 1] === '')).join('\n') + '\n';
@@ -96,6 +122,9 @@ export function buildProjectFiles(input: {
   spec: string;
   phases?: string;
   design?: DesignExport | null;
+  architecture?: Architecture | null;
+  /** Step B spec: entity files and the tailored feature folders. */
+  buildSpec?: BuildSpecContent | null;
 }): ProjectFile[] {
   const { project, blueprint, tech, tool, spec, phases, design } = input;
   const target = RULES_FILE[tool.id] ?? KNOWLEDGE;
@@ -106,6 +135,8 @@ export function buildProjectFiles(input: {
     tech,
     tool,
     design && ui ? designRuleLines(design, ui.path) : [],
+    input.architecture ?? null,
+    input.buildSpec ?? null,
   );
   if (tool.id === 'cursor')
     rules = `---\ndescription: ${project.input.name} — project rules\nalwaysApply: true\n---\n\n${rules}`;

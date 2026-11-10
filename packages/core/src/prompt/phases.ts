@@ -1,4 +1,5 @@
 import type {
+  Architecture,
   Blueprint,
   BlueprintItem,
   BuildSpecContent,
@@ -9,6 +10,7 @@ import type {
   ToolProfile,
 } from '@go-ship/schemas';
 import { designSetup } from '../design/text';
+import { architectureText, projectStructure } from './architecture';
 import { pageText, requirementText } from './clean-text';
 import { decisionLines, type BuildDecision } from './decisions';
 import { dataModelText, rolesText, ruleChecks, rulesText, screensText } from './spec-text';
@@ -42,10 +44,13 @@ export function buildPhases(input: {
   decisions?: BuildDecision[];
   /** Step B build spec: data model + roles (Phase 1), screens per journey, rules (features). */
   spec?: BuildSpecContent | null;
+  /** Folder structure + code rules: set up in Phase 1, kept in every later phase. */
+  architecture?: Architecture | null;
 }): { phases: PromptPhase[]; markdown: string } {
   const { project, blueprint: bp, tech, tool, design } = input;
   const decisions = input.decisions ?? [];
   const spec = input.spec ?? null;
+  const arch = input.architecture ?? null;
   const uiChecks = design ? design.data.checklist.filter((c) => c.priority !== 'medium') : [];
   const traits = projectTraits(bp);
   const stack = techStackLine(tech) ?? tool.preferredStack;
@@ -64,6 +69,7 @@ export function buildPhases(input: {
       summary: `Set up the app, its look and the navigation${screenCount ? ` with all ${screenCount} screens as placeholders` : ''}.`,
       build: [
         `Set up the project with ${stack}.`,
+        ...(arch ? [architectureText(arch, projectStructure(arch, { spec, blueprint: bp }))] : []),
         ...(design ? [designSetup(design.system)] : []),
         design
           ? 'Create the app shell and navigation for these sections:'
@@ -87,6 +93,7 @@ export function buildPhases(input: {
         ...decisionLines(decisions, 'foundation'),
       ].join('\n'),
       done: [
+        ...(arch ? ['The folders match the structure above'] : []),
         'Every page is reachable from the navigation',
         'Navigation works on a phone and on desktop',
         ...(traits.rtl ? ['Layout flips correctly for Arabic (RTL)'] : []),
@@ -176,6 +183,11 @@ export function buildPhases(input: {
         'Start later phases yet.',
         'Build real backend, database, auth or deployment — use mock data and simulated services.',
         ...(later.length ? [`Implement planned-for-later items: ${later.join('; ')}.`] : []),
+        ...(arch && i > 0
+          ? [
+              'Break the folder structure from Phase 1: pages put components together, services hold the logic and mock data.',
+            ]
+          : []),
       ]),
       '',
       '## Done when',

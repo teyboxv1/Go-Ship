@@ -56,5 +56,6 @@ export function fakeBuildSpec(i: BuildSpecInput): BuildSpecContent {
       source: 'default' as const,
       screens: [pages[0]!],
     })),
+    structure: { features: [], extraFolders: [] }, // offline: Go Ship falls back to Blueprint sections
   };
 }

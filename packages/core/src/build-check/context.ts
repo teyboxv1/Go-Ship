@@ -1,4 +1,5 @@
 import type {
+  Architecture,
   Blueprint,
   BuildSpecContent,
   DesignSystem,
@@ -31,6 +32,8 @@ export interface CheckContext {
   traits: ProjectTraits;
   /** Step B spec: exact screen routes, when available. */
   spec: BuildSpecContent | null;
+  /** Folder structure the prompt asked for (null = none, e.g. Base44). */
+  architecture: Architecture | null;
 }
 
 export type Draft = Omit<Finding, 'id' | 'source'>;

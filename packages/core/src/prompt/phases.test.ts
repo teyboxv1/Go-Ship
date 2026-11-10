@@ -1,8 +1,9 @@
 import { describe, expect, it } from 'vitest';
-import { toolProfiles } from '@go-ship/content';
+import { architectures, toolProfiles } from '@go-ship/content';
 import type { Project, TechState } from '@go-ship/schemas';
 import { buildProjectFiles } from '../export/project-files';
 import { emptyBlueprint } from '../grill-up/test-helpers';
+import { pickArchitecture } from './architecture';
 import { buildPhases } from './phases';
 
 const project = { input: { name: 'Bean There' } } as Project;
@@ -171,5 +172,51 @@ describe('buildProjectFiles', () => {
     expect(rules).toContain('right-to-left');
     expect(rules).toContain('docs/spec.md');
     expect(rules.split('\n').length).toBeLessThan(60);
+  });
+});
+
+describe('architecture (folder structure + code rules)', () => {
+  const arch = (id: string, t: TechState | null = tech) =>
+    pickArchitecture(architectures, tool(id), t);
+
+  it('picks the structure from the confirmed stack, else the tool stack; Base44 gets none', () => {
+    expect(arch('claude-code')!.id).toBe('react-vite'); // confirmed React + Vite wins
+    expect(arch('claude-code', null)!.id).toBe('nextjs');
+    expect(arch('codex', null)!.id).toBe('react-vite');
+    expect(arch('base44', null)).toBeNull();
+  });
+
+  it('Phase 1 sets up the folders and later phases must keep them', () => {
+    const { phases } = buildPhases({
+      project,
+      blueprint: bp,
+      tech,
+      tool: tool('codex'),
+      architecture: arch('codex'),
+    });
+    expect(phases[0]!.markdown).toContain('Use exactly this folder structure:');
+    expect(phases[0]!.markdown).toContain('`src/services/`');
+    expect(phases[0]!.markdown).toContain('- [ ] The folders match the structure above');
+    expect(phases[1]!.markdown).toContain('Break the folder structure from Phase 1');
+    expect(phases[0]!.markdown).not.toContain('Break the folder structure');
+  });
+
+  it('rules files carry the structure; Replit gets replit.md and Codex its check commands', () => {
+    const files = (id: string) =>
+      buildProjectFiles({
+        project,
+        blueprint: bp,
+        tech,
+        tool: tool(id),
+        spec: '# s',
+        architecture: arch(id),
+      });
+    const agents = files('codex')[0]!;
+    expect(agents.path).toBe('AGENTS.md');
+    expect(agents.content).toContain('## Folder structure (keep to it in every phase)');
+    expect(agents.content).toContain('npm run lint');
+    expect(agents.content).not.toContain('Keep UI components presentational');
+    expect(files('replit')[0]!.path).toBe('replit.md');
+    expect(files('replit')[0]!.content).toContain('`src/data/`');
   });
 });

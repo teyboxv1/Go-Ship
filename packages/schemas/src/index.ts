@@ -18,3 +18,4 @@ export * from './design.schema';
 export * from './build-check.schema';
 export * from './build-spec.schema';
 export * from './progress.schema';
+export * from './architecture.schema';

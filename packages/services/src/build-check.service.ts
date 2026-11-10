@@ -1,5 +1,11 @@
 import { isHostAiRequest } from '@go-ship/ai';
-import { doneWhen, DomainError, runBuildCheck, type FindingDraft } from '@go-ship/core';
+import {
+  doneWhen,
+  DomainError,
+  pickArchitecture,
+  runBuildCheck,
+  type FindingDraft,
+} from '@go-ship/core';
 import { ScanError } from '@go-ship/ingest';
 import {
   CheckBuildInputSchema,
@@ -112,14 +118,16 @@ export function checkBuild(ctx: ServiceContext, raw: unknown) {
 
       const blueprint = requireBlueprint(ctx, input.projectId);
       const tool = ctx.content.toolProfiles.find((t) => t.id === project.targetTool);
+      const tech = ctx.repos.tech.get(input.projectId);
       const base = {
         projectId: project.id,
         projectName: project.input.name,
         toolName: tool?.name ?? project.targetTool ?? 'your AI coding tool',
         snapshot,
         blueprint,
-        tech: ctx.repos.tech.get(input.projectId),
+        tech,
         design: currentDesign(ctx, input.projectId),
+        architecture: tool ? pickArchitecture(ctx.content.architectures, tool, tech) : null,
         phases: prompt.phases,
         spec: ctx.repos.buildSpecs.get(input.projectId),
         phase,

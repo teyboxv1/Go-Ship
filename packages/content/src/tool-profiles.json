@@ -44,7 +44,10 @@
     "promptStyle": {
       "phased": true,
       "maxChars": 20000,
-      "notes": ["Show the plan before building and run the app after each phase."]
+      "notes": [
+        "Read replit.md before each phase and keep to its folder structure; show the plan before building.",
+        "Run the app after each phase and fix every error before moving on."
+      ]
     }
   },
   {
@@ -108,8 +111,9 @@
       "phased": false,
       "maxChars": 60000,
       "notes": [
-        "Start with a short plan and the file structure (folders and main files), then build phase by phase.",
-        "After each phase run lint and build and fix every error before moving on."
+        "Start with a short plan, then create the folder structure from AGENTS.md before any feature; TypeScript strict mode, no `any`.",
+        "Only change the files the current phase needs; do not rewrite earlier work.",
+        "At the end of each phase run `npm run lint` and `npm run build` (and the tests, if any) and fix every error before moving on."
       ]
     }
   }

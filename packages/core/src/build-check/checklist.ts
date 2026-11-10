@@ -10,6 +10,8 @@ export interface StaticFacts {
   designOk: boolean;
   states: { viewsChecked: number; viewsMissing: number };
   responsive: boolean;
+  /** Structure folders not found (null = no structure was asked for). */
+  missingFolders: string[] | null;
   requirements: Requirement[];
 }
 
@@ -38,6 +40,12 @@ export function evaluateChecklist(ctx: CheckContext, f: StaticFacts): ChecklistR
       return bad.length
         ? r(item, 'fail', bad.join('; '))
         : r(item, 'pass', `${ctx.routes.length} routes found and linked`);
+    }
+    if (/folders match the structure/i.test(item)) {
+      if (!f.missingFolders) return r(item, 'unclear', '');
+      return f.missingFolders.length
+        ? r(item, 'fail', `missing ${f.missingFolders.join(', ')}`)
+        : r(item, 'pass', 'All structure folders found');
     }
     if (/navigation works on a phone|360px|phone, tablet|responsive/i.test(item)) {
       return f.responsive

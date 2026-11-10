@@ -3,6 +3,7 @@ import type { IdGenerator } from '@go-ship/core';
 import type { Repos } from '@go-ship/db';
 import type { FileStorage, UrlFetchResult } from '@go-ship/ingest';
 import type {
+  Architecture,
   DesignData,
   QuestionTemplate,
   ReviewCopy,
@@ -33,6 +34,8 @@ export interface ServiceContext {
     techCopy: TechCopy;
     /** Design reference data (styles, palettes, fonts, UX rules) for Design Direction. */
     design: DesignData;
+    /** Folder structure + code rules per stack family, for the generated app. */
+    architectures: Architecture[];
   };
 }
 

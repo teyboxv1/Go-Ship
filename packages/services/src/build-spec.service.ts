@@ -1,8 +1,10 @@
 import { AiError } from '@go-ship/ai';
 import {
+  architectureText,
   laterFeatures,
   normalizeBuildSpec,
   pageText,
+  pickArchitecture,
   projectTraits,
   requirementText,
   type BuildDecision,
@@ -23,9 +25,9 @@ const confirmed = <T extends { status: string }>(xs: T[]) =>
   xs.filter((x) => x.status === 'confirmed');
 
 /** What the spec is generated from; a different basis means the spec is stale. */
-const basisOf = (bp: Blueprint, decisions: BuildDecision[], toolId: string) =>
+const basisOf = (bp: Blueprint, decisions: BuildDecision[], toolId: string, arch: string | null) =>
   createHash('sha256')
-    .update(JSON.stringify({ v: bp.version, decisions, toolId }))
+    .update(JSON.stringify({ v: bp.version, decisions, toolId, arch }))
     .digest('hex')
     .slice(0, 16);
 
@@ -41,7 +43,9 @@ export async function ensureBuildSpec(
   tool: ToolProfile,
   tech: TechState | null,
 ): Promise<BuildSpec> {
-  const basis = basisOf(bp, decisions, tool.id);
+  // The base folder structure is the AI's example; it tailors feature folders to this product.
+  const arch = pickArchitecture(ctx.content.architectures, tool, tech);
+  const basis = basisOf(bp, decisions, tool.id, arch?.id ?? null);
   const cached = ctx.repos.buildSpecs.get(project.id);
   if (cached?.basis === basis) return cached;
 
@@ -64,12 +68,15 @@ export async function ensureBuildSpec(
     decisions: decisions.map((d) => `${d.question} → ${d.answer}`),
     constraints: confirmed(bp.constraints).map((i) => requirementText(i.text)),
     later: laterFeatures(tech).map((d) => d.choice),
+    structure: arch ? architectureText(arch) : '',
   });
   // Fix small format slips (routes, rule ids, role names) instead of failing the whole step.
   const journeyRoles = bp.journeys.filter((j) => j.status !== 'rejected').map((j) => j.role);
   const shape = BuildSpecAiOutputSchema.safeParse(raw);
   const parsed = shape.success
-    ? BuildSpecContentSchema.safeParse(normalizeBuildSpec(shape.data, journeyRoles))
+    ? BuildSpecContentSchema.safeParse(
+        normalizeBuildSpec(shape.data, journeyRoles, arch?.folders.map((f) => f.path) ?? []),
+      )
     : shape;
   if (!parsed.success) {
     throw new AiError(

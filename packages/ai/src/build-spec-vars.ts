@@ -19,5 +19,6 @@ export function buildSpecVars(i: BuildSpecInput): Record<string, string> {
     decisions: lines(i.decisions, '(none)'),
     constraints: lines(i.constraints, '(none)'),
     later: i.later.join('; ') || 'nothing',
+    structure: i.structure || '(none — the tool has its own built-in structure)',
   };
 }
