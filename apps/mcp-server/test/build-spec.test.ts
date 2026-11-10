@@ -161,7 +161,7 @@ describe('Step B — build spec in the prompt', () => {
     expect(journey).toContain('### Menu (`/menu`)');
     expect(journey).not.toContain('### Admin menu');
     expect(journey).toContain('- [ ] R1: their balance shows 10 stars');
-    const features = phase('Complete the features');
+    const features = phase('States'); // small app: features + polish share the last phase
     expect(features).toContain('## Business Rules');
     expect(features).toContain('### Other screens');
     expect(features).toContain(

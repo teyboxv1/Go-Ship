@@ -29,7 +29,7 @@ describe('Phased prompt, project files and follow-ups', () => {
     const { prompt } = (await call('generate_prompt', { projectId: id })).data;
     expect(prompt.phases.length).toBeGreaterThanOrEqual(3);
     expect(prompt.phases[0].title).toBe('Foundation & navigation');
-    expect(prompt.phases.at(-1).title).toBe('States, responsiveness & polish');
+    expect(prompt.phases.at(-1).title).toMatch(/^States, /);
     for (const p of prompt.phases) expect(p.markdown).toContain('## Done when');
   });
 

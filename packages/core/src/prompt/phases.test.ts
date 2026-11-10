@@ -83,11 +83,11 @@ describe('buildPhases', () => {
       tech,
       tool: tool('lovable'),
     });
+    // 2 screens = a small app: 3 messages, features + polish share the last one.
     expect(phases.map((p) => p.title)).toEqual([
       'Foundation & navigation',
       'Journey: Customer',
-      'Complete the features',
-      'States, responsiveness & polish',
+      'States, polish & remaining features',
     ]);
     expect(phases[0]!.markdown).toContain('React + Vite + Tailwind CSS + shadcn/ui');
     expect(phases[0]!.markdown).toContain('Layout flips correctly for Arabic (RTL)');
@@ -117,10 +117,11 @@ describe('journey phases', () => {
       status: 'confirmed' as const,
     })),
   });
-  const titles = (roles: string[]) =>
+  const manyPages = Array.from({ length: 13 }, (_, i) => c(`pg${i}`, `Page ${i}`));
+  const titles = (roles: string[], pages = manyPages) =>
     buildPhases({
       project,
-      blueprint: { ...bp, journeys: roles.map((r, i) => journey(`j${i}`, r)) },
+      blueprint: { ...bp, pages, journeys: roles.map((r, i) => journey(`j${i}`, r)) },
       tech,
       tool: tool('lovable'),
     }).phases.map((p) => p.title);
@@ -131,6 +132,22 @@ describe('journey phases', () => {
       'Journey: Customer',
       'Journey: Barista',
       'Journey: Owner',
+      'Complete the features',
+      'States, responsiveness & polish',
+    ]);
+  });
+
+  it('fewer, fuller phases for smaller apps (each phase is a paid message)', () => {
+    const roles = ['Customer', 'Barista', 'Owner'];
+    expect(titles(roles, manyPages.slice(0, 5))).toEqual([
+      'Foundation & navigation',
+      'Journey: Customer & Barista & Owner',
+      'States, polish & remaining features',
+    ]);
+    expect(titles(roles, manyPages.slice(0, 10))).toEqual([
+      'Foundation & navigation',
+      'Journey: Customer',
+      'Journey: Barista & Owner',
       'Complete the features',
       'States, responsiveness & polish',
     ]);
@@ -172,6 +189,38 @@ describe('buildProjectFiles', () => {
     expect(rules).toContain('right-to-left');
     expect(rules).toContain('docs/spec.md');
     expect(rules.split('\n').length).toBeLessThan(60);
+  });
+});
+
+describe('fewer credits in the coding tool', () => {
+  it('phases do not send the tool back to the whole spec and keep earlier work untouched', () => {
+    const { phases, markdown } = buildPhases({
+      project,
+      blueprint: bp,
+      tech,
+      tool: tool('lovable'),
+    });
+    for (const p of phases) {
+      expect(p.markdown).toContain('open docs/spec.md only for a detail it does not cover');
+      expect(p.markdown).not.toContain('paste it first');
+    }
+    expect(phases[0]!.markdown).not.toContain('change only the files this phase needs');
+    expect(phases[1]!.markdown).toContain('change only the files this phase needs');
+    expect(markdown).toContain("run Go Ship's Build Check (free, on your computer)");
+  });
+
+  it('rules files say: open the spec only when needed, change only what the task needs', () => {
+    const [rules] = buildProjectFiles({
+      project,
+      blueprint: bp,
+      tech,
+      tool: tool('codex'),
+      spec: '# s',
+    });
+    expect(rules!.content).toContain(
+      'open it only when the current prompt does not cover a detail',
+    );
+    expect(rules!.content).toContain('Change only the files the current task needs');
   });
 });
 

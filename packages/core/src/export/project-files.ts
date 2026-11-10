@@ -113,7 +113,8 @@ function rulesContent(
     '',
     '## Working rules',
     bullets([
-      'The full requirements are in `docs/spec.md` — read it before building a new screen.',
+      '`docs/spec.md` has the full requirements — open it only when the current prompt does not cover a detail.',
+      'Change only the files the current task needs; do not rewrite or restyle earlier work.',
       'Never remove or change confirmed behaviour unless asked; keep changes small and focused.',
       'When you add or change a feature, update `docs/spec.md` to match.',
       ...tool.promptStyle.notes,
