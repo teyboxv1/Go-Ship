@@ -5,6 +5,7 @@ import type { FileStorage, UrlFetchResult } from '@go-ship/ingest';
 import type {
   Architecture,
   DesignData,
+  ResponsiveGuide,
   QuestionTemplate,
   ReviewCopy,
   TechCopy,
@@ -36,6 +37,8 @@ export interface ServiceContext {
     design: DesignData;
     /** Folder structure + code rules per stack family, for the generated app. */
     architectures: Architecture[];
+    /** Mobile rules + the per-phase screen-size check, for the generated app. */
+    responsive: ResponsiveGuide;
   };
 }
 

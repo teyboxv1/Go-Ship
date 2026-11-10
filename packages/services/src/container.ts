@@ -3,6 +3,7 @@ import {
   architectures,
   designData,
   questionBank,
+  responsiveGuide,
   reviewCopy,
   sectionTitles,
   techCopy,
@@ -41,6 +42,7 @@ export function createServiceContext(opts: CreateContextOptions = {}): ServiceCo
       techCopy,
       design: designData,
       architectures,
+      responsive: responsiveGuide,
     },
   };
 }

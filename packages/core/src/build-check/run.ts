@@ -15,13 +15,14 @@ import { checkArchitecture } from './check-architecture';
 import { checkDesign } from './check-design';
 import { checkRequirements } from './check-features';
 import { checkPages } from './check-pages';
+import { checkResponsive } from './check-responsive';
 import { checkRtl, checkScope } from './check-rtl-scope';
 import { checkStates } from './check-states';
 import { evaluateChecklist } from './checklist';
 import { phaseKind, reached, type CheckContext, type Draft } from './context';
 import { buildFixPrompt } from './fix-prompt';
 import { detectRoutes } from './routes';
-import { codeFiles, codeVocabulary } from './text';
+import { codeVocabulary } from './text';
 
 export interface BuildCheckInput {
   projectId: string;
@@ -73,9 +74,7 @@ export function runBuildCheck(i: BuildCheckInput): BuildCheck {
   const states = polish ? checkStates(ctx) : { findings: [], viewsChecked: 0, viewsMissing: 0 };
   const reqs = checkRequirements(ctx);
   const arch = checkArchitecture(ctx);
-  const responsive = codeFiles(i.snapshot).some((f) =>
-    /\b(sm|md|lg):|@media|useMediaQuery/.test(f.content),
-  );
+  const responsive = checkResponsive(ctx);
 
   let checklist = evaluateChecklist(ctx, {
     missingPages: pages.missing,
@@ -83,7 +82,10 @@ export function runBuildCheck(i: BuildCheckInput): BuildCheck {
     rtlOk: rtl.ok,
     designOk: design.ok,
     states,
-    responsive,
+    responsive: {
+      found: responsive.found,
+      blocked: responsive.findings.some((f) => f.severity === 'major'),
+    },
     missingFolders: arch.missingFolders,
     requirements: reqs.requirements,
   });
@@ -96,6 +98,7 @@ export function runBuildCheck(i: BuildCheckInput): BuildCheck {
       ...states.findings,
       ...reqs.findings,
       ...arch.findings,
+      ...responsive.findings,
     ].map((d) => ({ ...d, source: 'static' as const })),
   ];
   if (i.ai) {
@@ -119,7 +122,8 @@ export function runBuildCheck(i: BuildCheckInput): BuildCheck {
   }
   for (const c of checklist.filter((x) => x.status === 'fail')) {
     if (!drafts.some((d) => d.title.toLowerCase().includes(c.item.toLowerCase().slice(0, 24)))) {
-      if (/reachable|loading, empty|design tokens|rtl|arabic|folders match/i.test(c.item)) continue; // already covered by a finding
+      if (/reachable|loading, empty|design tokens|rtl|arabic|folders match|360px/i.test(c.item))
+        continue; // already covered by a finding
       drafts.push({
         category: 'checklist',
         severity: 'major',

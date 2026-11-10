@@ -222,4 +222,51 @@ describe('runBuildCheck', () => {
     });
     expect(arch.every((f) => f.severity === 'minor')).toBe(true);
   });
+
+  describe('mobile checks', () => {
+    const nav = '<html><a href="/menu">m</a></html>';
+    const check = (files: Record<string, string>) =>
+      run(snap({ 'src/app/layout.tsx': nav, ...files }), {
+        phases: [
+          phase('Foundation & navigation', [
+            'Checked at 360px, 768px and desktop width: nothing cut off',
+          ]),
+        ],
+      });
+    const titles = (c: ReturnType<typeof check>) =>
+      c.findings.filter((f) => f.category === 'responsive').map((f) => `${f.severity}: ${f.title}`);
+
+    it('passes a phone-ready layout, and desktop-only fixed widths are fine', () => {
+      const c = check({
+        'src/app/menu/page.tsx':
+          '<main className="min-h-dvh grid md:grid-cols-2 md:w-[720px]">x</main>',
+        'src/components/a.tsx': '',
+      });
+      expect(titles(c)).toEqual([]);
+      expect(c.checklist[0]!.status).toBe('pass');
+    });
+
+    it('fails fixed widths wider than a phone and a missing viewport; flags tables and 100vh', () => {
+      const c = check({
+        'index.html': '<html><head><title>x</title></head></html>',
+        'src/app/menu/page.tsx':
+          '<main className="h-screen md:flex"><div className="w-[600px]">x</div><table><tr><td>1</td></tr></table></main>',
+        'src/styles.css': '.panel { width: 520px; }',
+      });
+      expect(titles(c)).toEqual([
+        'major: 2 fixed width(s) wider than a phone screen',
+        'major: Viewport meta tag missing',
+        'minor: 1 table(s) with no phone layout',
+        'minor: 1 full-height style(s) use 100vh',
+      ]);
+      expect(c.checklist[0]!.status).toBe('fail');
+      expect(c.passed).toBe(false);
+    });
+
+    it('fails a project with no responsive styles at all', () => {
+      const c = check({ 'src/app/menu/page.tsx': '<main>x</main>', 'src/components/a.tsx': '' });
+      expect(titles(c)).toEqual(['major: No responsive styles found']);
+      expect(c.checklist[0]!.status).toBe('fail');
+    });
+  });
 });

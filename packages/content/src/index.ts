@@ -1,16 +1,19 @@
 import {
   ArchitectureSchema,
   QuestionTemplateSchema,
+  ResponsiveGuideSchema,
   ReviewCopySchema,
   TechCopySchema,
   ToolProfileSchema,
   type Architecture,
   type QuestionTemplate,
+  type ResponsiveGuide,
   type ReviewCopy,
   type TechCopy,
   type ToolProfile,
 } from '@go-ship/schemas';
 import archs from './architectures.json' with { type: 'json' };
+import mobile from './responsive.json' with { type: 'json' };
 import bank from './questions/bank.json' with { type: 'json' };
 import copy from './review-copy.json' with { type: 'json' };
 import techAr from './tech/tech-copy.ar.json' with { type: 'json' };
@@ -23,6 +26,8 @@ export const questionBank: QuestionTemplate[] = QuestionTemplateSchema.array().p
 export const toolProfiles: ToolProfile[] = ToolProfileSchema.array().parse(tools);
 /** Folder structure + code rules per stack family (Next.js, React + Vite). */
 export const architectures: Architecture[] = ArchitectureSchema.array().parse(archs);
+/** Mobile rules for generated web apps (Step 2). */
+export const responsiveGuide: ResponsiveGuide = ResponsiveGuideSchema.parse(mobile);
 export const sectionTitles: Record<string, string> = titles;
 export const reviewCopy: ReviewCopy = ReviewCopySchema.parse(copy);
 export const techCopy: TechCopy = TechCopySchema.parse({ en: techEn, ar: techAr });

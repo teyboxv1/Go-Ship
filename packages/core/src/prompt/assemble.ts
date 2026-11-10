@@ -1,19 +1,28 @@
 import {
   BLUEPRINT_SECTIONS,
+  type Architecture,
   type Blueprint,
   type BuildSpecContent,
   type BlueprintItem,
   type DesignData,
   type DesignSystem,
   type Project,
+  type ResponsiveGuide,
   type TechState,
   type ToolProfile,
 } from '@go-ship/schemas';
 import { dedupeItems, itemKey, pageText, requirementText } from './clean-text';
 import { designSection } from '../design/text';
+import { architectureText, projectStructure } from './architecture';
 import { decisionsText, type BuildDecision } from './decisions';
 import { dataModelText, rolesText, ruleChecks, rulesText, screensText } from './spec-text';
-import { checklistExtras, implementationRules, projectTraits } from './rules';
+import {
+  checklistExtras,
+  implementationRules,
+  mobileRules,
+  projectTraits,
+  sectionCount,
+} from './rules';
 import { journeysText, modulesText } from './structure-text';
 import { techSetupText, techStackLine } from './tech-text';
 
@@ -30,6 +39,10 @@ export interface AssembleInput {
   tech?: TechState | null;
   /** Design Direction: the chosen (or recommended) design system. */
   design?: { system: DesignSystem; data: DesignData } | null;
+  /** Folder structure + code rules for the stack (null = the tool has its own). */
+  architecture?: Architecture | null;
+  /** Mobile rules + the screen-size check. */
+  responsive?: ResponsiveGuide | null;
 }
 
 /** Requirements = confirmed items, plus user-stated items. Unconfirmed guesses go to Open Decisions instead. */
@@ -60,6 +73,8 @@ export function assemblePrompt(input: AssembleInput): {
 } {
   const { project, blueprint: bp, decisions, tool, sectionTitles, tech, design } = input;
   const spec = input.spec ?? null;
+  const arch = input.architecture ?? null;
+  const mobile = input.responsive ?? null;
   const parts: string[] = [];
 
   parts.push(`# Frontend Implementation Prompt — ${project.input.name}\n`);
@@ -102,8 +117,15 @@ export function assemblePrompt(input: AssembleInput): {
 
   parts.push(techSetupText(tech));
   const traits = projectTraits(bp);
+  if (arch)
+    parts.push(
+      `## Folder Structure\n${architectureText(arch, projectStructure(arch, { spec, blueprint: bp }))}\n`,
+    );
   parts.push(
-    `## Implementation Rules\n${implementationRules(traits, tool)
+    `## Implementation Rules\n${implementationRules(traits, tool, {
+      mobile: mobile ? mobileRules(mobile, traits, sectionCount(bp)) : undefined,
+      structured: !!arch,
+    })
       .map((r) => `- ${r}\n`)
       .join('')}`,
   );
@@ -112,7 +134,7 @@ export function assemblePrompt(input: AssembleInput): {
       ...(spec?.rules.length
         ? ruleChecks(spec.rules)
         : usable(bp.coreFeatures).map((f) => requirementText(f.text))),
-      ...checklistExtras(traits),
+      ...checklistExtras(traits, mobile?.doneCheck),
     ]
       .map((t) => `- [ ] ${t}`)
       .join('\n')}\n`,

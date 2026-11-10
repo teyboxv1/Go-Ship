@@ -32,6 +32,7 @@ export const FindingCategorySchema = z.enum([
   'rtl',
   'scope',
   'architecture',
+  'responsive',
   'checklist',
 ]);
 export type FindingCategory = z.infer<typeof FindingCategorySchema>;

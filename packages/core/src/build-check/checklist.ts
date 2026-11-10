@@ -9,7 +9,8 @@ export interface StaticFacts {
   rtlOk: boolean | null;
   designOk: boolean;
   states: { viewsChecked: number; viewsMissing: number };
-  responsive: boolean;
+  /** Responsive styles found / a phone blocker (fixed widths, no viewport, no breakpoints). */
+  responsive: { found: boolean; blocked: boolean };
   /** Structure folders not found (null = no structure was asked for). */
   missingFolders: string[] | null;
   requirements: Requirement[];
@@ -48,8 +49,9 @@ export function evaluateChecklist(ctx: CheckContext, f: StaticFacts): ChecklistR
         : r(item, 'pass', 'All structure folders found');
     }
     if (/navigation works on a phone|360px|phone, tablet|responsive/i.test(item)) {
-      return f.responsive
-        ? r(item, 'pass', 'Responsive breakpoints found')
+      if (f.responsive.blocked) return r(item, 'fail', 'See the responsive findings');
+      return f.responsive.found
+        ? r(item, 'pass', 'Breakpoints found and nothing fixed wider than a phone')
         : r(item, 'unclear', 'No responsive classes or media queries found — check on a phone');
     }
     if (/rtl|arabic/i.test(item))

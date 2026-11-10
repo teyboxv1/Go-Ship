@@ -6,6 +6,7 @@ import type {
   DesignData,
   DesignSystem,
   Project,
+  ResponsiveGuide,
   TechState,
   ToolProfile,
 } from '@go-ship/schemas';
@@ -14,7 +15,7 @@ import { architectureText, projectStructure } from './architecture';
 import { pageText, requirementText } from './clean-text';
 import { decisionLines, type BuildDecision } from './decisions';
 import { dataModelText, rolesText, ruleChecks, rulesText, screensText } from './spec-text';
-import { i18nRules, projectTraits } from './rules';
+import { i18nRules, mobileRules, projectTraits, sectionCount } from './rules';
 import { journeySteps } from './journey-phases';
 import { laterFeatures, techStackLine } from './tech-text';
 
@@ -46,11 +47,14 @@ export function buildPhases(input: {
   spec?: BuildSpecContent | null;
   /** Folder structure + code rules: set up in Phase 1, kept in every later phase. */
   architecture?: Architecture | null;
+  /** Mobile rules (Phase 1) and the screen-size check that ends every phase. */
+  responsive?: ResponsiveGuide | null;
 }): { phases: PromptPhase[]; markdown: string } {
   const { project, blueprint: bp, tech, tool, design } = input;
   const decisions = input.decisions ?? [];
   const spec = input.spec ?? null;
   const arch = input.architecture ?? null;
+  const mobile = input.responsive ?? null;
   const uiChecks = design ? design.data.checklist.filter((c) => c.priority !== 'medium') : [];
   const traits = projectTraits(bp);
   const stack = techStackLine(tech) ?? tool.preferredStack;
@@ -89,6 +93,9 @@ export function buildPhases(input: {
               'Create typed mock data and service functions (e.g. `src/services/*`) for the main entities — no real backend.',
             ]),
         ...(spec?.roles.length ? [rolesText(spec)] : []),
+        ...(mobile
+          ? ['Mobile rules for every screen:', list(mobileRules(mobile, traits, sectionCount(bp)))]
+          : []),
         ...(traits.bilingual ? ['Set up both languages from the start:', list(i18nRules())] : []),
         ...decisionLines(decisions, 'foundation'),
       ].join('\n'),
@@ -134,9 +141,11 @@ export function buildPhases(input: {
       summary: `Add loading, empty and error states, make every screen work on ${traits.mobileFirst ? 'phones first' : 'phones and desktop'}, and polish the look.`,
       build: [
         'Add loading, empty, error and success states to every data view and form.',
-        traits.mobileFirst
-          ? 'Polish the phone layout first (360px), then tablet and desktop.'
-          : 'Make every screen responsive: phone, tablet, desktop.',
+        mobile
+          ? 'Re-check every screen against the mobile rules from Phase 1 at 360px, 768px and desktop; fix anything cut off, overlapping or scrolling sideways.'
+          : traits.mobileFirst
+            ? 'Polish the phone layout first (360px), then tablet and desktop.'
+            : 'Make every screen responsive: phone, tablet, desktop.',
         ...(confirmed(bp.uiDirection).length
           ? [
               'Apply the look & feel:',
@@ -158,7 +167,7 @@ export function buildPhases(input: {
       ].join('\n'),
       done: [
         'Every list and form shows loading, empty and error states',
-        'All screens work at 360px and on desktop',
+        ...(mobile ? [] : ['All screens work at 360px and on desktop']),
         design
           ? 'Only the design tokens and fonts from Phase 1 are used'
           : 'Looks consistent with the look & feel above',
@@ -191,7 +200,8 @@ export function buildPhases(input: {
       ]),
       '',
       '## Done when',
-      checks(s.done),
+      // Every phase ends with the same screen-size check, so phone problems never pile up.
+      checks([...s.done, ...(mobile ? [mobile.doneCheck] : [])]),
       '',
     ].join('\n'),
   }));

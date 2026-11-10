@@ -79,6 +79,8 @@ async function promptContext(ctx: ServiceContext, projectId: string, toolId?: st
     sectionTitles: ctx.content.sectionTitles,
     tech,
     design,
+    architecture,
+    responsive: ctx.content.responsive,
   });
   const built = buildPhases({
     project,
@@ -89,6 +91,7 @@ async function promptContext(ctx: ServiceContext, projectId: string, toolId?: st
     decisions,
     spec,
     architecture,
+    responsive: ctx.content.responsive,
   });
   const fit = fitPromptToTool(assembled.markdown, built.phases, tool);
   const phases = { phases: fit.phases, markdown: built.markdown };
@@ -173,6 +176,7 @@ export function exportProjectFiles(ctx: ServiceContext, raw: unknown) {
           design,
           architecture,
           buildSpec: spec,
+          responsive: ctx.content.responsive,
         }),
       };
     },

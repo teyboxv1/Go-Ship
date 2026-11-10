@@ -3,13 +3,14 @@ import type {
   Blueprint,
   BuildSpecContent,
   Project,
+  ResponsiveGuide,
   TechState,
   ToolProfile,
 } from '@go-ship/schemas';
 import { architectureText, projectStructure } from '../prompt/architecture';
 import { laterFeatures } from '../prompt/tech-text';
 import { requirementText } from '../prompt/clean-text';
-import { projectTraits } from '../prompt/rules';
+import { mobileRules, projectTraits, sectionCount } from '../prompt/rules';
 import { designFile, designRuleLines, type DesignExport } from './design-file';
 
 export interface ProjectFile {
@@ -50,6 +51,7 @@ function rulesContent(
   designLines: string[] = [],
   arch: Architecture | null = null,
   buildSpec: BuildSpecContent | null = null,
+  mobile: ResponsiveGuide | null = null,
 ): string {
   const traits = projectTraits(bp);
   const now = tech?.decisions.filter((d) => d.scope === 'now' && d.area !== 'tool') ?? [];
@@ -80,7 +82,7 @@ function rulesContent(
       ...(later.length
         ? [`Do NOT build yet (planned for later): ${later.map((d) => d.choice).join('; ')}.`]
         : []),
-      ...(traits.mobileFirst
+      ...(traits.mobileFirst && !mobile
         ? ['Mobile-first: design for 360px phones first; desktop must still work.']
         : []),
       ...(traits.rtl
@@ -93,6 +95,16 @@ function rulesContent(
       ? [
           '## Folder structure (keep to it in every phase)',
           architectureText(arch, projectStructure(arch, { spec: buildSpec, blueprint: bp })),
+          '',
+        ]
+      : []),
+    ...(mobile
+      ? [
+          '## Mobile (every screen)',
+          bullets([
+            ...mobileRules(mobile, traits, sectionCount(bp)),
+            `Before finishing a phase: ${mobile.doneCheck}.`,
+          ]),
           '',
         ]
       : []),
@@ -125,6 +137,8 @@ export function buildProjectFiles(input: {
   architecture?: Architecture | null;
   /** Step B spec: entity files and the tailored feature folders. */
   buildSpec?: BuildSpecContent | null;
+  /** Mobile rules for every screen. */
+  responsive?: ResponsiveGuide | null;
 }): ProjectFile[] {
   const { project, blueprint, tech, tool, spec, phases, design } = input;
   const target = RULES_FILE[tool.id] ?? KNOWLEDGE;
@@ -137,6 +151,7 @@ export function buildProjectFiles(input: {
     design && ui ? designRuleLines(design, ui.path) : [],
     input.architecture ?? null,
     input.buildSpec ?? null,
+    input.responsive ?? null,
   );
   if (tool.id === 'cursor')
     rules = `---\ndescription: ${project.input.name} — project rules\nalwaysApply: true\n---\n\n${rules}`;

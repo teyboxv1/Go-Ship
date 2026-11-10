@@ -1,0 +1,17 @@
+{
+  "rules": [
+    "Mobile-first: style every screen for a 360px phone first, then add the tablet (768px) and desktop (1024px, 1440px) layouts.",
+    "Nothing scrolls sideways at 360px: no fixed widths wider than the screen, long words and numbers wrap, images and media use `max-width: 100%`.",
+    "Tables become stacked cards on phones (or scroll inside their own box); never squeeze columns.",
+    "Forms are one column on phones with full-width inputs; inputs use 16px text so phones do not zoom in.",
+    "Tap targets are at least 44×44px with 8px between them.",
+    "Dialogs become full-screen or bottom sheets on phones.",
+    "Full-height screens use `100dvh` (`min-h-dvh`), not `100vh`, so phone browser bars do not cut them off."
+  ],
+  "navigation": {
+    "maxTabs": 5,
+    "tabs": "Navigation: on phones a bottom tab bar with the {count} main sections; on tablet and desktop a top bar or sidebar.",
+    "drawer": "Navigation: on phones a menu button that opens a drawer with the {count} main sections; on desktop a sidebar."
+  },
+  "doneCheck": "Checked at 360px, 768px and desktop width: nothing cut off or overlapping, no sideways scroll, every button reachable"
+}
