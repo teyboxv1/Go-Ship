@@ -72,6 +72,14 @@ const en = {
   filesNote:
     'Add these files to your project so your AI tool remembers the plan in every later prompt.',
   download: 'Download',
+  downloadAllTitle: 'All prompts in one file',
+  downloadAllNote: (phases: number) =>
+    phases
+      ? `${phases} phase prompts numbered in build order, the full prompt and any next prompts — as .md files in one ZIP.`
+      : 'The full prompt and any next prompts — as .md files in one ZIP.',
+  downloadAll: 'Download all prompts (.zip)',
+  downloading: 'Preparing…',
+  downloadPhase: 'Download .md',
   stale: 'You changed the plan since these prompts were written — create them again.',
 
   // Build check help (website)
@@ -148,6 +156,14 @@ const ar: typeof en = {
   projectFiles: 'ملفات المشروع (للأدوات التي تقرأ الملفات)',
   filesNote: 'أضف هذه الملفات إلى مشروعك لتتذكر أداتك الخطة في كل برومبت لاحق.',
   download: 'تنزيل',
+  downloadAllTitle: 'كل التعليمات في ملف واحد',
+  downloadAllNote: (phases: number) =>
+    phases
+      ? `${phases} مراحل مرقّمة بترتيب البناء، والتعليمات الكاملة وأي تعليمات لاحقة — كملفات .md في ملف ZIP واحد.`
+      : 'التعليمات الكاملة وأي تعليمات لاحقة — كملفات .md في ملف ZIP واحد.',
+  downloadAll: 'تنزيل كل التعليمات (.zip)',
+  downloading: 'جارٍ التجهيز…',
+  downloadPhase: 'تنزيل .md',
   stale: 'غيّرت الخطة بعد كتابة هذه البرومبتات — أنشئها من جديد.',
   checkTitle: 'افحص البناء مع Claude (اختياري)',
   checkBody:

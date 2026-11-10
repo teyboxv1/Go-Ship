@@ -8,6 +8,7 @@ import { FollowUpPanel } from '@/features/tech-grill';
 import { Thinking } from '@/features/workspace/components/message';
 import { stepsDictionary } from '@/lib/i18n/steps-dictionary';
 import { useI18n } from '@/lib/i18n/language-provider';
+import { DownloadAllBar } from '../components/download-all-bar';
 import { OtherFormats } from '../components/other-formats';
 import { PhaseCard } from '../components/phase-card';
 import { PromptNotes } from '../components/prompt-notes';
@@ -79,6 +80,12 @@ export function PromptScreen({ projectId }: { projectId: string }) {
           )}
           {!usePhases && <StartHereCard tool={tool} phase={null} summary="" content={p.markdown} />}
           <PromptNotes warnings={p.warnings} gaps={p.specGaps} />
+          <DownloadAllBar
+            phases={phases.length}
+            busy={s.busy !== null}
+            downloading={s.busy === 'download'}
+            onDownload={() => s.download()}
+          />
           <ol id="build" className="scroll-mt-28 space-y-2">
             {phases.map((ph, i) => (
               <PhaseCard
@@ -92,6 +99,7 @@ export function PromptScreen({ projectId }: { projectId: string }) {
                 isNext={i === nextIndex}
                 busy={s.busy !== null}
                 onDone={(v) => s.markPhase(i + 1, v)}
+                onDownload={() => s.download(i + 1)}
               />
             ))}
           </ol>

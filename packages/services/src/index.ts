@@ -24,3 +24,4 @@ export * from './build-check.service';
 export { aiProviderFromEnv, AI_NOT_CONFIGURED_MESSAGE } from '@go-ship/ai';
 export { ensureBuildSpec } from './build-spec.service';
 export * from './progress.service';
+export * from './prompt-download.service';

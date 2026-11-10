@@ -19,6 +19,8 @@ export * from './tech';
 export * from './export/project-files';
 export * from './export/follow-up-context';
 export * from './export/design-file';
+export * from './export/prompt-bundle';
+export * from './export/zip';
 export * from './design';
 export { projectTraits, type ProjectTraits } from './prompt/rules';
 export * from './build-check';
