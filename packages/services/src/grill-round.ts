@@ -4,10 +4,12 @@ import {
   challengeQuestion,
   computeTopics,
   confirmSetQuestion,
+  followupQuestion,
   hasJourney,
   needsStructure,
   pendingChallenges,
   pendingConfirmSet,
+  pendingFollowups,
   QUESTION_BUDGET,
   ROUND_SIZE,
   selectRound,
@@ -84,7 +86,7 @@ async function advancedQuestion(
 /**
  * The current question (one at a time — FR-03). Open questions stay stable across refreshes.
  * Order: conflicts → AI suggestions to keep → critical topics → structure confirmation →
- * readiness (generate a journey if missing) → advanced discovery only when the user asked for it.
+ * open questions from the idea → readiness (generate a journey if missing) → advanced discovery only when the user asked for it.
  */
 export async function ensureRound(
   ctx: ServiceContext,
@@ -125,6 +127,10 @@ export async function ensureRound(
   if (!q && topics.modules.status !== 'covered' && bp.modules.length) {
     q = toStored(structureQuestion(bp, copy), number, null);
   }
+  // Open questions found in the idea (language, guest checkout, categories…) are asked before
+  // the core is ready, so they never reach the prompt as "decide it yourself".
+  const followup = pendingFollowups(bp, new Set(answers.map((a) => a.questionId)))[0];
+  if (!q && followup) q = toStored(followupQuestion(followup), number, null);
   if (!q && assessReadiness(bp, topics).coreCovered && !hasJourney(bp)) {
     bp = (await refreshStructure(ctx, project, bp)).blueprint;
     topics = computeTopics(bp);

@@ -1,8 +1,9 @@
 import { describe, expect, it } from 'vitest';
-import { toolProfiles } from '@go-ship/content';
+import { architectures, toolProfiles } from '@go-ship/content';
 import type { Project, TechState } from '@go-ship/schemas';
 import { buildProjectFiles } from '../export/project-files';
 import { emptyBlueprint } from '../grill-up/test-helpers';
+import { pickArchitecture } from './architecture';
 import { buildPhases } from './phases';
 
 const project = { input: { name: 'Bean There' } } as Project;
@@ -82,11 +83,11 @@ describe('buildPhases', () => {
       tech,
       tool: tool('lovable'),
     });
+    // 2 screens = a small app: 3 messages, features + polish share the last one.
     expect(phases.map((p) => p.title)).toEqual([
       'Foundation & navigation',
       'Journey: Customer',
-      'Complete the features',
-      'States, responsiveness & polish',
+      'States, polish & remaining features',
     ]);
     expect(phases[0]!.markdown).toContain('React + Vite + Tailwind CSS + shadcn/ui');
     expect(phases[0]!.markdown).toContain('Layout flips correctly for Arabic (RTL)');
@@ -116,10 +117,11 @@ describe('journey phases', () => {
       status: 'confirmed' as const,
     })),
   });
-  const titles = (roles: string[]) =>
+  const manyPages = Array.from({ length: 13 }, (_, i) => c(`pg${i}`, `Page ${i}`));
+  const titles = (roles: string[], pages = manyPages) =>
     buildPhases({
       project,
-      blueprint: { ...bp, journeys: roles.map((r, i) => journey(`j${i}`, r)) },
+      blueprint: { ...bp, pages, journeys: roles.map((r, i) => journey(`j${i}`, r)) },
       tech,
       tool: tool('lovable'),
     }).phases.map((p) => p.title);
@@ -130,6 +132,22 @@ describe('journey phases', () => {
       'Journey: Customer',
       'Journey: Barista',
       'Journey: Owner',
+      'Complete the features',
+      'States, responsiveness & polish',
+    ]);
+  });
+
+  it('fewer, fuller phases for smaller apps (each phase is a paid message)', () => {
+    const roles = ['Customer', 'Barista', 'Owner'];
+    expect(titles(roles, manyPages.slice(0, 5))).toEqual([
+      'Foundation & navigation',
+      'Journey: Customer & Barista & Owner',
+      'States, polish & remaining features',
+    ]);
+    expect(titles(roles, manyPages.slice(0, 10))).toEqual([
+      'Foundation & navigation',
+      'Journey: Customer',
+      'Journey: Barista & Owner',
       'Complete the features',
       'States, responsiveness & polish',
     ]);
@@ -171,5 +189,84 @@ describe('buildProjectFiles', () => {
     expect(rules).toContain('right-to-left');
     expect(rules).toContain('docs/spec.md');
     expect(rules.split('\n').length).toBeLessThan(60);
+  });
+});
+
+describe('fewer credits in the coding tool', () => {
+  it('phases read the whole spec first; only the polish phase may restyle earlier work', () => {
+    const { phases, markdown } = buildPhases({
+      project,
+      blueprint: bp,
+      tech,
+      tool: tool('lovable'),
+    });
+    for (const p of phases) {
+      expect(p.markdown).toContain('Read docs/spec.md first for the whole product');
+    }
+    const last = phases[phases.length - 1]!.markdown;
+    expect(phases[0]!.markdown).not.toContain('change only what this phase needs');
+    expect(phases[1]!.markdown).toContain('change only what this phase needs');
+    expect(last).not.toContain('change only what this phase needs');
+    expect(last).toContain('including ones built in earlier phases');
+    expect(markdown).toContain('Keep one chat or session for all phases');
+    expect(markdown).toContain("run Go Ship's Build Check (free, on your computer)");
+  });
+
+  it('rules files say: read the spec before each phase, keep working earlier work', () => {
+    const [rules] = buildProjectFiles({
+      project,
+      blueprint: bp,
+      tech,
+      tool: tool('codex'),
+      spec: '# s',
+    });
+    expect(rules!.content).toContain('read it before each phase');
+    expect(rules!.content).toContain('Change only what the current task needs');
+  });
+});
+
+describe('architecture (folder structure + code rules)', () => {
+  const arch = (id: string, t: TechState | null = tech) =>
+    pickArchitecture(architectures, tool(id), t);
+
+  it('picks the structure from the confirmed stack, else the tool stack; Base44 gets none', () => {
+    expect(arch('claude-code')!.id).toBe('react-vite'); // confirmed React + Vite wins
+    expect(arch('claude-code', null)!.id).toBe('nextjs');
+    expect(arch('codex', null)!.id).toBe('react-vite');
+    expect(arch('base44', null)).toBeNull();
+  });
+
+  it('Phase 1 sets up the folders and later phases must keep them', () => {
+    const { phases } = buildPhases({
+      project,
+      blueprint: bp,
+      tech,
+      tool: tool('codex'),
+      architecture: arch('codex'),
+    });
+    expect(phases[0]!.markdown).toContain('Use exactly this folder structure:');
+    expect(phases[0]!.markdown).toContain('`src/services/`');
+    expect(phases[0]!.markdown).toContain('- [ ] The folders match the structure above');
+    expect(phases[1]!.markdown).toContain('Break the folder structure from Phase 1');
+    expect(phases[0]!.markdown).not.toContain('Break the folder structure');
+  });
+
+  it('rules files carry the structure; Replit gets replit.md and Codex its check commands', () => {
+    const files = (id: string) =>
+      buildProjectFiles({
+        project,
+        blueprint: bp,
+        tech,
+        tool: tool(id),
+        spec: '# s',
+        architecture: arch(id),
+      });
+    const agents = files('codex')[0]!;
+    expect(agents.path).toBe('AGENTS.md');
+    expect(agents.content).toContain('## Folder structure (keep to it in every phase)');
+    expect(agents.content).toContain('npm run lint');
+    expect(agents.content).not.toContain('Keep UI components presentational');
+    expect(files('replit')[0]!.path).toBe('replit.md');
+    expect(files('replit')[0]!.content).toContain('`src/data/`');
   });
 });

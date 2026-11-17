@@ -1,8 +1,10 @@
-import { AiError } from '@go-ship/ai';
+import { AiError, promptHash } from '@go-ship/ai';
 import {
+  architectureText,
   laterFeatures,
   normalizeBuildSpec,
   pageText,
+  pickArchitecture,
   projectTraits,
   requirementText,
   type BuildDecision,
@@ -22,10 +24,15 @@ import type { ServiceContext } from './context';
 const confirmed = <T extends { status: string }>(xs: T[]) =>
   xs.filter((x) => x.status === 'confirmed');
 
-/** What the spec is generated from; a different basis means the spec is stale. */
-const basisOf = (bp: Blueprint, decisions: BuildDecision[], toolId: string) =>
+/**
+ * What the spec is generated from; a different basis means the spec is stale. The prompt template
+ * hash replaces a hand-bumped version: editing build-spec.md regenerates specs automatically.
+ */
+const basisOf = (bp: Blueprint, decisions: BuildDecision[], toolId: string, arch: string | null) =>
   createHash('sha256')
-    .update(JSON.stringify({ v: bp.version, decisions, toolId }))
+    .update(
+      JSON.stringify({ v: bp.version, decisions, toolId, arch, prompt: promptHash('build-spec') }),
+    )
     .digest('hex')
     .slice(0, 16);
 
@@ -41,7 +48,9 @@ export async function ensureBuildSpec(
   tool: ToolProfile,
   tech: TechState | null,
 ): Promise<BuildSpec> {
-  const basis = basisOf(bp, decisions, tool.id);
+  // The base folder structure is the AI's example; it tailors feature folders to this product.
+  const arch = pickArchitecture(ctx.content.architectures, tool, tech);
+  const basis = basisOf(bp, decisions, tool.id, arch?.id ?? null);
   const cached = ctx.repos.buildSpecs.get(project.id);
   if (cached?.basis === basis) return cached;
 
@@ -61,15 +70,19 @@ export async function ensureBuildSpec(
     journeys: bp.journeys
       .filter((j) => j.status !== 'rejected')
       .map((j) => `${j.role}: ${j.steps.map((s) => s.label).join(' → ')}`),
+    flows: confirmed(bp.userFlows).map((i) => requirementText(i.text)),
     decisions: decisions.map((d) => `${d.question} → ${d.answer}`),
     constraints: confirmed(bp.constraints).map((i) => requirementText(i.text)),
     later: laterFeatures(tech).map((d) => d.choice),
+    structure: arch ? architectureText(arch) : '',
   });
   // Fix small format slips (routes, rule ids, role names) instead of failing the whole step.
   const journeyRoles = bp.journeys.filter((j) => j.status !== 'rejected').map((j) => j.role);
   const shape = BuildSpecAiOutputSchema.safeParse(raw);
   const parsed = shape.success
-    ? BuildSpecContentSchema.safeParse(normalizeBuildSpec(shape.data, journeyRoles))
+    ? BuildSpecContentSchema.safeParse(
+        normalizeBuildSpec(shape.data, journeyRoles, arch?.folders.map((f) => f.path) ?? []),
+      )
     : shape;
   if (!parsed.success) {
     throw new AiError(

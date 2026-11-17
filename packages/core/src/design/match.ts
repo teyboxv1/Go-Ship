@@ -30,7 +30,13 @@ export function designSignals(
     ...live(bp.pages),
   ].join(' ');
   const look = live(bp.uiDirection).join(' ');
-  const generic = new Set(synonyms.generic);
+  // Back-office words ("admin dashboard", "analytics", "homepage") appear in almost every project;
+  // they only describe the product when its name says so ("Sales Analytics Dashboard").
+  const nameWords = new Set(tokenize(name));
+  const generic = new Set([
+    ...synonyms.generic,
+    ...[...BACK_OFFICE].filter((w) => !nameWords.has(w)),
+  ]);
   const lookList = tokenize(look).filter((w) => !LOOK_FILLER.has(w));
   // Generic words ("shop", "app") say nothing about the product type; synonyms map "coffee" → "cafe".
   const productSet = (t: string) =>
@@ -50,6 +56,23 @@ export function designSignals(
     colorWords: new Set(lookList.flatMap((w) => [w, ...(synonyms.look[w] ?? [])])),
   };
 }
+
+const BACK_OFFICE = new Set([
+  'admin',
+  'admins',
+  'administrator',
+  'dashboard',
+  'dashboards',
+  'analytics',
+  'statistics',
+  'stats',
+  'panel',
+  'data',
+  'home',
+  'homepage',
+  'manage',
+  'management',
+]);
 
 /** Words that say nothing about color or mood ("clean colors", "nice look"). */
 // "clean", "simple", "minimal" are kept on purpose: they name a style (minimalism / flat).
@@ -73,6 +96,15 @@ const LOOK_FILLER = new Set([
   'website',
   'and',
   'the',
+  // Layout words say where things go, not which visual style to use.
+  'layout',
+  'layouts',
+  'scheme',
+  'familiar',
+  'similar',
+  'typical',
+  'sites',
+  'site',
 ]);
 
 const hits = (words: Set<string>, text: string) =>
@@ -124,6 +156,13 @@ export function candidateStyles(styles: DesignStyle[], product: DesignProduct, l
   };
 }
 
+const SCRIPTS =
+  /\b(hebrew|arabic|japanese|chinese|korean|thai|hindi|devanagari|cyrillic|russian|vietnamese)\b/i;
+
+/** The writing system a pairing is made for ("hebrew"), or null for Latin pairings. */
+export const scriptOf = (f: FontPairing): string | null =>
+  SCRIPTS.exec(`${f.name} ${f.mood.join(' ')}`)?.[1]?.toLowerCase() ?? null;
+
 /** Font pairings ranked by mood overlap with the product's typography mood and the look words. */
 export function rankFonts(
   fonts: FontPairing[],
@@ -135,7 +174,12 @@ export function rankFonts(
   return fonts
     .map((f) => ({
       f,
-      score: hits(want, f.mood.join(' ')) * 2 + hits(product, f.bestFor) + hits(want, f.bestFor),
+      score:
+        hits(want, f.mood.join(' ')) * 2 +
+        hits(product, f.bestFor) +
+        hits(want, f.bestFor) -
+        // A Hebrew or Japanese pairing only fits when the product asks for that script.
+        (scriptOf(f) && !product.has(scriptOf(f)!) && !want.has(scriptOf(f)!) ? 100 : 0),
     }))
     .sort((a, b) => b.score - a.score)
     .map((x) => x.f);

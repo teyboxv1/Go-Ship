@@ -7,8 +7,21 @@ import type {
   FontPairing,
   Language,
 } from '@go-ship/schemas';
-import { darkPalette, ensureContrast, harmonizeNeutrals } from './color';
-import { arabicFor, candidateStyles, designSignals, rankFonts, rankProducts } from './match';
+import {
+  darkPalette,
+  ensureContrast,
+  harmonizeNeutrals,
+  neutralText,
+  whiteOnPrimary,
+} from './color';
+import {
+  arabicFor,
+  candidateStyles,
+  designSignals,
+  rankFonts,
+  rankProducts,
+  scriptOf,
+} from './match';
 
 export interface DesignInput {
   blueprint: Blueprint;
@@ -46,7 +59,7 @@ interface Pick {
 
 function option(p: Pick, input: DesignInput, dark: boolean): DesignOption {
   const r = input.data.copy[input.language].reasons;
-  const base = harmonizeNeutrals(p.palette.palette);
+  const base = whiteOnPrimary(neutralText(harmonizeNeutrals(p.palette.palette)));
   const { palette, checks } = ensureContrast(dark ? darkPalette(base) : base);
   const arabic = input.rtl
     ? arabicFor(input.data.arabicFonts, p.fonts.mood)
@@ -99,6 +112,47 @@ function option(p: Pick, input: DesignInput, dark: boolean): DesignOption {
   };
 }
 
+/** Styles built on clean sans type: a serif or script heading font clashes with them. */
+const SANS_STYLE = /minimal|swiss|flat|clean|modern|corporate|saas|material/i;
+const isSansPairing = (f: FontPairing) =>
+  !scriptOf(f) && /^(geometric )?sans\b(?!.*serif)/i.test(f.category);
+
+/** Keeps the ranked font unless it clashes with the style; then the best-ranked sans pairing. */
+export function fontForStyle(
+  style: DesignStyle | undefined,
+  pick: FontPairing,
+  ranked: FontPairing[],
+): FontPairing {
+  if (!style || !SANS_STYLE.test(style.name) || isSansPairing(pick)) return pick;
+  return ranked.find(isSansPairing) ?? pick;
+}
+
+/** Look words asking for what users already know rather than a striking new look. */
+const CONVENTIONAL =
+  /\b(familiar|typical|standard|conventional|classic booking|like (other|most|typical))\b|similar to/i;
+
+/** Products where long serif body text is the point (reading, not forms). */
+const READING_PRODUCT = /blog|news|magazine|editorial|publish|book|journal|law|wedding|poetry/i;
+/** "Serif + Serif", "Script + Serif": the body font (after the "+") is a serif. */
+const serifBody = (f: FontPairing) => {
+  const body = f.category.split('+').slice(1).join('+') || f.category;
+  return /serif/i.test(body) && !/sans/i.test(body);
+};
+
+/**
+ * Booking, shopping and dashboard screens are forms, filters and prices: a serif body font
+ * makes them hard to read. Outside reading products, a serif-body pairing becomes the
+ * best-ranked pairing with a sans body (serif headings are still allowed there).
+ */
+export function readableBody(
+  pick: FontPairing,
+  ranked: FontPairing[],
+  productType: string,
+): FontPairing {
+  if (!serifBody(pick) || READING_PRODUCT.test(productType)) return pick;
+  return ranked.find((f) => !serifBody(f) && !scriptOf(f)) ?? pick;
+}
+
 /** Look words that appear in a style's name or keywords. */
 const wordsFor = (style: DesignStyle | undefined, look: Set<string>) =>
   style
@@ -143,17 +197,24 @@ export function buildDesignOptions(input: DesignInput): DesignOption[] {
     lookPalette && lookPalette.score > 0 ? lookPalette.p : (ranked[1]?.p ?? fallback);
 
   // Three different styles: the user's words first, then the category's own, then any other.
+  // "Familiar layout like typical booking sites" = a clean, conventional style first, not the
+  // category's showiest one (Aurora, glass, motion).
+  const conventional = CONVENTIONAL.test(s.lookText)
+    ? (data.styles.find((x) => x.id === 'minimalism-and-swiss-style') ??
+      data.styles.find((x) => /flat/i.test(x.name)))
+    : undefined;
   const pool = [
     ...new Map(
-      [styles.byLook[0], ...styles.named, ...styles.byLook, ...data.styles]
+      [conventional, styles.byLook[0], ...styles.named, ...styles.byLook, ...data.styles]
         .filter((x): x is DesignStyle => !!x)
         .map((x) => [x.id, x]),
     ).values(),
   ];
   const [first, second] = pool;
-  const third =
-    styles.byLook.find((x) => x.id !== first?.id && x.id !== second?.id) ??
-    pool.find((x) => x.id !== first?.id && x.id !== second?.id);
+  // A dark style only when the user asked for dark: "white and blue" must not get Dark Mode.
+  const fresh = (x: DesignStyle) =>
+    x.id !== first?.id && x.id !== second?.id && (dark || !/dark/i.test(x.name));
+  const third = styles.byLook.find(fresh) ?? pool.find(fresh);
   const r = data.copy[input.language].reasons;
   const look = s.lookText.trim().replace(/[.!،,]+$/u, '');
 
@@ -181,6 +242,15 @@ export function buildDesignOptions(input: DesignInput): DesignOption[] {
       extra: look ? [fill(r.palette!, { x: look })] : [],
     },
   ].map((o) =>
-    option({ ...o, product: best, styleWords: wordsFor(o.style, s.lookWords) }, input, dark),
+    option(
+      {
+        ...o,
+        fonts: readableBody(fontForStyle(o.style, o.fonts, fonts), fonts, best.name),
+        product: best,
+        styleWords: wordsFor(o.style, s.lookWords),
+      },
+      input,
+      dark,
+    ),
   );
 }

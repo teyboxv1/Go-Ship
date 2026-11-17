@@ -1,5 +1,11 @@
 import { isHostAiRequest } from '@go-ship/ai';
-import { doneWhen, DomainError, runBuildCheck, type FindingDraft } from '@go-ship/core';
+import {
+  doneWhen,
+  DomainError,
+  pickArchitecture,
+  runBuildCheck,
+  type FindingDraft,
+} from '@go-ship/core';
 import { ScanError } from '@go-ship/ingest';
 import {
   CheckBuildInputSchema,
@@ -13,10 +19,11 @@ import { currentDesign } from './design.service';
 import { logged, parseInput, requireBlueprint, requireProject } from './shared';
 
 const MAX_AI_CHARS = 60_000;
+const BACKEND_FILE = /\.(sql|toml|ya?ml)$/i;
 const MAX_FILE_CHARS = 8_000;
 
 /** Optional allow-list: GO_SHIP_ALLOWED_ROOTS="/home/me/code:/work" limits which folders can be read. */
-function assertAllowedRoot(root: string) {
+export function assertAllowedRoot(root: string) {
   const allowed = (process.env.GO_SHIP_ALLOWED_ROOTS ?? '')
     .split(':')
     .filter(Boolean)
@@ -110,21 +117,26 @@ export function checkBuild(ctx: ServiceContext, raw: unknown) {
           'No source files found in that folder — is it the right project?',
         );
 
+      // The frontend check looks at the same files as before the backend phase existed.
+      snapshot = { ...snapshot, files: snapshot.files.filter((f) => !BACKEND_FILE.test(f.path)) };
       const blueprint = requireBlueprint(ctx, input.projectId);
       const tool = ctx.content.toolProfiles.find((t) => t.id === project.targetTool);
+      const tech = ctx.repos.tech.get(input.projectId);
       const base = {
         projectId: project.id,
         projectName: project.input.name,
         toolName: tool?.name ?? project.targetTool ?? 'your AI coding tool',
         snapshot,
         blueprint,
-        tech: ctx.repos.tech.get(input.projectId),
+        tech,
         design: currentDesign(ctx, input.projectId),
+        architecture: tool ? pickArchitecture(ctx.content.architectures, tool, tech) : null,
         phases: prompt.phases,
         spec: ctx.repos.buildSpecs.get(input.projectId),
         phase,
         now: ctx.now(),
         ids: ctx.ids,
+        backendPlanned: !!ctx.repos.backendContracts.latest(input.projectId),
       };
       // Static pass first: the AI only judges what the scan could not prove.
       const draft = runBuildCheck(base);

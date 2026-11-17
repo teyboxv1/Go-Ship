@@ -1,4 +1,4 @@
-import type { BuildSpecContent } from '@go-ship/schemas';
+import type { BuildSpecAiOutput } from '@go-ship/schemas';
 import type { BuildSpecInput } from './types';
 
 const slug = (s: string) =>
@@ -8,7 +8,7 @@ const slug = (s: string) =>
     .replace(/^-|-$/g, '') || 'page';
 
 /** Deterministic stand-in for tests: one screen per page, one rule per feature. */
-export function fakeBuildSpec(i: BuildSpecInput): BuildSpecContent {
+export function fakeBuildSpec(i: BuildSpecInput): BuildSpecAiOutput {
   const pages = i.pages.length ? i.pages : ['Home'];
   return {
     entities: [
@@ -56,5 +56,8 @@ export function fakeBuildSpec(i: BuildSpecInput): BuildSpecContent {
       source: 'default' as const,
       screens: [pages[0]!],
     })),
+    // offline: no tailored folders, so Go Ship falls back to Blueprint sections
+    features: [],
+    extraFolders: [],
   };
 }

@@ -1,5 +1,6 @@
 import type { ProjectSnapshot } from '@go-ship/schemas';
 import { describe, expect, it } from 'vitest';
+import { architectures } from '@go-ship/content';
 import { emptyBlueprint } from '../grill-up/test-helpers';
 import { sequentialIds } from '../shared/deps';
 import { doneWhen } from './checklist';
@@ -145,5 +146,131 @@ describe('runBuildCheck', () => {
     );
     const rtl = { ...files, 'src/app/layout.tsx': '<html dir="rtl"><a href="/menu">m</a></html>' };
     expect(run(snap(rtl), { blueprint: arabic }).findings).toEqual([]);
+  });
+
+  it('checks the folder structure and flags UI files that read mock data directly', () => {
+    const architecture = architectures.find((a) => a.id === 'nextjs')!;
+    const nav = '<a href="/menu">m</a>';
+    const good = {
+      'src/app/layout.tsx': `<html>${nav}</html>`,
+      'src/app/menu/page.tsx': "import { MenuList } from '@/features/menu/menu-list';",
+      'src/components/card.tsx': 'export const Card = () => null;',
+      'src/features/menu/menu-list.tsx': "import { useMenu } from './use-menu';",
+      'src/features/menu/use-menu.ts': "import { getMenu } from '../../services/menu';",
+      'src/services/menu.ts': "import { items } from '@/data/menu';",
+      'src/data/menu.ts': 'export const items = [];',
+    };
+    expect(
+      run(snap(good), { architecture }).findings.filter((f) => f.category === 'architecture'),
+    ).toEqual([]);
+
+    const bad = {
+      'src/app/layout.tsx': `<html>${nav}</html>`,
+      'src/app/menu/page.tsx': "import { items } from '../../data/menu';",
+      'src/data/menu.ts': 'export const items = [];',
+    };
+    const c = run(snap(bad), {
+      architecture,
+      phases: [phase('Foundation & navigation', ['The folders match the structure above'])],
+    });
+    const titles = c.findings.map((f) => f.title);
+    expect(titles).toContain('1 UI file import(s) read mock data directly');
+    expect(titles).toContain('Folder structure not followed: 3 folder(s) missing');
+    expect(c.findings.find((f) => f.title.startsWith('1 UI'))!.evidence[0]!.path).toBe(
+      'src/app/menu/page.tsx',
+    );
+    expect(c.checklist[0]!.status).toBe('fail');
+    expect(c.passed).toBe(false);
+  });
+
+  it('once features are built: each planned feature folder exists, shared UI is really shared', () => {
+    const architecture = architectures.find((a) => a.id === 'nextjs')!;
+    const spec = {
+      entities: [],
+      roles: [],
+      screens: [],
+      rules: [],
+      structure: {
+        features: [
+          { folder: 'ordering', purpose: 'Order', screens: [] },
+          { folder: 'loyalty', purpose: 'Stars', screens: [] },
+        ],
+        extraFolders: [],
+      },
+    };
+    const files = {
+      'src/app/layout.tsx': '<html><a href="/menu">m</a></html>',
+      'src/app/menu/page.tsx': "import { Menu } from '@/features/ordering/menu';",
+      'src/features/ordering/menu.tsx': "import { PriceTag } from '@/components/price-tag';",
+      'src/components/price-tag.tsx': 'export const PriceTag = () => null;',
+      // The tool's own UI kit and type-only imports are not layer breaks.
+      'src/features/ordering/row.tsx':
+        "import { Button } from '@/components/ui/button';\nimport type { Item } from '@/data/menu';",
+      'src/components/ui/button.tsx': 'export const Button = () => null;',
+      'src/services/menu.ts': '',
+      'src/data/menu.ts': '',
+    };
+    const c = run(snap(files), {
+      architecture,
+      spec,
+      phases: [phase('Complete the features', ['Order ahead works'])],
+    });
+    const arch = c.findings.filter((f) => f.category === 'architecture');
+    expect(arch.map((f) => f.title)).toEqual([
+      '1 feature folder(s) from the plan not found',
+      '1 shared component(s) used by one feature only',
+    ]);
+    expect(arch[1]!.evidence[0]).toMatchObject({
+      path: 'src/components/price-tag.tsx',
+      excerpt: 'only used by features/ordering',
+    });
+    expect(arch.every((f) => f.severity === 'minor')).toBe(true);
+  });
+
+  describe('mobile checks', () => {
+    const nav = '<html><a href="/menu">m</a></html>';
+    const check = (files: Record<string, string>) =>
+      run(snap({ 'src/app/layout.tsx': nav, ...files }), {
+        phases: [
+          phase('Foundation & navigation', [
+            'Checked at 360px, 768px and desktop width: nothing cut off',
+          ]),
+        ],
+      });
+    const titles = (c: ReturnType<typeof check>) =>
+      c.findings.filter((f) => f.category === 'responsive').map((f) => `${f.severity}: ${f.title}`);
+
+    it('passes a phone-ready layout, and desktop-only fixed widths are fine', () => {
+      const c = check({
+        'src/app/menu/page.tsx':
+          '<main className="min-h-dvh grid md:grid-cols-2 md:w-[720px]">x</main>',
+        'src/components/a.tsx': '<div className="min-h-screen">x</div>',
+      });
+      expect(titles(c)).toEqual([]);
+      expect(c.checklist[0]!.status).toBe('pass');
+    });
+
+    it('fails fixed widths wider than a phone and a missing viewport; flags tables and 100vh', () => {
+      const c = check({
+        'index.html': '<html><head><title>x</title></head></html>',
+        'src/app/menu/page.tsx':
+          '<main className="h-screen md:flex"><div className="w-[600px]">x</div><table><tr><td>1</td></tr></table></main>',
+        'src/styles.css': '.panel { width: 520px; }',
+      });
+      expect(titles(c)).toEqual([
+        'major: 2 fixed width(s) wider than a phone screen',
+        'major: Viewport meta tag missing',
+        'minor: 1 table(s) with no phone layout',
+        'minor: 1 full-height style(s) use 100vh',
+      ]);
+      expect(c.checklist[0]!.status).toBe('fail');
+      expect(c.passed).toBe(false);
+    });
+
+    it('fails a project with no responsive styles at all', () => {
+      const c = check({ 'src/app/menu/page.tsx': '<main>x</main>', 'src/components/a.tsx': '' });
+      expect(titles(c)).toEqual(['major: No responsive styles found']);
+      expect(c.checklist[0]!.status).toBe('fail');
+    });
   });
 });

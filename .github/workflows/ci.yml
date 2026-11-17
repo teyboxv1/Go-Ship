@@ -15,3 +15,37 @@ jobs:
       - run: pnpm lint
       - run: pnpm test
       - run: pnpm --filter @go-ship/web build
+
+  # Phase 2 (backend generation): compiled SQL and pgTAP tests run against a real Postgres here.
+  # The same files also run in PGlite inside `pnpm test`; this job adds Postgres 16 + real pgTAP.
+  postgres:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: goship_test
+        ports: ['5432:5432']
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      PGHOST: localhost
+      PGUSER: postgres
+      PGPASSWORD: postgres
+      PGDATABASE: goship_test
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: pnpm }
+      - run: pnpm install --frozen-lockfile
+      - name: Install pgTAP in the Postgres container
+        run: docker exec ${{ job.services.postgres.id }} bash -c "apt-get update -qq && apt-get install -y -qq postgresql-16-pgtap"
+      - name: Compile the sample backends (travel, perfume store, barber, marketplace)
+        run: npx tsx scripts/backend-samples/emit.ts backend-samples-out
+      - name: Apply migrations and run pgTAP on real Postgres
+        run: bash scripts/backend-samples/run.sh backend-samples-out

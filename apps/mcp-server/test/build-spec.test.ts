@@ -161,15 +161,17 @@ describe('Step B — build spec in the prompt', () => {
     expect(journey).toContain('### Menu (`/menu`)');
     expect(journey).not.toContain('### Admin menu');
     expect(journey).toContain('- [ ] R1: their balance shows 10 stars');
-    const features = phase('Complete the features');
+    const features = phase('States'); // small app: features + polish share the last phase
     expect(features).toContain('## Business Rules');
     expect(features).toContain('### Other screens');
     expect(features).toContain(
       '- [ ] R2: the item shows "Sold out" and its Add button is disabled',
     );
-    expect(phase('States')).toContain(
-      'Admin menu: empty “No items yet — add your first drink” · error “Saving failed — retry”',
+    // Empty and error texts come once, with the screen — the polish list does not repeat them.
+    expect(features).toContain(
+      '- Empty: “No items yet — add your first drink” · Error: “Saving failed — retry”',
     );
+    expect(features).not.toContain('Admin menu: empty');
 
     // Gaps are reported, never hidden: "Rewards" page has no screen spec.
     expect(prompt.specGaps).toContain('No screen spec for page: Rewards');

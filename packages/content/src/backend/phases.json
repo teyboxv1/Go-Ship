@@ -1,0 +1,85 @@
+[
+  {
+    "id": "data",
+    "title": "Database, access rules and tests",
+    "summary": "Create the Supabase tables, access rules and tests from the files Go Ship made.",
+    "steps": [
+      "Connect the project to Supabase (local `supabase init` + `supabase start`, or your tool's Supabase integration).",
+      "Copy `{migration}` into `supabase/migrations/` exactly as it is and apply it (`supabase db reset` locally, or run it in the SQL editor). Do not rewrite it by hand — it is compiled from the Backend Contract.",
+      "Copy `{tests}` into `supabase/tests/` and run `supabase test db`.",
+      "Add a small seed file (`supabase/seed.sql`) with realistic rows for every table so the screens have data.",
+      "Generate database types for the frontend (`supabase gen types typescript`)."
+    ],
+    "done": [
+      "The migration applies with no errors, and applying it again changes nothing",
+      "`supabase test db` passes every test (paste the output into Go Ship's Build Check)",
+      "Row-level security is on for every table in the Supabase dashboard"
+    ],
+    "needs": []
+  },
+  {
+    "id": "operations",
+    "title": "Business rules in database functions",
+    "summary": "Finish the business rules marked TODO in the database functions.",
+    "steps": [
+      "Open `{migration}` and finish every `TODO` inside the database functions, in a NEW migration file that redefines the function (`create or replace function`). Each TODO names the rule (INV-…) it must enforce.",
+      "Keep each function's guards (sign-in, role and owner checks) and its idempotency lines exactly as they are.",
+      "For each rule below, add one pgTAP test to `supabase/tests/` that proves it (try to break it and expect an error)."
+    ],
+    "done": [
+      "No `TODO` is left in the database functions",
+      "Every rule listed in this phase has a passing pgTAP test",
+      "`supabase test db` still passes every test"
+    ],
+    "needs": []
+  },
+  {
+    "id": "flows",
+    "title": "Payments, notifications and files",
+    "summary": "Server-side flows: payment webhooks, background jobs, uploads.",
+    "steps": [
+      "Build each server-only flow below as a Supabase Edge Function (secrets in function environment variables, never in the frontend).",
+      "Payments: create the payment on the server from database prices; confirm the booking or order only from the verified webhook.",
+      "Notifications and reminders: queue them after the database change commits; retry with backoff; never block the user's request on them.",
+      "Uploads: use the storage buckets below with their size and type limits; add storage policies that check the owner."
+    ],
+    "done": [
+      "A test payment in the provider's test mode confirms the booking/order through the webhook",
+      "Replaying the same webhook event changes nothing",
+      "A notification failure does not fail the user's action"
+    ],
+    "needs": ["money", "jobs", "files", "integrations"]
+  },
+  {
+    "id": "hardening",
+    "title": "Security hardening",
+    "summary": "Rate limits, secrets, sessions, errors, personal data and backups.",
+    "steps": [
+      "Apply every rule below. Each one names how it is checked.",
+      "Set the environment variables below; only the ones marked client may reach the browser."
+    ],
+    "done": [
+      "Repeating a sign-in 20 times quickly is refused with 429",
+      "No secret key appears in frontend code or in the repository",
+      "Errors show short friendly messages, never raw database errors"
+    ],
+    "needs": []
+  },
+  {
+    "id": "connect",
+    "title": "Connect the frontend to the real backend",
+    "summary": "Replace the mock services with real calls, keeping the same function names.",
+    "steps": [
+      "In `src/services`, replace each mock function with the real call in the adapter map below. Keep the function names and return shapes, so pages and components do not change.",
+      "Pass a new idempotency key (UUID) with every booking, order or payment call and reuse it when retrying.",
+      "Map backend errors to the screens' existing error and empty states (409 = already taken, 401 = sign in, 403 = not allowed).",
+      "Delete the mock data files once every service is connected."
+    ],
+    "done": [
+      "Every journey works end to end with real data after a page refresh",
+      "Signing in as a second user shows none of the first user's records",
+      "No page imports mock data anymore"
+    ],
+    "needs": []
+  }
+]

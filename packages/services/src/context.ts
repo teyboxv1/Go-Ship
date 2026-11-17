@@ -3,7 +3,10 @@ import type { IdGenerator } from '@go-ship/core';
 import type { Repos } from '@go-ship/db';
 import type { FileStorage, UrlFetchResult } from '@go-ship/ingest';
 import type {
+  Architecture,
+  BackendContent,
   DesignData,
+  ResponsiveGuide,
   QuestionTemplate,
   ReviewCopy,
   TechCopy,
@@ -33,6 +36,12 @@ export interface ServiceContext {
     techCopy: TechCopy;
     /** Design reference data (styles, palettes, fonts, UX rules) for Design Direction. */
     design: DesignData;
+    /** Folder structure + code rules per stack family, for the generated app. */
+    architectures: Architecture[];
+    /** Mobile rules + the per-phase screen-size check, for the generated app. */
+    responsive: ResponsiveGuide;
+    /** Phase 2: security controls, backend phase templates and agent skills. */
+    backend: BackendContent;
   };
 }
 

@@ -68,8 +68,9 @@ it('AI-mode Grill Up answers reach the final prompt and the right phase', async 
   expect(prompt.markdown).toContain('## Build Decisions');
   expect(prompt.markdown).toContain(`Which statuses does an order go through? → **${STATUSES}**`);
   expect(prompt.markdown).toContain('Which device matters most? → **Phones**');
-  expect(phase('Complete the features')).toContain(STATUSES);
-  expect(phase('States, responsiveness & polish')).toContain(
+  // A small app: remaining features and polish share the last phase (fewer paid messages).
+  expect(phase('States, polish & remaining features')).toContain(STATUSES);
+  expect(phase('States, polish & remaining features')).toContain(
     'Which device matters most? → **Phones**',
   );
   expect(phase('Foundation & navigation')).not.toContain(STATUSES);

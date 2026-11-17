@@ -1,4 +1,5 @@
 import { fakeBuildSpec } from './fake-build-spec';
+import { fakeContractDraft } from './fake-contract-draft';
 import type { Extraction, ExtractedItem } from '@go-ship/schemas';
 import type {
   AiClient,
@@ -94,6 +95,9 @@ export function createFakeAiClient(): AiClient {
     },
     async buildSpec(i) {
       return fakeBuildSpec(i);
+    },
+    async contractDraft(i) {
+      return fakeContractDraft(i);
     },
     async reviewBuild() {
       return { checklist: [], findings: [] }; // offline: the static scan is all there is

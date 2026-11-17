@@ -1,4 +1,5 @@
 import type {
+  Architecture,
   Blueprint,
   BuildSpecContent,
   BuildCheck,
@@ -10,16 +11,18 @@ import type {
 } from '@go-ship/schemas';
 import { projectTraits } from '../prompt/rules';
 import type { IdGenerator } from '../shared/deps';
+import { checkArchitecture } from './check-architecture';
 import { checkDesign } from './check-design';
 import { checkRequirements } from './check-features';
 import { checkPages } from './check-pages';
+import { checkResponsive } from './check-responsive';
 import { checkRtl, checkScope } from './check-rtl-scope';
 import { checkStates } from './check-states';
 import { evaluateChecklist } from './checklist';
 import { phaseKind, reached, type CheckContext, type Draft } from './context';
 import { buildFixPrompt } from './fix-prompt';
 import { detectRoutes } from './routes';
-import { codeFiles, codeVocabulary } from './text';
+import { codeVocabulary } from './text';
 
 export interface BuildCheckInput {
   projectId: string;
@@ -31,6 +34,10 @@ export interface BuildCheckInput {
   design: DesignSystem | null;
   phases: { title: string; markdown: string }[];
   spec?: BuildSpecContent | null;
+  /** Folder structure from the prompt; checked from Phase 1 on. */
+  architecture?: Architecture | null;
+  /** A real backend is planned (Phase 2): backend packages are expected, not out of scope. */
+  backendPlanned?: boolean;
   phase: number;
   /** Results of an AI review of the code (optional): they settle checks the scan could not. */
   ai?: { checklist: ChecklistResult[]; findings: Draft[] } | null;
@@ -60,6 +67,8 @@ export function runBuildCheck(i: BuildCheckInput): BuildCheck {
     vocab: codeVocabulary(i.snapshot),
     traits: projectTraits(i.blueprint),
     spec: i.spec ?? null,
+    architecture: i.architecture ?? null,
+    backendPlanned: i.backendPlanned ?? false,
   };
   const pages = checkPages(ctx);
   const design = checkDesign(ctx);
@@ -67,9 +76,8 @@ export function runBuildCheck(i: BuildCheckInput): BuildCheck {
   const polish = reached(ctx.phase, 'polish');
   const states = polish ? checkStates(ctx) : { findings: [], viewsChecked: 0, viewsMissing: 0 };
   const reqs = checkRequirements(ctx);
-  const responsive = codeFiles(i.snapshot).some((f) =>
-    /\b(sm|md|lg):|@media|useMediaQuery/.test(f.content),
-  );
+  const arch = checkArchitecture(ctx);
+  const responsive = checkResponsive(ctx);
 
   let checklist = evaluateChecklist(ctx, {
     missingPages: pages.missing,
@@ -77,7 +85,11 @@ export function runBuildCheck(i: BuildCheckInput): BuildCheck {
     rtlOk: rtl.ok,
     designOk: design.ok,
     states,
-    responsive,
+    responsive: {
+      found: responsive.found,
+      blocked: responsive.findings.some((f) => f.severity === 'major'),
+    },
+    missingFolders: arch.missingFolders,
     requirements: reqs.requirements,
   });
   const drafts: (Draft & { source: Finding['source'] })[] = [
@@ -88,6 +100,8 @@ export function runBuildCheck(i: BuildCheckInput): BuildCheck {
       ...checkScope(ctx),
       ...states.findings,
       ...reqs.findings,
+      ...arch.findings,
+      ...responsive.findings,
     ].map((d) => ({ ...d, source: 'static' as const })),
   ];
   if (i.ai) {
@@ -111,7 +125,8 @@ export function runBuildCheck(i: BuildCheckInput): BuildCheck {
   }
   for (const c of checklist.filter((x) => x.status === 'fail')) {
     if (!drafts.some((d) => d.title.toLowerCase().includes(c.item.toLowerCase().slice(0, 24)))) {
-      if (/reachable|loading, empty|design tokens|rtl|arabic/i.test(c.item)) continue; // already covered by a finding
+      if (/reachable|loading, empty|design tokens|rtl|arabic|folders match|360px/i.test(c.item))
+        continue; // already covered by a finding
       drafts.push({
         category: 'checklist',
         severity: 'major',
@@ -163,6 +178,7 @@ export function runBuildCheck(i: BuildCheckInput): BuildCheck {
       checklist,
       nextPhaseMarkdown: i.phases[i.phase]?.markdown ?? null,
       passed,
+      backendPlanned: i.backendPlanned ?? false,
     }),
   };
 }

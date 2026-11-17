@@ -1,0 +1,95 @@
+import type {
+  BackendContent,
+  BackendContractContent,
+  BackendPhaseTemplate,
+  ToolProfile,
+} from '@go-ship/schemas';
+import { controlLine, selectControls } from './controls';
+import { phaseLines } from './phase-lines';
+
+export interface BackendPhase {
+  id: BackendPhaseTemplate['id'];
+  title: string;
+  summary: string;
+  markdown: string;
+}
+
+export interface BackendPaths {
+  migration: string;
+  tests: string;
+  doc: string;
+  openapi: string;
+}
+
+const list = (xs: string[]) => xs.map((x) => (x.startsWith('- ') ? x : `- ${x}`)).join('\n');
+const fill = (s: string, p: BackendPaths) =>
+  s.replace(/\{(migration|tests|doc|openapi)\}/g, (_, k: keyof BackendPaths) => p[k]);
+
+const DO_NOT = [
+  'Edit the generated migration or test file by hand — new changes go in new migration files.',
+  'Turn off row-level security or grant a table to everyone to make a screen work.',
+  'Put the service role key or any secret in frontend code.',
+  'Mark a check as done without running it.',
+];
+
+function render(
+  t: BackendPhaseTemplate,
+  i: number,
+  total: number,
+  head: { project: string; tool: string },
+  lines: string[],
+  rules: string[],
+  p: BackendPaths,
+): string {
+  return [
+    `# Backend Phase ${i + 1} of ${total} — ${t.title}`,
+    `Project: **${head.project}** · Tool: ${head.tool} · Read \`${p.doc}\` first: it is the Backend Contract (tables, roles, operations, rules and their tests).`,
+    '',
+    '## Build',
+    list(t.steps.map((s) => fill(s, p))),
+    ...(lines.length ? ['', '## For this project', list(lines)] : []),
+    ...(rules.length ? ['', '## Security rules (OWASP ASVS 5.0 / API Top 10)', ...rules] : []),
+    '',
+    '## Do not',
+    list(DO_NOT),
+    '',
+    '## Done when',
+    t.done.map((d) => `- [ ] ${d}`).join('\n'),
+  ].join('\n');
+}
+
+/**
+ * Paste-ready backend phases for a Supabase backend (Phase 2, B3): data, business rules, server
+ * flows (only when the app has payments, jobs, files or integrations), hardening, connect.
+ * Project facts and the matching security controls go into each phase; when a phase is longer
+ * than the tool accepts, its long lists are cut and point to the contract document instead.
+ */
+export function backendPhases(
+  c: BackendContractContent,
+  content: BackendContent,
+  tool: ToolProfile,
+  project: string,
+  paths: BackendPaths,
+  testCount: number,
+): BackendPhase[] {
+  if (c.target !== 'supabase') return [];
+  const controls = selectControls(c, content);
+  const templates = content.phases.filter(
+    (t) => !t.needs.length || t.needs.some((k) => c.capabilities[k].level !== 'none'),
+  );
+  const max = tool.promptStyle.maxChars;
+  return templates.map((t, i) => {
+    const lines = phaseLines(c, t.id, testCount);
+    const rules = controls.filter((x) => x.phase === t.id).map(controlLine);
+    const head = { project, tool: tool.name };
+    let md = render(t, i, templates.length, head, lines, rules, paths);
+    for (let keep = 12; md.length > max && keep >= 3; keep = Math.floor(keep / 2)) {
+      const cut =
+        lines.length > keep
+          ? [...lines.slice(0, keep), `…and ${lines.length - keep} more in \`${paths.doc}\`.`]
+          : lines;
+      md = render(t, i, templates.length, head, cut, rules, paths);
+    }
+    return { id: t.id, title: t.title, summary: t.summary, markdown: md };
+  });
+}

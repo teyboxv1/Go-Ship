@@ -32,7 +32,9 @@ const IGNORED_DIRS = new Set([
   '.idea',
   '.vscode',
 ]);
-const SOURCE_EXT = /\.(tsx?|jsx?|mjs|cjs|vue|svelte|astro|html?|css|scss|sass|less|json|md|mdx)$/i;
+// .sql/.toml/.yaml: Supabase migrations and tests, supabase/config.toml, OpenAPI (Phase 2 backend checks).
+const SOURCE_EXT =
+  /\.(tsx?|jsx?|mjs|cjs|vue|svelte|astro|html?|css|scss|sass|less|json|md|mdx|sql|toml|ya?ml)$/i;
 /** Never read secrets, lockfiles or generated maps. */
 const IGNORED_FILE =
   /^\.env|\.(lock|map|min\.js|min\.css)$|^(package-lock\.json|pnpm-lock\.yaml|yarn\.lock|bun\.lockb)$/i;

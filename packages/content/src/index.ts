@@ -1,13 +1,24 @@
 import {
+  ArchitectureSchema,
+  BackendContentSchema,
   QuestionTemplateSchema,
+  ResponsiveGuideSchema,
   ReviewCopySchema,
   TechCopySchema,
   ToolProfileSchema,
+  type Architecture,
+  type BackendContent,
   type QuestionTemplate,
+  type ResponsiveGuide,
   type ReviewCopy,
   type TechCopy,
   type ToolProfile,
 } from '@go-ship/schemas';
+import archs from './architectures.json' with { type: 'json' };
+import backendControls from './backend/controls.json' with { type: 'json' };
+import backendPhases from './backend/phases.json' with { type: 'json' };
+import backendSkills from './backend/skills.json' with { type: 'json' };
+import mobile from './responsive.json' with { type: 'json' };
 import bank from './questions/bank.json' with { type: 'json' };
 import copy from './review-copy.json' with { type: 'json' };
 import techAr from './tech/tech-copy.ar.json' with { type: 'json' };
@@ -18,9 +29,20 @@ import titles from './section-titles.json' with { type: 'json' };
 /** Content is data; it is validated once at load so bad edits fail fast. */
 export const questionBank: QuestionTemplate[] = QuestionTemplateSchema.array().parse(bank);
 export const toolProfiles: ToolProfile[] = ToolProfileSchema.array().parse(tools);
+/** Folder structure + code rules per stack family (Next.js, React + Vite). */
+export const architectures: Architecture[] = ArchitectureSchema.array().parse(archs);
+/** Mobile rules for generated web apps (Step 2). */
+export const responsiveGuide: ResponsiveGuide = ResponsiveGuideSchema.parse(mobile);
 export const sectionTitles: Record<string, string> = titles;
 export const reviewCopy: ReviewCopy = ReviewCopySchema.parse(copy);
 export const techCopy: TechCopy = TechCopySchema.parse({ en: techEn, ar: techAr });
+
+/** Phase 2: security controls (ASVS 5.0 / API Top 10 ids), backend phase templates, agent skills. */
+export const backendContent: BackendContent = BackendContentSchema.parse({
+  controls: backendControls,
+  phases: backendPhases,
+  skills: backendSkills,
+});
 
 export const findToolProfile = (id: string) => toolProfiles.find((t) => t.id === id);
 export { designData } from './design';

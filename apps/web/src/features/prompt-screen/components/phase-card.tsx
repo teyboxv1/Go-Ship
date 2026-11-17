@@ -15,6 +15,7 @@ export function PhaseCard({
   isNext,
   busy,
   onDone,
+  onDownload,
 }: {
   n: number;
   total: number;
@@ -25,6 +26,7 @@ export function PhaseCard({
   isNext: boolean;
   busy: boolean;
   onDone: (done: boolean) => void;
+  onDownload: () => void;
 }) {
   const { lang } = useI18n();
   const d = stepsDictionary[lang];
@@ -60,6 +62,13 @@ export function PhaseCard({
         </div>
         <div className="flex w-full items-center gap-1 ps-7 sm:w-auto sm:ps-0">
           <CopyButton text={markdown} label={d.copy} copiedLabel={d.copied} />
+          <button
+            className="h-8 rounded-xl px-3 text-[13px] text-ink-faint hover:bg-hover hover:text-ink-soft disabled:opacity-50"
+            disabled={busy}
+            onClick={onDownload}
+          >
+            ↓ {d.downloadPhase}
+          </button>
           <button
             className="h-8 rounded-xl px-3 text-[13px] text-ink-faint hover:bg-hover hover:text-ink-soft"
             aria-expanded={open}

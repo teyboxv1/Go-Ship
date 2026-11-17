@@ -1,0 +1,116 @@
+[
+  {
+    "id": "nextjs",
+    "name": "Next.js (App Router)",
+    "match": ["next"],
+    "exclude": ["native", "expo", "flutter"],
+    "naming": "kebab",
+    "folders": [
+      {
+        "path": "src/app",
+        "role": "pages",
+        "purpose": "Routes and layouts only. A page puts feature components together; a piece used by one route only may sit next to it in a private `_components/` folder"
+      },
+      {
+        "path": "src/features/{feature}",
+        "role": "feature",
+        "purpose": "Everything one feature needs: its components, hooks and small helpers"
+      },
+      {
+        "path": "src/components",
+        "role": "ui",
+        "purpose": "Only pieces used by two or more features (layout, buttons, cards, inputs)"
+      },
+      {
+        "path": "src/services",
+        "role": "logic",
+        "file": "{entity}.ts",
+        "purpose": "One typed service per entity: business rules and the only code that reads mock data"
+      },
+      {
+        "path": "src/data",
+        "role": "data",
+        "file": "{entity}.ts",
+        "purpose": "Mock data and sample records, one file per entity"
+      },
+      {
+        "path": "src/types",
+        "role": "types",
+        "optional": true,
+        "purpose": "Shared TypeScript types for the entities"
+      },
+      {
+        "path": "src/lib",
+        "role": "logic",
+        "optional": true,
+        "purpose": "Small app-wide helpers (formatting, dates, class names)"
+      }
+    ],
+    "rules": [
+      "Pages stay thin: they read route params and put feature components together; no data loading or business rules in page files.",
+      "A component used by one feature lives in that feature's folder; move it to `src/components` only when a second feature needs it.",
+      "Components get data through props or a feature hook; only `src/services` imports from `src/data`.",
+      "Business rules (prices, limits, statuses, permissions) live in `src/services`, so a real backend can replace the mocks later without touching the UI.",
+      "State lives in the feature that owns it; only app-wide state (signed-in user, language, cart) goes in one shared context.",
+      "Server components by default; add `\"use client\"` only to components that need state, effects or browser events.",
+      "One component per file, TypeScript strict, no `any`. Well-known UI libraries (date pickers, carousels, sliders, charts, icons) are welcome when they make a screen better; skip extra backend layers the spec does not need."
+    ]
+  },
+  {
+    "id": "react-vite",
+    "name": "React + Vite",
+    "match": ["react", "vite"],
+    "exclude": ["native", "expo", "flutter"],
+    "excludeTools": ["base44"],
+    "naming": "kebab",
+    "folders": [
+      {
+        "path": "src/pages",
+        "role": "pages",
+        "purpose": "One file per screen, registered in one router file (`src/App.tsx` or `src/router.tsx`); it only puts feature components together"
+      },
+      {
+        "path": "src/features/{feature}",
+        "role": "feature",
+        "purpose": "Everything one feature needs: its components, hooks and small helpers"
+      },
+      {
+        "path": "src/components",
+        "role": "ui",
+        "purpose": "Only pieces used by two or more features (layout, buttons, cards, inputs)"
+      },
+      {
+        "path": "src/services",
+        "role": "logic",
+        "file": "{entity}.ts",
+        "purpose": "One typed service per entity: business rules and the only code that reads mock data"
+      },
+      {
+        "path": "src/data",
+        "role": "data",
+        "file": "{entity}.ts",
+        "purpose": "Mock data and sample records, one file per entity"
+      },
+      {
+        "path": "src/types",
+        "role": "types",
+        "optional": true,
+        "purpose": "Shared TypeScript types for the entities"
+      },
+      {
+        "path": "src/lib",
+        "role": "logic",
+        "optional": true,
+        "purpose": "Small app-wide helpers (formatting, dates, class names)"
+      }
+    ],
+    "rules": [
+      "Pages stay thin: they read route params and put feature components together; no data loading or business rules in page files.",
+      "A component used by one feature lives in that feature's folder; move it to `src/components` only when a second feature needs it.",
+      "Components get data through props or a feature hook; only `src/services` imports from `src/data`.",
+      "Business rules (prices, limits, statuses, permissions) live in `src/services`, so a real backend can replace the mocks later without touching the UI.",
+      "State lives in the feature that owns it; only app-wide state (signed-in user, language, cart) goes in one shared context.",
+      "One component per file, TypeScript strict, no `any`. Well-known UI libraries (date pickers, carousels, sliders, charts, icons) are welcome when they make a screen better; skip extra backend layers the spec does not need."
+    ]
+  }
+]

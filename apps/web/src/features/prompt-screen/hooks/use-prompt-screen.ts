@@ -4,8 +4,9 @@ import { useCallback, useEffect, useState } from 'react';
 import { notifyProgress } from '@/features/project-steps';
 import { progressApi } from '@/lib/api-client/progress';
 import { techApi, type FollowUpChoice, type ProjectFile } from '@/lib/api-client/tech';
+import { saveFile } from '@/lib/save-file';
 
-type Busy = null | 'loading' | 'prompt' | 'files' | 'followup' | 'mark';
+type Busy = null | 'loading' | 'prompt' | 'files' | 'followup' | 'mark' | 'download';
 
 /** Prompt screen: the saved prompt (or create it), phases ticked as done, files, follow-ups. */
 export function usePromptScreen(projectId: string) {
@@ -77,6 +78,12 @@ export function usePromptScreen(projectId: string) {
         notifyProgress();
       });
     },
+    /** Every prompt in one ZIP (no phase) or one phase as a .md file. */
+    download: (phase?: number) =>
+      run('download', async () => {
+        const { blob, filename } = await progressApi.downloadPrompts(projectId, phase);
+        saveFile(blob, filename);
+      }),
     loadFiles: () =>
       run('files', async () => {
         setFiles((await techApi.files(projectId)).files);

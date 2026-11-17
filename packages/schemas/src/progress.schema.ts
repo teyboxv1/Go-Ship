@@ -42,3 +42,10 @@ export const MarkPhaseInputSchema = z.object({
   done: z.boolean(),
 });
 export type MarkPhaseInput = z.infer<typeof MarkPhaseInputSchema>;
+
+/** Download the project's prompts: all of them as a ZIP, or one build phase as a .md file. */
+export const PromptDownloadInputSchema = z.object({
+  projectId: IdSchema,
+  phase: z.coerce.number().int().positive().optional(),
+});
+export type PromptDownloadInput = z.infer<typeof PromptDownloadInputSchema>;

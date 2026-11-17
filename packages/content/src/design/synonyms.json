@@ -57,7 +57,17 @@
     "متجر": ["ecommerce"],
     "عيادة": ["healthcare"],
     "مدرسة": ["education"],
-    "نادي": ["fitness"]
+    "نادي": ["fitness"],
+    "perfume": ["ecommerce", "luxury", "beauty"],
+    "perfumes": ["ecommerce", "luxury", "beauty"],
+    "fragrance": ["ecommerce", "luxury", "beauty"],
+    "fragrances": ["ecommerce", "luxury", "beauty"],
+    "cart": ["ecommerce"],
+    "flights": ["flight", "travel"],
+    "hotels": ["hotel", "travel"],
+    "destinations": ["destination", "travel"],
+    "airline": ["flight", "travel"],
+    "trips": ["travel"]
   },
   "look": {
     "coffee": ["brown", "cream", "warm"],

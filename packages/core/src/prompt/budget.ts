@@ -78,7 +78,11 @@ export function fitPromptToTool(
     ...fitted.flatMap((p) => budgetWarnings(p.r, tool.name, `Phase “${p.title}”`)),
   ];
   const recommended: 'phases' | 'full' =
-    phases.length && (tool.promptStyle.phased || f.overBy > 0) ? 'phases' : 'full';
+    // Apps with 3+ phases build better step by step in every tool: one huge prompt makes even
+    // Claude Code or Codex spread thin and skip details.
+    phases.length && (tool.promptStyle.phased || f.overBy > 0 || phases.length >= 3)
+      ? 'phases'
+      : 'full';
   return {
     markdown: f.markdown,
     phases: fitted.map((p) => ({ title: p.title, summary: p.summary, markdown: p.r.markdown })),

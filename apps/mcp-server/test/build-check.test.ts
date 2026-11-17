@@ -92,7 +92,14 @@ function writeProject(o: {
       `import { useMenu } from '@/services/menu';\nexport default function ${r.slug.replace(/-/g, '')}Page() {\n  ${body}\n}\n`,
     );
   }
-  w('src/services/menu.ts', 'export const useMenu = () => [{ id: 1, name: "Latte" }];\n');
+  // The folder structure from Phase 1: shared UI, a feature, services and mock data.
+  w('src/components/card.tsx', 'export const Card = ({ children }) => <div>{children}</div>;\n');
+  w('src/features/menu/menu-item.tsx', 'export const MenuItem = ({ name }) => <li>{name}</li>;\n');
+  w('src/data/menu.ts', 'export const items = [{ id: 1, name: "Latte" }];\n');
+  w(
+    'src/services/menu.ts',
+    "import { items } from '@/data/menu';\nexport const useMenu = () => items;\n",
+  );
   return root;
 }
 
