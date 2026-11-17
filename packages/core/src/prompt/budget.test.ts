@@ -58,6 +58,11 @@ describe('fitPromptToTool', () => {
     expect(fitPromptToTool(md, phases, tool(false, 10_000)).recommended).toBe('full');
   });
 
+  it('recommends phases for 3+ phases even in tools that take one big prompt', () => {
+    const three = [1, 2, 3].map((n) => ({ ...phases[0]!, title: `P${n}` }));
+    expect(fitPromptToTool(md, three, tool(false, 10_000)).recommended).toBe('phases');
+  });
+
   it('switches to phases with a warning when the full prompt cannot fit', () => {
     const r = fitPromptToTool(md, phases, tool(false, 50));
     expect(r.recommended).toBe('phases');

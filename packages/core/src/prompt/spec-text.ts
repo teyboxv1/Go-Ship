@@ -74,20 +74,44 @@ export function rulesText(rules: SpecRule[]): string {
 /** Testable acceptance checks: one per rule, from its "then". */
 export const ruleChecks = (rules: SpecRule[]) => rules.map((r) => `${r.id}: ${r.then}`);
 
-/** Requirements the spec misses — shown to the user so nothing silently drops out. */
-export function specGaps(s: BuildSpecContent, features: string[], pages: string[]): string[] {
-  const norm = (x: string) =>
+const STOP = new Set(
+  'a an and or the of for from to with in on at by as is are be can its their this that user users section their via either other all'.split(
+    ' ',
+  ),
+);
+/** Rough stem so "flights"/"flight", "sorted"/"sorting", "reviews"/"review" match. */
+const stem = (w: string) => w.replace(/(ings?|ed|es|s)$/u, '') || w;
+const stems = (x: string) =>
+  new Set(
     x
       .toLowerCase()
-      .replace(/[^\p{L}\p{N}]+/gu, ' ')
-      .trim();
-  const ruled = new Set(s.rules.map((r) => norm(r.feature)));
-  const screens = new Set(s.screens.map((sc) => norm(sc.name)));
-  const near = (set: Set<string>, x: string) =>
-    [...set].some((y) => y === norm(x) || y.includes(norm(x)) || norm(x).includes(y));
+      .split(/[^\p{L}\p{N}]+/u)
+      .filter((w) => w.length > 1 && !STOP.has(w))
+      .map(stem),
+  );
+
+/**
+ * True when a short label ("Flights: search bar") names the long requirement ("Flight search
+ * bar with From, To, dates…"): the AI labels rules and screens briefly, never word for word.
+ * Covered = the label's words appear in the requirement — all of them for 1–2 word labels,
+ * at least two otherwise.
+ */
+export function labelCovers(label: string, requirement: string): boolean {
+  const l = stems(label);
+  const r = stems(requirement);
+  if (!l.size || !r.size) return false;
+  const shared = [...l].filter((w) => r.has(w)).length;
+  return shared >= Math.min(2, l.size);
+}
+
+/** Requirements the spec misses — shown to the user so nothing silently drops out. */
+export function specGaps(s: BuildSpecContent, features: string[], pages: string[]): string[] {
+  const ruled = s.rules.map((r) => r.feature);
+  const screens = s.screens.map((sc) => sc.name);
+  const covered = (labels: string[], x: string) => labels.some((l) => labelCovers(l, x));
   return [
-    ...features.filter((f) => !near(ruled, f)).map((f) => `No business rule for feature: ${f}`),
-    ...pages.filter((p) => !near(screens, p)).map((p) => `No screen spec for page: ${p}`),
+    ...features.filter((f) => !covered(ruled, f)).map((f) => `No business rule for feature: ${f}`),
+    ...pages.filter((p) => !covered(screens, p)).map((p) => `No screen spec for page: ${p}`),
   ];
 }
 

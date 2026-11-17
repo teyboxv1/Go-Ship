@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { architectures } from '@go-ship/content';
 import type { BuildSpecAiOutput, BuildSpecContent } from '@go-ship/schemas';
 import { emptyBlueprint } from '../grill-up/test-helpers';
-import { architectureText, nameAs, projectStructure } from './architecture';
+import { architectureText, nameAs, pickArchitecture, projectStructure } from './architecture';
 import { normalizeBuildSpec } from './normalize-spec';
 
 const next = architectures.find((a) => a.id === 'nextjs')!;
@@ -41,6 +41,16 @@ const spec: BuildSpecContent = {
 };
 
 describe('project folder structure', () => {
+  it('picks the structure by stack, and never gives a web structure to a mobile stack', () => {
+    const tool = (preferredStack: string) =>
+      ({ id: 'codex', preferredStack }) as Parameters<typeof pickArchitecture>[1];
+    expect(pickArchitecture(architectures, tool('React + TypeScript'), null)?.id).toBe(
+      'react-vite',
+    );
+    expect(pickArchitecture(architectures, tool('Next.js + Tailwind'), null)?.id).toBe('nextjs');
+    expect(pickArchitecture(architectures, tool('React Native + Expo'), null)).toBeNull();
+  });
+
   it('names things the way the stack does', () => {
     expect(nameAs('kebab', 'Menu Item')).toBe('menu-item');
     expect(nameAs('kebab', 'MenuItem')).toBe('menu-item');
@@ -74,28 +84,29 @@ describe('project folder structure', () => {
     const raw = {
       entities: [],
       roles: [],
-      screens: [screen('Menu')],
+      screens: [
+        { ...screen('Menu'), feature: 'Ordering Flow' },
+        { ...screen('Stars'), feature: 'loyalty' }, // a folder the list forgot still exists
+        { ...screen('Home'), feature: '' },
+      ],
       rules: [],
-      structure: {
-        features: [
-          { folder: 'src/features/Ordering Flow', purpose: ' Order ', screens: ['menu', 'Nope'] },
-          { folder: 'ordering-flow', purpose: 'dup', screens: [] },
-          { folder: '  ', purpose: 'empty', screens: [] },
-        ],
-        extraFolders: [
-          { path: './src/i18n/', purpose: 'two languages' },
-          { path: 'src/components', purpose: 'already in base' },
-          { path: '../outside', purpose: 'escape' },
-          { path: 'lib/x', purpose: 'other root' },
-        ],
-      },
+      features: ['src/features/Ordering Flow:  Order ', 'ordering-flow: dup', '  : empty'],
+      extraFolders: [
+        './src/i18n/: two languages',
+        'src/components: already in base',
+        '../outside: escape',
+        'lib/x: other root',
+      ],
     } satisfies BuildSpecAiOutput;
     const s = normalizeBuildSpec(
       raw,
       [],
       next.folders.map((f) => f.path),
     ).structure!;
-    expect(s.features).toEqual([{ folder: 'ordering-flow', purpose: 'Order', screens: ['Menu'] }]);
+    expect(s.features).toEqual([
+      { folder: 'ordering-flow', purpose: 'Order', screens: ['Menu'] },
+      { folder: 'loyalty', purpose: '', screens: ['Stars'] },
+    ]);
     expect(s.extraFolders).toEqual([{ path: 'src/i18n', purpose: 'two languages' }]);
   });
 });

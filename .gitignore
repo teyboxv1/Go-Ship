@@ -9,3 +9,6 @@ coverage
 .turbo
 next-env.d.ts
 uploads
+backend-samples-out/
+*.db-shm
+*.db-wal

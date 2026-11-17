@@ -14,6 +14,7 @@ import {
 import { dedupeItems, itemKey, pageText, requirementText } from './clean-text';
 import { designSection } from '../design/text';
 import { architectureText, projectStructure } from './architecture';
+import { conflictsText, findSpecConflicts } from './conflicts';
 import { decisionsText, type BuildDecision } from './decisions';
 import { dataModelText, rolesText, ruleChecks, rulesText, screensText } from './spec-text';
 import {
@@ -21,7 +22,7 @@ import {
   implementationRules,
   mobileRules,
   projectTraits,
-  sectionCount,
+  navSections,
 } from './rules';
 import { journeysText, modulesText } from './structure-text';
 import { techSetupText, techStackLine } from './tech-text';
@@ -66,6 +67,20 @@ function list(title: string, items: BlueprintItem[], render: Render = requiremen
   return u.length ? `## ${title}\n${u.map((i) => bullet(i, render)).join('\n')}\n` : '';
 }
 
+/**
+ * Questions still open when the prompt is made: unresolved open questions (skips land here too)
+ * plus guesses never confirmed, each once. Grill Up asks them first; what is left was skipped.
+ */
+export function openDecisions(bp: Blueprint, decisions: { question: string }[]): string[] {
+  const answered = new Set(decisions.map((d) => itemKey(d.question)));
+  return [
+    ...new Set([
+      ...bp.openQuestions.filter((i) => i.status === 'unconfirmed').map((i) => i.text),
+      ...unconfirmedGuesses(bp).map((i) => `Assumption to verify: ${i.text}`),
+    ]),
+  ].filter((t) => !answered.has(itemKey(t)));
+}
+
 /** Pure assembly of the frontend implementation prompt + coverage report. */
 export function assemblePrompt(input: AssembleInput): {
   markdown: string;
@@ -94,6 +109,7 @@ export function assemblePrompt(input: AssembleInput): {
     parts.push(dataModelText(spec));
     parts.push(screensText(spec.screens));
     parts.push(rulesText(spec.rules));
+    parts.push(conflictsText(findSpecConflicts(bp, spec, decisions)));
   }
   parts.push(list('UI/UX Direction', bp.uiDirection));
   if (design) parts.push(designSection(design.system, design.data));
@@ -101,17 +117,10 @@ export function assemblePrompt(input: AssembleInput): {
 
   parts.push(decisionsText(decisions, sectionTitles));
 
-  // Open = unresolved open questions (skips land here too) + guesses never confirmed. Each listed once.
-  const answered = new Set(decisions.map((d) => itemKey(d.question)));
-  const open = [
-    ...new Set([
-      ...bp.openQuestions.filter((i) => i.status === 'unconfirmed').map((i) => i.text),
-      ...unconfirmedGuesses(bp).map((i) => `Assumption to verify: ${i.text}`),
-    ]),
-  ].filter((t) => !answered.has(itemKey(t)));
+  const open = openDecisions(bp, decisions);
   if (open.length) {
     parts.push(
-      `## Open Decisions\nUse sensible defaults and keep them easy to change:\n${open.map((t) => `- ${t}`).join('\n')}\n`,
+      `## Not decided yet\nThe user has not answered these yet. Build the simplest single version for each (no extra options or switchers) and keep it easy to change later:\n${open.map((t) => `- ${t}`).join('\n')}\n`,
     );
   }
 
@@ -123,7 +132,7 @@ export function assemblePrompt(input: AssembleInput): {
     );
   parts.push(
     `## Implementation Rules\n${implementationRules(traits, tool, {
-      mobile: mobile ? mobileRules(mobile, traits, sectionCount(bp)) : undefined,
+      mobile: mobile ? mobileRules(mobile, traits, navSections(bp)) : undefined,
       structured: !!arch,
     })
       .map((r) => `- ${r}\n`)

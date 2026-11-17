@@ -10,7 +10,7 @@ import type {
 import { architectureText, projectStructure } from '../prompt/architecture';
 import { laterFeatures } from '../prompt/tech-text';
 import { requirementText } from '../prompt/clean-text';
-import { mobileRules, projectTraits, sectionCount } from '../prompt/rules';
+import { mobileRules, projectTraits, navSections } from '../prompt/rules';
 import { designFile, designRuleLines, type DesignExport } from './design-file';
 
 export interface ProjectFile {
@@ -102,7 +102,7 @@ function rulesContent(
       ? [
           '## Mobile (every screen)',
           bullets([
-            ...mobileRules(mobile, traits, sectionCount(bp)),
+            ...mobileRules(mobile, traits, navSections(bp)),
             `Before finishing a phase: ${mobile.doneCheck}.`,
           ]),
           '',
@@ -113,8 +113,8 @@ function rulesContent(
     '',
     '## Working rules',
     bullets([
-      '`docs/spec.md` has the full requirements — open it only when the current prompt does not cover a detail.',
-      'Change only the files the current task needs; do not rewrite or restyle earlier work.',
+      '`docs/spec.md` has the full requirements — read it before each phase so every screen fits the whole product.',
+      'Change only what the current task needs; do not rewrite earlier work that already works.',
       'Never remove or change confirmed behaviour unless asked; keep changes small and focused.',
       'When you add or change a feature, update `docs/spec.md` to match.',
       ...tool.promptStyle.notes,

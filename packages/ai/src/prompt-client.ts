@@ -1,5 +1,6 @@
 import {
   BuildSpecAiOutputSchema,
+  ContractDraftAiOutputSchema,
   ExtractionSchema,
   StructureProposalSchema,
 } from '@go-ship/schemas';
@@ -14,6 +15,7 @@ import {
   TechQuestionOutputSchema,
 } from './interpret.schema';
 import { buildSpecVars } from './build-spec-vars';
+import { contractDraftVars } from './contract-draft-vars';
 import { structureVars } from './structure-vars';
 import { fillTemplate, loadPrompt, type PromptName } from './template';
 import type {
@@ -24,6 +26,7 @@ import type {
   GrillRoundInput,
   InterpretInput,
   BuildSpecInput,
+  ContractDraftInput,
   ProposeStructureInput,
   ReviewBuildInput,
   TailorInput,
@@ -175,6 +178,8 @@ export function createPromptClient(
         FollowUpOutputSchema,
       ),
     buildSpec: (i: BuildSpecInput) => ask('build-spec', buildSpecVars(i), BuildSpecAiOutputSchema),
+    contractDraft: (i: ContractDraftInput) =>
+      ask('backend-contract', contractDraftVars(i), ContractDraftAiOutputSchema),
     reviewBuild: (i: ReviewBuildInput) =>
       ask(
         'review-build',

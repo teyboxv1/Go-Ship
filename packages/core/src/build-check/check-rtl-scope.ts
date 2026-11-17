@@ -71,6 +71,7 @@ const OUT_OF_SCOPE: { area: string; names: RegExp }[] = [
 ];
 
 export function checkScope(ctx: CheckContext): Draft[] {
+  if (ctx.backendPlanned) return [];
   const now = (ctx.tech?.decisions ?? [])
     .filter((d) => d.scope === 'now')
     .map((d) => d.choice.toLowerCase())

@@ -34,7 +34,7 @@ export function renderPhases(input: {
     summary: s.summary,
     markdown: [
       `# Phase ${i + 1} of ${total} — ${s.title}`,
-      `Project: **${projectName}** · Tool: ${toolName} · Everything this phase needs is below — open docs/spec.md only for a detail it does not cover.`,
+      `Project: **${projectName}** · Tool: ${toolName} · Read docs/spec.md first for the whole product (paste it first if your tool has no project files); this phase says what to build now.`,
       '',
       '## Build',
       s.build,
@@ -42,8 +42,9 @@ export function renderPhases(input: {
       '## Do not',
       list([
         'Start later phases yet.',
-        ...(i > 0
-          ? ['Rewrite or restyle earlier work — change only the files this phase needs.']
+        // The last phase is the polish pass: it may restyle earlier screens.
+        ...(i > 0 && i < total - 1
+          ? ['Rewrite earlier work that already works — change only what this phase needs.']
           : []),
         'Build real backend, database, auth or deployment — use mock data and simulated services.',
         ...(later.length ? [`Implement planned-for-later items: ${later.join('; ')}.`] : []),
@@ -64,6 +65,7 @@ export function renderPhases(input: {
     `# ${projectName} — build phases`,
     '',
     'Paste one phase at a time into your AI coding tool. Move on only when its checks pass.',
+    'Keep one chat or session for all phases, so the tool remembers the earlier screens and the design.',
     "To check a phase, run Go Ship's Build Check (free, on your computer) instead of asking the tool to review everything — it gives a short fix prompt with only what failed.",
     '',
     ...phases.map((p) => p.markdown),

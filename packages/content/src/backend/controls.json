@@ -1,0 +1,195 @@
+[
+  {
+    "id": "rls-every-table",
+    "title": "Deny by default",
+    "asvs": ["V8"],
+    "apiTop10": ["API1", "API5"],
+    "when": ["always"],
+    "phase": "data",
+    "rule": "Row-level security stays on for every table. Never disable it to make a screen work — add or fix a policy in the contract instead.",
+    "check": "pgTAP: \"row-level security is on\" for every table"
+  },
+  {
+    "id": "own-rows",
+    "title": "Users see only their own records",
+    "asvs": ["V8"],
+    "apiTop10": ["API1"],
+    "when": [{ "capability": "identity", "min": "low" }],
+    "phase": "data",
+    "rule": "Personal rows are filtered by owner in the database (policies), never only in the frontend. Never pass a user id from the browser to decide whose data to show.",
+    "check": "pgTAP: \"a user cannot see another user's …\""
+  },
+  {
+    "id": "tenant-isolation",
+    "title": "Shops and vendors stay separate",
+    "asvs": ["V8"],
+    "apiTop10": ["API1"],
+    "when": [{ "capability": "ownership", "min": "high" }],
+    "phase": "data",
+    "rule": "Staff change only rows of a tenant they belong to (`tenant_members`); membership is granted by an admin, never self-assigned.",
+    "check": "Policies use public.is_member(); manual test with two tenants"
+  },
+  {
+    "id": "column-writes",
+    "title": "No mass assignment",
+    "asvs": ["V8", "V2"],
+    "apiTop10": ["API3"],
+    "when": [{ "capability": "identity", "min": "low" }],
+    "phase": "data",
+    "rule": "Users write only the columns granted to them. Status, totals, prices and owners change only through the database functions.",
+    "check": "pgTAP: \"… can only change through a database function\""
+  },
+  {
+    "id": "function-roles",
+    "title": "Role checks inside every function",
+    "asvs": ["V8"],
+    "apiTop10": ["API5"],
+    "when": [{ "capability": "identity", "min": "high" }],
+    "phase": "operations",
+    "rule": "Every database or edge function checks sign-in, role and row ownership itself before changing data. Roles live in `user_roles` and are granted by an admin or the service role.",
+    "check": "Compiled functions start with sign-in and role guards; manual test as the wrong role"
+  },
+  {
+    "id": "input-validation",
+    "title": "Validate every input",
+    "asvs": ["V2", "V1"],
+    "apiTop10": ["API3", "API8"],
+    "when": ["always"],
+    "phase": "operations",
+    "rule": "Validate payloads at the boundary (types, lengths, ranges, allowed values) and ignore fields not listed in the operation's input. Edge functions parse with a schema before doing anything.",
+    "check": "Operation inputs in docs/openapi.json; Build Check looks for schema parsing in edge functions"
+  },
+  {
+    "id": "no-string-sql",
+    "title": "No SQL built from strings",
+    "asvs": ["V1"],
+    "apiTop10": ["API8"],
+    "when": ["always"],
+    "phase": "operations",
+    "rule": "Use the Supabase client, RPC arguments or parameterized queries. Never concatenate user input into SQL or into `execute` in a function.",
+    "check": "Build Check greps for string-built SQL"
+  },
+  {
+    "id": "rate-limits",
+    "title": "Rate limits",
+    "asvs": ["V2"],
+    "apiTop10": ["API4", "API6"],
+    "when": ["always"],
+    "phase": "hardening",
+    "rule": "Keep Supabase Auth rate limits on (sign-in, sign-up, OTP, password reset). Limit write and search functions per user or IP (edge function limiter or a counter table) and answer 429 with Retry-After. Cap page sizes.",
+    "check": "Manual: repeat a sign-in 20 times → 429; page size capped in the adapters"
+  },
+  {
+    "id": "idempotency",
+    "title": "Safe retries",
+    "asvs": ["V2"],
+    "apiTop10": ["API6"],
+    "when": [
+      { "capability": "money", "min": "low" },
+      { "capability": "concurrency", "min": "high" }
+    ],
+    "phase": "flows",
+    "rule": "Send a new idempotency key (a UUID) with every booking, order or payment request and reuse it on retry, so a double click or a lost response never creates two.",
+    "check": "Compiled functions store responses in idempotency_keys; adapters pass the key"
+  },
+  {
+    "id": "server-prices",
+    "title": "Prices on the server",
+    "asvs": ["V2"],
+    "apiTop10": ["API6"],
+    "when": [{ "capability": "money", "min": "low" }],
+    "phase": "flows",
+    "rule": "The server computes every amount from the database prices; totals sent by the browser are ignored. Order and booking lines keep the price at the time of sale.",
+    "check": "Totals are server-only columns; snapshot columns in docs/backend-contract.md"
+  },
+  {
+    "id": "webhooks",
+    "title": "Verified payment webhooks",
+    "asvs": ["V2", "V13"],
+    "apiTop10": ["API10"],
+    "when": [{ "capability": "money", "min": "high" }],
+    "phase": "flows",
+    "rule": "The payment webhook verifies the provider signature, rejects events older than the replay window, and records each event id once (unique) before acting on it. Use the provider's test mode until launch.",
+    "check": "Manual: replaying the same event changes nothing"
+  },
+  {
+    "id": "uploads",
+    "title": "Safe uploads",
+    "asvs": ["V5"],
+    "apiTop10": ["API4"],
+    "when": [{ "capability": "files", "min": "low" }],
+    "phase": "flows",
+    "rule": "Uploads go to the storage bucket in the contract with its size and type limits; private files are served only through short-lived signed URLs, and storage policies check the owner.",
+    "check": "Storage policies per bucket; manual: another user's signed URL request fails"
+  },
+  {
+    "id": "outbound-requests",
+    "title": "Controlled outbound requests",
+    "asvs": ["V1", "V12"],
+    "apiTop10": ["API7", "API10"],
+    "when": [{ "capability": "integrations", "min": "high" }],
+    "phase": "flows",
+    "rule": "Server code calls only the integration hosts in the contract (an allow-list), with timeouts, and treats every response as untrusted input.",
+    "check": "Manual review of edge functions"
+  },
+  {
+    "id": "jobs-dedupe",
+    "title": "Background jobs run once",
+    "asvs": ["V2"],
+    "apiTop10": ["API6"],
+    "when": [{ "capability": "jobs", "min": "low" }],
+    "phase": "flows",
+    "rule": "Each job has an idempotency key (the event id), retries with backoff, and moves to a dead-letter list after its last retry instead of disappearing.",
+    "check": "Jobs table in docs/backend-contract.md"
+  },
+  {
+    "id": "secrets",
+    "title": "Secrets stay on the server",
+    "asvs": ["V13", "V11"],
+    "apiTop10": ["API8"],
+    "when": ["always"],
+    "phase": "hardening",
+    "rule": "Only the anon key and project URL reach the browser. The service role key and payment secrets live in server environment variables, never in frontend code or the repository.",
+    "check": "Build Check scans frontend files for the service role key and secret names"
+  },
+  {
+    "id": "sessions",
+    "title": "Sessions",
+    "asvs": ["V7", "V6"],
+    "apiTop10": ["API2"],
+    "when": [{ "capability": "identity", "min": "low" }],
+    "phase": "hardening",
+    "rule": "Use Supabase Auth sessions through the official client (cookie-based with SSR); sign out clears the session; email confirmation stays on for real users.",
+    "check": "Manual: sign out, then the back button shows no private data"
+  },
+  {
+    "id": "personal-data",
+    "title": "Personal data",
+    "asvs": ["V14", "V16"],
+    "apiTop10": [],
+    "when": [{ "capability": "personalData", "min": "low" }],
+    "phase": "hardening",
+    "rule": "Never log personal fields (marked pii in the contract). Deleting an account anonymizes the rows listed under retention. Say in the privacy page what is kept and why (PDPL in Saudi Arabia, GDPR in the EU).",
+    "check": "Retention table in docs/backend-contract.md"
+  },
+  {
+    "id": "errors",
+    "title": "Clear, safe errors",
+    "asvs": ["V16"],
+    "apiTop10": ["API8"],
+    "when": ["always"],
+    "phase": "hardening",
+    "rule": "Show users a short message for each error code in the contract (401, 403, 404, 409, 429); never show raw database errors or stack traces. Log errors on the server with a request id.",
+    "check": "Manual: a double booking shows a friendly \"already taken\" message"
+  },
+  {
+    "id": "backups",
+    "title": "Backups",
+    "asvs": [],
+    "apiTop10": [],
+    "when": [{ "capability": "ops", "min": "low" }],
+    "phase": "hardening",
+    "rule": "Turn on backups that meet the recovery point and time in the contract, and do one restore test before launch.",
+    "check": "Manual restore test"
+  }
+]

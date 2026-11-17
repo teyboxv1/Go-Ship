@@ -4,18 +4,21 @@ import {
   pickArchitecture,
   fitPromptToTool,
   buildProjectFiles,
-  DomainError,
+  findSpecConflicts,
+  openDecisions,
   pageText,
   requirementText,
   specGaps,
 } from '@go-ship/core';
-import { ensureBuildSpec } from './build-spec.service';
-import { CoverageSectionSchema, type GeneratedPrompt } from '@go-ship/schemas';
+import { loadSpecContext } from './spec-context';
+import { type Blueprint, type BuildSpecContent, type GeneratedPrompt } from '@go-ship/schemas';
 import type { BuildDecision } from '@go-ship/core';
 import { z } from 'zod';
 import type { ServiceContext } from './context';
 import { currentDesign } from './design.service';
-import { logged, parseInput, requireBlueprint, requireProject } from './shared';
+import { logged, parseInput } from './shared';
+
+export { buildDecisions } from './spec-context';
 
 export const GeneratePromptInputSchema = z.object({
   projectId: z.string().min(1),
@@ -23,44 +26,15 @@ export const GeneratePromptInputSchema = z.object({
   toolId: z.string().optional(),
 });
 
-/**
- * Grill Up answers that are build instructions — their question fed no Blueprint list (mapsTo null),
- * e.g. order statuses, main device, empty screens. Items-producing answers are already in the Blueprint.
- */
-export function buildDecisions(ctx: ServiceContext, projectId: string): BuildDecision[] {
-  return ctx.repos.answers
-    .list(projectId)
-    .filter((a) => !a.skipped && (a.kind === 'ai' || a.kind === 'bank') && a.value.trim())
-    .filter((a) => !ctx.repos.grillQuestions.get(projectId, a.questionId)?.mapsTo)
-    .map((a) => ({
-      section: CoverageSectionSchema.safeParse(a.section).success
-        ? CoverageSectionSchema.parse(a.section)
-        : null,
-      question: a.questionText,
-      answer: a.value,
-    }));
-}
-
 /** Everything a prompt needs; a Technical Blueprint, when present, must be confirmed first (BR-12). */
 async function promptContext(ctx: ServiceContext, projectId: string, toolId?: string) {
-  const project = requireProject(ctx, projectId);
-  const id = toolId ?? project.targetTool;
-  if (!id)
-    throw new DomainError('INVALID_STATE', 'No tool selected — call select_tool or pass toolId');
-  const tool = ctx.content.toolProfiles.find((t) => t.id === id);
-  if (!tool) throw new DomainError('NOT_FOUND', `Unknown tool "${id}"`);
-  const tech = ctx.repos.tech.get(projectId);
-  if (tech && !tech.confirmed)
-    throw new DomainError(
-      'INVALID_STATE',
-      'Confirm your Tech Stack first (Accept Recommendations), then generate the prompt',
-    );
-  const blueprint = requireBlueprint(ctx, projectId);
+  const { project, tool, tech, blueprint, decisions, spec } = await loadSpecContext(
+    ctx,
+    projectId,
+    toolId,
+  );
   const design = { system: currentDesign(ctx, projectId), data: ctx.content.design };
-  const decisions = buildDecisions(ctx, projectId);
   const architecture = pickArchitecture(ctx.content.architectures, tool, tech);
-  // Step B: data model, roles, screens and rules (AI, cached per Blueprint + decisions).
-  const spec = await ensureBuildSpec(ctx, project, blueprint, decisions, tool, tech);
   const gaps = specGaps(
     spec,
     blueprint.coreFeatures
@@ -107,7 +81,25 @@ async function promptContext(ctx: ServiceContext, projectId: string, toolId?: st
     spec,
     gaps,
     fit,
+    decisions,
   };
+}
+
+/** Clashes Go Ship fixed and questions still open, told to the user before they build. */
+function decisionWarnings(
+  blueprint: Blueprint,
+  spec: BuildSpecContent | null,
+  decisions: BuildDecision[],
+): string[] {
+  return [
+    ...findSpecConflicts(blueprint, spec, decisions).map(
+      (c) =>
+        `Conflict fixed — ${c.topic}: the spec disagreed with your Blueprint (“${c.blueprint}”), so the prompt follows your Blueprint. Edit the Blueprint if that is wrong.`,
+    ),
+    ...openDecisions(blueprint, decisions).map(
+      (q) => `Not decided yet: ${q} — answer it in Grill Up and create the prompts again.`,
+    ),
+  ];
 }
 
 /** Stage 4: the tool-optimized frontend prompt (full + phased) and a coverage report. */
@@ -123,11 +115,8 @@ export function generatePrompt(ctx: ServiceContext, raw: unknown) {
       usesAi: true,
     },
     async () => {
-      const { project, tool, blueprint, assembled, phases, gaps, fit } = await promptContext(
-        ctx,
-        input.projectId,
-        input.toolId,
-      );
+      const { project, tool, blueprint, assembled, phases, gaps, fit, spec, decisions } =
+        await promptContext(ctx, input.projectId, input.toolId);
       const prompt: GeneratedPrompt = {
         projectId: project.id,
         toolId: tool.id,
@@ -137,7 +126,7 @@ export function generatePrompt(ctx: ServiceContext, raw: unknown) {
         phases: phases.phases,
         specGaps: gaps,
         recommended: fit.recommended,
-        warnings: fit.warnings,
+        warnings: [...fit.warnings, ...decisionWarnings(blueprint, spec, decisions)],
         createdAt: ctx.now(),
       };
       ctx.repos.transaction(() => {

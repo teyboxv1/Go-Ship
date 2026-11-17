@@ -23,5 +23,9 @@ export * from './build-check.service';
 /** Which AI provider the environment selects ('none' = not configured; the app never runs offline). */
 export { aiProviderFromEnv, AI_NOT_CONFIGURED_MESSAGE } from '@go-ship/ai';
 export { ensureBuildSpec } from './build-spec.service';
+export * from './backend-contract.service';
+export * from './backend-pack.service';
+export * from './backend-check.service';
+export { loadSpecContext } from './spec-context';
 export * from './progress.service';
 export * from './prompt-download.service';

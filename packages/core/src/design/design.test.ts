@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { designData } from '@go-ship/content';
 import { emptyBlueprint } from '../grill-up/test-helpers';
 import { applyDesignChoice } from './apply';
+import { designSignals, rankProducts } from './match';
 import { contrast, darkPalette, ensureContrast } from './color';
 import { buildDesignOptions } from './options';
 import { designSection, designSkill } from './text';
@@ -148,4 +149,193 @@ describe('design text', () => {
     expect(s).toContain('Right-to-left');
     expect(s).toContain('UI UX Pro Max');
   });
+});
+
+describe('palette and font sanity', () => {
+  it('turns saturated body text into a dark neutral on light palettes', async () => {
+    const { neutralText } = await import('./color');
+    const p = neutralText({
+      background: '#EFF6FF',
+      foreground: '#1E40AF',
+      card: '#FFFFFF',
+      cardForeground: '#1E40AF',
+      primary: '#1E3A8A',
+      onPrimary: '#FFFFFF',
+      secondary: '#3B82F6',
+      onSecondary: '#000000',
+      accent: '#EA580C',
+      onAccent: '#000000',
+      muted: '#E9EEF5',
+      mutedForeground: '#475569',
+      border: '#BFDBFE',
+      destructive: '#DC2626',
+      onDestructive: '#FFFFFF',
+      ring: '#1E3A8A',
+    });
+    expect(p.foreground).not.toBe('#1E40AF');
+    expect(p.cardForeground).toBe(p.foreground);
+    expect(p.primary).toBe('#1E3A8A');
+  });
+
+  it('swaps a serif heading pairing for a sans one on a minimal/Swiss style', async () => {
+    const { fontForStyle } = await import('./options');
+    const serif = {
+      id: 's',
+      name: 'News',
+      category: 'Serif + Sans',
+      heading: 'Newsreader',
+      body: 'Roboto',
+      mood: [],
+      bestFor: '',
+      googleFontsUrl: '',
+      notes: '',
+    };
+    const sans = { ...serif, id: 'x', category: 'Sans + Sans', heading: 'Inter', body: 'Inter' };
+    const swiss = { name: 'Minimalism & Swiss Style' } as Parameters<typeof fontForStyle>[0];
+    const editorial = { name: 'Editorial Grid / Magazine' } as Parameters<typeof fontForStyle>[0];
+    expect(fontForStyle(swiss, serif, [serif, sans]).heading).toBe('Inter');
+    expect(fontForStyle(editorial, serif, [serif, sans]).heading).toBe('Newsreader');
+  });
+});
+
+describe('product type matching ignores back-office words', () => {
+  const mk = (t: string) => ({ id: t, text: t, status: 'confirmed', source: 'user' }) as never;
+  const top = (name: string, summary: string, feats: string[]) => {
+    const bp = { ...emptyBlueprint(), summary, coreFeatures: feats.map(mk) };
+    const s = designSignals(bp as never, name, designData.synonyms);
+    return rankProducts(designData.products, s.productText, s.productWords, s.coreWords)[0]!.p.name;
+  };
+
+  it('a travel site with an admin dashboard is travel, not an IoT dashboard', () => {
+    expect(
+      top(
+        'Travel Booking Platform',
+        'Search and book flights and hotels worldwide, with an admin dashboard for analytics.',
+        ['Flight search', 'Admin booking statistics and analytics', 'Homepage destinations'],
+      ),
+    ).toMatch(/travel/i);
+  });
+
+  it('a perfume store is e-commerce', () => {
+    expect(
+      top('Saudi Perfume Store', 'An online perfume store with an admin dashboard.', [
+        'Homepage promotional banner',
+        'Shopping cart',
+        'Admin store analytics',
+      ]),
+    ).toMatch(/e-commerce/i);
+  });
+});
+
+describe('fonts fit the language', () => {
+  it('a travel site in English never gets a Hebrew, Arabic or Japanese pairing', () => {
+    const travel = {
+      ...emptyBlueprint(),
+      summary: 'Search and book flights and hotels worldwide.',
+      coreFeatures: [
+        { id: 'f', text: 'Flight search', status: 'confirmed', source: 'user' },
+      ] as never,
+      uiDirection: [
+        {
+          id: 'u',
+          text: 'Clean, professional, white and blue',
+          status: 'confirmed',
+          source: 'user',
+        },
+      ] as never,
+    };
+    const all = buildDesignOptions({
+      blueprint: travel,
+      projectName: 'Travel Booking Platform',
+      language: 'en',
+      rtl: false,
+      data: designData,
+    });
+    for (const o of all) expect(o.fonts.heading).not.toMatch(/hebrew|arabic|japanese|jp\b/i);
+  });
+});
+
+describe('readable body font', () => {
+  it('a booking or shopping product never gets a serif body font; a blog may', async () => {
+    const { readableBody } = await import('./options');
+    const base = { mood: [], bestFor: '', googleFontsUrl: '', notes: '' };
+    const classic = {
+      ...base,
+      id: 'c',
+      name: 'Editorial Classic',
+      category: 'Serif + Serif',
+      heading: 'Cormorant Garamond',
+      body: 'Libre Baskerville',
+    };
+    const sans = {
+      ...base,
+      id: 's',
+      name: 'Modern',
+      category: 'Sans + Sans',
+      heading: 'Inter',
+      body: 'Inter',
+    };
+    expect(readableBody(classic, [classic, sans], 'Travel/Tourism Agency').body).toBe('Inter');
+    expect(readableBody(classic, [classic, sans], 'News/Blog').body).toBe('Libre Baskerville');
+  });
+});
+
+describe('travel booking design (familiar, white and blue)', () => {
+  const travel = {
+    ...emptyBlueprint(),
+    summary: 'Search and book flights and hotels worldwide, with an admin dashboard.',
+    coreFeatures: [
+      { id: 'f', text: 'Flight search with filters', status: 'confirmed', source: 'user' },
+      { id: 'h', text: 'Hotel booking and reviews', status: 'confirmed', source: 'user' },
+    ] as never,
+    uiDirection: [
+      { id: 'u1', text: 'Color scheme of white and blue', status: 'confirmed', source: 'user' },
+      {
+        id: 'u2',
+        text: 'Familiar layout similar to typical flight and hotel booking sites',
+        status: 'confirmed',
+        source: 'user',
+      },
+    ] as never,
+  };
+  const all = buildDesignOptions({
+    blueprint: travel,
+    projectName: 'Travel Booking Platform',
+    language: 'en',
+    rtl: false,
+    data: designData,
+  });
+
+  it('recommends a clean conventional style, not magazine or aurora', () => {
+    expect(all[0]!.style.name).toBe('Minimalism & Swiss Style');
+    expect(all.map((o) => o.style.name)).not.toContain('Editorial Grid / Magazine');
+  });
+
+  it('buttons keep a blue brand color with white text', async () => {
+    const { contrast } = await import('./color');
+    for (const o of all) {
+      if (o.mode === 'light') {
+        expect(contrast(o.palette.primary, o.palette.onPrimary)).toBeGreaterThanOrEqual(4.5);
+      }
+    }
+    expect(all[0]!.palette.onPrimary).toBe('#FFFFFF');
+  });
+});
+
+it('a light "white and blue" request gets no dark style among the options', () => {
+  const c = (id: string, text: string) =>
+    ({ id, text, status: 'confirmed', source: 'user' }) as never;
+  const all = buildDesignOptions({
+    blueprint: {
+      ...emptyBlueprint(),
+      summary: 'Book flights and hotels.',
+      coreFeatures: [c('f', 'Flight search')],
+      uiDirection: [c('a', 'Color scheme of white and blue'), c('b', 'Familiar layout')],
+    },
+    projectName: 'Travel Booking Platform',
+    language: 'en',
+    rtl: false,
+    data: designData,
+  });
+  for (const o of all) expect(o.style.name).not.toMatch(/dark/i);
 });

@@ -30,6 +30,12 @@ export function promptBundle(input: {
   toolName: string;
   prompt: Pick<GeneratedPrompt, 'markdown' | 'phases' | 'recommended'>;
   followUps: Pick<FollowUp, 'title' | 'prompt' | 'createdAt'>[];
+  /**
+   * Files the phases rely on (rules file, docs/spec.md, design skill). They sit at their real
+   * project paths inside the folder, so copying the folder into the project puts them in place.
+   * When missing, docs/spec.md is written from the full prompt so the phases never point at nothing.
+   */
+  projectFiles?: { path: string; purpose: string; content: string }[];
 }): ZipEntry[] {
   const root = promptFolderName(input.projectName);
   const { phases, markdown, recommended } = input.prompt;
@@ -46,6 +52,19 @@ export function promptBundle(input: {
       content: f.prompt,
     }));
   const name = (p: string) => p.slice(root.length + 1);
+  // docs/phases.md would repeat the numbered files, so it is left out.
+  const given = (input.projectFiles ?? []).filter((f) => f.path !== 'docs/phases.md');
+  const project = given.some((f) => f.path === 'docs/spec.md')
+    ? given
+    : [
+        ...given,
+        {
+          path: 'docs/spec.md',
+          purpose: 'Full product and technical requirements.',
+          content: markdown,
+        },
+      ];
+  const projectEntries = project.map((f) => ({ ...f, path: `${root}/${f.path}` }));
   const readme = [
     `# ${input.projectName} — prompts for ${input.toolName}`,
     '',
@@ -60,6 +79,10 @@ export function promptBundle(input: {
           '',
         ]
       : []),
+    '## Before Phase 1',
+    `Copy these files into your project at the same paths (or paste them into ${input.toolName}'s project knowledge). Every phase reads them:`,
+    ...projectEntries.map((f) => `- \`${name(f.path)}\` — ${f.purpose}`),
+    '',
     '## Also included',
     '- `full-prompt.md` — the whole plan in one prompt',
     ...(next.length
@@ -75,5 +98,6 @@ export function promptBundle(input: {
     ...phaseFiles.map(({ path, content }) => ({ path, content })),
     { path: `${root}/full-prompt.md`, content: markdown },
     ...next.map(({ path, content }) => ({ path, content })),
+    ...projectEntries.map(({ path, content }) => ({ path, content })),
   ];
 }

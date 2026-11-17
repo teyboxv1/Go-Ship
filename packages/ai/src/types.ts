@@ -3,6 +3,7 @@ import type {
   Blueprint,
   BlueprintSection,
   BuildSpecAiOutput,
+  ContractDraftAiOutput,
   Expertise,
   ExtractedItem,
   Extraction,
@@ -140,11 +141,31 @@ export interface BuildSpecInput {
   features: string[];
   pages: string[];
   journeys: string[];
+  /** How things work (e.g. guest checkout); roles and rules must agree with these. */
+  flows?: string[];
   decisions: string[];
   constraints: string[];
   later: string[];
   /** Base folder structure as Markdown (empty = the tool has its own structure). */
   structure: string;
+}
+
+/** Phase 2: facts for drafting the Backend Contract (compact lines, names chosen by code). */
+export interface ContractDraftInput {
+  language: Language;
+  tool: string;
+  /** `Supabase (managed Postgres)` or `your own API + Postgres`. */
+  target: string;
+  projectName: string;
+  summary: string;
+  entities: string[];
+  roles: string[];
+  rules: string[];
+  actions: string[];
+  journeys: string[];
+  /** e.g. `money: high, concurrency: high, identity: low`. */
+  capabilities: string;
+  guestAllowed: boolean;
 }
 
 export interface ReviewBuildInput {
@@ -203,6 +224,8 @@ export interface AiClient {
   followUp(input: FollowUpInput): Promise<FollowUpOutput>;
   /** Step B: data model, roles, screens and business rules for the prompt. */
   buildSpec(input: BuildSpecInput): Promise<BuildSpecAiOutput>;
+  /** Phase 2: the judgment parts of the Backend Contract (operations, invariants, states). */
+  contractDraft(input: ContractDraftInput): Promise<ContractDraftAiOutput>;
   /** Build check: judge the phase checks the static scan could not prove. */
   reviewBuild(input: ReviewBuildInput): Promise<ReviewBuildOutput>;
 }

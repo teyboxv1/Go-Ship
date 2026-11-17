@@ -107,4 +107,15 @@ export const MIGRATIONS: string[] = [
      project_id TEXT NOT NULL REFERENCES projects(id), phase INTEGER NOT NULL, done_at TEXT NOT NULL,
      PRIMARY KEY (project_id, phase)
    );`,
+  // 12 — Phase 2 Backend Contract: every revision kept, so changes can be diffed (schema evolution).
+  `CREATE TABLE backend_contracts (
+     project_id TEXT NOT NULL REFERENCES projects(id), revision INTEGER NOT NULL, basis TEXT NOT NULL,
+     json TEXT NOT NULL, created_at TEXT NOT NULL,
+     PRIMARY KEY (project_id, revision)
+   );`,
+  // 13 — Phase 2 Build Check for backend phases (statuses + imported test results).
+  `CREATE TABLE backend_checks (
+     id TEXT PRIMARY KEY, project_id TEXT NOT NULL REFERENCES projects(id), phase INTEGER NOT NULL,
+     passed INTEGER NOT NULL, json TEXT NOT NULL, created_at TEXT NOT NULL
+   );`,
 ];

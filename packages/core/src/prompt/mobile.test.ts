@@ -28,12 +28,35 @@ const doneCheck = responsiveGuide.doneCheck;
 
 describe('mobile rules', () => {
   it('phone navigation fits the number of sections: tabs for a few, a drawer for many', () => {
-    expect(navigationRule(responsiveGuide, 3)).toContain('bottom tab bar with the 3 main sections');
-    expect(navigationRule(responsiveGuide, 7)).toContain('drawer with the 7 main sections');
+    const names = (n: number) => Array.from({ length: n }, (_, i) => `S${i + 1}`);
+    expect(navigationRule(responsiveGuide, names(3))).toEqual([
+      expect.stringContaining('bottom tab bar with the 3 main sections (S1, S2, S3)'),
+    ]);
+    expect(navigationRule(responsiveGuide, names(7))[0]).toContain(
+      'drawer with the 7 main sections',
+    );
+  });
+
+  it('staff sections stay out of the customer navigation; an all-staff app keeps them', () => {
+    const [main, staff] = navigationRule(responsiveGuide, ['Shop', 'Cart', 'Store Admin']);
+    expect(main).toContain('bottom tab bar with the 2 main sections (Shop, Cart)');
+    expect(staff).toContain('Staff sections (Store Admin)');
+    expect(navigationRule(responsiveGuide, ['Admin', 'Dashboard'])).toEqual([
+      expect.stringContaining('2 main sections (Admin, Dashboard)'),
+    ]);
+  });
+
+  it('"phone number" does not make a product phone-first', () => {
+    const signIn = (text: string) =>
+      emptyBlueprint({
+        constraints: [{ id: 'k', text, source: 'user', status: 'confirmed' }],
+      });
+    expect(projectTraits(signIn('Login with Saudi phone numbers')).mobileFirst).toBe(false);
+    expect(projectTraits(signIn('Customers order on their phones')).mobileFirst).toBe(true);
   });
 
   it('phone-first products get the phones-first line on top of the shared rules', () => {
-    const rules = mobileRules(responsiveGuide, projectTraits(bp), 3);
+    const rules = mobileRules(responsiveGuide, projectTraits(bp), ['A', 'B', 'C']);
     expect(rules[0]).toMatch(/^Most users are on phones/);
     expect(rules).toContain(responsiveGuide.rules[0]);
     expect(rules.some((r) => /dvh/.test(r))).toBe(true);

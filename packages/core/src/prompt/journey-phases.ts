@@ -41,8 +41,9 @@ export function journeySteps(
   bp: Blueprint,
   spec: BuildSpecContent | null,
   maxPhases = MAX_JOURNEY_PHASES,
-): { steps: JourneyStep[]; coveredRuleIds: Set<string> } {
+): { steps: JourneyStep[]; coveredRuleIds: Set<string>; coveredRoutes: Set<string> } {
   const covered = new Set<string>();
+  const coveredRoutes = new Set<string>();
   const steps = groupJourneys(bp, maxPhases).map((g) => {
     const seen = new Set<string>();
     const screens: BuildSpecContent['screens'] = [];
@@ -57,6 +58,7 @@ export function journeySteps(
       for (const r of js.rules) if (!rules.includes(r)) rules.push(r);
     }
     rules.forEach((r) => covered.add(r.id));
+    screens.forEach((sc) => coveredRoutes.add(sc.route));
     return {
       title: `Journey: ${g.roles.join(' & ')}`,
       summary: g.journeys
@@ -84,5 +86,5 @@ export function journeySteps(
       ],
     };
   });
-  return { steps, coveredRuleIds: covered };
+  return { steps, coveredRuleIds: covered, coveredRoutes };
 }

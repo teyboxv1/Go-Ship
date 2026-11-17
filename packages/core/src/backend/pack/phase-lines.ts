@@ -1,0 +1,62 @@
+import type { BackendContractContent, BackendPhaseId } from '@go-ship/schemas';
+import { adapterMap } from '../api/adapter-map';
+import { compileRpcs } from '../compile/rpc';
+
+type C = BackendContractContent;
+
+/** Project-specific facts each backend phase needs, as Markdown list lines. */
+export function phaseLines(c: C, id: BackendPhaseId, testCount: number): string[] {
+  switch (id) {
+    case 'data':
+      return [
+        `${c.entities.length} tables: ${c.entities.map((e) => e.table).join(', ')}.`,
+        `${testCount} pgTAP tests come with the migration.`,
+      ];
+    case 'operations': {
+      const unfinished = compileRpcs(c)
+        .filter((r) => !r.complete || /TODO/.test(r.sql))
+        .map((r) => `\`${r.name}\`: finish the TODO lines (${r.operation}).`);
+      const rules = c.invariants
+        .filter((v) => v.enforcement !== 'constraint' && v.enforcement !== 'rls')
+        .map(
+          (v) =>
+            `${v.id} (${v.source}${v.needsReview ? ', please review' : ''}): ${v.statement} → ${v.enforcement}${v.location ? ` in ${v.location}` : ''}; test ${v.testId}.`,
+        );
+      return [...unfinished, ...rules];
+    }
+    case 'flows':
+      return [
+        ...c.integrations.map(
+          (i) =>
+            `${i.name}: ${i.purpose}; on failure: ${i.failure}${i.webhook ? `; webhook signed, replay window ${i.webhook.replayWindowSeconds}s` : ''}.`,
+        ),
+        ...c.jobs.map(
+          (j) =>
+            `Job ${j.name}: ${j.trigger}; key ${j.idempotencyKey}; ${j.retries} retries${j.deadLetter ? ', then dead letter' : ''}.`,
+        ),
+        ...c.storage.map(
+          (s) =>
+            `Bucket ${s.bucket} (${s.visibility}): max ${Math.round(s.maxBytes / 1048576)} MB, ${s.mime.join(', ')}; owner-only access.`,
+        ),
+        ...c.operations
+          .filter((o) => o.exposure === 'internal')
+          .map(
+            (o) => `Internal operation ${o.id} (server only, never from the browser): ${o.source}.`,
+          ),
+      ];
+    case 'hardening':
+      return [
+        ...c.environment.vars.map(
+          (v) =>
+            `\`${v.name}\` — ${v.scope === 'client' ? 'client (safe in the browser)' : 'server only'}.`,
+        ),
+        `Rate classes: ${[...new Set(c.operations.map((o) => o.rateClass))].join(', ')} (auth strictest).`,
+        `Backups: recovery point ${c.environment.backups.rpo}, recovery time ${c.environment.backups.rto}.`,
+        ...c.retention.map(
+          (r) => `Retention ${r.entity}: keep ${r.keep}; on account deletion: ${r.deletion}.`,
+        ),
+      ];
+    case 'connect':
+      return adapterMap(c).map((a) => `\`${a.file}\` → \`${a.fn}\`: \`${a.call}\``);
+  }
+}

@@ -18,6 +18,8 @@ export interface FixPromptInput {
   checklist: ChecklistResult[];
   nextPhaseMarkdown: string | null;
   passed: boolean;
+  /** Phase 2 backend planned: the fix pass may touch backend code. */
+  backendPlanned?: boolean;
 }
 
 /** One paste-ready prompt: a focused fix pass, or (when the phase passed) the next phase. */
@@ -46,7 +48,11 @@ export function buildFixPrompt(i: FixPromptInput): string {
     '## Do not change',
     `- Anything that already works${passing.length ? `: ${passing.join('; ')}` : ''}.`,
     '- Do not start the next phase or add new features.',
-    '- Do not add a real backend, database, sign-in or payments — keep mock data and simulated services.',
+    ...(i.backendPlanned
+      ? []
+      : [
+          '- Do not add a real backend, database, sign-in or payments — keep mock data and simulated services.',
+        ]),
     '',
     '## Done when',
     ...todo.map(

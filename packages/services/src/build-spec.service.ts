@@ -1,4 +1,4 @@
-import { AiError } from '@go-ship/ai';
+import { AiError, promptHash } from '@go-ship/ai';
 import {
   architectureText,
   laterFeatures,
@@ -24,10 +24,15 @@ import type { ServiceContext } from './context';
 const confirmed = <T extends { status: string }>(xs: T[]) =>
   xs.filter((x) => x.status === 'confirmed');
 
-/** What the spec is generated from; a different basis means the spec is stale. */
+/**
+ * What the spec is generated from; a different basis means the spec is stale. The prompt template
+ * hash replaces a hand-bumped version: editing build-spec.md regenerates specs automatically.
+ */
 const basisOf = (bp: Blueprint, decisions: BuildDecision[], toolId: string, arch: string | null) =>
   createHash('sha256')
-    .update(JSON.stringify({ v: bp.version, decisions, toolId, arch }))
+    .update(
+      JSON.stringify({ v: bp.version, decisions, toolId, arch, prompt: promptHash('build-spec') }),
+    )
     .digest('hex')
     .slice(0, 16);
 
@@ -65,6 +70,7 @@ export async function ensureBuildSpec(
     journeys: bp.journeys
       .filter((j) => j.status !== 'rejected')
       .map((j) => `${j.role}: ${j.steps.map((s) => s.label).join(' → ')}`),
+    flows: confirmed(bp.userFlows).map((i) => requirementText(i.text)),
     decisions: decisions.map((d) => `${d.question} → ${d.answer}`),
     constraints: confirmed(bp.constraints).map((i) => requirementText(i.text)),
     later: laterFeatures(tech).map((d) => d.choice),

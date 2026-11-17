@@ -13,29 +13,42 @@ const folderName = (s: string) =>
  * extra folders only under the base root, never a base folder again, never more than three.
  */
 function normalizeStructure(
-  raw: BuildSpecAiOutput['structure'],
-  screenOf: (name: string) => string,
-  screenNames: string[],
+  raw: Pick<BuildSpecAiOutput, 'features' | 'extraFolders'>,
+  /** Each kept screen with the feature folder the AI gave it. */
+  owned: { name: string; feature: string }[],
   baseFolders: string[],
 ): SpecStructure | undefined {
-  if (!raw) return undefined;
-  const seen = new Set<string>();
-  const features = raw.features
-    .map((f) => ({
-      folder: folderName(f.folder),
-      purpose: clean(f.purpose),
-      screens: [...new Set(f.screens.map(screenOf))].filter((x) => screenNames.includes(x)),
+  const tagged = owned.filter((s) => folderName(s.feature));
+  if (!raw.features && !raw.extraFolders && !tagged.length) return undefined;
+  // "folder: purpose" (also "folder — purpose" / "folder - purpose").
+  const pair = (s: string) => {
+    const [name = '', ...rest] = s.split(/\s*(?::|—|\s-\s)\s*/);
+    return { name: name.replace(/`/g, ''), purpose: clean(rest.join(': ')) };
+  };
+  const purposes = new Map<string, string>();
+  for (const f of (raw.features ?? []).map(pair)) {
+    const folder = folderName(f.name);
+    if (folder && !purposes.has(folder)) purposes.set(folder, f.purpose);
+  }
+  // A folder a screen names but the list forgot still exists.
+  for (const s of tagged)
+    if (!purposes.has(folderName(s.feature))) purposes.set(folderName(s.feature), '');
+  const features = [...purposes]
+    .map(([folder, purpose]) => ({
+      folder,
+      purpose,
+      screens: tagged.filter((s) => folderName(s.feature) === folder).map((s) => s.name),
     }))
-    .filter((f) => f.folder && !seen.has(f.folder) && !!seen.add(f.folder))
     .slice(0, 8);
   const base = new Set(baseFolders.map((p) => p.split('/{')[0]));
   const root = baseFolders[0]?.split('/')[0] ?? 'src';
-  const extraFolders = raw.extraFolders
+  const extraFolders = (raw.extraFolders ?? [])
+    .map(pair)
     .map((e) => ({
-      path: clean(e.path)
+      path: clean(e.name)
         .replace(/^\.?\//, '')
         .replace(/\/+$/, ''),
-      purpose: clean(e.purpose),
+      purpose: e.purpose,
     }))
     .filter(
       (e) =>
@@ -89,19 +102,18 @@ export function normalizeBuildSpec(
       };
     });
   const usedRoutes = new Set<string>();
-  const screens = raw.screens
-    .filter((s) => clean(s.name))
-    .map((s) => {
-      let route = normalizeRoute(s.route, s.name);
-      for (let n = 2; usedRoutes.has(route); n++) route = `${normalizeRoute(s.route, s.name)}-${n}`;
-      usedRoutes.add(route);
-      return {
-        ...s,
-        name: clean(s.name),
-        route,
-        journeys: [...new Set(s.journeys.map((j) => canonicalName(j, journeyRoles)))],
-      };
-    });
+  const rawScreens = raw.screens.filter((s) => clean(s.name));
+  const screens = rawScreens.map(({ feature: _feature, ...s }) => {
+    let route = normalizeRoute(s.route, s.name);
+    for (let n = 2; usedRoutes.has(route); n++) route = `${normalizeRoute(s.route, s.name)}-${n}`;
+    usedRoutes.add(route);
+    return {
+      ...s,
+      name: clean(s.name),
+      route,
+      journeys: [...new Set(s.journeys.map((j) => canonicalName(j, journeyRoles)))],
+    };
+  });
   const screenNames = screens.map((s) => s.name);
   const screenByKey = (n: string) =>
     screenNames.find((s) => s.toLowerCase() === n.trim().toLowerCase()) ??
@@ -115,6 +127,10 @@ export function normalizeBuildSpec(
     roles: raw.roles.filter((r) => clean(r.name)).map((r) => ({ ...r, name: clean(r.name) })),
     screens,
     rules,
-    structure: normalizeStructure(raw.structure, screenByKey, screenNames, baseFolders),
+    structure: normalizeStructure(
+      raw,
+      rawScreens.map((s) => ({ name: clean(s.name), feature: s.feature ?? '' })),
+      baseFolders,
+    ),
   };
 }

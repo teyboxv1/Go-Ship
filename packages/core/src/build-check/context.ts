@@ -34,6 +34,8 @@ export interface CheckContext {
   spec: BuildSpecContent | null;
   /** Folder structure the prompt asked for (null = none, e.g. Base44). */
   architecture: Architecture | null;
+  /** A real backend is planned (Phase 2): backend packages are expected. */
+  backendPlanned: boolean;
 }
 
 export type Draft = Omit<Finding, 'id' | 'source'>;

@@ -18,6 +18,8 @@ export const ArchitectureSchema = z.object({
   name: z.string(),
   /** Picked when the stack text contains one of these words (lowercase). */
   match: z.array(z.string()).min(1),
+  /** Never picked when the stack text contains one of these words (e.g. `native` for React Native). */
+  exclude: z.array(z.string()).default([]),
   /** Tools with their own built-in structure (e.g. Base44) never get this one. */
   excludeTools: z.array(z.string()).default([]),
   /** How folder and file names are written for this stack (`order-item`, `order_item`, `orderItem`). */

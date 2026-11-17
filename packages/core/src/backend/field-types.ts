@@ -1,0 +1,74 @@
+import type { BuildSpecContent, ContractField } from '@go-ship/schemas';
+import { findName, snake } from './names';
+
+type SpecField = BuildSpecContent['entities'][number]['fields'][number];
+
+const MONEY = /(price|amount|total|cost|fee|balance|subtotal|refund|payout|salary)/i;
+const PII =
+  /(email|phone|mobile|address|passport|national.?id|birth|dob|full.?name|first.?name|last.?name)/i;
+const SERVER_ONLY =
+  /^(status|total|subtotal|owner|created_?at|updated_?at|created_?by|paid_?at|confirmed_?at)$/i;
+
+/**
+ * Turns a build-spec field ("number", "enum(a|b)", "Room id", "list of Tag") into a typed column.
+ * Lists of another entity are returned as `ref` with `notes: many` — the caller decides on a
+ * junction table; lists of plain values become `jsonb` flagged for normalization review.
+ */
+export function fieldFromSpec(f: SpecField, entities: string[]): ContractField {
+  const t = f.type.trim();
+  const lower = t.toLowerCase();
+  const name = f.name;
+  const base = {
+    name,
+    column: snake(name),
+    nullable: /optional|nullable|\?$/.test(`${lower} ${f.notes.toLowerCase()}`),
+    unique: /\bunique\b/i.test(f.notes),
+    pii: PII.test(name),
+    serverOnly: SERVER_ONLY.test(name),
+    notes: f.notes,
+  };
+
+  const enumMatch = /^enum\s*\(([^)]*)\)/i.exec(t);
+  if (enumMatch) {
+    const values = enumMatch[1]!
+      .split(/[|,]/)
+      .map((v) => snake(v.trim()))
+      .filter(Boolean);
+    return { ...base, type: 'enum', enumValues: values };
+  }
+
+  const listOf = /^(list|array)\s+of\s+(.+)$/i.exec(t);
+  if (listOf) {
+    const target = findName(entities, listOf[2]!.replace(/\s+ids?$/i, ''));
+    return target
+      ? { ...base, type: 'ref', ref: target, notes: `many ${f.notes}`.trim() }
+      : {
+          ...base,
+          type: 'jsonb',
+          notes: `multi-valued — review for a child table. ${f.notes}`.trim(),
+        };
+  }
+
+  const refTarget = findName(entities, t.replace(/\s*(id|ref|reference)$/i, ''));
+  if (refTarget && (/\b(id|ref|reference)$/i.test(t) || refTarget.toLowerCase() === lower)) {
+    const column = /_?id$/i.test(snake(name)) ? snake(name) : `${snake(name)}_id`;
+    return { ...base, column, type: 'ref', ref: refTarget, onDelete: 'restrict' };
+  }
+
+  if (/^(id|uuid)$/i.test(name) || lower === 'uuid') return { ...base, type: 'uuid' };
+  if (/bool/.test(lower)) return { ...base, type: 'bool' };
+  if (/(date.?time|timestamp|time)/.test(lower) || /At$/.test(name))
+    return { ...base, type: 'timestamptz' };
+  if (/date/.test(lower)) return { ...base, type: 'date' };
+  if (/(number|int|decimal|float|money|currency)/.test(lower)) {
+    if (MONEY.test(name) || /money|currency/.test(lower)) return { ...base, type: 'money' };
+    return {
+      ...base,
+      type: /(int|count|quantity|qty|seats|stock|guests)/i.test(`${lower} ${name}`)
+        ? 'int'
+        : 'numeric',
+    };
+  }
+  if (/(json|object|map)/.test(lower)) return { ...base, type: 'jsonb' };
+  return { ...base, type: 'text' };
+}

@@ -22,7 +22,8 @@ export function projectTraits(bp: Blueprint): ProjectTraits {
     .join('\n');
   const rtl = /arabic|hebrew|persian|farsi|urdu|عربي|rtl|right-to-left/i.test(text);
   return {
-    mobileFirst: /mobile[- ]first|\bpwa\b|home screen|phones?\b/i.test(text),
+    // "phone number" is a sign-in detail, not a sign that most users are on phones.
+    mobileFirst: /mobile[- ]first|\bpwa\b|home screen|phones?\b(?!\s+numbers?)/i.test(text),
     pwa: /\bpwa\b|home screen|installable/i.test(text),
     rtl,
     bilingual:
@@ -31,25 +32,39 @@ export function projectTraits(bp: Blueprint): ProjectTraits {
   };
 }
 
-/** Number of main sections in the navigation (Blueprint sections, else confirmed pages). */
-export function sectionCount(bp: Blueprint): number {
-  const modules = bp.modules.filter((m) => m.status !== 'rejected').length;
-  return Math.max(1, modules || bp.pages.filter((p) => p.status === 'confirmed').length);
+/** Names of the main sections in the navigation (Blueprint sections, else confirmed pages). */
+export function navSections(bp: Blueprint): string[] {
+  const modules = bp.modules.filter((m) => m.status !== 'rejected').map((m) => m.name);
+  if (modules.length) return modules;
+  const pages = bp.pages.filter((p) => p.status === 'confirmed');
+  return pages.length ? pages.map((p) => p.text.split(/\s*[(:—]/)[0]!.trim()) : ['Main'];
 }
 
-/** Phone navigation that fits the number of sections: bottom tabs for a few, a drawer for many. */
-export function navigationRule(g: ResponsiveGuide, sections: number): string {
+/**
+ * Phone navigation that fits the sections every user sees: bottom tabs for a few, a drawer for
+ * many. Staff sections (admin, dashboard…) are kept out of it and get their own rule.
+ */
+export function navigationRule(g: ResponsiveGuide, sections: string[]): string[] {
   const n = g.navigation;
-  return (sections <= n.maxTabs ? n.tabs : n.drawer).replace('{count}', String(sections));
+  const isStaff = (s: string) => n.staffWords.some((w) => s.toLowerCase().includes(w));
+  const staff = sections.filter(isStaff);
+  // An app that is all staff sections (an admin tool) keeps them as its main navigation.
+  const main = staff.length < sections.length ? sections.filter((s) => !isStaff(s)) : sections;
+  const fill = (t: string, names: string[]) =>
+    t.replace('{count}', String(names.length)).replace('{names}', names.join(', '));
+  return [
+    fill(main.length <= n.maxTabs ? n.tabs : n.drawer, main),
+    ...(main.length < sections.length ? [fill(n.staff, staff)] : []),
+  ];
 }
 
 /** Mobile rules for this project: phone navigation + the shared rules (phones first when most users are on phones). */
-export function mobileRules(g: ResponsiveGuide, t: ProjectTraits, sections: number): string[] {
+export function mobileRules(g: ResponsiveGuide, t: ProjectTraits, sections: string[]): string[] {
   return [
     ...(t.mobileFirst
       ? ['Most users are on phones: the phone layout is the main design, not a shrunk desktop.']
       : []),
-    navigationRule(g, sections),
+    ...navigationRule(g, sections),
     ...g.rules,
   ];
 }
@@ -72,6 +87,7 @@ export function implementationRules(
   return [
     'Frontend only. Simulate backend, auth and data with mock data and local state.',
     'Implement loading, empty, success and error states for every data view and form.',
+    IMAGE_RULE,
     ...(opts.mobile ?? [responsiveLine(t)]),
     ...(t.pwa
       ? [
@@ -92,6 +108,13 @@ export function implementationRules(
     ...tool.promptStyle.notes,
   ];
 }
+
+/**
+ * Gray placeholder boxes make any design look unfinished. Mock image URLs must be real photos
+ * that match what they show (a hotel looks like that kind of hotel, a perfume like a perfume).
+ */
+export const IMAGE_RULE =
+  'Images: use real photos that match the subject, never gray placeholders or random pictures — e.g. Unsplash URLs (`https://images.unsplash.com/photo-…?w=800&q=80`) of the actual thing (this destination, this kind of hotel room, this product type). Each record gets its own fitting image; every image has meaningful alt text, a fixed aspect ratio and `object-fit: cover`, and a soft colored fallback if it fails to load.';
 
 /** Closing checklist lines that match the same traits (`doneCheck` = the screen-size check). */
 export function checklistExtras(t: ProjectTraits, doneCheck?: string): string[] {

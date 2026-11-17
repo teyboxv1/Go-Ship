@@ -16,8 +16,12 @@ export function pickArchitecture(
 ): Architecture | null {
   const stack = (techStackLine(tech) ?? tool.preferredStack).toLowerCase();
   return (
-    list.find((a) => !a.excludeTools.includes(tool.id) && a.match.some((w) => stack.includes(w))) ??
-    null
+    list.find(
+      (a) =>
+        !a.excludeTools.includes(tool.id) &&
+        !a.exclude.some((w) => stack.includes(w)) &&
+        a.match.some((w) => stack.includes(w)),
+    ) ?? null
   );
 }
 

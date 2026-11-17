@@ -1,0 +1,190 @@
+import { z } from 'zod';
+import {
+  BlockedCapabilitySchema,
+  CapabilityProfileSchema,
+  ContractTargetSchema,
+} from './backend-capability.schema';
+import {
+  EnvironmentSchema,
+  IntegrationSchema,
+  JobSchema,
+  RetentionSchema,
+  StorageSchema,
+  TraceLinkSchema,
+} from './backend-ops.schema';
+import { ValidationFindingSchema } from './backend-validation.schema';
+
+/* Phase 2: the canonical Backend Contract — the single source for SQL, policies, tests, API and prompts. */
+
+export const ColumnTypeSchema = z.enum([
+  'uuid',
+  'text',
+  'int',
+  'numeric',
+  /** Integer minor units (halalas, cents) + a currency elsewhere — never a float. */
+  'money',
+  'bool',
+  'date',
+  'timestamptz',
+  'enum',
+  'jsonb',
+  'ref',
+]);
+export type ColumnType = z.infer<typeof ColumnTypeSchema>;
+
+export const ContractFieldSchema = z.object({
+  name: z.string().min(1),
+  column: z.string().min(1),
+  type: ColumnTypeSchema,
+  /** Entity name for `ref` columns. */
+  ref: z.string().optional(),
+  enumValues: z.array(z.string()).optional(),
+  onDelete: z.enum(['cascade', 'restrict', 'set null']).optional(),
+  nullable: z.boolean(),
+  unique: z.boolean().default(false),
+  /** Personal data: never logged; covered by retention rules. */
+  pii: z.boolean().default(false),
+  /** Copied on purpose at write time (e.g. `unit_price` from Product.price) so history never changes. */
+  snapshotOf: z.string().optional(),
+  /** Set by the server only (price, status, owner) — never accepted as input. */
+  serverOnly: z.boolean().default(false),
+  notes: z.string().default(''),
+});
+export type ContractField = z.infer<typeof ContractFieldSchema>;
+
+export const OwnerSchema = z.object({
+  /** self = the row has the owner column; relation = owned through a parent; tenant = belongs to a tenant. */
+  via: z.enum(['self', 'relation', 'tenant', 'none']),
+  /** e.g. `bookings.customer_id`, `payments.booking_id → bookings.customer_id`. */
+  path: z.string().default(''),
+});
+
+export const ContractEntitySchema = z.object({
+  name: z.string().min(1),
+  table: z.string().min(1),
+  kind: z.enum(['core', 'junction', 'lookup', 'event', 'internal']),
+  description: z.string().default(''),
+  owner: OwnerSchema,
+  fields: z.array(ContractFieldSchema).min(1),
+  /** Column groups that must be unique together. */
+  uniques: z.array(z.array(z.string())).default([]),
+  checks: z.array(z.string()).default([]),
+  softDelete: z.boolean().default(false),
+  audit: z.boolean().default(true),
+});
+export type ContractEntity = z.infer<typeof ContractEntitySchema>;
+
+export const QueryPatternSchema = z.object({
+  id: z.string(),
+  entity: z.string(),
+  filter: z.array(z.string()),
+  sort: z.array(z.string()),
+  /** Operation that runs this query. */
+  by: z.string(),
+});
+export type QueryPattern = z.infer<typeof QueryPatternSchema>;
+
+export const ContractRoleSchema = z.object({
+  name: z.string(),
+  /** The spec role this comes from. */
+  from: z.string(),
+  auth: z.enum(['anonymous', 'user', 'staff', 'admin']),
+});
+export type ContractRole = z.infer<typeof ContractRoleSchema>;
+
+export const PolicySchema = z.object({
+  entity: z.string(),
+  action: z.enum(['read', 'create', 'update', 'delete']),
+  role: z.string(),
+  /** `all`, `own` (owner path matches the user), `tenant` (same tenant) or `none`. */
+  condition: z.enum(['all', 'own', 'tenant', 'none']),
+});
+export type Policy = z.infer<typeof PolicySchema>;
+
+export const OperationSchema = z.object({
+  id: z.string(),
+  /** Spec rule id, journey step or screen action this operation serves. */
+  source: z.string(),
+  kind: z.enum(['query', 'command']),
+  exposure: z.enum(['public', 'authenticated', 'internal']),
+  /** table = direct table access guarded by RLS; rpc = Postgres function; edge/http = server code. */
+  transport: z.enum(['table', 'rpc', 'edge', 'http']),
+  entities: z.array(z.string()).min(1),
+  roles: z.array(z.string()),
+  /** Fields the caller may set (transport schema, separate from columns). Everything else is ignored. */
+  input: z.array(z.string()),
+  idempotent: z.boolean(),
+  rateClass: z.enum(['auth', 'write', 'search', 'default']),
+  pagination: z.enum(['cursor', 'none']),
+  transaction: z.object({ locks: z.array(z.string()), unique: z.array(z.string()) }).optional(),
+  errors: z.array(z.string()),
+});
+export type Operation = z.infer<typeof OperationSchema>;
+
+export const StateMachineSchema = z.object({
+  entity: z.string(),
+  field: z.string(),
+  states: z.array(z.string()).min(1),
+  transitions: z.array(
+    z.object({ from: z.string(), to: z.string(), by: z.string(), operation: z.string() }),
+  ),
+});
+export type StateMachine = z.infer<typeof StateMachineSchema>;
+
+export const InvariantSchema = z.object({
+  id: z.string().regex(/^INV-\d+$/),
+  /** Spec rule id (R7) or Blueprint item id. */
+  source: z.string(),
+  statement: z.string(),
+  enforcement: z.enum(['constraint', 'rls', 'transaction', 'service', 'job']),
+  location: z.string(),
+  verification: z.enum(['pgtap', 'api-test', 'concurrency-test', 'unit', 'manual']),
+  testId: z.string(),
+  status: z.enum(['planned', 'implemented', 'verified', 'failed', 'not_verified']),
+  /** Added by Go Ship because no drafted invariant covered the rule — the user should review it. */
+  needsReview: z.boolean().default(false),
+});
+export type Invariant = z.infer<typeof InvariantSchema>;
+
+/** Content of a Backend Contract (what is compiled). */
+export const BackendContractContentSchema = z.object({
+  version: z.literal(1),
+  compilerVersion: z.string(),
+  target: ContractTargetSchema,
+  reasons: z.array(z.string()),
+  blocked: z.array(BlockedCapabilitySchema),
+  capabilities: CapabilityProfileSchema,
+  entities: z.array(ContractEntitySchema),
+  queryPatterns: z.array(QueryPatternSchema),
+  roles: z.array(ContractRoleSchema),
+  auth: z.object({
+    provider: z.string(),
+    session: z.enum(['cookie', 'token']),
+    guestAllowed: z.boolean(),
+  }),
+  policies: z.array(PolicySchema),
+  operations: z.array(OperationSchema),
+  stateMachines: z.array(StateMachineSchema),
+  invariants: z.array(InvariantSchema),
+  integrations: z.array(IntegrationSchema),
+  storage: z.array(StorageSchema),
+  jobs: z.array(JobSchema),
+  retention: z.array(RetentionSchema),
+  environment: EnvironmentSchema,
+  trace: z.array(TraceLinkSchema),
+  /** Draft lines Go Ship could not use (unknown entity, bad format) — shown for review. */
+  issues: z.array(z.string()),
+  /** Results of the 12 deterministic validation passes (empty until validated). */
+  validation: z.array(ValidationFindingSchema).default([]),
+});
+export type BackendContractContent = z.infer<typeof BackendContractContentSchema>;
+
+/** Stored contract: one row per revision, so changes can be diffed (schema evolution). */
+export const BackendContractSchema = BackendContractContentSchema.extend({
+  projectId: z.string(),
+  revision: z.number().int().min(1),
+  /** Hash of everything the contract is built from; a different basis = stale. */
+  basis: z.string(),
+  createdAt: z.string(),
+});
+export type BackendContract = z.infer<typeof BackendContractSchema>;

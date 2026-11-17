@@ -10,8 +10,10 @@
   ],
   "navigation": {
     "maxTabs": 5,
-    "tabs": "Navigation: on phones a bottom tab bar with the {count} main sections; on tablet and desktop a top bar or sidebar.",
-    "drawer": "Navigation: on phones a menu button that opens a drawer with the {count} main sections; on desktop a sidebar."
+    "tabs": "Navigation: on phones a bottom tab bar with the {count} main sections ({names}); on tablet and desktop a top bar or sidebar.",
+    "drawer": "Navigation: on phones a menu button that opens a drawer with the {count} main sections ({names}); on desktop a sidebar.",
+    "staffWords": ["admin", "dashboard", "back office", "staff", "management"],
+    "staff": "Staff sections ({names}) are not in the customer navigation: only that role sees them, with a sidebar on desktop and a drawer on phones."
   },
   "doneCheck": "Checked at 360px, 768px and desktop width: nothing cut off or overlapping, no sideways scroll, every button reachable"
 }

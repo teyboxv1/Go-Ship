@@ -45,7 +45,10 @@ describe('promptBundle', () => {
       'bean-there-prompts/full-prompt.md',
       'bean-there-prompts/next-prompts/01-add-gift-cards.md',
       'bean-there-prompts/next-prompts/02-fix-cart-total.md',
+      // Every phase reads docs/spec.md, so the ZIP always carries it (here: from the full prompt).
+      'bean-there-prompts/docs/spec.md',
     ]);
+    expect(files[7]!.content).toBe('# Full prompt');
     expect(files.slice(1, 4).map((f) => f.content)).toEqual(prompt.phases.map((p) => p.markdown));
     expect(files[4]!.content).toBe('# Full prompt');
     expect(files[5]!.content).toBe('# Gift cards');

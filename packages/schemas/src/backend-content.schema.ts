@@ -1,0 +1,57 @@
+import { z } from 'zod';
+import { CapabilityKeySchema } from './backend-capability.schema';
+
+/* Phase 2 content (data, not code): security controls, backend phase templates, agent skills. */
+
+export const BackendPhaseIdSchema = z.enum(['data', 'operations', 'flows', 'hardening', 'connect']);
+export type BackendPhaseId = z.infer<typeof BackendPhaseIdSchema>;
+
+/** Applies when a capability is at least `min`; `always` = every backend. */
+export const ControlWhenSchema = z.union([
+  z.literal('always'),
+  z.object({ capability: CapabilityKeySchema, min: z.enum(['low', 'high']) }),
+]);
+
+/**
+ * One security or reliability control, referenced by ID to OWASP ASVS 5.0 chapters and the OWASP
+ * API Security Top 10 (2023). We cite IDs only; the rule text is Go Ship's own short wording.
+ */
+export const BackendControlSchema = z.object({
+  id: z.string().regex(/^[a-z0-9-]+$/),
+  title: z.string(),
+  asvs: z.array(z.string()),
+  apiTop10: z.array(z.string()),
+  when: z.array(ControlWhenSchema).min(1),
+  phase: BackendPhaseIdSchema,
+  rule: z.string(),
+  /** How it is checked: a compiled test, a Build Check probe, or a manual step. */
+  check: z.string(),
+});
+export type BackendControl = z.infer<typeof BackendControlSchema>;
+
+export const BackendPhaseTemplateSchema = z.object({
+  id: BackendPhaseIdSchema,
+  title: z.string(),
+  summary: z.string(),
+  /** Steps; `{migration}`, `{tests}`, `{doc}`, `{openapi}` are filled with file paths. */
+  steps: z.array(z.string()).min(1),
+  done: z.array(z.string()).min(1),
+  /** Included only when one of these capabilities is not `none` (empty = always). */
+  needs: z.array(CapabilityKeySchema).default([]),
+});
+export type BackendPhaseTemplate = z.infer<typeof BackendPhaseTemplateSchema>;
+
+/** A small agent skill (Agent Skills format: SKILL.md with name + description front matter). */
+export const BackendSkillSchema = z.object({
+  name: z.string().regex(/^[a-z0-9-]+$/),
+  description: z.string(),
+  body: z.array(z.string()).min(1),
+});
+export type BackendSkill = z.infer<typeof BackendSkillSchema>;
+
+export const BackendContentSchema = z.object({
+  controls: z.array(BackendControlSchema),
+  phases: z.array(BackendPhaseTemplateSchema),
+  skills: z.array(BackendSkillSchema),
+});
+export type BackendContent = z.infer<typeof BackendContentSchema>;

@@ -3,6 +3,7 @@
     "id": "nextjs",
     "name": "Next.js (App Router)",
     "match": ["next"],
+    "exclude": ["native", "expo", "flutter"],
     "naming": "kebab",
     "folders": [
       {
@@ -52,13 +53,14 @@
       "Business rules (prices, limits, statuses, permissions) live in `src/services`, so a real backend can replace the mocks later without touching the UI.",
       "State lives in the feature that owns it; only app-wide state (signed-in user, language, cart) goes in one shared context.",
       "Server components by default; add `\"use client\"` only to components that need state, effects or browser events.",
-      "One component per file, files under ~200 lines, TypeScript strict, no `any`; no extra libraries or layers the spec does not need."
+      "One component per file, TypeScript strict, no `any`. Well-known UI libraries (date pickers, carousels, sliders, charts, icons) are welcome when they make a screen better; skip extra backend layers the spec does not need."
     ]
   },
   {
     "id": "react-vite",
     "name": "React + Vite",
     "match": ["react", "vite"],
+    "exclude": ["native", "expo", "flutter"],
     "excludeTools": ["base44"],
     "naming": "kebab",
     "folders": [
@@ -108,7 +110,7 @@
       "Components get data through props or a feature hook; only `src/services` imports from `src/data`.",
       "Business rules (prices, limits, statuses, permissions) live in `src/services`, so a real backend can replace the mocks later without touching the UI.",
       "State lives in the feature that owns it; only app-wide state (signed-in user, language, cart) goes in one shared context.",
-      "One component per file, files under ~200 lines, TypeScript strict, no `any`; no extra libraries or layers the spec does not need."
+      "One component per file, TypeScript strict, no `any`. Well-known UI libraries (date pickers, carousels, sliders, charts, icons) are welcome when they make a screen better; skip extra backend layers the spec does not need."
     ]
   }
 ]

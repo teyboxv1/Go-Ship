@@ -203,6 +203,10 @@ describe('runBuildCheck', () => {
       'src/app/menu/page.tsx': "import { Menu } from '@/features/ordering/menu';",
       'src/features/ordering/menu.tsx': "import { PriceTag } from '@/components/price-tag';",
       'src/components/price-tag.tsx': 'export const PriceTag = () => null;',
+      // The tool's own UI kit and type-only imports are not layer breaks.
+      'src/features/ordering/row.tsx':
+        "import { Button } from '@/components/ui/button';\nimport type { Item } from '@/data/menu';",
+      'src/components/ui/button.tsx': 'export const Button = () => null;',
       'src/services/menu.ts': '',
       'src/data/menu.ts': '',
     };
@@ -240,7 +244,7 @@ describe('runBuildCheck', () => {
       const c = check({
         'src/app/menu/page.tsx':
           '<main className="min-h-dvh grid md:grid-cols-2 md:w-[720px]">x</main>',
-        'src/components/a.tsx': '',
+        'src/components/a.tsx': '<div className="min-h-screen">x</div>',
       });
       expect(titles(c)).toEqual([]);
       expect(c.checklist[0]!.status).toBe('pass');

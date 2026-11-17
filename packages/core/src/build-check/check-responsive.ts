@@ -6,7 +6,8 @@ const BREAKPOINT = /\b(sm|md|lg|xl|2xl):|@media|@container|useMediaQuery|matchMe
 const TW_FIXED = /(?<![\w:-])(?:min-)?w-\[(\d{3,4})px\]/g;
 /** CSS `width: 600px` / `min-width: 600px` (not max-width; CSS files with media queries are skipped — the width may be desktop-only). */
 const CSS_FIXED = /(?<![\w-])(?:min-)?width:\s*(\d{3,4})px/g;
-const VH = /\b100vh\b|\bh-screen\b|\bmin-h-screen\b/;
+/** Fixed full height only: `min-h-screen` just makes a page a little taller, which is harmless. */
+const VH = /(?<!min-)height:\s*100vh\b|(?<![\w-])h-screen\b|(?<![\w-])h-\[100vh\]/;
 const TABLE = /<table\b|<Table\b/;
 const TABLE_OK =
   /overflow-(x-)?auto|overflow-x-scroll|hidden\s+(sm|md|lg):table|(sm|md|lg):table\b|(sm|md|lg):hidden/;
@@ -88,7 +89,7 @@ export function checkResponsive(ctx: CheckContext): {
       title: `${vh.length} full-height style(s) use 100vh`,
       detail: 'On phones `100vh` is taller than the visible screen, so the bottom gets cut off.',
       evidence: vh.slice(0, 4).map(({ path, line, excerpt }) => ({ path, line, excerpt })),
-      fix: 'Use `min-h-dvh` / `h-dvh` (or `100dvh` in CSS) instead of `h-screen` / `100vh`.',
+      fix: 'Use `h-dvh` (or `100dvh` in CSS) instead of `h-screen` / `100vh`.',
     });
 
   return { findings, found, ok: found && !findings.some((f) => f.severity === 'major') };

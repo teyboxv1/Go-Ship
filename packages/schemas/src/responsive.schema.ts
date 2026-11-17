@@ -6,9 +6,13 @@ export const ResponsiveGuideSchema = z.object({
   navigation: z.object({
     /** Up to this many main sections → bottom tab bar on phones; more → drawer. */
     maxTabs: z.number().int().positive(),
-    /** `{count}` = number of main sections. */
+    /** `{count}` = number of main sections, `{names}` = their names. */
     tabs: z.string(),
     drawer: z.string(),
+    /** A section whose name contains one of these words (lowercase) is for staff, not for every user. */
+    staffWords: z.array(z.string()).default([]),
+    /** Where staff sections go instead of the phone navigation; `{names}` = their names. */
+    staff: z.string(),
   }),
   /** Added to every phase's "Done when" list. */
   doneCheck: z.string(),

@@ -193,7 +193,7 @@ describe('buildProjectFiles', () => {
 });
 
 describe('fewer credits in the coding tool', () => {
-  it('phases do not send the tool back to the whole spec and keep earlier work untouched', () => {
+  it('phases read the whole spec first; only the polish phase may restyle earlier work', () => {
     const { phases, markdown } = buildPhases({
       project,
       blueprint: bp,
@@ -201,15 +201,18 @@ describe('fewer credits in the coding tool', () => {
       tool: tool('lovable'),
     });
     for (const p of phases) {
-      expect(p.markdown).toContain('open docs/spec.md only for a detail it does not cover');
-      expect(p.markdown).not.toContain('paste it first');
+      expect(p.markdown).toContain('Read docs/spec.md first for the whole product');
     }
-    expect(phases[0]!.markdown).not.toContain('change only the files this phase needs');
-    expect(phases[1]!.markdown).toContain('change only the files this phase needs');
+    const last = phases[phases.length - 1]!.markdown;
+    expect(phases[0]!.markdown).not.toContain('change only what this phase needs');
+    expect(phases[1]!.markdown).toContain('change only what this phase needs');
+    expect(last).not.toContain('change only what this phase needs');
+    expect(last).toContain('including ones built in earlier phases');
+    expect(markdown).toContain('Keep one chat or session for all phases');
     expect(markdown).toContain("run Go Ship's Build Check (free, on your computer)");
   });
 
-  it('rules files say: open the spec only when needed, change only what the task needs', () => {
+  it('rules files say: read the spec before each phase, keep working earlier work', () => {
     const [rules] = buildProjectFiles({
       project,
       blueprint: bp,
@@ -217,10 +220,8 @@ describe('fewer credits in the coding tool', () => {
       tool: tool('codex'),
       spec: '# s',
     });
-    expect(rules!.content).toContain(
-      'open it only when the current prompt does not cover a detail',
-    );
-    expect(rules!.content).toContain('Change only the files the current task needs');
+    expect(rules!.content).toContain('read it before each phase');
+    expect(rules!.content).toContain('Change only what the current task needs');
   });
 });
 

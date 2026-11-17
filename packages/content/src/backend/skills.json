@@ -1,0 +1,67 @@
+[
+  {
+    "name": "backend-architecture",
+    "description": "Where backend code goes in this project and which files are generated. Use before adding or moving any backend file.",
+    "body": [
+      "The Backend Contract (`docs/backend-contract.md`) is the source of truth: tables, roles, operations, rules and their tests.",
+      "Generated files (`supabase/migrations/*_backend_contract.sql`, `supabase/tests/backend_contract.test.sql`, `docs/openapi.json`) are never edited by hand. Changes go in NEW migration files.",
+      "Database rules live in the database (constraints, row-level security, database functions). Server-only flows (payments, webhooks, emails) live in `supabase/functions/<name>/`.",
+      "The frontend talks to the backend only through `src/services`; pages and components never call Supabase directly.",
+      "Operations marked internal are never called from the browser."
+    ]
+  },
+  {
+    "name": "db-design",
+    "description": "Rules for changing the database schema safely. Use before any migration.",
+    "body": [
+      "Every table has a uuid primary key, foreign keys with an explicit on-delete rule, and created_at/updated_at.",
+      "Money is an integer in minor units (halalas, cents), never a float. Lines of an order or booking keep the price at the time of sale.",
+      "Add an index only for a real list, filter or sort (see Query patterns in the contract), plus link and owner columns.",
+      "Destructive changes go in steps: add the new column, copy data, switch the code, then drop the old one in a later migration.",
+      "Run `supabase test db` after every migration."
+    ]
+  },
+  {
+    "name": "authorization",
+    "description": "Who can see and change which rows. Use when adding a table, a policy, a role or a function.",
+    "body": [
+      "Row-level security is on for every table; access is denied unless a policy allows it.",
+      "Users see only rows they own; staff act through roles in `user_roles`; shop or vendor staff only within their tenant.",
+      "Users write only granted columns. Status, totals, prices and owners change only through database functions.",
+      "Every function checks sign-in, role and ownership itself, because it runs with the owner's rights.",
+      "Test every new policy with two users: one must see nothing of the other's."
+    ]
+  },
+  {
+    "name": "transactions",
+    "description": "Bookings, stock, payments and retries. Use when two people could take the same thing, or money moves.",
+    "body": [
+      "Changes that must succeed together run in one database function (one transaction).",
+      "Contested rows (a slot, a seat, stock) are protected by a unique constraint or locked with `select … for update` before the change.",
+      "Booking, order and payment calls carry an idempotency key; a retry returns the first answer.",
+      "Payments are confirmed only by the verified webhook, and each provider event is processed once.",
+      "Emails and notifications are queued after the change commits, never inside the user's request."
+    ]
+  },
+  {
+    "name": "api-contract",
+    "description": "The operations the frontend may call. Use when adding or changing a service call.",
+    "body": [
+      "`docs/openapi.json` lists every operation the frontend may call, with its input and errors; internal operations are not in it.",
+      "Send only the fields listed as the operation's input; the server sets everything else.",
+      "Lists are paged (cursor or range) with a capped page size.",
+      "Every error code in an operation has a friendly message on screen.",
+      "A new operation is added to the Backend Contract first, then built."
+    ]
+  },
+  {
+    "name": "verification",
+    "description": "How to prove the backend works. Use at the end of every backend phase.",
+    "body": [
+      "Run `supabase test db` and keep every test passing; paste the full output into Go Ship's Build Check.",
+      "A rule counts as done only when a test that tries to break it fails as expected.",
+      "Never mark a test as passed without running it; say so when a check could not run.",
+      "Test access with two users and as a signed-out visitor."
+    ]
+  }
+]

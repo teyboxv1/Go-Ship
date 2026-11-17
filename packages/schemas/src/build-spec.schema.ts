@@ -107,14 +107,24 @@ export const BuildSpecAiOutputSchema = z
       }),
     ),
     roles: z.array(SpecRoleSchema.extend({ name: z.string() })),
-    screens: z.array(SpecScreenSchema.extend({ name: z.string(), route: z.string() })),
+    screens: z.array(
+      SpecScreenSchema.extend({
+        name: z.string(),
+        route: z.string(),
+        /** The feature folder that owns this screen ('' for pure layout screens). */
+        feature: z.string().optional(),
+      }),
+    ),
     rules: z.array(SpecRuleSchema.extend({ id: z.string() })),
-    structure: z.object({
-      features: z.array(
-        z.object({ folder: z.string(), purpose: z.string(), screens: z.array(z.string()) }),
-      ),
-      extraFolders: z.array(z.object({ path: z.string(), purpose: z.string() })),
-    }),
+    /*
+     * The folder tailoring is asked for as flat strings on purpose: a nested `structure` object
+     * made the schema too large for Claude's structured outputs ("compiled grammar is too large").
+     * Keep additions here small and flat; a bigger addition needs its own AI call.
+     */
+    /** `folder: purpose`, one per feature folder. */
+    features: z.array(z.string()),
+    /** `src/path: purpose`, only folders the base structure lacks. */
+    extraFolders: z.array(z.string()),
   })
-  .partial({ structure: true }); // an answer without it falls back to the Blueprint sections
+  .partial({ features: true, extraFolders: true }); // without them: Blueprint sections are used
 export type BuildSpecAiOutput = z.infer<typeof BuildSpecAiOutputSchema>;

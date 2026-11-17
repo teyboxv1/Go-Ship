@@ -2,6 +2,7 @@
 import Link from 'next/link';
 import { Button } from '@/components/ui/button';
 import { ErrorState } from '@/components/ui/state';
+import { BackendLinkCard } from '@/features/backend-step';
 import { BuildChecksPanel } from '@/features/build-checks';
 import { stepHref } from '@/features/project-steps';
 import { FollowUpPanel } from '@/features/tech-grill';
@@ -110,6 +111,7 @@ export function PromptScreen({ projectId }: { projectId: string }) {
             onLoadFiles={s.loadFiles}
           />
           <BuildChecksPanel projectId={projectId} />
+          <BackendLinkCard projectId={projectId} />
           <FollowUpPanel
             followUps={s.followUps}
             busy={s.busy !== null}

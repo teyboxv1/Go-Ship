@@ -20,6 +20,8 @@ function resolveImport(from: string, spec: string): string | null {
 const IMPORT = /(?:\bfrom\s*|\bimport\s*\(\s*|\bimport\s+)["']([^"']+)["']/g;
 const inside = (path: string, folder: string) => path === folder || path.startsWith(`${folder}/`);
 const noExt = (p: string) => p.replace(/\.[^./]+$/, '').replace(/\/index$/, '');
+/** `import type …` / `export type …`: types carry no data, so they are not a layer break. */
+const TYPE_ONLY = /^(import|export)\s+type\b/;
 const lineOf = (content: string, index = 0) => content.slice(0, index).split('\n').length;
 
 /** Every resolved local import of every code file. */
@@ -76,6 +78,7 @@ export function checkArchitecture(ctx: CheckContext): {
     (i) =>
       !allowed.some((d) => inside(i.from, d)) &&
       !/\.(test|spec)\./.test(i.from) &&
+      !TYPE_ONLY.test(i.excerpt) &&
       dataDirs.some((d) => inside(i.target, d)),
   );
 
@@ -89,6 +92,8 @@ export function checkArchitecture(ctx: CheckContext): {
       ? codeFiles(ctx.snapshot).flatMap((f) => {
           const path = norm(f.path);
           if (!shared.some((d) => inside(path, d))) return [];
+          // The UI kit the tool scaffolds (shadcn's `components/ui`) stays where it is.
+          if (shared.some((d) => inside(path, `${d}/ui`))) return [];
           const users = imports.filter((i) => i.target === noExt(path) && i.from !== path);
           const owners = new Set(users.map((u) => featureOf(u.from)));
           return users.length && owners.size === 1 && !owners.has(null)

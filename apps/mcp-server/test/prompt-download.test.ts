@@ -10,7 +10,9 @@ describe('Download prompts', () => {
   it('one ZIP with every prompt of this project in build order; one phase as .md', async () => {
     const { call, ctx } = await connectTestClient();
     const id = await startAndRefine(call, IDEA);
-    expect(() => downloadPrompts(ctx, { projectId: id })).toThrow(/Create the prompts first/);
+    await expect(downloadPrompts(ctx, { projectId: id })).rejects.toThrow(
+      /Create the prompts first/,
+    );
     await grillUntil(call, id);
     await call('continue_to_tech_stack', { projectId: id });
     for (const [q, v] of [
@@ -26,7 +28,7 @@ describe('Download prompts', () => {
     const { prompt } = (await call('generate_prompt', { projectId: id })).data;
     await call('follow_up', { projectId: id, feedback: 'The cart total is wrong' });
 
-    const zip = downloadPrompts(ctx, { projectId: id });
+    const zip = await downloadPrompts(ctx, { projectId: id });
     expect(zip.contentType).toBe('application/zip');
     expect(zip.filename).toMatch(/-prompts\.zip$/);
     const files = unzipForTests(zip.bytes);
@@ -39,10 +41,14 @@ describe('Download prompts', () => {
     expect(files[0]!.path).toMatch(/\/README\.md$/);
     expect(files.find((f) => f.path.endsWith('/full-prompt.md'))!.content).toBe(prompt.markdown);
     expect(files.filter((f) => f.path.includes('/next-prompts/'))).toHaveLength(1);
+    // The files every phase relies on travel with the prompts.
+    expect(files.some((f) => f.path.endsWith('/docs/spec.md'))).toBe(true);
+    expect(files.some((f) => f.path.endsWith('/PROJECT_KNOWLEDGE.md'))).toBe(true);
+    expect(files.some((f) => f.path.endsWith('/docs/phases.md'))).toBe(false);
 
-    const one = downloadPrompts(ctx, { projectId: id, phase: '2' });
+    const one = await downloadPrompts(ctx, { projectId: id, phase: '2' });
     expect(one.filename).toMatch(/^02-.+\.md$/);
     expect(new TextDecoder().decode(one.bytes)).toBe(phases[1]!.markdown);
-    expect(() => downloadPrompts(ctx, { projectId: id, phase: 99 })).toThrow(/no phase 99/);
+    await expect(downloadPrompts(ctx, { projectId: id, phase: 99 })).rejects.toThrow(/no phase 99/);
   });
 });

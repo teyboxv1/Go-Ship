@@ -16,6 +16,7 @@ export function buildSpecVars(i: BuildSpecInput): Record<string, string> {
     features: lines(i.features, '(none)'),
     pages: lines(i.pages, '(none — derive from the journeys)'),
     journeys: lines(i.journeys, '(none)'),
+    flows: lines(i.flows ?? [], '(none)'),
     decisions: lines(i.decisions, '(none)'),
     constraints: lines(i.constraints, '(none)'),
     later: i.later.join('; ') || 'nothing',

@@ -36,6 +36,8 @@ export interface BuildCheckInput {
   spec?: BuildSpecContent | null;
   /** Folder structure from the prompt; checked from Phase 1 on. */
   architecture?: Architecture | null;
+  /** A real backend is planned (Phase 2): backend packages are expected, not out of scope. */
+  backendPlanned?: boolean;
   phase: number;
   /** Results of an AI review of the code (optional): they settle checks the scan could not. */
   ai?: { checklist: ChecklistResult[]; findings: Draft[] } | null;
@@ -66,6 +68,7 @@ export function runBuildCheck(i: BuildCheckInput): BuildCheck {
     traits: projectTraits(i.blueprint),
     spec: i.spec ?? null,
     architecture: i.architecture ?? null,
+    backendPlanned: i.backendPlanned ?? false,
   };
   const pages = checkPages(ctx);
   const design = checkDesign(ctx);
@@ -175,6 +178,7 @@ export function runBuildCheck(i: BuildCheckInput): BuildCheck {
       checklist,
       nextPhaseMarkdown: i.phases[i.phase]?.markdown ?? null,
       passed,
+      backendPlanned: i.backendPlanned ?? false,
     }),
   };
 }

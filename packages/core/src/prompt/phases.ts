@@ -13,9 +13,10 @@ import type {
 import { designSetup } from '../design/text';
 import { architectureText, projectStructure } from './architecture';
 import { pageText, requirementText } from './clean-text';
+import { conflictsText, findSpecConflicts } from './conflicts';
 import { decisionLines, type BuildDecision } from './decisions';
 import { dataModelText, rolesText, ruleChecks, rulesText, screensText } from './spec-text';
-import { i18nRules, mobileRules, projectTraits, sectionCount } from './rules';
+import { IMAGE_RULE, i18nRules, mobileRules, projectTraits, navSections } from './rules';
 import { journeySteps } from './journey-phases';
 import { renderPhases, type PhaseStep, type PromptPhase } from './phase-markdown';
 import { phasePlan } from './phase-plan';
@@ -61,6 +62,8 @@ export function buildPhases(input: {
   const plan = phasePlan(screenCount);
   const journey = journeySteps(bp, spec, plan.maxJourneyPhases);
   const otherRules = spec?.rules.filter((r) => !journey.coveredRuleIds.has(r.id)) ?? [];
+  const screensWithoutPhase =
+    spec?.screens.filter((sc) => sc.journeys.length && !journey.coveredRoutes.has(sc.route)) ?? [];
   const features = confirmed(bp.coreFeatures);
   const featureText = new Map(features.map((f) => [f.id, requirementText(f.text)]));
   const later = laterFeatures(tech).map((d) => d.choice);
@@ -90,9 +93,11 @@ export function buildPhases(input: {
         : [
             'Create typed mock data and service functions (e.g. `src/services/*`) for the main entities — no real backend.',
           ]),
+      IMAGE_RULE,
       ...(spec?.roles.length ? [rolesText(spec)] : []),
+      ...(spec ? [conflictsText(findSpecConflicts(bp, spec, decisions))].filter(Boolean) : []),
       ...(mobile
-        ? ['Mobile rules for every screen:', list(mobileRules(mobile, traits, sectionCount(bp)))]
+        ? ['Mobile rules for every screen:', list(mobileRules(mobile, traits, navSections(bp)))]
         : []),
       ...(traits.bilingual ? ['Set up both languages from the start:', list(i18nRules())] : []),
       ...decisionLines(decisions, 'foundation'),
@@ -100,6 +105,7 @@ export function buildPhases(input: {
     done: [
       ...(arch ? ['The folders match the structure above'] : []),
       'Every page is reachable from the navigation',
+      'Images are real photos that match their subject — no gray placeholders',
       'Navigation works on a phone and on desktop',
       ...(traits.rtl ? ['Layout flips correctly for Arabic (RTL)'] : []),
       ...(traits.bilingual ? ['The language switcher changes all text and the direction'] : []),
@@ -149,12 +155,16 @@ export function buildPhases(input: {
             list(confirmed(bp.uiDirection).map((i) => requirementText(i.text))),
           ]
         : []),
+      'Polish the visual design of every screen, including ones built in earlier phases: clear hierarchy, generous spacing, consistent cards and buttons, real-looking images, hover and pressed states. Restyle anything that looks unfinished.',
       'Check accessibility basics: labels, focus states, contrast.',
       ...(spec?.screens.length
+        ? ['Keep the exact empty and error texts given with each screen.']
+        : []),
+      ...(screensWithoutPhase.length
         ? [
             'Use these exact empty and error texts:',
             list(
-              spec.screens.map(
+              screensWithoutPhase.map(
                 (sc) => `${sc.name}: empty “${sc.emptyState}” · error “${sc.errorState}”`,
               ),
             ),

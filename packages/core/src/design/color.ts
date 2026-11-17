@@ -126,3 +126,35 @@ export function harmonizeNeutrals(p: Palette): Palette {
   if (isCoolGrey(p.onAccent)) out.onAccent = '#1C1917';
   return out;
 }
+
+/**
+ * Go Ship addition: body text should read as near-black, not as a brand color. Some reference
+ * palettes use a saturated blue or green for all text, which makes the whole UI look cheap.
+ * On light palettes, a saturated text token becomes a dark neutral lightly tinted from the primary.
+ */
+export function neutralText(p: Palette): Palette {
+  if (isDark(p.background)) return p;
+  const ink = mix(p.primary, '#0B0F19', 0.85);
+  const out = { ...p };
+  for (const k of ['foreground', 'cardForeground'] as const) {
+    if (hsl(p[k]).s > 0.35) out[k] = ink;
+  }
+  return out;
+}
+
+/**
+ * Go Ship addition: a light brand color (sky blue, bright green) with black button text looks
+ * cheap. On light palettes, a saturated primary that fails with white text is darkened step by
+ * step until white text passes WCAG AA, so buttons keep the brand hue and get white text.
+ */
+export function whiteOnPrimary(p: Palette): Palette {
+  if (isDark(p.background) || contrast(p.primary, '#FFFFFF') >= 4.5) return p;
+  if (hsl(p.primary).s < 0.4) return p;
+  for (let w = 0.05; w <= 0.6; w += 0.05) {
+    const darker = mix(p.primary, '#0B1220', w);
+    if (contrast(darker, '#FFFFFF') >= 4.5) {
+      return { ...p, primary: darker, onPrimary: '#FFFFFF', ring: darker };
+    }
+  }
+  return p;
+}

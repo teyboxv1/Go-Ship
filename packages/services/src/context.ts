@@ -4,6 +4,7 @@ import type { Repos } from '@go-ship/db';
 import type { FileStorage, UrlFetchResult } from '@go-ship/ingest';
 import type {
   Architecture,
+  BackendContent,
   DesignData,
   ResponsiveGuide,
   QuestionTemplate,
@@ -39,6 +40,8 @@ export interface ServiceContext {
     architectures: Architecture[];
     /** Mobile rules + the per-phase screen-size check, for the generated app. */
     responsive: ResponsiveGuide;
+    /** Phase 2: security controls, backend phase templates and agent skills. */
+    backend: BackendContent;
   };
 }
 
