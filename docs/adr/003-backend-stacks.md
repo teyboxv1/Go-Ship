@@ -1,0 +1,63 @@
+# ADR 003 — Go Ship picks the backend stack (Supabase · TypeScript · Laravel)
+
+**Status:** accepted (S0) · extends ADR 002
+
+## Context
+
+ADR 002 generates one backend target: Supabase. Go Ship's users are mostly non-technical — they
+do not choose frameworks — and Supabase is not the best fit for every app (several integrations,
+background jobs, vendor marketplaces, PHP teams or hosts). A generated backend must never dead-end
+with "not supported".
+
+## Decision
+
+1. **Go Ship decides the stack** for each app, from what the app needs, the coding tool, the Tech
+   Stack answers and the frontend. The choice is shown as plain reasons; non-technical users are
+   never asked. Technical users can override it in the Tech Stack step (`tech_customize`).
+2. **Three stacks in v1**, all on **Postgres**:
+   - **Supabase** — simple apps (accounts, CRUD, bookings) and every app built with a tool that
+     cannot run a server (Lovable, Bolt, v0). Cheapest, least to run.
+   - **TypeScript API** — apps with several integrations, background jobs, vendors/tenants, or
+     payments in production. Same language as the frontend: Next.js route handlers inside a
+     Next.js app, or a Hono server for React + Vite frontends.
+   - **Laravel** — when PHP is involved: the user's preference, an existing PHP codebase, or PHP
+     hosting.
+3. **Rules are data** (`packages/content/src/backend/stack-rules.json`), applied in order: the
+   tool's limits → explicit preference / existing code → PHP hosting → complex needs →
+   Supabase. Tunable without code changes; every rule has a plain-language reason.
+4. **One contract, many emitters.** The Backend Contract, capability scoring, the 12 validation
+   passes, the AI draft and OpenAPI stay stack-neutral (one AI call per contract, whatever the
+   stack). Each stack is an emitter (files, frontend adapters, phase facts, Build Check probes,
+   test command). A shared Postgres core (tables, keys, checks, no-overlap rules, calculated
+   columns, triggers, indexes, idempotency) is used by all three, so the database protects the
+   data the same way everywhere.
+5. **Access control:** Supabase keeps row-level security. Own servers enforce it in generated
+   code — an "owned by the current user" scope on every list, policies per action from the
+   contract, role checks and writable-field allow-lists — proven by generated feature tests with
+   mutation checks.
+6. **Verification executes**, per stack: pgTAP (Supabase), Vitest (TypeScript), Pest (Laravel), each
+   run in CI against Postgres 16 on the five sample apps.
+
+## Library choices (verified 2026-11-17)
+
+| Stack      | Choice                                                   | Version (registry)                            | License             |
+| ---------- | -------------------------------------------------------- | --------------------------------------------- | ------------------- |
+| TypeScript | Hono (+ `@hono/node-server`)                             | 4.13 (2.1)                                    | MIT                 |
+| TypeScript | Drizzle ORM / drizzle-kit                                | 0.45 / 0.31 (1.0 still pre-release: not used) | Apache-2.0 / MIT    |
+| TypeScript | Better Auth (sessions, Drizzle adapter, Postgres)        | 1.7                                           | MIT                 |
+| TypeScript | Zod (request schemas), Vitest (tests), `postgres` driver | 4.6, 5.1, 4.1                                 | MIT, MIT, Unlicense |
+| Laravel    | Laravel 13 (PHP 8.3+, security fixes to March 2028)      | 13.x                                          | MIT                 |
+| Laravel    | Sanctum (SPA cookie auth)                                | 4.x (4.5 latest)                              | MIT                 |
+| Laravel    | Pest (tests)                                             | 5.3                                           | MIT                 |
+
+Better Auth has had breaking changes across majors: generated code pins the major version and the
+CI job catches drift. Re-verify every release.
+
+## Consequences
+
+- `BackendTargetSchema` becomes `supabase | typescript | laravel | builtin`; a stored `own-api`
+  reads as `typescript`. `select-target.ts` is replaced by `select-stack.ts`.
+- The Tech Stack step shows the chosen backend and its reasons instead of a fixed
+  "Supabase (future)".
+- Two more CI jobs (TypeScript host app; Laravel `create-project` + Pest), Composer cached.
+- App builders stay on Supabase — a limit of those tools, explained to the user.

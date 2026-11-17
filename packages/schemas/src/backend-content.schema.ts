@@ -49,9 +49,45 @@ export const BackendSkillSchema = z.object({
 });
 export type BackendSkill = z.infer<typeof BackendSkillSchema>;
 
+/**
+ * How Go Ship picks the backend stack (ADR 003), as data: words that name a stack, PHP hosting
+ * words, what makes an app "complex" (any group whose conditions all hold), and the plain
+ * sentences shown to the user. Placeholders: {tool} {stack} {fallback} {why}.
+ */
+export const StackRulesSchema = z.object({
+  signals: z.object({
+    laravel: z.array(z.string()),
+    typescript: z.array(z.string()),
+    supabase: z.array(z.string()),
+  }),
+  phpHosting: z.array(z.string()),
+  complex: z.array(
+    z.object({
+      all: z
+        .array(z.object({ capability: CapabilityKeySchema, min: z.enum(['low', 'high']) }))
+        .min(1),
+      why: z.string(),
+    }),
+  ),
+  reasons: z.object({
+    noServer: z.string(),
+    builtin: z.string(),
+    preference: z.string(),
+    preferenceNotHosted: z.string(),
+    existing: z.string(),
+    phpHosting: z.string(),
+    complex: z.string(),
+    simple: z.string(),
+    variantNext: z.string(),
+    variantHono: z.string(),
+  }),
+});
+export type StackRules = z.infer<typeof StackRulesSchema>;
+
 export const BackendContentSchema = z.object({
   controls: z.array(BackendControlSchema),
   phases: z.array(BackendPhaseTemplateSchema),
   skills: z.array(BackendSkillSchema),
+  stackRules: StackRulesSchema,
 });
 export type BackendContent = z.infer<typeof BackendContentSchema>;

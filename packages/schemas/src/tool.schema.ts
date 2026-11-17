@@ -1,8 +1,14 @@
 import { z } from 'zod';
 import { ExpertiseSchema, ProjectTypeSchema } from './project.schema';
 
-/** Where a generated backend can live (Phase 2). `builtin` = the tool's own database (Base44, Replit…). */
-export const BackendTargetSchema = z.enum(['supabase', 'own-api', 'builtin']);
+/**
+ * Where a generated backend lives (ADR 003): Supabase, a TypeScript API, Laravel, or the tool's
+ * own database (`builtin`: Base44). All on Postgres. A stored legacy `own-api` reads as `typescript`.
+ */
+export const BackendTargetSchema = z.preprocess(
+  (v) => (v === 'own-api' ? 'typescript' : v),
+  z.enum(['supabase', 'typescript', 'laravel', 'builtin']),
+);
 export type BackendTarget = z.infer<typeof BackendTargetSchema>;
 
 /** What the tool can host for a generated backend. Re-verify on each release (`verifiedAt`). */

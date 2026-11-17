@@ -47,7 +47,7 @@ export function buildBackendPack(input: {
   const files: BackendFile[] = [
     ...sql,
     doc,
-    ...(c.target === 'supabase' || c.target === 'own-api'
+    ...(c.target === 'supabase' || c.target === 'typescript' || c.target === 'laravel'
       ? [{ path: OPENAPI, content: `${JSON.stringify(api, null, 2)}\n` }]
       : []),
     ...content.skills.map((s) => renderSkill(s, DOC)),

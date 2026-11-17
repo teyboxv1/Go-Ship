@@ -1,0 +1,62 @@
+{
+  "signals": {
+    "laravel": ["laravel", "php", "symfony", "codeigniter", "wordpress", "lumen"],
+    "typescript": [
+      "typescript",
+      "node",
+      "nodejs",
+      "node.js",
+      "next.js",
+      "nextjs",
+      "express",
+      "nestjs",
+      "hono",
+      "javascript"
+    ],
+    "supabase": ["supabase"]
+  },
+  "phpHosting": [
+    "cpanel",
+    "shared hosting",
+    "hostinger",
+    "siteground",
+    "godaddy",
+    "php hosting",
+    "laravel forge",
+    "laravel cloud",
+    "ploi"
+  ],
+  "complex": [
+    {
+      "all": [{ "capability": "integrations", "min": "high" }],
+      "why": "connects to several outside services"
+    },
+    {
+      "all": [{ "capability": "jobs", "min": "high" }],
+      "why": "runs work in the background (reminders, emails, retries)"
+    },
+    {
+      "all": [{ "capability": "ownership", "min": "high" }],
+      "why": "has several shops or vendors, each with their own data"
+    },
+    {
+      "all": [
+        { "capability": "money", "min": "high" },
+        { "capability": "ops", "min": "low" }
+      ],
+      "why": "takes real payments from real customers"
+    }
+  ],
+  "reasons": {
+    "noServer": "{tool} cannot run its own server, so your backend is Supabase: a managed database with sign-in and file storage, nothing to run yourself.",
+    "builtin": "{tool} keeps your data in its own built-in database.",
+    "preference": "You asked for {stack}, and {tool} can build it.",
+    "preferenceNotHosted": "You asked for {stack}, but {tool} cannot build it; your backend is {fallback} instead.",
+    "existing": "Your existing code is {stack}, so the backend uses the same.",
+    "phpHosting": "Your hosting runs PHP, so your backend is Laravel, the most complete PHP framework.",
+    "complex": "Your app {why}, so it gets its own server, written in TypeScript like your app's screens, on a Postgres database.",
+    "simple": "Your app needs accounts and saved data, which Supabase handles with nothing to run or maintain: the simplest and cheapest choice.",
+    "variantNext": "The server lives inside your Next.js app (one project to deploy).",
+    "variantHono": "The server is a small Hono app next to your frontend (one repository)."
+  }
+}

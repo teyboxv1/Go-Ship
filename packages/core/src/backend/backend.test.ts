@@ -8,7 +8,7 @@ import { tableName } from './names';
 import { selectTarget } from './select-target';
 import { SAMPLES, barber, marketplace, perfume, travel, type Sample } from './test-fixtures';
 
-const tool = (id: string, targets: ('supabase' | 'own-api' | 'builtin')[]): ToolProfile => ({
+const tool = (id: string, targets: ('supabase' | 'typescript' | 'builtin')[]): ToolProfile => ({
   id,
   name: id,
   kind: 'cli-agent',
@@ -27,7 +27,7 @@ const tool = (id: string, targets: ('supabase' | 'own-api' | 'builtin')[]): Tool
   },
 });
 const lovable = tool('lovable', ['supabase']);
-const claude = tool('claude-code', ['supabase', 'own-api']);
+const claude = tool('claude-code', ['supabase', 'typescript']);
 const base44 = tool('base44', ['builtin']);
 
 function compile(s: Sample, t: ToolProfile = lovable) {
@@ -98,7 +98,7 @@ describe('target selection', () => {
     const tech = {
       decisions: [{ area: 'backend', choice: 'Own API with Express', source: 'user' }],
     } as never;
-    expect(selectTarget(caps, claude, tech).target).toBe('own-api');
+    expect(selectTarget(caps, claude, tech).target).toBe('typescript');
     expect(selectTarget(caps, lovable, tech).target).toBe('supabase');
   });
   it('needs no backend for a static site', () => {

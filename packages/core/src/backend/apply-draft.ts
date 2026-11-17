@@ -55,7 +55,7 @@ export function buildOperations(
       kind: d.kind,
       exposure: d.exposure,
       transport:
-        target === 'own-api'
+        target === 'typescript' || target === 'laravel'
           ? 'http'
           : d.exposure === 'internal'
             ? 'edge'

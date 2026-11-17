@@ -55,13 +55,13 @@ export function selectTarget(
     return { target: 'none', reasons: ['The selected tool cannot host a backend.'], blocked };
   }
 
-  if ((asked || workflows) && targets.includes('own-api')) {
+  if ((asked || workflows) && targets.includes('typescript')) {
     reasons.push(
       asked
         ? 'You chose your own API in the Tech Stack.'
         : 'Several integrations, background jobs and a production launch need server code you control.',
     );
-    return { target: 'own-api', reasons, blocked };
+    return { target: 'typescript', reasons, blocked };
   }
 
   if (targets.includes('supabase')) {

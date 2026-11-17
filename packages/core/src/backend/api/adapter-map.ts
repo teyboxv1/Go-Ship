@@ -46,7 +46,7 @@ function httpCall(c: BackendContractContent, op: Operation): string {
  * operations have no adapter: the browser never calls them.
  */
 export function adapterMap(c: BackendContractContent): AdapterEntry[] {
-  if (c.target !== 'supabase' && c.target !== 'own-api') return [];
+  if (c.target === 'none' || c.target === 'builtin') return [];
   return c.operations
     .filter((o) => o.exposure !== 'internal')
     .map((op) => ({

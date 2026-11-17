@@ -3,7 +3,8 @@ import { Badge } from '@/components/ui/badge';
 
 const TARGET_NAME: Record<BackendContract['target'], string> = {
   supabase: 'Supabase',
-  'own-api': 'Own API + Postgres',
+  typescript: 'TypeScript API + Postgres',
+  laravel: 'Laravel + Postgres',
   builtin: 'Built-in database',
   none: '—',
 };

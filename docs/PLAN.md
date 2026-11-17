@@ -330,6 +330,21 @@ for user repos). MVP = Supabase target.
 | B6  | Frontend integration & samples  | Connect-frontend phase; travel, perfume store, barber, marketplace end to end             | Next    |
 | B7  | Benchmark & optimization        | Extra cases, token and iteration metrics, cross-agent runs, optional tools, sandbox       |         |
 
+## Backend stacks — Go Ship picks Supabase, TypeScript or Laravel
+
+Decision record: `docs/adr/003-backend-stacks.md`. Non-technical users never choose a framework:
+Go Ship picks the stack from the app's needs (rules as data in `content/src/backend/stack-rules.json`),
+always on Postgres, and explains why. One Backend Contract, one emitter per stack.
+
+| #   | Milestone                  | Contents                                                                    | Status  |
+| --- | -------------------------- | --------------------------------------------------------------------------- | ------- |
+| S0  | Strategy & data            | ADR-003, verified library versions, stack rules, schema (stacks, variant)   | ✅ Done |
+| S1  | Stack selection & emitters | `selectStack`, Tech Stack integration, emitter interface, shared SQL core   | Next    |
+| S2  | TypeScript emitter         | Drizzle + Better Auth + Hono/Next, policies, Vitest, CI job                 |         |
+| S3  | Laravel emitter            | Laravel 13 + Sanctum + Pest, policies, FormRequests, services, CI job       |         |
+| S4  | Stack-aware pack & screens | Phases, skills, controls, Build Check, web reasons + override, deploy phase |         |
+| S5  | Real builds                | Barber (Supabase), travel (TypeScript), one Laravel app with Claude Code    |         |
+
 ## Next step
 
 Write the detailed requirements for **Stage 1 (Project Input)**: field specs, extraction prompt, JSON schema, confirmation-screen UX, and the sample-idea test set.

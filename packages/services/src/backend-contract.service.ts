@@ -30,7 +30,8 @@ export const PlanBackendInputSchema = z.object({
 const TARGET_TEXT = {
   supabase:
     'Supabase (managed Postgres with row-level security, database functions and edge functions)',
-  'own-api': 'your own API server + Postgres',
+  typescript: 'your own TypeScript API server + Postgres',
+  laravel: 'a Laravel server + Postgres',
   builtin: "the tool's built-in database",
   none: 'no backend',
 } as const;

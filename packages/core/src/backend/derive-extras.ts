@@ -90,7 +90,7 @@ export function deriveEnvironment(target: ContractTarget, caps: CapabilityProfil
           { name: 'SUPABASE_ANON_KEY', scope: 'client' },
           { name: 'SUPABASE_SERVICE_ROLE_KEY', scope: 'server' },
         ]
-      : target === 'own-api'
+      : target === 'typescript' || target === 'laravel'
         ? [
             { name: 'DATABASE_URL', scope: 'server' },
             { name: 'AUTH_SECRET', scope: 'server' },
