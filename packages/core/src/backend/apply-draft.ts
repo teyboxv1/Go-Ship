@@ -8,6 +8,7 @@ import type {
   SpecRule,
 } from '@go-ship/schemas';
 import { parseConcurrency } from './draft-parse';
+import { addExclusion } from './integrity/apply';
 import { camel, findName, list } from './names';
 
 const AUTH_OP = /^(sign|log|register|reset|verify|otp|password|confirmEmail)/i;
@@ -40,8 +41,10 @@ export function buildOperations(
       continue;
     }
     seen.add(id);
-    const transaction = parseConcurrency(d.concurrency, entities);
-    for (const u of transaction?.unique ?? []) addUnique(entities, u);
+    const parsed = parseConcurrency(d.concurrency, entities);
+    for (const u of parsed?.unique ?? []) addUnique(entities, u);
+    if (parsed?.overlap) addExclusion(entities, parsed.overlap, d.source.trim() || id);
+    const transaction = parsed && { locks: parsed.locks, unique: parsed.unique };
     const critical =
       d.kind === 'command' &&
       (!!transaction || (moneyHigh && /pay|checkout|order|book|refund/i.test(id)));

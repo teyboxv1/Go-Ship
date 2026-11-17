@@ -60,6 +60,23 @@ It does **not** change Go Ship's own server (still SQLite, see ADR 001).
   only through compiled database functions, which run as definer and check sign-in, role and
   row ownership themselves.
 
+## Data integrity (after the first review)
+
+The database itself refuses bad data instead of leaving rules to code:
+
+- **Checks** from rules and field notes (ranges, text length, allowed values, `start < end`),
+  parsed from a small grammar (never raw SQL from the AI); safe default text limits; unique
+  emails ignore case.
+- **No overlapping bookings**: `overlap:` operations compile to an exclusion constraint on the
+  resource + time range (btree_gist); cancelled-like statuses do not block.
+- **Calculated columns**: same-row formulas are generated columns (whitelisted expressions);
+  sums and counts of child rows are kept in sync by triggers. Nobody writes them.
+- **Snapshots**: copies of a parent's name or price on order/booking records are marked,
+  server-only and filled by the functions; copies elsewhere are flagged as suspected 3NF breaks.
+- Status lists are text with an allowed-values check (easy to change), money has a currency,
+  indexes include partial (`status = 'live'`) and owner-first ones.
+  Every rule has a pgTAP test that tries to break it.
+
 ## Open decisions
 
 1. Own API on Vite stacks: Hono or a separate Next.js API.

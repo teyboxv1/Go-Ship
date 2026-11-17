@@ -1,61 +1,6 @@
 import type { BackendContractContent, ValidationFinding } from '@go-ship/schemas';
 import { planIndexes } from '../compile/indexes';
-import { snake } from '../names';
 import { finding, okIfEmpty, type Pass } from './finding';
-
-/**
- * Pass 9 — suspected normalization problems. 3NF cannot be proven from names, so these are
- * judgment calls: multi-valued columns and copies of another table's attribute. (Missing
- * primary keys and many-to-many links are already handled when tables are derived.)
- */
-export const normalization: Pass = (c) => {
-  const out: ValidationFinding[] = [];
-  for (const e of c.entities) {
-    if (!e.fields.some((f) => f.column === 'id' && f.type === 'uuid'))
-      out.push(finding(9, 'no-pk', 'failed', `${e.name} has no uuid primary key.`, e.name));
-    for (const f of e.fields) {
-      if (f.type === 'jsonb' && /multi-valued/.test(f.notes))
-        out.push(
-          finding(
-            9,
-            'multi-valued',
-            'judgment',
-            `${e.name}.${f.name} holds a list; a child table is usually better if you filter by it.`,
-            e.name,
-          ),
-        );
-      if (f.snapshotOf) continue;
-      for (const r of e.fields.filter((x) => x.type === 'ref')) {
-        const parent = c.entities.find((p) => p.name === r.ref);
-        const prefix = snake(r.name.replace(/Id$/, ''));
-        const copied = parent?.fields.find(
-          (pf) =>
-            pf.column !== 'id' &&
-            (f.column === `${prefix}_${pf.column}` ||
-              f.column === `${snake(parent.name)}_${pf.column}`),
-        );
-        if (copied)
-          out.push(
-            finding(
-              9,
-              'transitive',
-              'judgment',
-              `${e.name}.${f.name} copies ${parent!.name}.${copied.name}; read it through ${r.name} unless it is a snapshot on purpose.`,
-              e.name,
-            ),
-          );
-      }
-    }
-  }
-  return {
-    findings: okIfEmpty(
-      9,
-      'normal',
-      'No repeating groups or copied attributes found (3NF is the goal; this is a heuristic check).',
-      out,
-    ),
-  };
-};
 
 /** Pass 10 — indexes come from query patterns; duplicates are dropped and reported. */
 export const indexes: Pass = (c) => {

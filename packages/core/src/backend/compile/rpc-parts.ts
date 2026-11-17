@@ -1,7 +1,7 @@
 import type { ContractEntity, ContractField, Operation } from '@go-ship/schemas';
 import { camel } from '../names';
 import { ownerColumn } from './rls';
-import { enumType, lit } from './sql';
+import { lit } from './sql';
 
 /* Small helpers for compiled database functions: payload casts, input mapping, defaults. */
 
@@ -19,7 +19,6 @@ const CASTS: Partial<Record<ContractField['type'], string>> = {
 export function cast(e: ContractEntity, f: ContractField, key: string) {
   if (f.type === 'jsonb') return `payload->${lit(key)}`;
   const v = `payload->>${lit(key)}`;
-  if (f.type === 'enum') return `(${v})::public.${enumType(e, f)}`;
   const t = CASTS[f.type];
   return t ? `(${v})::${t}` : v;
 }
@@ -43,7 +42,9 @@ export const hasDefault = (e: ContractEntity, f: ContractField) =>
   f.nullable ||
   f.type === 'bool' ||
   (f.type === 'enum' && !!f.enumValues?.length) ||
-  (e.owner.via === 'self' && f.column === ownerColumn(e));
+  (e.owner.via === 'self' && f.column === ownerColumn(e)) ||
+  // Calculated by the database itself (generated column or a synced count/sum).
+  !!f.derived;
 
 /** Written only by the functions above (no grants): a replayed request returns the first answer. */
 export const IDEMPOTENCY_SQL = `create table if not exists public.idempotency_keys (

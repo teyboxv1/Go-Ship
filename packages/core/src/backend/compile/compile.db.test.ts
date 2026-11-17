@@ -1,4 +1,5 @@
 import { PGlite } from '@electric-sql/pglite';
+import { btree_gist } from '@electric-sql/pglite/contrib/btree_gist';
 import type { ToolProfile } from '@go-ship/schemas';
 import { describe, expect, it } from 'vitest';
 import { allowsGuestCheckout } from '../../prompt/conflicts';
@@ -58,7 +59,8 @@ function filesOf(s: Sample) {
 }
 
 async function freshDb() {
-  const db = await PGlite.create();
+  // btree_gist: overlap rules (no double booking of a time range) need it, like on Supabase.
+  const db = await PGlite.create({ extensions: { btree_gist } });
   await db.exec(POSTGRES_TEST_SHIM);
   await db.exec(PGTAP_SHIM);
   return db;
@@ -93,10 +95,10 @@ describe('compiled backend on real Postgres (PGlite)', () => {
     await db.exec(`
       drop policy "appointments_read_authenticated" on public.appointments;
       create policy "leaky" on public.appointments for select to authenticated using (true);
-      alter table public.appointments drop constraint "appointments_barber_id_starts_at_key";`);
+      alter table public.appointments drop constraint "appointments_barber_id_starts_at_no_overlap";`);
     const failed = (await tap(db, tests)).filter((l) => l.startsWith('not ok'));
     expect(failed.join('\n')).toMatch(/cannot see another user's appointments/);
-    expect(failed.join('\n')).toMatch(/cannot be taken twice/);
+    expect(failed.join('\n')).toMatch(/overlapping barber_id booking is refused/);
     await db.close();
   }, 60_000);
 
@@ -116,7 +118,7 @@ describe('compiled backend on real Postgres (PGlite)', () => {
       db.exec(
         `begin; set local role authenticated; select set_config('request.jwt.claim.sub', '${user}', true); ${sql}; commit;`,
       );
-    const payload = `'{"barber": "00000000-0000-4000-8000-000000000b01", "startsAt": "2026-06-01T10:00:00Z"}'::jsonb`;
+    const payload = `'{"barber": "00000000-0000-4000-8000-000000000b01", "startsAt": "2026-06-01T10:00:00Z", "endsAt": "2026-06-01T10:30:00Z"}'::jsonb`;
 
     const first = await as(USER_A, `select public.create_appointment(${payload}, 'key-1') as r`);
     const booked = (
@@ -129,7 +131,7 @@ describe('compiled backend on real Postgres (PGlite)', () => {
 
     await db.exec('rollback').catch(() => undefined);
     await expect(as(USER_B, `select public.create_appointment(${payload})`)).rejects.toThrow(
-      /duplicate key|unique/i,
+      /exclusion constraint|overlap/i,
     );
     await db.exec('rollback').catch(() => undefined);
 

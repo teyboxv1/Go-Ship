@@ -21,7 +21,11 @@ export function fieldFromSpec(f: SpecField, entities: string[]): ContractField {
   const base = {
     name,
     column: snake(name),
-    nullable: /optional|nullable|\?$/.test(`${lower} ${f.notes.toLowerCase()}`),
+    nullable:
+      /optional|nullable|\?$/.test(`${lower} ${f.notes.toLowerCase()}`) ||
+      /(notes?|comment|description|bio|image|photo|avatar|logo|url|website|middle_?name|reason|cancel)/i.test(
+        name,
+      ),
     unique: /\bunique\b/i.test(f.notes),
     pii: PII.test(name),
     serverOnly: SERVER_ONLY.test(name),

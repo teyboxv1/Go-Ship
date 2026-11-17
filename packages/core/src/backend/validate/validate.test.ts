@@ -4,7 +4,7 @@ import { allowsGuestCheckout } from '../../prompt/conflicts';
 import { capabilityProfile } from '../capabilities';
 import { compileContract } from '../contract';
 import { selectTarget } from '../select-target';
-import { SAMPLES, barber, perfume, travel, type Sample } from '../test-fixtures';
+import { SAMPLES, barber, marketplace, perfume, travel, type Sample } from '../test-fixtures';
 import { contractBlocked, validateContract } from '.';
 
 const lovable = {
@@ -46,7 +46,7 @@ describe('validation passes', () => {
     const c = raw(barber);
     c.operations[1]!.input.push('status', 'customerId', 'id');
     const v = validateContract(c);
-    expect(v.operations[1]!.input).toEqual(['barber', 'startsAt']);
+    expect(v.operations[1]!.input).toEqual(['barber', 'startsAt', 'endsAt']);
     expect(codes(v, 'autofix')).toContain('server-field');
   });
 
@@ -69,12 +69,15 @@ describe('validation passes', () => {
 
   it('fails when contested slots have no guard (pass 7)', () => {
     const c = raw(barber);
-    c.entities.forEach((e) => (e.uniques = []));
+    c.entities.forEach((e) => {
+      e.uniques = [];
+      e.exclusions = [];
+    });
     c.operations.forEach((o) => delete o.transaction);
     expect(contractBlocked(validateContract(c)).map((f) => f.code)).toEqual(['unguarded']);
   });
 
-  it('suspects copied attributes but leaves snapshots alone (pass 9)', () => {
+  it('keeps copies on records as snapshots, and suspects copies elsewhere (pass 9)', () => {
     const c = raw(barber);
     const appt = c.entities.find((e) => e.name === 'Appointment')!;
     appt.fields.push({
@@ -84,7 +87,23 @@ describe('validation passes', () => {
       type: 'text',
       ref: undefined,
     });
-    expect(codes(validateContract(c), 'judgment')).toContain('transitive');
+    const v = validateContract(c);
+    expect(
+      v.entities
+        .find((e) => e.name === 'Appointment')!
+        .fields.find((f) => f.column === 'barber_name'),
+    ).toMatchObject({ snapshotOf: 'Barber.name', serverOnly: true });
+
+    const m = raw(marketplace);
+    const listing = m.entities.find((e) => e.name === 'Listing')!;
+    listing.fields.push({
+      ...listing.fields[1]!,
+      name: 'storeName',
+      column: 'store_name',
+      type: 'text',
+      ref: undefined,
+    });
+    expect(codes(validateContract(m), 'judgment')).toContain('transitive');
   });
 
   it('asks for expand → migrate → contract on destructive changes (pass 11)', () => {

@@ -17,9 +17,15 @@ import {
   deriveStorage,
 } from './derive-extras';
 import { parseQueryPattern, parseStateMachine } from './draft-parse';
+import {
+  applyDraftRules,
+  checksFromNotes,
+  defaultTextLimits,
+  detectCurrency,
+} from './integrity/apply';
 
 /** Bump when compiled output changes for the same inputs (part of the cache basis). */
-export const CONTRACT_COMPILER_VERSION = 'b4.2';
+export const CONTRACT_COMPILER_VERSION = 'b5.0';
 
 export interface CompileInput {
   spec: BuildSpecContent;
@@ -61,6 +67,11 @@ export function compileContract(i: CompileInput): BackendContractContent {
     issues,
   );
   stateMachines.push(...missingStateMachines(entities, stateMachines));
+  // Rules the database enforces itself: checks, calculated columns, limits from the notes, text caps.
+  issues.push(...applyDraftRules(entities, i.draft.checks ?? [], i.draft.derived ?? []));
+  checksFromNotes(entities, i.spec);
+  defaultTextLimits(entities);
+  const hasMoney = entities.some((e) => e.fields.some((f) => f.type === 'money'));
   // Public operations (browse, search, guest checkout) need a signed-out role to read the catalog.
   if (
     ops.operations.some((o) => o.exposure === 'public') &&
@@ -108,6 +119,7 @@ export function compileContract(i: CompileInput): BackendContractContent {
     ],
     issues: [...issues, ...ops.issues],
     validation: [],
+    currency: hasMoney ? detectCurrency(i.spec) : null,
   };
 }
 

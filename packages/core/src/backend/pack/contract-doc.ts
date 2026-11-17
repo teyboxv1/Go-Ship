@@ -2,6 +2,7 @@ import type { BackendContent, BackendContractContent } from '@go-ship/schemas';
 import { adapterMap } from '../api/adapter-map';
 import { planIndexes } from '../compile/indexes';
 import { controlLine, selectControls } from './controls';
+import { rulesDoc } from './rules-doc';
 
 type C = BackendContractContent;
 const cell = (s: string) => s.replace(/\|/g, '\\|').replace(/\n/g, ' ');
@@ -85,6 +86,7 @@ export function contractDoc(
     '',
     `Indexes: ${indexes.map((i) => `${i.table}(${i.columns.join(', ')})`).join(', ') || 'none'}.`,
     '',
+    ...rulesDoc(c),
     '## Roles and access',
     table(
       ['Role', 'Signs in as'],

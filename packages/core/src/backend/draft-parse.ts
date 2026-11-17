@@ -76,12 +76,21 @@ export function parseQueryPattern(
     xs
       .map((x) => x.replace(/\s+(asc|desc)$/i, '').trim())
       .map((f) => fieldOf(e, f)?.column ?? snake(f));
+  // `status=live` is a fixed slice of the table (partial index), not a user-chosen filter.
+  const filters = part('filter');
+  const fixed = filters
+    .map((x) => /^(\w+)\s*=\s*'?([\w-]+)'?$/.exec(x))
+    .filter((x): x is RegExpExecArray => !!x);
   return {
     items: [
       {
         id: `Q${n}`,
         entity: entityName,
-        filter: cols(part('filter')),
+        filter: cols(filters.filter((x) => !x.includes('='))),
+        where: fixed.map((w) => ({
+          column: fieldOf(e, w[1]!)?.column ?? snake(w[1]!),
+          value: snake(w[2]!),
+        })),
         sort: cols(part('sort')),
         by: camel(part('by')[0] ?? ''),
       },
@@ -90,8 +99,33 @@ export function parseQueryPattern(
   };
 }
 
-/** `none` · `lock:Room` · `unique:Booking(roomId,date)` */
-export function parseConcurrency(s: string, entities: ContractEntity[]) {
+export interface Overlap {
+  entity: string;
+  resource: string;
+  start: string;
+  /** Column name for the end; `null` when the table has no end column yet (it is added). */
+  end: string | null;
+}
+
+/** `none` · `lock:Room` · `unique:Booking(roomId,date)` · `overlap:Booking(barber,startsAt,endsAt)` */
+export function parseConcurrency(
+  s: string,
+  entities: ContractEntity[],
+): { locks: string[]; unique: string[]; overlap?: Overlap } | undefined {
+  const over = /^overlap:\s*([^(]+)\(([^)]*)\)/i.exec(s.trim());
+  if (over) {
+    const e = entities.find((x) => x.name === findName(names(entities), over[1]!));
+    const [res, start, end] = list(over[2]!);
+    const r = e && res ? fieldOf(e, res) : undefined;
+    const st = e && start ? fieldOf(e, start) : undefined;
+    if (!e || !r || !st) return undefined;
+    const en = end ? fieldOf(e, end) : undefined;
+    return {
+      locks: [],
+      unique: [],
+      overlap: { entity: e.name, resource: r.column, start: st.column, end: en?.column ?? null },
+    };
+  }
   const lock = /^lock:\s*(.+)$/i.exec(s.trim());
   if (lock) {
     const e = findName(names(entities), lock[1]!);

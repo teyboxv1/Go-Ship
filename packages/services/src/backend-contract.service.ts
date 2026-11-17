@@ -79,7 +79,15 @@ export async function ensureBackendContract(
   // No backend needed (or none possible): no AI call, an empty draft compiles to a structure-only contract.
   const draft =
     selection.target === 'none'
-      ? { operations: [], invariants: [], stateMachines: [], queryPatterns: [], ownership: [] }
+      ? {
+          operations: [],
+          invariants: [],
+          stateMachines: [],
+          queryPatterns: [],
+          ownership: [],
+          checks: [],
+          derived: [],
+        }
       : ContractDraftAiOutputSchema.parse(
           await ctx.ai.contractDraft({
             language: project.language,

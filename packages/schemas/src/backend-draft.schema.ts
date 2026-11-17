@@ -22,7 +22,7 @@ export const ContractDraftAiOutputSchema = z.object({
       roles: z.string(),
       /** Comma list of fields the caller may send ('' for queries). */
       writes: z.string(),
-      /** `none`, `lock:Entity` or `unique:Entity(field,field)`. */
+      /** `none`, `lock:Entity`, `unique:Entity(field,field)` or `overlap:Entity(resource,start,end)`. */
       concurrency: z.string(),
     }),
   ),
@@ -42,5 +42,9 @@ export const ContractDraftAiOutputSchema = z.object({
   queryPatterns: z.array(z.string()),
   /** `Booking: customer` (owner field) · `Payment: via Booking` · `Product: tenant Store` */
   ownership: z.array(z.string()),
+  /** `OrderLine.quantity: 1..10` · `Product.price: 0.50..50.00` · `Review.text: max 500` · `Booking: startsAt < endsAt` */
+  checks: z.array(z.string()),
+  /** `Order.starsEarned = floor(total / 100)` · `Customer.starBalance = sum(StarTransaction.stars)` · `Post.likeCount = count(Like)` */
+  derived: z.array(z.string()),
 });
 export type ContractDraftAiOutput = z.infer<typeof ContractDraftAiOutputSchema>;

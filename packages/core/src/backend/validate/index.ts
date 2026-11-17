@@ -3,20 +3,21 @@ import { massAssignment, objectAccess } from './access';
 import { concurrency, money, stateMachines } from './domain';
 import type { Pass } from './finding';
 import { enforceable, guestConflicts, refsResolve, traceable } from './refs';
-import { indexes, migrationSafety, normalization } from './schema-checks';
+import { normalization } from './normal';
+import { indexes, migrationSafety } from './schema-checks';
 
 /** Fixing passes run first so the checks see the fixed contract. */
 const PASSES: Pass[] = [
   guestConflicts,
-  massAssignment,
   money,
+  normalization,
+  massAssignment,
   refsResolve,
   traceable,
   enforceable,
   objectAccess,
   stateMachines,
   concurrency,
-  normalization,
   indexes,
 ];
 

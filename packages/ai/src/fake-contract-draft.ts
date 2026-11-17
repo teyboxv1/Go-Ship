@@ -104,5 +104,7 @@ export function fakeContractDraft(i: ContractDraftInput): ContractDraftAiOutput 
         return `${t.name}: filter ${f.slice(0, 2).join(',')}; sort ${f[0] ?? 'id'}; by list${t.name}s`;
       }),
     ownership: ts.filter((t) => OWNED.test(t.name)).map((t) => `${t.name}: customer`),
+    checks: [],
+    derived: [],
   };
 }

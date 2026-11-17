@@ -1,47 +1,12 @@
-import type { BackendContractContent, ContractEntity, ContractField } from '@go-ship/schemas';
+import type { BackendContractContent } from '@go-ship/schemas';
+import { insert, rowId, USER_A, USER_B } from './pgtap-fixtures';
+import { integrityTests } from './pgtap-integrity';
 import { compileRpcs } from './rpc';
-import { enumType, lit, orderTables, q } from './sql';
+import { lit, orderTables, q } from './sql';
+
+export { USER_A, USER_B };
 
 type C = BackendContractContent;
-
-export const USER_A = '00000000-0000-4000-8000-00000000000a';
-export const USER_B = '00000000-0000-4000-8000-00000000000b';
-const rowId = (i: number, n = 1) =>
-  `00000000-0000-4000-${(8000 + n).toString(16)}-${(i + 1).toString(16).padStart(12, '0')}`;
-
-/** A valid value for a column; links point at the parent's fixture row. */
-function value(c: C, e: ContractEntity, f: ContractField, ids: Map<string, string>): string {
-  switch (f.type) {
-    case 'ref':
-      return lit(ids.get(f.ref ?? '') ?? USER_B);
-    case 'uuid':
-      return lit(USER_B);
-    case 'int':
-    case 'numeric':
-      return '1';
-    case 'money':
-      return '1000';
-    case 'bool':
-      return 'false';
-    case 'date':
-      return `'2026-06-01'`;
-    case 'timestamptz':
-      return `'2026-06-01T10:00:00Z'`;
-    case 'enum':
-      return `${lit(f.enumValues?.[0] ?? '')}::public.${enumType(e, f)}`;
-    case 'jsonb':
-      return `'[]'::jsonb`;
-    default:
-      return lit(`${e.name} ${f.name}`);
-  }
-}
-
-function insert(c: C, e: ContractEntity, id: string, ids: Map<string, string>) {
-  const fields = e.fields.filter((f) => f.column !== 'id');
-  const cols = ['id', ...fields.map((f) => f.column)].map(q).join(', ');
-  const vals = [lit(id), ...fields.map((f) => value(c, e, f, ids))].join(', ');
-  return `insert into public.${q(e.table)} (${cols}) values (${vals})`;
-}
 
 const asUser = (user: string | null, sql: string) =>
   user
@@ -62,7 +27,7 @@ export function compilePgTap(c: C): { sql: string; assertions: number } {
   const t: string[] = [];
   const setup = [
     `insert into auth.users (id, email) values (${lit(USER_A)}, 'a@test.local'), (${lit(USER_B)}, 'b@test.local') on conflict (id) do nothing;`,
-    ...ordered.map((e) => `${insert(c, e, ids.get(e.name)!, ids)};`),
+    ...ordered.map((e) => `${insert(e, ids.get(e.name)!, ids)};`),
   ];
 
   for (const e of ordered) {
@@ -80,7 +45,7 @@ export function compilePgTap(c: C): { sql: string; assertions: number } {
       const copy = new Map(ids);
       // A second profile row must belong to a real user (A), or its foreign key fails first.
       const dupId = e.owner.path === `${e.table}.id` ? USER_A : rowId(ordered.indexOf(e), 2);
-      const dup = insert(c, e, dupId, copy);
+      const dup = insert(e, dupId, copy);
       t.push(
         `select throws_ok(${lit(dup)}, '23505', null, ${lit(`${e.table}: (${u.join(', ')}) cannot be taken twice`)});`,
       );
@@ -132,7 +97,7 @@ export function compilePgTap(c: C): { sql: string; assertions: number } {
 
   // Mass assignment: the owner cannot change server-only columns (status, totals) directly.
   for (const e of ordered.filter((x) => x.owner.via === 'self')) {
-    const f = e.fields.find((x) => x.serverOnly && x.column !== 'id');
+    const f = e.fields.find((x) => x.serverOnly && x.column !== 'id' && !x.derived);
     if (!f) continue;
     const upd = `update public.${q(e.table)} set ${q(f.column)} = ${q(f.column)} where id = '${ids.get(e.name)}'`;
     t.push(
@@ -147,6 +112,8 @@ export function compilePgTap(c: C): { sql: string; assertions: number } {
     t.push(
       `select has_function('public', ${lit(r.name)}, array['jsonb', 'text'], ${lit(`function ${r.name} exists`)});`,
     );
+
+  t.push(...integrityTests(c, ordered, ids));
 
   const assertions = t.length;
   const sql = [

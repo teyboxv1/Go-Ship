@@ -12,6 +12,12 @@ import {
   StorageSchema,
   TraceLinkSchema,
 } from './backend-ops.schema';
+import {
+  ColumnCheckSchema,
+  DerivedSchema,
+  ExclusionSchema,
+  QueryWhereSchema,
+} from './backend-integrity.schema';
 import { ValidationFindingSchema } from './backend-validation.schema';
 
 /* Phase 2: the canonical Backend Contract — the single source for SQL, policies, tests, API and prompts. */
@@ -48,6 +54,10 @@ export const ContractFieldSchema = z.object({
   snapshotOf: z.string().optional(),
   /** Set by the server only (price, status, owner) — never accepted as input. */
   serverOnly: z.boolean().default(false),
+  /** Calculated by the database (generated column or trigger) — never written. */
+  derived: DerivedSchema.optional(),
+  /** Unique ignoring case (emails): a unique index on lower(column). */
+  caseInsensitive: z.boolean().optional(),
   notes: z.string().default(''),
 });
 export type ContractField = z.infer<typeof ContractFieldSchema>;
@@ -68,7 +78,10 @@ export const ContractEntitySchema = z.object({
   fields: z.array(ContractFieldSchema).min(1),
   /** Column groups that must be unique together. */
   uniques: z.array(z.array(z.string())).default([]),
-  checks: z.array(z.string()).default([]),
+  /** Column rules enforced as CHECK constraints. */
+  checks: z.array(ColumnCheckSchema).default([]),
+  /** Time ranges that may not overlap for the same resource (bookings). */
+  exclusions: z.array(ExclusionSchema).default([]),
   softDelete: z.boolean().default(false),
   audit: z.boolean().default(true),
 });
@@ -79,6 +92,8 @@ export const QueryPatternSchema = z.object({
   entity: z.string(),
   filter: z.array(z.string()),
   sort: z.array(z.string()),
+  /** Fixed filters (`status = 'live'`) → partial index. */
+  where: z.array(QueryWhereSchema).default([]),
   /** Operation that runs this query. */
   by: z.string(),
 });
@@ -174,6 +189,8 @@ export const BackendContractContentSchema = z.object({
   trace: z.array(TraceLinkSchema),
   /** Draft lines Go Ship could not use (unknown entity, bad format) — shown for review. */
   issues: z.array(z.string()),
+  /** ISO currency of every money column (minor units), or null when the app has no money. */
+  currency: z.string().nullable().default(null),
   /** Results of the 12 deterministic validation passes (empty until validated). */
   validation: z.array(ValidationFindingSchema).default([]),
 });

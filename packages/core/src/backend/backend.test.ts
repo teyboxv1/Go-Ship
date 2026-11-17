@@ -119,12 +119,21 @@ describe('compileContract', () => {
     expect(r2).toMatchObject({ needsReview: true, status: 'planned' });
   });
 
-  it('turns the draft concurrency into a unique group and a transactional RPC', () => {
+  it('turns an overlap rule into a no-overlap constraint (with an end column) and a transactional RPC', () => {
     const c = compile(barber);
-    expect(c.entities.find((e) => e.name === 'Appointment')!.uniques).toContainEqual([
-      'barber_id',
-      'starts_at',
+    const appt = c.entities.find((e) => e.name === 'Appointment')!;
+    expect(appt.exclusions).toEqual([
+      expect.objectContaining({
+        resource: 'barber_id',
+        start: 'starts_at',
+        end: 'ends_at',
+        ignoreStatuses: ['cancelled'],
+      }),
     ]);
+    expect(appt.fields.some((f) => f.column === 'ends_at')).toBe(true);
+    expect(appt.checks).toContainEqual(
+      expect.objectContaining({ kind: 'compare', column: 'starts_at', other: 'ends_at' }),
+    );
     expect(c.operations.find((o) => o.id === 'createAppointment')).toMatchObject({
       transport: 'rpc',
       idempotent: true,

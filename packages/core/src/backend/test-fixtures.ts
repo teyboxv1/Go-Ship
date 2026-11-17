@@ -36,8 +36,8 @@ export const barber: Sample = {
         'authenticated',
         'Appointment, Barber',
         'Customer',
-        'barber, startsAt',
-        'unique:Appointment(barber,startsAt)',
+        'barber, startsAt, endsAt',
+        'overlap:Appointment(barber,startsAt)',
       ),
       op('confirmAppointment', 'command', 'authenticated', 'Appointment', 'Barber'),
     ],
@@ -54,6 +54,8 @@ export const barber: Sample = {
     ],
     queryPatterns: ['Appointment: filter barber,startsAt; sort startsAt; by listAppointments'],
     ownership: ['Appointment: customer'],
+    checks: [],
+    derived: [],
   },
 };
 
@@ -122,6 +124,8 @@ export const travel: Sample = {
     stateMachines: ['Booking.status: held>paid by Payments via handlePaymentWebhook'],
     queryPatterns: ['Flight: filter origin,destination,departDate; sort price; by searchFlights'],
     ownership: ['Booking: traveler'],
+    checks: [],
+    derived: [],
   },
 };
 

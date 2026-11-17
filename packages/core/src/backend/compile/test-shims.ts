@@ -66,6 +66,15 @@ exception when others then
   return ok(sqlstate = errcode, description || case when sqlstate <> errcode then ' (got ' || sqlstate || ': ' || sqlerrm || ')' else '' end);
 end $$;
 
+create or replace function lives_ok(code text, description text) returns text
+language plpgsql as $$
+begin
+  execute code;
+  return ok(true, description);
+exception when others then
+  return ok(false, description || ' (' || sqlstate || ': ' || sqlerrm || ')');
+end $$;
+
 create or replace function has_table(sch name, tbl name, description text) returns text language sql as $$
   select ok(exists (select 1 from pg_tables where schemaname = sch and tablename = tbl), description)
 $$;

@@ -12,7 +12,7 @@ export const perfume: Sample = {
     [
       entity('Perfume', [
         f('name', 'string'),
-        f('price', 'number'),
+        f('price', 'number', 'SAR'),
         f('stock', 'number'),
         f('tags', 'list of Tag'),
       ]),
@@ -21,6 +21,7 @@ export const perfume: Sample = {
       entity('OrderItem', [
         f('order', 'Order id'),
         f('perfume', 'Perfume id'),
+        f('name', 'string'),
         f('quantity', 'number'),
         f('unitPrice', 'number'),
       ]),
@@ -56,6 +57,8 @@ export const perfume: Sample = {
     stateMachines: [],
     queryPatterns: ['Perfume: filter price; sort price; by browsePerfumes'],
     ownership: ['Order: shopper', 'OrderItem: via Order'],
+    checks: [],
+    derived: [],
   },
 };
 
@@ -100,6 +103,8 @@ export const marketplace: Sample = {
     ],
     queryPatterns: ['Listing: filter status,price; sort createdAt; by browseListings'],
     ownership: ['Listing: tenant Store', 'Offer: buyer'],
+    checks: [],
+    derived: [],
   },
 };
 
@@ -112,13 +117,22 @@ export const coffee: Sample = {
   ),
   spec: spec(
     [
-      entity('Customer', [f('name', 'string'), f('email', 'string', 'unique')]),
-      entity('MenuItem', [f('name', 'string'), f('price', 'number')]),
+      entity('Customer', [
+        f('name', 'string'),
+        f('email', 'string', 'unique'),
+        f('orderCount', 'number'),
+      ]),
+      entity('MenuItem', [
+        f('name', 'string'),
+        f('price', 'number', 'SAR'),
+        f('category', 'string'),
+      ]),
       entity('Order', [
         f('customer', 'Customer id'),
         f('total', 'number'),
         f('status', 'enum(received|ready|picked-up)'),
         f('createdAt', 'date'),
+        f('starsEarned', 'number'),
         f('lines', 'list of OrderLine'),
       ]),
       entity('OrderLine', [f('menuItem', 'MenuItem id'), f('quantity', 'number')]),
@@ -145,5 +159,11 @@ export const coffee: Sample = {
     stateMachines: ['Order.status: received>ready by Barista via markReady'],
     queryPatterns: ['Order: filter customer; sort createdAt desc; by listOrders'],
     ownership: ['Customer: id (auth user id)', 'Order: customer'],
+    checks: [
+      'OrderLine.quantity: 1..10',
+      'MenuItem.price: 0.50..50.00',
+      'MenuItem.category: in(coffee|tea|sweets)',
+    ],
+    derived: ['Order.starsEarned = floor(total / 100)', 'Customer.orderCount = count(Order)'],
   },
 };

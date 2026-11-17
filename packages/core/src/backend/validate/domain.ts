@@ -70,12 +70,33 @@ export const concurrency: Pass = (c) => {
         finding(7, 'concurrency', 'ok', 'Nothing here can be taken by two people at once.'),
       ],
     };
+  // Unique (resource, start) only blocks identical start times; 10:00–10:30 and 10:15 still overlap.
+  const startOnly = c.entities.filter(
+    (e) =>
+      !e.exclusions.length &&
+      e.uniques.some(
+        (u) =>
+          u.length === 2 &&
+          e.fields.some((f) => f.column === u[1] && f.type === 'timestamptz') &&
+          e.fields.some((f) => f.column === u[0] && f.type === 'ref'),
+      ),
+  );
+  const overlap = startOnly.map((e) =>
+    finding(
+      7,
+      'start-only',
+      'judgment',
+      `${e.name} only blocks bookings with the same start time; overlapping times (10:00–10:30 and 10:15) still both go through. Use an overlap rule (start + end) instead.`,
+      e.name,
+    ),
+  );
   const guarded =
     c.operations.some(
       (o) => o.transaction && (o.transaction.locks.length || o.transaction.unique.length),
-    ) || c.entities.some((e) => e.kind === 'core' && e.uniques.length);
+    ) || c.entities.some((e) => e.kind === 'core' && (e.uniques.length || e.exclusions.length));
   return {
     findings: [
+      ...overlap,
       guarded
         ? finding(
             7,
@@ -95,7 +116,7 @@ export const concurrency: Pass = (c) => {
 
 const MONEY_NAME = /(price|amount|total|cost|fee|balance|subtotal|refund|payout)/i;
 
-/** Pass 8 — money is integer minor units, and order/booking lines snapshot the price they sold at. */
+/** Pass 8 — money is integer minor units, in a known currency. */
 export const money: Pass = (c) => {
   const out: ValidationFinding[] = [];
   const fixed = clone(c);
@@ -113,27 +134,18 @@ export const money: Pass = (c) => {
           ),
         );
       }
-      if (f.type === 'money' && !f.snapshotOf) {
-        const source = e.fields
-          .filter((r) => r.type === 'ref')
-          .map((r) => fixed.entities.find((x) => x.name === r.ref))
-          .find((p) => p?.fields.some((pf) => pf.type === 'money' && /price/i.test(pf.name)));
-        if (source && /price/i.test(f.name)) {
-          f.snapshotOf = `${source.name}.${source.fields.find((pf) => pf.type === 'money' && /price/i.test(pf.name))!.name}`;
-          out.push(
-            finding(
-              8,
-              'snapshot',
-              'autofix',
-              `${e.name}.${f.name} keeps the price at the time of sale (copy of ${f.snapshotOf}).`,
-              e.name,
-            ),
-          );
-        }
-      }
     }
+  if (c.currency === null && c.entities.some((e) => e.fields.some((f) => f.type === 'money')))
+    out.push(
+      finding(
+        8,
+        'currency',
+        'judgment',
+        'Which currency are prices in? Nothing in the spec says (SAR, USD, …); every amount is stored in its smallest unit.',
+      ),
+    );
   return {
-    contract: out.length ? fixed : undefined,
+    contract: out.some((f) => f.status === 'autofix') ? fixed : undefined,
     findings: okIfEmpty(8, 'money', 'Money is stored as integers and computed on the server.', out),
   };
 };

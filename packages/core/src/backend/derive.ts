@@ -58,6 +58,7 @@ export function deriveEntities(spec: BuildSpecContent): ContractEntity[] {
       fields,
       uniques: [],
       checks: [],
+      exclusions: [],
       softDelete: false,
       audit: true,
     };
@@ -105,6 +106,7 @@ function junction(a: string, b: string): ContractEntity {
     fields: [ID, ref(x!), ref(y!)],
     uniques: [[`${snake(x!)}_id`, `${snake(y!)}_id`]],
     checks: [],
+    exclusions: [],
     softDelete: false,
     audit: false,
   };

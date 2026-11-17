@@ -23,6 +23,7 @@ export * from './responsive.schema';
 export * from './backend-capability.schema';
 export * from './backend-ops.schema';
 export * from './backend-validation.schema';
+export * from './backend-integrity.schema';
 export * from './backend-contract.schema';
 export * from './backend-draft.schema';
 export * from './backend-content.schema';
