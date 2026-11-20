@@ -12,3 +12,4 @@ uploads
 backend-samples-out/
 *.db-shm
 *.db-wal
+.tmp-ts/

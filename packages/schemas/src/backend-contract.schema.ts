@@ -3,6 +3,7 @@ import {
   BlockedCapabilitySchema,
   CapabilityProfileSchema,
   ContractTargetSchema,
+  StackVariantSchema,
 } from './backend-capability.schema';
 import {
   EnvironmentSchema,
@@ -166,6 +167,8 @@ export const BackendContractContentSchema = z.object({
   version: z.literal(1),
   compilerVersion: z.string(),
   target: ContractTargetSchema,
+  /** TypeScript only: inside a Next.js app, or a Hono server. */
+  variant: StackVariantSchema.optional(),
   reasons: z.array(z.string()),
   blocked: z.array(BlockedCapabilitySchema),
   capabilities: CapabilityProfileSchema,

@@ -1,15 +1,14 @@
-import type { BackendPhaseId, ProjectSnapshot, ToolProfile } from '@go-ship/schemas';
+import type { BackendPhaseId, ProjectSnapshot } from '@go-ship/schemas';
 import { describe, expect, it } from 'vitest';
 import { allowsGuestCheckout } from '../../prompt/conflicts';
 import { capabilityProfile } from '../capabilities';
 import { compileBackendFiles, compilePgTap } from '../compile';
 import { compileContract } from '../contract';
-import { selectTarget } from '../select-target';
+import { SUPABASE } from '../test-fixture-helpers';
 import { barber, travel, type Sample } from '../test-fixtures';
 import { validateContract } from '../validate';
 import { parseTestOutput, runBackendCheck } from './run';
 
-const lovable = { name: 'Lovable', backend: { targets: ['supabase'] } } as unknown as ToolProfile;
 const PHASES: BackendPhaseId[] = ['data', 'operations', 'flows', 'hardening', 'connect'];
 
 function setup(s: Sample) {
@@ -18,7 +17,7 @@ function setup(s: Sample) {
     compileContract({
       spec: s.spec,
       caps,
-      selection: selectTarget(caps, lovable, null),
+      selection: SUPABASE,
       guestAllowed: allowsGuestCheckout(s.blueprint),
       draft: s.draft,
     }),

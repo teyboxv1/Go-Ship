@@ -98,7 +98,7 @@
       ]
     },
     "backend": {
-      "targets": ["supabase", "typescript", "laravel"],
+      "targets": ["supabase", "typescript"],
       "migrations": true,
       "serverFunctions": true,
       "runsTests": false,

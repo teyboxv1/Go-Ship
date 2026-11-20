@@ -8,9 +8,8 @@ import type {
 } from '@go-ship/schemas';
 import type { BackendFile } from '../compile';
 import type { BackendPhase } from '../pack/backend-phases';
-import { connectProbes, flowProbes, hardeningProbes } from './probes-later';
-import { dataProbes, type ProbeInput } from './probes';
-import { operationProbes } from './probes-ops';
+import { emitterFor } from '../stacks';
+import type { ProbeInput } from './probes';
 import { parseTestOutput } from './test-output';
 
 const ORDER: BackendPhaseId[] = ['data', 'operations', 'flows', 'hardening', 'connect'];
@@ -108,13 +107,9 @@ export function runBackendCheck(i: BackendCheckInput): BackendCheck {
     tests,
   };
   const included = new Set(i.phases.map((p) => p.id));
-  const all = [
-    ...dataProbes(probe),
-    ...operationProbes(probe),
-    ...(included.has('flows') ? flowProbes(probe) : []),
-    ...hardeningProbes(),
-    ...connectProbes(probe),
-  ];
+  const all = (emitterFor(i.contract.target)?.probes(probe) ?? []).filter((x) =>
+    included.has(x.phase),
+  );
   const items = all.map((x) =>
     ORDER.indexOf(x.phase) > current
       ? {

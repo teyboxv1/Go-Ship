@@ -3,6 +3,7 @@ import { compileRpcs } from '../compile/rpc';
 import { inputColumns } from '../compile/rpc-parts';
 import { snake } from '../names';
 import { fieldSchema } from './json-schema';
+import { opRoute } from './routes';
 
 type C = BackendContractContent;
 type Json = Record<string, unknown>;
@@ -48,7 +49,7 @@ function responses(op: Operation, entity: string, list: boolean): Json {
 }
 
 /** Path and method per transport. Supabase: PostgREST tables and RPCs, Edge Functions; own API: REST. */
-function route(op: Operation, e: ContractEntity) {
+function route(c: C, op: Operation, e: ContractEntity) {
   const create = /^(create|add|place|book|make|submit|register|start|request|reserve)/i.test(op.id);
   if (op.transport === 'rpc') return { path: `/rest/v1/rpc/${snake(op.id)}`, method: 'post' };
   if (op.transport === 'edge') return { path: `/functions/v1/${snake(op.id)}`, method: 'post' };
@@ -56,11 +57,9 @@ function route(op: Operation, e: ContractEntity) {
     return op.kind === 'query'
       ? { path: `/rest/v1/${e.table}`, method: 'get' }
       : { path: `/rest/v1/${e.table}`, method: create ? 'post' : 'patch' };
-  const base = `/api/v1/${e.table.replace(/_/g, '-')}`;
-  if (op.kind === 'query') return { path: base, method: 'get' };
-  return create
-    ? { path: base, method: 'post' }
-    : { path: `${base}/{id}/${snake(op.id)}`, method: 'post' };
+  // Own servers (TypeScript, Laravel): one route per operation, shared with the runtimes.
+  const r = opRoute(c, op);
+  return { path: r.openapi, method: r.method.toLowerCase() };
 }
 
 function parameters(op: Operation, path: string, method: string): Json[] {
@@ -115,7 +114,7 @@ export function compileOpenApi(c: C, projectName: string, revision = 1): Json {
   for (const op of c.operations.filter((o) => o.exposure !== 'internal')) {
     const e = c.entities.find((x) => x.name === op.entities[0]);
     if (!e) continue;
-    const { path, method } = route(op, e);
+    const { path, method } = route(c, op, e);
     const list = op.kind === 'query' && op.pagination === 'cursor';
     const body =
       op.kind === 'command'

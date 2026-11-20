@@ -25,6 +25,11 @@ with "not supported".
 3. **Rules are data** (`packages/content/src/backend/stack-rules.json`), applied in order: the
    tool's limits → explicit preference / existing code → PHP hosting → complex needs →
    Supabase. Tunable without code changes; every rule has a plain-language reason.
+   "Complex" (S1, from the decision table): vendors/tenants always; several outside services,
+   background jobs or real payments only for apps going live (MVP or production) — a prototype's
+   payments and reminders are simulated, and Supabase handles a reminder job fine.
+   A stack Go Ship cannot generate yet falls back to Supabase and says so; it switches on as soon
+   as its emitter is registered (`core/src/backend/stacks/index.ts`).
 4. **One contract, many emitters.** The Backend Contract, capability scoring, the 12 validation
    passes, the AI draft and OpenAPI stay stack-neutral (one AI call per contract, whatever the
    stack). Each stack is an emitter (files, frontend adapters, phase facts, Build Check probes,
@@ -36,7 +41,7 @@ with "not supported".
    contract, role checks and writable-field allow-lists — proven by generated feature tests with
    mutation checks.
 6. **Verification executes**, per stack: pgTAP (Supabase), Vitest (TypeScript), Pest (Laravel), each
-   run in CI against Postgres 16 on the five sample apps.
+   run in CI against Postgres 16 on the six sample apps.
 
 ## Library choices (verified 2026-11-17)
 
@@ -52,6 +57,24 @@ with "not supported".
 
 Better Auth has had breaking changes across majors: generated code pins the major version and the
 CI job catches drift. Re-verify every release.
+
+## TypeScript stack as built (S2)
+
+- **Fixed runtime + per-app data.** The app gets the same runtime files every time
+  (`server/runtime/*`: policies, input checks, rate limits, errors, list/create/update/transition
+  handlers) and a generated `server/contract.json` that drives them. Templates are real, typechecked
+  TypeScript in `packages/content/src/backend/runtime/typescript/`, packed by
+  `scripts/runtime/sync.ts` (a drift test guards the packed copy).
+- **Business rules are hooks** (`server/rules/<operation>.ts`, `done = false` until finished). The
+  generated tests mark the operations that depend on them as `todo` instead of passing falsely.
+- **Access in code, checked by tests.** Every query is scoped by the contract's policies. A new row
+  is re-checked inside the transaction (no adding to another user's record), and the database keeps
+  every integrity rule from the shared SQL core.
+- **Routes:** one per operation, `/api/v1/<operation>` (`/:id` for updates and status moves), shared
+  by the runtime, OpenAPI and the frontend adapters.
+- **Proof:** the generated suites pass for all six samples on PGlite inside `pnpm test`.
+  A mutation test in `apps/mcp-server/test/ts-stack.test.ts` makes the owner rule leak, and the
+  suite then fails. The CI `typescript` job runs every suite on Postgres 16.
 
 ## Consequences
 

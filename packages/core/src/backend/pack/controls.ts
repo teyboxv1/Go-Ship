@@ -11,8 +11,12 @@ export function selectControls(
   content: BackendContent,
 ): BackendControl[] {
   if (c.target === 'none') return [];
-  return content.controls.filter((ctl) =>
-    ctl.when.some((w) => w === 'always' || RANK[c.capabilities[w.capability].level] >= RANK[w.min]),
+  return content.controls.filter(
+    (ctl) =>
+      (!ctl.stacks || ctl.stacks.includes(c.target)) &&
+      ctl.when.some(
+        (w) => w === 'always' || RANK[c.capabilities[w.capability].level] >= RANK[w.min],
+      ),
   );
 }
 

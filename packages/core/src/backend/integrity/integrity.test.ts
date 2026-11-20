@@ -1,22 +1,20 @@
-import type { ToolProfile } from '@go-ship/schemas';
 import { describe, expect, it } from 'vitest';
 import { allowsGuestCheckout } from '../../prompt/conflicts';
 import { capabilityProfile } from '../capabilities';
 import { planIndexes } from '../compile/indexes';
 import { compileContract } from '../contract';
-import { selectTarget } from '../select-target';
+import { SUPABASE } from '../test-fixture-helpers';
 import { coffee, marketplace, perfume, type Sample } from '../test-fixtures';
 import { validateContract } from '../validate';
 import { parseCheck, parseDerived } from './parse';
 
-const lovable = { name: 'Lovable', backend: { targets: ['supabase'] } } as unknown as ToolProfile;
 const build = (s: Sample) => {
   const caps = capabilityProfile(s.blueprint, s.spec, null);
   return validateContract(
     compileContract({
       spec: s.spec,
       caps,
-      selection: selectTarget(caps, lovable, null),
+      selection: SUPABASE,
       guestAllowed: allowsGuestCheckout(s.blueprint),
       draft: s.draft,
     }),

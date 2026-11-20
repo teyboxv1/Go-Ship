@@ -6,7 +6,8 @@ import {
   compileContract,
   contractSkeleton,
   draftContext,
-  selectTarget,
+  availableStacks,
+  selectStack,
   validateContract,
 } from '@go-ship/core';
 import {
@@ -62,7 +63,14 @@ export async function ensureBackendContract(
     toolId,
   );
   const caps = capabilityProfile(blueprint, spec, tech, project.input.projectType);
-  const selection = selectTarget(caps, tool, tech);
+  const selection = selectStack({
+    caps,
+    tool,
+    tech,
+    rules: ctx.content.backend.stackRules,
+    language: project.language,
+    available: availableStacks(),
+  });
   const guestAllowed = allowsGuestCheckout(blueprint, decisions);
   const basis = hash({
     spec: spec.basis,

@@ -25,7 +25,7 @@ import {
 } from './integrity/apply';
 
 /** Bump when compiled output changes for the same inputs (part of the cache basis). */
-export const CONTRACT_COMPILER_VERSION = 'b5.0';
+export const CONTRACT_COMPILER_VERSION = 'b5.1';
 
 export interface CompileInput {
   spec: BuildSpecContent;
@@ -96,6 +96,7 @@ export function compileContract(i: CompileInput): BackendContractContent {
     version: 1,
     compilerVersion: CONTRACT_COMPILER_VERSION,
     target: i.selection.target,
+    ...(i.selection.variant ? { variant: i.selection.variant } : {}),
     reasons: i.selection.reasons,
     blocked: i.selection.blocked,
     capabilities: i.caps,

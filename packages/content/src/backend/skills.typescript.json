@@ -1,0 +1,66 @@
+[
+  {
+    "name": "backend-architecture",
+    "description": "Where backend code goes in this TypeScript project and which files are generated. Use before adding or moving any backend file.",
+    "body": [
+      "The Backend Contract (`docs/backend-contract.md`) is the source of truth: tables, roles, operations, rules and their tests.",
+      "Generated, never edited by hand: `server/runtime/`, `server/contract.json`, `server/db/schema.ts`, `server/db/migrations/*`, `tests/backend.test.ts`, `tests/helpers.ts`. Change the product in Go Ship and regenerate.",
+      "Business rules live in `server/rules/<operation>.ts` (run inside the operation's transaction).",
+      "The frontend talks to the backend only through `src/services`; pages and components never call the API directly.",
+      "Server-only operations require the internal secret header and are never called from the browser."
+    ]
+  },
+  {
+    "name": "db-design",
+    "description": "Rules for changing the database schema safely. Use before any migration.",
+    "body": [
+      "Every table has a uuid primary key, foreign keys with an explicit on-delete rule, and created_at/updated_at.",
+      "Money is an integer in minor units (halalas, cents), never a float. Lines of an order or booking keep the price at the time of sale.",
+      "New changes go in NEW migration files in `server/db/migrations/` (expand, copy data, switch code, then drop in a later migration).",
+      "Keep `server/db/schema.ts` in step with the migrations; run `npx vitest run tests` after every migration."
+    ]
+  },
+  {
+    "name": "authorization",
+    "description": "Who can see and change which rows. Use when adding a route, a query, a role or a rule.",
+    "body": [
+      "Every read and write goes through the Go Ship runtime, which applies the contract's owner, tenant and role rules.",
+      "Never write a route that queries an app table without the runtime's scope.",
+      "Requests accept only the operation's inputs; owners, statuses, prices and calculated values are set by the server.",
+      "Roles live in `user_roles` and are granted by an admin, never by the user themselves.",
+      "Test every new rule with two users: one must see nothing of the other's."
+    ]
+  },
+  {
+    "name": "transactions",
+    "description": "Bookings, stock, payments and retries. Use when two people could take the same thing, or money moves.",
+    "body": [
+      "Business rules run inside the operation's transaction (`tx`), with the contested rows already locked.",
+      "Overlapping bookings and duplicates are refused by the database itself (409); do not re-check them with a read-then-write.",
+      "Booking, order and payment calls carry an `Idempotency-Key`; a retry returns the first answer.",
+      "Payments are confirmed only by the verified webhook, and each provider event is processed once.",
+      "Emails and notifications run after the change commits, never inside the user's request."
+    ]
+  },
+  {
+    "name": "api-contract",
+    "description": "The operations the frontend may call. Use when adding or changing a service call.",
+    "body": [
+      "`docs/openapi.json` lists every operation the frontend may call, with its input and errors; internal operations are not in it.",
+      "Send only the fields listed as the operation's input; anything else is refused (422).",
+      "Lists are paged with `limit` (max 100) and `cursor`.",
+      "Every error code has a friendly message on screen.",
+      "A new operation is added to the Backend Contract in Go Ship first, then regenerated."
+    ]
+  },
+  {
+    "name": "verification",
+    "description": "How to prove the backend works. Use at the end of every backend phase.",
+    "body": [
+      "Run `npx vitest run tests` and keep every test passing; paste the full output into Go Ship's Build Check.",
+      "A rule counts as done only when a test that tries to break it fails as expected.",
+      "Never mark a test as passed without running it; say so when a check could not run.",
+      "Test access with two users and as a signed-out visitor."
+    ]
+  }
+]

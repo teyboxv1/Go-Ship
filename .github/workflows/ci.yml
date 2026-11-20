@@ -45,7 +45,41 @@ jobs:
       - run: pnpm install --frozen-lockfile
       - name: Install pgTAP in the Postgres container
         run: docker exec ${{ job.services.postgres.id }} bash -c "apt-get update -qq && apt-get install -y -qq postgresql-16-pgtap"
-      - name: Compile the sample backends (travel, perfume store, barber, marketplace)
+      - name: Compile the sample backends (every sample in test-fixtures)
         run: npx tsx scripts/backend-samples/emit.ts backend-samples-out
       - name: Apply migrations and run pgTAP on real Postgres
         run: bash scripts/backend-samples/run.sh backend-samples-out
+
+  # Phase 2, TypeScript stack: each sample's generated Hono + Drizzle + Better Auth server runs its
+  # own generated test suite against Postgres 16 (the same suites run on PGlite in `pnpm test`).
+  typescript:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: goship_test
+        ports: ['5432:5432']
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      TEST_DATABASE_URL: postgres://postgres:postgres@localhost:5432/goship_test
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: pnpm }
+      - run: pnpm install --frozen-lockfile
+      - name: Generate the TypeScript backend for every sample
+        run: npx tsx scripts/backend-samples/emit-ts.ts .tmp-ts
+      - name: Run each generated test suite on real Postgres
+        run: |
+          for dir in .tmp-ts/*/; do
+            echo "::group::$dir"
+            (cd "$dir" && npx vitest run) || exit 1
+            echo "::endgroup::"
+          done

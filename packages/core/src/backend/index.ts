@@ -1,5 +1,5 @@
 export { capabilityProfile } from './capabilities';
-export { selectTarget } from './select-target';
+export { selectStack, type StackSelectionInput } from './select-stack';
 export {
   CONTRACT_COMPILER_VERSION,
   compileContract,
@@ -14,4 +14,13 @@ export { compileOpenApi } from './api/openapi';
 export { checkOpenApi } from './api/openapi-check';
 export { adapterMap, type AdapterEntry } from './api/adapter-map';
 export * from './pack';
+export {
+  availableStacks,
+  emitterFor,
+  supabaseEmitter,
+  typescriptEmitter,
+  type BackendAssets,
+  type StackEmitter,
+} from './stacks';
+export { OWN_SERVER_IDENTITY, SUPABASE_IDENTITY, type Identity } from './compile/identity';
 export { runBackendCheck, parseTestOutput, type BackendCheckInput } from './check/run';

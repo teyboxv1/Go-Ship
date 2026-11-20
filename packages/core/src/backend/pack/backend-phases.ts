@@ -5,7 +5,6 @@ import type {
   ToolProfile,
 } from '@go-ship/schemas';
 import { controlLine, selectControls } from './controls';
-import { phaseLines } from './phase-lines';
 
 export interface BackendPhase {
   id: BackendPhaseTemplate['id'];
@@ -71,15 +70,16 @@ export function backendPhases(
   project: string,
   paths: BackendPaths,
   testCount: number,
+  /** Project facts per phase, from the stack's emitter. */
+  facts: (phase: BackendPhaseTemplate['id'], testCount: number) => string[],
 ): BackendPhase[] {
-  if (c.target !== 'supabase') return [];
   const controls = selectControls(c, content);
-  const templates = content.phases.filter(
-    (t) => !t.needs.length || t.needs.some((k) => c.capabilities[k].level !== 'none'),
-  );
+  const templates = (
+    content.phases[c.target as keyof typeof content.phases] ?? content.phases.supabase
+  ).filter((t) => !t.needs.length || t.needs.some((k) => c.capabilities[k].level !== 'none'));
   const max = tool.promptStyle.maxChars;
   return templates.map((t, i) => {
-    const lines = phaseLines(c, t.id, testCount);
+    const lines = facts(t.id, testCount);
     const rules = controls.filter((x) => x.phase === t.id).map(controlLine);
     const head = { project, tool: tool.name };
     let md = render(t, i, templates.length, head, lines, rules, paths);

@@ -60,7 +60,12 @@ export const massAssignment: Pass = (c) => {
   for (const o of fixed.operations) {
     const fields = o.entities.flatMap((n) => c.entities.find((e) => e.name === n)?.fields ?? []);
     const main = c.entities.find((e) => e.name === o.entities[0]);
-    const ownerCol = /\.(\w+)$/.exec(main?.owner.path.split('→')[0]!.trim() ?? '')?.[1];
+    // Only a direct owner column (the user's id) is server-set. A link to a parent the row is
+    // owned through (a review's visit) is chosen by the caller; access rules check it is theirs.
+    const ownerCol =
+      main?.owner.via === 'self'
+        ? /\.(\w+)$/.exec(main.owner.path.split('→')[0]!.trim())?.[1]
+        : undefined;
     const server = (name: string) => {
       const f = fields.find((x) => x.name === name || camel(x.column) === name);
       return name === 'id' || (f && (f.serverOnly || f.column === ownerCol));

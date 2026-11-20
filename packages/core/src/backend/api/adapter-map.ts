@@ -1,6 +1,7 @@
 import type { BackendContractContent, Operation } from '@go-ship/schemas';
 import { inputColumns } from '../compile/rpc-parts';
 import { snake } from '../names';
+import { opRoute } from './routes';
 
 export interface AdapterEntry {
   operation: string;
@@ -31,13 +32,11 @@ function supabaseCall(c: BackendContractContent, op: Operation): string {
 }
 
 function httpCall(c: BackendContractContent, op: Operation): string {
-  const e = c.entities.find((x) => x.name === op.entities[0])!;
-  const base = `/api/v1/${e.table.replace(/_/g, '-')}`;
-  if (op.kind === 'query') return `fetch('${base}?limit=20')`;
-  const key = op.idempotent ? `, headers: { 'Idempotency-Key': idempotencyKey }` : '';
-  return CREATE.test(op.id)
-    ? `fetch('${base}', { method: 'POST', body: JSON.stringify(input)${key} })`
-    : `fetch(\`${base}/\${id}/${snake(op.id)}\`, { method: 'POST', body: JSON.stringify(input)${key} })`;
+  const r = opRoute(c, op);
+  const headers = `headers: { 'Content-Type': 'application/json'${op.idempotent ? `, 'Idempotency-Key': idempotencyKey` : ''} }`;
+  if (r.method === 'GET') return `fetch('${r.path}?limit=20', { credentials: 'include' })`;
+  const url = r.path.includes(':id') ? `\`${r.path.replace(':id', '${id}')}\`` : `'${r.path}'`;
+  return `fetch(${url}, { method: 'POST', credentials: 'include', ${headers}, body: JSON.stringify(input) })`;
 }
 
 /**

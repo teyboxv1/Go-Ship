@@ -6,8 +6,8 @@ import type {
 } from '@go-ship/schemas';
 import { checkOpenApi } from '../api/openapi-check';
 import { compileOpenApi } from '../api/openapi';
-import { compileBackendFiles, type BackendFile } from '../compile';
-import { compilePgTap } from '../compile/pgtap';
+import type { BackendFile } from '../compile';
+import { emitterFor } from '../stacks';
 import { contractBlocked } from '../validate';
 import { backendPhases, type BackendPhase } from './backend-phases';
 import { contractDoc } from './contract-doc';
@@ -39,28 +39,33 @@ export function buildBackendPack(input: {
   const { contract: c, content, tool, projectName, revision } = input;
   const blocked = contractBlocked(c);
   const doc: BackendFile = { path: DOC, content: contractDoc(c, content, projectName, revision) };
-  if (blocked.length || c.target === 'none')
-    return { phases: [], files: [doc], blocked, apiProblems: [] };
+  const emitter = emitterFor(c.target);
+  if (blocked.length || !emitter) return { phases: [], files: [doc], blocked, apiProblems: [] };
 
-  const sql = compileBackendFiles(c, revision);
+  const sql = emitter.files(c, revision, content.runtime);
   const api = compileOpenApi(c, projectName, revision);
   const files: BackendFile[] = [
     ...sql,
     doc,
-    ...(c.target === 'supabase' || c.target === 'typescript' || c.target === 'laravel'
-      ? [{ path: OPENAPI, content: `${JSON.stringify(api, null, 2)}\n` }]
-      : []),
-    ...content.skills.map((s) => renderSkill(s, DOC)),
+    { path: OPENAPI, content: `${JSON.stringify(api, null, 2)}\n` },
+    ...(emitter.id === 'typescript' ? content.skills.typescript : content.skills.supabase).map(
+      (s) => renderSkill(s, DOC),
+    ),
   ];
   const migration = sql.find((f) => f.path.includes('/migrations/'))?.path ?? '';
-  const tests = sql.find((f) => f.path.includes('/tests/'))?.path ?? '';
+  const tests =
+    sql.find(
+      (f) =>
+        f.path.includes('/tests/') && /\.(test\.)?(sql|ts)$/.test(f.path) && /test/.test(f.path),
+    )?.path ?? '';
   const phases = backendPhases(
     c,
     content,
     tool,
     projectName,
     { migration, tests, doc: DOC, openapi: OPENAPI },
-    c.target === 'supabase' ? compilePgTap(c).assertions : 0,
+    emitter.testCount(c),
+    (id, n) => emitter.phaseLines(c, id, n),
   );
   return { phases, files, blocked, apiProblems: checkOpenApi(api, c) };
 }
