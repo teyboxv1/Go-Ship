@@ -1,0 +1,48 @@
+#!/usr/bin/env bash
+# Runs each sample's generated Laravel backend on real Postgres: copies it over a fresh copy of the
+# Laravel skeleton, migrates twice (and re-applies the contract SQL: it must be safe to run twice),
+# then runs its Pest suite. Finally a mutation check: with the clinic Visit owner scope removed,
+# "a user never sees another user's rows" must fail.
+# Usage: bash scripts/backend-samples/run-laravel.sh <skeleton> <generated-out>
+# Needs PHP 8.3, Composer and the DB_* / PG* environment variables of a Postgres test database.
+set -euo pipefail
+skeleton="$1"
+out="$2"
+work="$(dirname "$skeleton")/run"
+
+reset_db() {
+  psql -v ON_ERROR_STOP=1 -q -c 'drop schema public cascade; create schema public;'
+}
+
+prepare() {
+  local name="$1" dir="$work/$1"
+  rm -rf "$dir"
+  cp -a "$skeleton" "$dir"
+  cp -a "$out/$name/." "$dir/"
+  reset_db
+  (cd "$dir" && php artisan migrate --force --no-interaction && php artisan migrate --force --no-interaction)
+  for f in "$dir"/database/migrations/sql/*.sql; do psql -v ON_ERROR_STOP=1 -q -f "$f"; done
+}
+
+mkdir -p "$work"
+for sample in "$out"/*/; do
+  name="$(basename "$sample")"
+  echo "::group::$name"
+  prepare "$name"
+  (cd "$work/$name" && ./vendor/bin/pest)
+  echo "::endgroup::"
+done
+
+echo "::group::mutation check (clinic, owner scope removed)"
+prepare clinic
+model="$work/clinic/app/Models/Visit.php"
+sed -i 's/return Access::apply(\$query, .*$/return $query;/' "$model"
+grep -q 'return \$query;' "$model"
+if (cd "$work/clinic" && ./vendor/bin/pest --log-junit mutation.xml > mutation.log 2>&1); then
+  echo "The suite passed with a leaking owner scope: the tests do not protect it." >&2
+  exit 1
+fi
+failed="$(cd "$work/clinic" && php -r 'foreach (simplexml_load_file("mutation.xml")->xpath("//testcase[failure or error]") as $t) echo $t["name"], PHP_EOL;')"
+echo "$failed"
+grep -q "a user never sees another user's rows" <<< "$failed"
+echo "::endgroup::"

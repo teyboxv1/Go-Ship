@@ -1,0 +1,23 @@
+<?php
+
+namespace App\GoShip;
+
+/**
+ * What a business rule sees. It runs inside the operation's transaction, before the write: it may
+ * read the database, change `values` (e.g. a total from database prices) or throw an HttpError.
+ */
+final class RuleContext
+{
+    /**
+     * @param  array<string, mixed>  $input  The validated request body.
+     * @param  array<string, mixed>  $values  Column values about to be written (inputs, owner, snapshots).
+     * @param  array<string, mixed>  $operation
+     */
+    public function __construct(
+        public readonly Viewer $viewer,
+        public readonly array $input,
+        public array $values,
+        public readonly ?string $id,
+        public readonly array $operation,
+    ) {}
+}

@@ -1,6 +1,6 @@
 import type { BackendContractContent, ContractEntity, ContractField } from '@go-ship/schemas';
 import { camel } from '../../names';
-import { tenantTable } from './migration';
+import { tenantTable } from '../own-server-sql';
 
 /** JS name of a table's Drizzle object: `order_lines` → `orderLines`. */
 export const tableVar = (e: ContractEntity) => camel(e.table);

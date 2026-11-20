@@ -18,7 +18,7 @@ export const TS_DEPENDENCIES = {
 };
 
 /** Required columns a create cannot fill from its inputs: a business rule must set them. */
-function unfilled(c: BackendContractContent, e: ContractEntity, inputs: string[]) {
+export function unfilled(c: BackendContractContent, e: ContractEntity, inputs: string[]) {
   const owner = /\.(\w+)$/.exec(e.owner.path.split('→')[0]!.trim())?.[1];
   return e.fields.filter(
     (f) =>

@@ -156,9 +156,15 @@ describe('Go Ship picks the backend stack', () => {
     expect(pick(marketplace, 'claude-code', null, availableStacks()).target).toBe('typescript');
   });
 
-  it('a stack Go Ship cannot generate yet falls back to Supabase, and says so', () => {
+  it('Laravel is generated now: existing PHP code gets it from the live stack list', () => {
+    expect(availableStacks()).toEqual(expect.arrayContaining(ALL));
     const php = tech([answer('preferences', 'existing', 'Our shop runs on a Laravel app')]);
-    const s = pick(barber, 'claude-code', php, availableStacks());
+    expect(pick(barber, 'claude-code', php, availableStacks()).target).toBe('laravel');
+  });
+
+  it('a stack Go Ship cannot generate falls back to Supabase, and says so', () => {
+    const php = tech([answer('preferences', 'existing', 'Our shop runs on a Laravel app')]);
+    const s = pick(barber, 'claude-code', php, ['supabase', 'typescript']);
     expect(s.target).toBe('supabase');
     expect(s.reasons.at(-1)).toMatch(/does not build Own server: Laravel/);
   });

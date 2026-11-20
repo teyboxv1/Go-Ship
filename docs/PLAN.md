@@ -341,8 +341,8 @@ always on Postgres, and explains why. One Backend Contract, one emitter per stac
 | S0  | Strategy & data            | ADR-003, verified library versions, stack rules, schema (stacks, variant)   | ✅ Done |
 | S1  | Stack selection & emitters | `selectStack`, Tech Stack integration, emitter interface, shared SQL core   | ✅ Done |
 | S2  | TypeScript emitter         | Drizzle + Better Auth + Hono/Next, policies, Vitest, CI job                 | ✅ Done |
-| S3  | Laravel emitter            | Laravel 13 + Sanctum + Pest, policies, FormRequests, services, CI job       | Next    |
-| S4  | Stack-aware pack & screens | Phases, skills, controls, Build Check, web reasons + override, deploy phase |         |
+| S3  | Laravel emitter            | Laravel 13 + Sanctum + Pest, policies, FormRequests, services, CI job       | ✅ Done |
+| S4  | Stack-aware pack & screens | Phases, skills, controls, Build Check, web reasons + override, deploy phase | Next    |
 | S5  | Real builds                | Barber (Supabase), travel (TypeScript), one Laravel app with Claude Code    |         |
 
 ## Next step

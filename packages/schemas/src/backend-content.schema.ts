@@ -104,14 +104,19 @@ export const BackendContentSchema = z.object({
   phases: z.object({
     supabase: z.array(BackendPhaseTemplateSchema),
     typescript: z.array(BackendPhaseTemplateSchema),
+    laravel: z.array(BackendPhaseTemplateSchema),
   }),
   /** Agent skills per stack. */
   skills: z.object({
     supabase: z.array(BackendSkillSchema),
     typescript: z.array(BackendSkillSchema),
+    laravel: z.array(BackendSkillSchema),
   }),
   /** Runtime templates copied into generated apps (packed by scripts/runtime/sync.ts). */
-  runtime: z.object({ typescript: z.array(z.object({ path: z.string(), content: z.string() })) }),
+  runtime: z.object({
+    typescript: z.array(z.object({ path: z.string(), content: z.string() })),
+    laravel: z.array(z.object({ path: z.string(), content: z.string() })),
+  }),
   stackRules: StackRulesSchema,
 });
 export type BackendContent = z.infer<typeof BackendContentSchema>;

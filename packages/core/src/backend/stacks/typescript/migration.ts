@@ -1,6 +1,7 @@
 import type { BackendContractContent } from '@go-ship/schemas';
 import { OWN_SERVER_IDENTITY } from '../../compile/identity';
 import { schemaSql } from '../../compile/sql';
+import { SERVER_SQL, tenantMembersSql, tenantTable } from '../own-server-sql';
 
 /**
  * Sign-in tables Better Auth uses, created by us with uuid ids so every owner column can be a real
@@ -51,36 +52,6 @@ create table if not exists public.verifications (
   updated_at timestamptz not null default now()
 );`;
 
-/** Roles (granted by an admin, never self-assigned), shop/vendor membership, and safe retries. */
-const SERVER_SQL = `-- Roles, tenant membership and idempotency (checked by the server code).
-create table if not exists public.user_roles (
-  user_id uuid not null references public.users(id) on delete cascade,
-  role text not null,
-  primary key (user_id, role)
-);
-create table if not exists public.idempotency_keys (
-  key text not null,
-  operation text not null,
-  user_id uuid,
-  response jsonb not null,
-  created_at timestamptz not null default now(),
-  primary key (key, operation)
-);`;
-
-const tenantSql = (tenantTable: string) => `create table if not exists public.tenant_members (
-  tenant_id uuid not null references public."${tenantTable}"(id) on delete cascade,
-  user_id uuid not null references public.users(id) on delete cascade,
-  primary key (tenant_id, user_id)
-);`;
-
-/** The tenant table (a shop, a store) when some rows belong to a tenant. */
-export function tenantTable(c: BackendContractContent): string | undefined {
-  const owned = c.entities.find((e) => e.owner.via === 'tenant');
-  const col = owned && /\.(\w+)$/.exec(owned.owner.path)?.[1];
-  const ref = owned?.fields.find((f) => f.column === col)?.ref;
-  return ref ? c.entities.find((e) => e.name === ref)?.table : undefined;
-}
-
 /**
  * The one migration of a TypeScript backend: sign-in tables, then the shared Postgres core
  * (tables, keys, checks, no-overlap rules, calculated columns, triggers, indexes) pointing at
@@ -93,6 +64,6 @@ export function migrationSql(c: BackendContractContent, revision: number): strin
     AUTH_SQL,
     schemaSql(c, OWN_SERVER_IDENTITY),
     SERVER_SQL,
-    ...(tenant ? [tenantSql(tenant)] : []),
+    ...(tenant ? [tenantMembersSql(tenant)] : []),
   ].join('\n\n');
 }

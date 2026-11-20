@@ -19,6 +19,7 @@ export {
   emitterFor,
   supabaseEmitter,
   typescriptEmitter,
+  laravelEmitter,
   type BackendAssets,
   type StackEmitter,
 } from './stacks';

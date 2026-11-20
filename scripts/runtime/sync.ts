@@ -18,7 +18,7 @@ const base = join(
   'backend',
   'runtime',
 );
-for (const stack of ['typescript']) {
+for (const stack of ['typescript', 'laravel']) {
   const files = collectRuntime(join(base, stack));
   writeFileSync(join(base, `${stack}.json`), `${JSON.stringify(files, null, 2)}\n`);
   console.log(`${stack}: ${files.length} files`);

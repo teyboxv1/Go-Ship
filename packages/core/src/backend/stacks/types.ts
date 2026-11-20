@@ -11,6 +11,7 @@ import type { BackendFile } from '../compile';
 /** Packed runtime templates per stack (content/backend/runtime/<stack>.json). */
 export interface BackendAssets {
   typescript?: BackendFile[];
+  laravel?: BackendFile[];
 }
 
 /**

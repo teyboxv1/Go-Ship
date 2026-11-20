@@ -1,0 +1,286 @@
+<?php
+
+namespace App\GoShip;
+
+use Illuminate\Database\Eloquent\Model;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Gate;
+
+/**
+ * The operations of the Backend Contract: list, create, status move and update. Every write runs
+ * in a transaction with the contested rows locked (`lockForUpdate`), the business rule, the owner
+ * and tenant scope from the contract, and safe retries for idempotent operations.
+ */
+final class Engine
+{
+    public function __construct(private readonly Viewer $viewer) {}
+
+    /**
+     * A list the viewer may see, newest first, a page at a time (at most 100 rows).
+     *
+     * @param  array<string, mixed>  $op
+     * @param  array<string, mixed>  $query
+     * @return array{items: list<array<string, mixed>>, nextCursor: string|null}
+     */
+    public function list(array $op, array $query): array
+    {
+        if (Access::scope($op['entity'], 'read', $this->viewer) === null) {
+            return ['items' => [], 'nextCursor' => null];
+        }
+        $limit = min(max((int) ($query['limit'] ?? 20) ?: 20, 1), 100);
+        $offset = max((int) ($query['cursor'] ?? 0), 0);
+        $q = $this->model($op)::query()->visibleTo($this->viewer, 'read');
+        if (Contract::entity($op['entity'])['audit']) {
+            $q->orderByDesc('created_at');
+        }
+        $items = $q->orderBy('id')->limit($limit)->offset($offset)->get()
+            ->map(fn (Model $m): array => $m->toArray())->values()->all();
+
+        return ['items' => $items, 'nextCursor' => count($items) === $limit ? (string) ($offset + $limit) : null];
+    }
+
+    /**
+     * Create a row: validated inputs + owner + snapshots, under row locks and the rule, then insert.
+     *
+     * @param  array<string, mixed>  $op
+     * @param  array<string, mixed>  $input
+     * @return array<string, mixed>
+     */
+    public function create(array $op, array $input, ?string $key): array
+    {
+        $class = $this->model($op);
+        $guest = $op['exposure'] === 'public' && Contract::get()['guestAllowed'];
+        if (Gate::forUser($this->viewer->user)->denies('create', $class) && ! $guest) {
+            throw new HttpError(403, 'not_allowed', 'You cannot create this.');
+        }
+
+        return DB::transaction(function () use ($op, $input, $key, $class): array {
+            $again = Idempotency::replay($op, $this->viewer, $key);
+            if ($again !== null) {
+                return $again;
+            }
+            $e = Contract::entity($op['entity']);
+            $values = self::inputValues($op, $input);
+            $this->lockParents($op, $e, $values);
+            if ($e['owner'] === 'self' && $e['ownerColumn']) {
+                $values[$e['ownerColumn']] = $this->viewer->id;
+            }
+            if ($e['owner'] === 'tenant' && $e['tenantSql'] && ! $this->createsForAll($op)) {
+                $this->assertMember($e, $values);
+            }
+            $values = $this->snapshots($e, $values);
+            $ctx = new RuleContext($this->viewer, $input, $values, null, $op);
+            RuleRunner::run($op['id'], $ctx);
+
+            $model = new $class;
+            self::write($model, $ctx->values);
+            $id = $model->getKey();
+            // The new row must be one the caller may create (a review on THEIR visit, not someone
+            // else's): checked inside the transaction, so a refused row is rolled back.
+            if (Access::scope($op['entity'], 'create', $this->viewer) !== null
+                && ! $class::query()->whereKey($id)->visibleTo($this->viewer, 'create')->exists()) {
+                throw new HttpError(403, 'not_allowed', 'You cannot add this to a record that is not yours.');
+            }
+            $row = $class::query()->findOrFail($id)->toArray();
+            Idempotency::remember($op, $this->viewer, $key, $row);
+
+            return $row;
+        });
+    }
+
+    /**
+     * Move a status, only along the allowed moves and only by the roles (or owners) allowed.
+     *
+     * @param  array<string, mixed>  $op
+     * @param  array<string, mixed>  $input
+     * @return array<string, mixed>
+     */
+    public function transition(array $op, string $id, array $input): array
+    {
+        $e = Contract::entity($op['entity']);
+        $moves = $op['transitions'];
+        $to = $moves[0]['to'];
+        $field = $moves[0]['field'];
+        $froms = [];
+        foreach ($moves as $m) {
+            if ($m['to'] === $to) {
+                $froms[] = $m['from'];
+            }
+        }
+        $guards = [];
+        $bindings = [];
+        foreach (array_unique(array_column($moves, 'by')) as $by) {
+            if (Access::isStaff($by) && $this->viewer->has($by)) {
+                $guards[] = 'true';
+            } elseif (Contract::role($by) === 'user' && $e['ownSql']) {
+                [$sql, $values] = Access::withUser($e['ownSql'], $this->viewer->id);
+                $guards[] = '('.$sql.')';
+                array_push($bindings, ...$values);
+            }
+        }
+        if (! $guards) {
+            throw new HttpError(403, 'not_allowed', 'Not allowed.');
+        }
+        $class = $this->model($op);
+
+        return DB::transaction(function () use ($op, $id, $input, $field, $to, $froms, $guards, $bindings, $class): array {
+            RuleRunner::run($op['id'], new RuleContext($this->viewer, $input, [$field => $to], $id, $op));
+            $model = $class::query()->whereKey($id)->whereIn($field, $froms)
+                ->whereRaw('('.implode(' or ', $guards).')', $bindings)
+                ->lockForUpdate()->first();
+            if ($model === null) {
+                throw new HttpError(409, 'not_allowed_now', 'This cannot change to '.$to.' now, or not by you.');
+            }
+            $model->forceFill([$field => $to])->save();
+
+            return $class::query()->findOrFail($id)->toArray();
+        });
+    }
+
+    /**
+     * Update the allowed fields of a row the viewer may change.
+     *
+     * @param  array<string, mixed>  $op
+     * @param  array<string, mixed>  $input
+     * @return array<string, mixed>
+     */
+    public function update(array $op, string $id, array $input): array
+    {
+        if (Access::scope($op['entity'], 'update', $this->viewer) === null) {
+            throw new HttpError(403, 'not_allowed', 'You cannot change this.');
+        }
+        $class = $this->model($op);
+
+        return DB::transaction(function () use ($op, $id, $input, $class): array {
+            $ctx = new RuleContext($this->viewer, $input, self::inputValues($op, $input), $id, $op);
+            RuleRunner::run($op['id'], $ctx);
+            if (! $ctx->values) {
+                throw new HttpError(422, 'invalid_input', 'Nothing to change.');
+            }
+            $model = $class::query()->whereKey($id)->visibleTo($this->viewer, 'update')->lockForUpdate()->first();
+            if ($model === null) {
+                throw new HttpError(404, 'not_found', 'Not found, or not yours.');
+            }
+            self::write($model, $ctx->values);
+
+            return $class::query()->findOrFail($id)->toArray();
+        });
+    }
+
+    /**
+     * Inputs go through `fill()` (only the model's $fillable columns); values the server set
+     * (owner, snapshots, rule results) go through `forceFill()`.
+     *
+     * @param  array<string, mixed>  $values
+     */
+    private static function write(Model $model, array $values): void
+    {
+        $fillable = array_flip($model->getFillable());
+        $model->fill(array_intersect_key($values, $fillable));
+        $model->forceFill(array_diff_key($values, $fillable));
+        $model->save();
+    }
+
+    /** @param array<string, mixed> $op @return class-string<Model> */
+    private function model(array $op): string
+    {
+        return Contract::model($op['entity']);
+    }
+
+    /**
+     * @param  array<string, mixed>  $op
+     * @param  array<string, mixed>  $input
+     * @return array<string, mixed>
+     */
+    private static function inputValues(array $op, array $input): array
+    {
+        $values = [];
+        foreach ($op['inputs'] as $i) {
+            if (array_key_exists($i['key'], $input)) {
+                $values[$i['column']] = $input[$i['key']];
+            }
+        }
+
+        return $values;
+    }
+
+    /**
+     * Locks the rows two people could take at once (a slot, a product's stock) until commit.
+     *
+     * @param  array<string, mixed>  $op
+     * @param  array<string, mixed>  $e
+     * @param  array<string, mixed>  $values
+     */
+    private function lockParents(array $op, array $e, array $values): void
+    {
+        foreach ($op['locks'] as $lock) {
+            $target = Contract::get()['entities'][$lock] ?? null;
+            foreach ($e['columns'] as $col) {
+                if ($target && $col['ref'] === $lock && array_key_exists($col['column'], $values)) {
+                    DB::table($target['table'])->where('id', $values[$col['column']])->lockForUpdate()->first();
+                    break;
+                }
+            }
+        }
+    }
+
+    /**
+     * Copies parent values the row keeps at the time of the write (e.g. the price of a line).
+     *
+     * @param  array<string, mixed>  $e
+     * @param  array<string, mixed>  $values
+     * @return array<string, mixed>
+     */
+    private function snapshots(array $e, array $values): array
+    {
+        foreach ($e['columns'] as $col) {
+            if (! $col['snapshotOf'] || array_key_exists($col['column'], $values)) {
+                continue;
+            }
+            [$source, $field] = explode('.', $col['snapshotOf']);
+            $parent = Contract::get()['entities'][$source] ?? null;
+            $from = null;
+            foreach ($parent['columns'] ?? [] as $p) {
+                if ($p['field'] === $field) {
+                    $from = $p;
+                }
+            }
+            foreach ($e['columns'] as $link) {
+                if ($parent && $from && $link['ref'] === $source && array_key_exists($link['column'], $values)) {
+                    $values[$col['column']] = DB::table($parent['table'])
+                        ->where('id', $values[$link['column']])->value($from['column']);
+                    break;
+                }
+            }
+        }
+
+        return $values;
+    }
+
+    /** @param array<string, mixed> $op */
+    private function createsForAll(array $op): bool
+    {
+        foreach (Contract::get()['policies'] as $p) {
+            if ($p['entity'] === $op['entity'] && $p['action'] === 'create' && $p['condition'] === 'all'
+                && $this->viewer->has($p['role'])) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    /**
+     * @param  array<string, mixed>  $e
+     * @param  array<string, mixed>  $values
+     */
+    private function assertMember(array $e, array $values): void
+    {
+        $tenant = $e['tenantColumn'] ? ($values[$e['tenantColumn']] ?? null) : null;
+        $member = $tenant !== null && DB::table('tenant_members')
+            ->where('tenant_id', $tenant)->where('user_id', $this->viewer->id)->exists();
+        if (! $member) {
+            throw new HttpError(403, 'not_allowed', 'You do not belong to this shop.');
+        }
+    }
+}

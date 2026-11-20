@@ -48,6 +48,28 @@
     "check": "Generated tests: \"refuses fields only the server sets\""
   },
   {
+    "id": "laravel-fillable",
+    "title": "No mass assignment in models",
+    "asvs": ["V8", "V2"],
+    "apiTop10": ["API3"],
+    "when": ["always"],
+    "stacks": ["laravel"],
+    "phase": "data",
+    "rule": "Every model lists only the operation inputs in `$fillable`; never `$guarded = []`. Owners, statuses and prices are set by the server with `forceFill`.",
+    "check": "Build Check: \"No mass assignment ($guarded = [])\""
+  },
+  {
+    "id": "laravel-sanctum-spa",
+    "title": "Cookie sessions with CSRF protection",
+    "asvs": ["V3", "V4"],
+    "apiTop10": ["API2"],
+    "when": ["always"],
+    "stacks": ["laravel"],
+    "phase": "connect",
+    "rule": "The frontend signs in with Sanctum SPA sessions: `GET /sanctum/csrf-cookie` first, then requests with cookies and the `X-XSRF-TOKEN` header. Only the frontend's own origin is allowed (`FRONTEND_URL`, `SANCTUM_STATEFUL_DOMAINS`); tokens never go in localStorage.",
+    "check": "Manual: a request without the CSRF cookie is refused with 419"
+  },
+  {
     "id": "tenant-isolation",
     "title": "Shops and vendors stay separate",
     "asvs": ["V8"],

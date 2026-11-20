@@ -48,7 +48,7 @@ export function buildBackendPack(input: {
     ...sql,
     doc,
     { path: OPENAPI, content: `${JSON.stringify(api, null, 2)}\n` },
-    ...(emitter.id === 'typescript' ? content.skills.typescript : content.skills.supabase).map(
+    ...(content.skills[emitter.id as keyof typeof content.skills] ?? content.skills.supabase).map(
       (s) => renderSkill(s, DOC),
     ),
   ];
@@ -56,7 +56,10 @@ export function buildBackendPack(input: {
   const tests =
     sql.find(
       (f) =>
-        f.path.includes('/tests/') && /\.(test\.)?(sql|ts)$/.test(f.path) && /test/.test(f.path),
+        (f.path.includes('/tests/') &&
+          /\.(test\.)?(sql|ts)$/.test(f.path) &&
+          /test/.test(f.path)) ||
+        /^tests\/Feature\/\w+Test\.php$/.test(f.path),
     )?.path ?? '';
   const phases = backendPhases(
     c,

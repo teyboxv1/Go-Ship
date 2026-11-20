@@ -6,6 +6,8 @@ export const GENERATED_PER_APP = [
   'server/contract.json',
   'server/rules/index.ts',
   'server/db/schema.ts',
+  'app/GoShip/contract.json',
+  'app/GoShip/Rules/Registry.php',
 ];
 
 /**

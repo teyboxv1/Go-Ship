@@ -1,6 +1,6 @@
 # ADR 003 — Go Ship picks the backend stack (Supabase · TypeScript · Laravel)
 
-**Status:** accepted (S0) · extends ADR 002
+**Status:** accepted (S0) · TypeScript built (S2) · Laravel built (S3) · extends ADR 002
 
 ## Context
 
@@ -75,6 +75,31 @@ CI job catches drift. Re-verify every release.
 - **Proof:** the generated suites pass for all six samples on PGlite inside `pnpm test`.
   A mutation test in `apps/mcp-server/test/ts-stack.test.ts` makes the owner rule leak, and the
   suite then fails. The CI `typescript` job runs every suite on Postgres 16.
+
+## Laravel stack as built (S3)
+
+- **Same design as S2.** Fixed runtime files (real PHP in
+  `packages/content/src/backend/runtime/laravel/`, packed into `runtime/laravel.json` by
+  `scripts/runtime/sync.ts`, drift-tested) driven by a generated `app/GoShip/contract.json` (the
+  own-server runtime contract plus each entity's Eloquent model class).
+- **Generated per app:** the contract SQL (`database/migrations/sql/NNNN_backend_contract.sql`,
+  applied by a migration with `DB::unprepared`; `users` comes from a uuid users migration, per
+  `OWN_SERVER_IDENTITY`), models (`HasUuids`, `$fillable` = the writable inputs, never
+  `$guarded = []`, a `visibleTo` owner/tenant scope), policies, `routes/api.php` (one route per
+  operation, `throttle:goship-<rate class>`), and rule classes (`app/GoShip/Rules/*Rule.php`,
+  `DONE = false` until finished).
+- **Runtime:** a FormRequest checks sign-in, the server-only secret and roles first, then accepts
+  only the operation's inputs (unknown fields → 422). Writes run in `DB::transaction` with
+  `lockForUpdate`, idempotency keys, snapshots, the rule hook and the post-insert ownership check.
+  Inputs go through `fill()`, server values through `forceFill()`. Postgres errors map to the same
+  short codes as the TypeScript stack.
+- **Sign-in:** Sanctum SPA cookies (`/sanctum/csrf-cookie`, then `/api/auth/*`); the adapters fetch
+  the CSRF cookie first and send `X-XSRF-TOKEN`.
+- **Proof:** a data-driven Pest suite mirrors the TypeScript tests. PHP is not part of `pnpm test`,
+  which checks structure only (`apps/mcp-server/test/laravel-stack.test.ts`). The CI `laravel` job
+  copies each sample over a fresh Laravel 13 app, migrates twice, re-applies the SQL, runs Pest on
+  Postgres 16, then runs a mutation check (clinic owner scope removed → "a user never sees another
+  user's rows" must fail). Not yet run locally: no PHP on the dev machine.
 
 ## Consequences
 

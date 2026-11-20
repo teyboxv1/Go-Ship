@@ -1,0 +1,87 @@
+[
+  {
+    "id": "data",
+    "title": "Database, sign-in, access rules and tests",
+    "summary": "Add the generated Laravel backend, create the database and run its tests.",
+    "steps": [
+      "Start from a Laravel 13 app on PHP 8.3+. Install Sanctum and Pest with the exact commands in `app/GoShip/README.md`.",
+      "Copy every file from the Go Ship backend pack into the project, unchanged. It replaces `bootstrap/app.php`, `routes/api.php`, `app/Models/User.php`, the default users migration (uuid ids), `phpunit.xml` and `tests/Pest.php`.",
+      "Create a Postgres database, set `DB_CONNECTION=pgsql` and the `DB_*` values in `.env`, then run `php artisan migrate`. The contract SQL is `{migration}`; running it twice changes nothing.",
+      "Create a separate Postgres test database in `.env.testing` and run `./vendor/bin/pest --log-junit pest-results.xml`.",
+      "Do not edit `app/GoShip/` (except `Rules/`), `app/Models/`, `app/Policies/`, `routes/api.php` or the migrations: they are generated from the Backend Contract."
+    ],
+    "done": [
+      "`./vendor/bin/pest` passes (paste `pest-results.xml` into Go Ship's Build Check)",
+      "`php artisan migrate` applies with no errors, and applying the contract SQL again changes nothing",
+      "Signing up at `/api/auth/register` (after `GET /sanctum/csrf-cookie`) creates a user"
+    ],
+    "needs": []
+  },
+  {
+    "id": "operations",
+    "title": "Business rules in app/GoShip/Rules",
+    "summary": "Finish the business rules marked TODO in the rule classes.",
+    "steps": [
+      "Open each class in `app/GoShip/Rules/` and build every `TODO`. A rule runs inside the operation's transaction before the write: read the database with `DB::`, set computed values on `$ctx->values`, or throw `new HttpError(...)` to refuse.",
+      "Set `DONE = true` in a rule class when its TODOs are built.",
+      "For each rule below, add a Pest test in `tests/Feature/` that tries to break it and expects a refusal."
+    ],
+    "done": [
+      "No `TODO` and no `DONE = false` is left in `app/GoShip/Rules/`",
+      "Every rule listed in this phase has a passing test",
+      "`./vendor/bin/pest` still passes"
+    ],
+    "needs": []
+  },
+  {
+    "id": "flows",
+    "title": "Payments, notifications and files",
+    "summary": "Server-only flows: payment webhooks, background jobs, uploads.",
+    "steps": [
+      "Server-only operations are already routes that require the `X-Internal-Secret` header (`INTERNAL_SECRET`). Put each provider integration behind them.",
+      "Payments: create the payment on the server from database prices; confirm the booking or order only from the verified webhook.",
+      "Notifications and reminders: dispatch Laravel jobs with `->afterCommit()`; retry with backoff; never block the user's request on them.",
+      "Uploads: store files with Laravel's filesystem on object storage (S3, R2) with the size and type limits below, and serve private files with temporary signed URLs."
+    ],
+    "done": [
+      "A test payment in the provider's test mode confirms the booking/order through the webhook",
+      "Replaying the same webhook event changes nothing",
+      "A notification failure does not fail the user's action"
+    ],
+    "needs": ["money", "jobs", "files", "integrations"]
+  },
+  {
+    "id": "hardening",
+    "title": "Security hardening",
+    "summary": "Rate limits, secrets, sessions, errors, personal data and backups.",
+    "steps": [
+      "Apply every rule below. Each one names how it is checked.",
+      "Set the environment variables below on the server only; none of them goes to the browser. Keep `APP_DEBUG=false` in production.",
+      "Rate limits use Laravel's cache: with more than one server, set `CACHE_STORE=redis` so every server shares them."
+    ],
+    "done": [
+      "Repeating the same write 40 times in a minute is refused with 429",
+      "No secret appears in frontend code or in the repository",
+      "Errors show short friendly messages, never raw database errors"
+    ],
+    "needs": []
+  },
+  {
+    "id": "connect",
+    "title": "Connect the frontend to the real backend",
+    "summary": "Replace the mock services with real API calls, keeping the same function names.",
+    "steps": [
+      "In `src/services`, replace each mock function with the real call in the adapter map below. Keep the function names and return shapes, so pages and components do not change.",
+      "Sign-in is Sanctum SPA: call `GET /sanctum/csrf-cookie` first, then `/api/auth/register`, `/api/auth/login` and `/api/auth/logout` with `credentials: 'include'` and the `X-XSRF-TOKEN` header (the adapters already do this). Set `FRONTEND_URL`, `SANCTUM_STATEFUL_DOMAINS` and `SESSION_DOMAIN` for your frontend's address.",
+      "Pass a new idempotency key (UUID) as the `Idempotency-Key` header with every booking, order or payment call and reuse it when retrying.",
+      "Map error codes to the screens' existing error states (409 = already taken, 401 = sign in, 403 = not allowed, 419 = refresh the page, 422 = check the form).",
+      "Delete the mock data files once every service is connected."
+    ],
+    "done": [
+      "Every journey works end to end with real data after a page refresh",
+      "Signing in as a second user shows none of the first user's records",
+      "No page imports mock data anymore"
+    ],
+    "needs": []
+  }
+]

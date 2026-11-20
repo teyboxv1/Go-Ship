@@ -39,6 +39,17 @@ function httpCall(c: BackendContractContent, op: Operation): string {
   return `fetch(${url}, { method: 'POST', credentials: 'include', ${headers}, body: JSON.stringify(input) })`;
 }
 
+/** Laravel (Sanctum SPA): fetch the CSRF cookie first, then send it back as X-XSRF-TOKEN. */
+function laravelCall(c: BackendContractContent, op: Operation): string {
+  const r = opRoute(c, op);
+  if (r.method === 'GET')
+    return `fetch('${r.path}?limit=20', { credentials: 'include', headers: { Accept: 'application/json' } })`;
+  const url = r.path.includes(':id') ? `\`${r.path.replace(':id', '${id}')}\`` : `'${r.path}'`;
+  const token = `decodeURIComponent(document.cookie.match(/(?:^|; )XSRF-TOKEN=([^;]*)/)?.[1] ?? '')`;
+  const headers = `headers: { 'Content-Type': 'application/json', Accept: 'application/json', 'X-XSRF-TOKEN': ${token}${op.idempotent ? `, 'Idempotency-Key': idempotencyKey` : ''} }`;
+  return `fetch('/sanctum/csrf-cookie', { credentials: 'include' }).then(() => fetch(${url}, { method: 'POST', credentials: 'include', ${headers}, body: JSON.stringify(input) }))`;
+}
+
 /**
  * Which real call replaces each mock service function. The function keeps its name and return
  * shape, so pages and components do not change (the frontend architecture's promise). Internal
@@ -52,6 +63,11 @@ export function adapterMap(c: BackendContractContent): AdapterEntry[] {
       operation: op.id,
       file: `src/services/${kebab(op.entities[0]!)}.ts`,
       fn: op.id,
-      call: c.target === 'supabase' ? supabaseCall(c, op) : httpCall(c, op),
+      call:
+        c.target === 'supabase'
+          ? supabaseCall(c, op)
+          : c.target === 'laravel'
+            ? laravelCall(c, op)
+            : httpCall(c, op),
     }));
 }

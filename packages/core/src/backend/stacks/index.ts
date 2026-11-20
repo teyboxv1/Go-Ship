@@ -1,10 +1,11 @@
 import type { BackendTarget } from '@go-ship/schemas';
+import { laravelEmitter } from './laravel';
 import { supabaseEmitter } from './supabase';
 import { typescriptEmitter } from './typescript';
 import type { StackEmitter } from './types';
 
-/** Every stack Go Ship can generate. TypeScript (S2) and Laravel (S3) register here when built. */
-const EMITTERS: StackEmitter[] = [supabaseEmitter, typescriptEmitter];
+/** Every stack Go Ship can generate (ADR 003). */
+const EMITTERS: StackEmitter[] = [supabaseEmitter, typescriptEmitter, laravelEmitter];
 
 export const emitterFor = (target: BackendTarget | 'none'): StackEmitter | undefined =>
   EMITTERS.find((e) => e.id === target);
@@ -13,4 +14,4 @@ export const emitterFor = (target: BackendTarget | 'none'): StackEmitter | undef
 export const availableStacks = (): BackendTarget[] => EMITTERS.map((e) => e.id);
 
 export type { BackendAssets, StackEmitter } from './types';
-export { supabaseEmitter, typescriptEmitter };
+export { laravelEmitter, supabaseEmitter, typescriptEmitter };
