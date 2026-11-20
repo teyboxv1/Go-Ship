@@ -14,7 +14,7 @@ import { SAMPLES, type Sample } from '../../../packages/core/src/backend/test-fi
 /*
  * The generated Laravel backend for every sample: models never open mass assignment, every
  * operation has a throttled route, rule classes are registered, and the pack uses the Laravel
- * phases, skills and Sanctum adapters. Its Pest suite runs on PHP 8.3 + Postgres 16 in CI
+ * phases, skills and Sanctum adapters. Its Pest suite runs on PHP 8.4 + Postgres 16 in CI
  * (the `laravel` job), since PHP is not part of `pnpm test`.
  */
 

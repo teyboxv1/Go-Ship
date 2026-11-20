@@ -2,7 +2,7 @@ import type { BackendContractContent } from '@go-ship/schemas';
 
 /** Exact versions the runtime is tested with (ADR 003; re-verified each release). */
 export const LARAVEL_VERSIONS = {
-  php: '8.3',
+  php: '8.4',
   laravel: '^13.0',
   sanctum: '^4.5',
   pest: '^5.3',

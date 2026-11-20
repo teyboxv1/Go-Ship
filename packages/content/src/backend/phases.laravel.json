@@ -4,7 +4,7 @@
     "title": "Database, sign-in, access rules and tests",
     "summary": "Add the generated Laravel backend, create the database and run its tests.",
     "steps": [
-      "Start from a Laravel 13 app on PHP 8.3+. Install Sanctum and Pest with the exact commands in `app/GoShip/README.md`.",
+      "Start from a Laravel 13 app on PHP 8.4+ (Pest 5.3 needs 8.4). Install Sanctum and Pest with the exact commands in `app/GoShip/README.md`.",
       "Copy every file from the Go Ship backend pack into the project, unchanged. It replaces `bootstrap/app.php`, `routes/api.php`, `app/Models/User.php`, the default users migration (uuid ids), `phpunit.xml` and `tests/Pest.php`.",
       "Create a Postgres database, set `DB_CONNECTION=pgsql` and the `DB_*` values in `.env`, then run `php artisan migrate`. The contract SQL is `{migration}`; running it twice changes nothing.",
       "Create a separate Postgres test database in `.env.testing` and run `./vendor/bin/pest --log-junit pest-results.xml`.",

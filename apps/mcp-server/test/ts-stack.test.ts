@@ -52,7 +52,9 @@ function vitest(dir: string) {
     env,
     timeout: 180_000,
   });
-  return { ok: r.status === 0, out: `${r.stdout}\n${r.stderr}` };
+  // CI forces colours: strip ANSI codes so the output can be matched as plain text.
+  const ansi = new RegExp(`${String.fromCharCode(27)}\\[[0-9;]*m`, 'g');
+  return { ok: r.status === 0, out: `${r.stdout}\n${r.stderr}`.replace(ansi, '') };
 }
 
 describe('generated TypeScript backend', () => {

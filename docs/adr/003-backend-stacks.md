@@ -45,15 +45,15 @@ with "not supported".
 
 ## Library choices (verified 2026-11-17)
 
-| Stack      | Choice                                                   | Version (registry)                            | License             |
-| ---------- | -------------------------------------------------------- | --------------------------------------------- | ------------------- |
-| TypeScript | Hono (+ `@hono/node-server`)                             | 4.13 (2.1)                                    | MIT                 |
-| TypeScript | Drizzle ORM / drizzle-kit                                | 0.45 / 0.31 (1.0 still pre-release: not used) | Apache-2.0 / MIT    |
-| TypeScript | Better Auth (sessions, Drizzle adapter, Postgres)        | 1.7                                           | MIT                 |
-| TypeScript | Zod (request schemas), Vitest (tests), `postgres` driver | 4.6, 5.1, 4.1                                 | MIT, MIT, Unlicense |
-| Laravel    | Laravel 13 (PHP 8.3+, security fixes to March 2028)      | 13.x                                          | MIT                 |
-| Laravel    | Sanctum (SPA cookie auth)                                | 4.x (4.5 latest)                              | MIT                 |
-| Laravel    | Pest (tests)                                             | 5.3                                           | MIT                 |
+| Stack      | Choice                                                   | Version (registry)                                | License             |
+| ---------- | -------------------------------------------------------- | ------------------------------------------------- | ------------------- |
+| TypeScript | Hono (+ `@hono/node-server`)                             | 4.13 (2.1)                                        | MIT                 |
+| TypeScript | Drizzle ORM / drizzle-kit                                | 0.45 / 0.31 (1.0 still pre-release: not used)     | Apache-2.0 / MIT    |
+| TypeScript | Better Auth (sessions, Drizzle adapter, Postgres)        | 1.7                                               | MIT                 |
+| TypeScript | Zod (request schemas), Vitest (tests), `postgres` driver | 4.6, 5.1, 4.1                                     | MIT, MIT, Unlicense |
+| Laravel    | Laravel 13 (PHP 8.3+, security fixes to March 2028)      | 13.x                                              | MIT                 |
+| Laravel    | Sanctum (SPA cookie auth)                                | 4.x (4.5 latest)                                  | MIT                 |
+| Laravel    | Pest (tests)                                             | 5.3 (needs PHP 8.4, so Laravel apps use PHP 8.4+) | MIT                 |
 
 Better Auth has had breaking changes across majors: generated code pins the major version and the
 CI job catches drift. Re-verify every release.

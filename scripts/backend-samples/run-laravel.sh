@@ -4,7 +4,7 @@
 # then runs its Pest suite. Finally a mutation check: with the clinic Visit owner scope removed,
 # "a user never sees another user's rows" must fail.
 # Usage: bash scripts/backend-samples/run-laravel.sh <skeleton> <generated-out>
-# Needs PHP 8.3, Composer and the DB_* / PG* environment variables of a Postgres test database.
+# Needs PHP 8.4 (Pest 5.3), Composer and the DB_* / PG* environment variables of a Postgres test database.
 set -euo pipefail
 skeleton="$1"
 out="$2"
