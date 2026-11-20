@@ -3,7 +3,14 @@ import { CapabilityKeySchema } from './backend-capability.schema';
 
 /* Phase 2 content (data, not code): security controls, backend phase templates, agent skills. */
 
-export const BackendPhaseIdSchema = z.enum(['data', 'operations', 'flows', 'hardening', 'connect']);
+export const BackendPhaseIdSchema = z.enum([
+  'data',
+  'operations',
+  'flows',
+  'hardening',
+  'connect',
+  'deploy',
+]);
 export type BackendPhaseId = z.infer<typeof BackendPhaseIdSchema>;
 
 /** Applies when a capability is at least `min`; `always` = every backend. */
@@ -40,6 +47,8 @@ export const BackendPhaseTemplateSchema = z.object({
   done: z.array(z.string()).min(1),
   /** Included only when one of these capabilities is not `none` (empty = always). */
   needs: z.array(CapabilityKeySchema).default([]),
+  /** The user may skip it (deploy): the backend works without it. */
+  optional: z.boolean().default(false),
 });
 export type BackendPhaseTemplate = z.infer<typeof BackendPhaseTemplateSchema>;
 

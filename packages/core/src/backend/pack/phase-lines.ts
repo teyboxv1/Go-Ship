@@ -58,5 +58,10 @@ export function phaseLines(c: C, id: BackendPhaseId, testCount: number): string[
       ];
     case 'connect':
       return adapterMap(c).map((a) => `\`${a.file}\` → \`${a.fn}\`: \`${a.call}\``);
+    case 'deploy':
+      return [
+        `Environment variables to set on the host: ${c.environment.vars.map((v) => `\`${v.name}\`${v.scope === 'client' ? ' (client)' : ' (secret)'}`).join(', ')}.`,
+        `Backups: recovery point ${c.environment.backups.rpo}, recovery time ${c.environment.backups.rto}.`,
+      ];
   }
 }

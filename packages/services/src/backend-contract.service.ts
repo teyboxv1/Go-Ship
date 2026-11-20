@@ -8,6 +8,7 @@ import {
   draftContext,
   availableStacks,
   selectStack,
+  stackInfo,
   validateContract,
 } from '@go-ship/core';
 import {
@@ -19,7 +20,8 @@ import {
 import { createHash } from 'node:crypto';
 import { z } from 'zod';
 import type { ServiceContext } from './context';
-import { logged, parseInput } from './shared';
+import { logged, parseInput, requireProject } from './shared';
+import { isTechnical } from './tech-context';
 import { loadSpecContext } from './spec-context';
 
 export const PlanBackendInputSchema = z.object({
@@ -143,8 +145,23 @@ export function planBackend(ctx: ServiceContext, raw: unknown) {
     },
     async () => {
       const contract = await ensureBackendContract(ctx, input.projectId, input.toolId);
+      const project = requireProject(ctx, input.projectId);
+      const tool = ctx.content.toolProfiles.find(
+        (t) => t.id === (input.toolId ?? project.targetTool),
+      );
       return {
         contract,
+        ...(tool
+          ? {
+              stack: stackInfo(
+                contract,
+                ctx.content.backend.stackRules,
+                project.language,
+                tool,
+                isTechnical(ctx, project),
+              ),
+            }
+          : {}),
         history: ctx.repos.backendContracts.history(input.projectId),
       };
     },

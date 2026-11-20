@@ -35,7 +35,7 @@ export type BackendCheckItem = z.infer<typeof BackendCheckItemSchema>;
 export const TestRunSchema = z.object({
   /** imported = the user pasted the output of `supabase test db`; none = nothing ran here. */
   source: z.enum(['imported', 'none']),
-  format: z.enum(['tap', 'pg_prove', 'junit', 'unknown']),
+  format: z.enum(['tap', 'pg_prove', 'junit', 'vitest', 'pest', 'unknown']),
   total: z.number().int().min(0),
   passed: z.number().int().min(0),
   failed: z.number().int().min(0),

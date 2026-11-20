@@ -9,10 +9,11 @@ import type { ServiceContext } from './context';
 import { ensureBackendContract, PlanBackendInputSchema } from './backend-contract.service';
 import type { DownloadFile } from './prompt-download.service';
 import { logged, parseInput, requireProject } from './shared';
+import { isTechnical } from './tech-context';
 
 /**
- * Phase 2, B3: the backend pack for a project — migration, pgTAP tests, contract document,
- * OpenAPI, agent skills and paste-ready backend phases. Built from the cached Backend Contract,
+ * Phase 2, B3: the backend pack for a project — the chosen stack's files and tests, contract
+ * document, OpenAPI, agent skills and paste-ready backend phases (with the optional deploy phase). Built from the cached Backend Contract,
  * so it costs no AI call unless the contract itself is stale.
  */
 export function generateBackendPack(ctx: ServiceContext, raw: unknown) {
@@ -38,6 +39,8 @@ export function generateBackendPack(ctx: ServiceContext, raw: unknown) {
         tool,
         projectName: project.input.name,
         revision: contract.revision,
+        language: project.language,
+        technical: isTechnical(ctx, project),
       });
       return {
         target: contract.target,
@@ -62,12 +65,12 @@ export async function downloadBackend(ctx: ServiceContext, raw: unknown): Promis
       'INVALID_STATE',
       `Fix these backend checks first: ${pack.blocked.map((b) => b.message).join(' ')}`,
     );
-  if (pack.target === 'none' || !pack.phases.length)
+  if (!pack.phases.length)
     throw new DomainError(
       'INVALID_STATE',
       pack.target === 'none'
         ? 'This app does not need a backend.'
-        : `No backend phases for the ${pack.target} target yet — Go Ship builds Supabase backends today.`,
+        : `${pack.stack.label}: the AI coding tool builds this backend itself, so there is nothing to download.`,
     );
   const project = requireProject(ctx, input.projectId);
   const toolId = input.toolId ?? project.targetTool;
@@ -98,6 +101,8 @@ export function latestBackendPack(ctx: ServiceContext, raw: unknown) {
       tool,
       projectName: project.input.name,
       revision: contract.revision,
+      language: project.language,
+      technical: isTechnical(ctx, project),
     }),
   };
 }

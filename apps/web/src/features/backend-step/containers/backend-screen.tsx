@@ -58,7 +58,13 @@ export function BackendScreen({ projectId }: { projectId: string }) {
 
       {contract && pack && (
         <>
-          <TargetCard contract={contract} copy={c} />
+          <TargetCard
+            contract={contract}
+            stack={pack.stack}
+            copy={c}
+            busy={working}
+            onChooseStack={s.chooseStack}
+          />
           {contract.target === 'none' ? (
             <p className="text-sm text-ink-soft">{c.noBackend}</p>
           ) : (
@@ -70,7 +76,9 @@ export function BackendScreen({ projectId }: { projectId: string }) {
                 <div className="flex flex-wrap items-center justify-between gap-3">
                   <div>
                     <h2 className="font-semibold text-ink">{c.phases}</h2>
-                    <p className="text-sm text-ink-soft">{c.phasesIntro}</p>
+                    <p className="text-sm text-ink-soft">
+                      {c.phasesIntro!.replace('{cmd}', pack.stack.testCommand)}
+                    </p>
                   </div>
                   {pack.phases.length > 0 && (
                     <Button disabled={working} onClick={s.download}>

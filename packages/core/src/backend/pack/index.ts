@@ -1,6 +1,7 @@
 import type {
   BackendContent,
   BackendContractContent,
+  Language,
   ToolProfile,
   ValidationFinding,
 } from '@go-ship/schemas';
@@ -12,8 +13,11 @@ import { contractBlocked } from '../validate';
 import { backendPhases, type BackendPhase } from './backend-phases';
 import { contractDoc } from './contract-doc';
 import { renderSkill } from './skills';
+import { stackInfo, type StackInfo } from './stack-info';
 
 export interface BackendPack {
+  /** The chosen stack, why, and what a technical user may switch to. */
+  stack: StackInfo;
   phases: BackendPhase[];
   files: BackendFile[];
   /** Failed validation checks: no prompts are made until they are fixed (gate G1). */
@@ -35,12 +39,17 @@ export function buildBackendPack(input: {
   tool: ToolProfile;
   projectName: string;
   revision: number;
+  /** Language of the stack label (reasons are already in the project's language). */
+  language?: Language;
+  /** The user reads technical detail (Tech Grill level): they may change the stack. */
+  technical?: boolean;
 }): BackendPack {
   const { contract: c, content, tool, projectName, revision } = input;
+  const stack = stackInfo(c, content.stackRules, input.language ?? 'en', tool, input.technical);
   const blocked = contractBlocked(c);
   const doc: BackendFile = { path: DOC, content: contractDoc(c, content, projectName, revision) };
   const emitter = emitterFor(c.target);
-  if (blocked.length || !emitter) return { phases: [], files: [doc], blocked, apiProblems: [] };
+  if (blocked.length || !emitter) return { stack, phases: [], files: [doc], blocked, apiProblems: [] };
 
   const sql = emitter.files(c, revision, content.runtime);
   const api = compileOpenApi(c, projectName, revision);
@@ -70,9 +79,11 @@ export function buildBackendPack(input: {
     emitter.testCount(c),
     (id, n) => emitter.phaseLines(c, id, n),
   );
-  return { phases, files, blocked, apiProblems: checkOpenApi(api, c) };
+  return { stack, phases, files, blocked, apiProblems: checkOpenApi(api, c) };
 }
 
 export { selectControls, controlLine } from './controls';
 export type { BackendPhase } from './backend-phases';
 export { backendBundle, backendFolderName } from './bundle';
+export { STACK_CHOICE, stackInfo, stackLabel } from './stack-info';
+export type { StackInfo, StackOption } from './stack-info';

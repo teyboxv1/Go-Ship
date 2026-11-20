@@ -60,7 +60,8 @@ export const counted = (n: { spec: number; draft: number }): AiClient => {
   };
 };
 
-export async function planned(call: Call) {
+/** A barber project through Tech Stack. `tool`/`prefer` steer the backend stack Go Ship picks. */
+export async function planned(call: Call, o: { tool?: string; prefer?: string } = {}) {
   const id = await startAndRefine(
     call,
     'A barber shop app: customers sign in and book a barber and a time slot; barbers confirm appointments.',
@@ -71,10 +72,15 @@ export async function planned(call: Call) {
     ['maturity', 'mvp'],
     ['scale', 'lt100'],
     ['budget', 'free'],
-    ['tool', 'lovable'],
-    ['preferences', 'recommend'],
+    ['tool', o.tool ?? 'lovable'],
+    ['preferences', o.prefer ? 'preferred' : 'recommend'],
   ])
-    await call('tech_answer', { projectId: id, questionId: q, value: v });
+    await call('tech_answer', {
+      projectId: id,
+      questionId: q,
+      value: v,
+      ...(q === 'preferences' && o.prefer ? { detail: o.prefer } : {}),
+    });
   await call('tech_continue', { projectId: id });
   await call('tech_accept', { projectId: id });
   return id;

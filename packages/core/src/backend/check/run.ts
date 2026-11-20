@@ -12,7 +12,7 @@ import { emitterFor } from '../stacks';
 import type { ProbeInput } from './probes';
 import { parseTestOutput } from './test-output';
 
-const ORDER: BackendPhaseId[] = ['data', 'operations', 'flows', 'hardening', 'connect'];
+const ORDER: BackendPhaseId[] = ['data', 'operations', 'flows', 'hardening', 'connect', 'deploy'];
 const STATUSES: VerificationStatus[] = [
   'passed',
   'failed',

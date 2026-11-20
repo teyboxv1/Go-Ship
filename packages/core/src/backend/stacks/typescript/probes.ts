@@ -83,7 +83,13 @@ export function tsProbes(i: ProbeInput): BackendCheckItem[] {
         : '',
     }),
   );
-  out.push(testsItem(i.tests));
+  out.push(
+    testsItem(i.tests, {
+      command: 'npx vitest run tests',
+      formats: 'the full output of `npx vitest run tests`, or a JUnit report (`--reporter=junit`)',
+      tests: 'tests/ (backend.test.ts and its helpers)',
+    }),
+  );
 
   const ruleFiles = files(i.snapshot, /(^|\/)server\/rules\/[^/]+\.ts$/).filter(
     (f) => !/\/(index|types)\.ts$/.test(f.path),

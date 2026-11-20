@@ -60,6 +60,30 @@ function tap(text: string): Omit<TestRun, 'source' | 'expected'> {
   };
 }
 
+const count = (re: RegExp, s: string) => num(re, s) ?? 0;
+
+/**
+ * Vitest (`npx vitest run tests`) or Pest (`./vendor/bin/pest`) summary:
+ * "Tests  3 failed | 41 passed (44)" / "Tests:    2 failed, 42 passed (88 assertions)".
+ * Failed tests come from the "FAIL …" / "× …" / "⨯ …" lines. Skipped and todo tests never pass.
+ */
+function summary(text: string, format: 'vitest' | 'pest'): Omit<TestRun, 'source' | 'expected'> {
+  const line =
+    format === 'vitest'
+      ? (/^\s*Tests\s+(?!Files).*$/m.exec(text)?.[0] ?? '')
+      : (/^\s*Tests:\s+.*$/m.exec(text)?.[0] ?? '');
+  const passed = count(/(\d+)\s+passed/, line);
+  const failed = count(/(\d+)\s+failed/, line);
+  const other = count(/(\d+)\s+(?:skipped|todo|risky|incomplete|pending)/, line);
+  const failures = [
+    ...new Set(
+      [...text.matchAll(/^\s*(?:FAIL(?:ED)?\s+|×\s+|⨯\s+|✗\s+)(.+?)\s*$/gm)].map((m) => m[1]!),
+    ),
+  ].filter((f) => !/^Tests?\b/.test(f));
+  const total = passed + failed + other;
+  return { format, total, passed, failed, planned: total || null, failures };
+}
+
 /**
  * Reads pasted test output. Nothing is assumed: no output, or output Go Ship cannot read, gives a
  * run with zero tests, which the check reports as `not_verified` — never as passed.
@@ -81,7 +105,11 @@ export function parseTestOutput(text: string | undefined, expected: number): Tes
     ? junit(t)
     : /\bTests=\d+|Result:\s*(PASS|FAIL)|subtests/.test(t)
       ? pgProve(t)
-      : tap(t);
+      : /^\s*Test Files\s/m.test(t)
+        ? summary(t, 'vitest')
+        : /^\s*Tests:\s+.*(passed|failed)/m.test(t)
+          ? summary(t, 'pest')
+          : tap(t);
   return r.total
     ? { source: 'imported', expected, ...r }
     : { source: 'imported', expected, ...r, format: 'unknown' };

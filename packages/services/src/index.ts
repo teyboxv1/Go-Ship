@@ -26,6 +26,7 @@ export { ensureBuildSpec } from './build-spec.service';
 export * from './backend-contract.service';
 export * from './backend-pack.service';
 export * from './backend-check.service';
+export * from './backend-stack.service';
 export { loadSpecContext } from './spec-context';
 export * from './progress.service';
 export * from './prompt-download.service';

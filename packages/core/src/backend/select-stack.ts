@@ -29,13 +29,18 @@ const fill = (s: string, vars: Record<string, string>) =>
 
 /** What the user said about stacks, existing code and hosting, in their own words. */
 function answers(tech: TechState | null) {
-  if (!tech) return { preference: '', existing: '', hosting: '', frontend: '' };
+  if (!tech) return { override: '', preference: '', existing: '', hosting: '', frontend: '' };
   const prefs = answerFor(tech, 'preferences');
   const hosting = answerFor(tech, 'dyn:hosting');
   const userChoices = tech.decisions
     .filter((d) => d.source === 'user' && ['backend', 'architecture'].includes(d.area))
     .map((d) => d.choice);
   return {
+    /** A stack the user picked for the backend itself (the Backend screen's "change stack"). */
+    override:
+      tech.decisions
+        .find((d) => d.source === 'user' && d.area === 'backend')
+        ?.choice.toLowerCase() ?? '',
     preference: [
       ...userChoices,
       dynValue(tech, 'framework'),
@@ -123,7 +128,7 @@ export function selectStack(i: StackSelectionInput): TargetSelection {
     };
   };
 
-  const preferred = named(a.preference, rules);
+  const preferred = named(a.override, rules) ?? named(a.preference, rules);
   if (preferred) {
     if (hostable(preferred))
       return pick(preferred, fill(t.preference, { stack: label(preferred), tool: tool.name }));

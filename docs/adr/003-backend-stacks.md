@@ -101,6 +101,23 @@ CI job catches drift. Re-verify every release.
   Postgres 16, then runs a mutation check (clinic owner scope removed → "a user never sees another
   user's rows" must fail). Not yet run locally: no PHP on the dev machine.
 
+## Stack-aware pack and screens (S4)
+
+- **One `StackInfo` everywhere** (`core/src/backend/pack/stack-info.ts`): label (en/ar from
+  `stack-rules.json`), variant, the plain reasons and blocked items from `selectStack`, the stack's
+  test command, and the stacks the tool can host. `backend_plan`, `generate_backend_prompt`, the
+  Backend screen and the ZIP README all show it.
+- **Override for technical users only** (Tech Grill wording not "non-technical"): the Backend
+  screen's "Change stack" and the MCP `choose_backend_stack` record a `backend` user decision
+  (the tech_customize path, `services/src/tech-decision.ts`) without un-confirming the Technical
+  Blueprint. `selectStack` reads that decision before any other preference.
+- **Deploy phase** (`deploy`, `optional: true`) is the last phase in each
+  `content/backend/phases.<stack>.json`: Supabase + Vercel; Vercel or a Node host + Neon/Supabase
+  Postgres; Laravel Cloud or Forge. It covers env vars, migrations, secrets and a health check.
+- **Build Check per stack:** the test item names the stack's command; `parseTestOutput` reads
+  pg_prove/TAP, JUnit, and Vitest/Pest summaries. Non-Supabase checks compare against the whole pack.
+  Each stack's phases get their own "Do not" list (no row-level-security wording on own servers).
+
 ## Consequences
 
 - `BackendTargetSchema` becomes `supabase | typescript | laravel | builtin`; a stored `own-api`

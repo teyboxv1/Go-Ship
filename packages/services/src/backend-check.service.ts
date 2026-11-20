@@ -1,4 +1,4 @@
-import { compilePgTap, DomainError, runBackendCheck } from '@go-ship/core';
+import { DomainError, emitterFor, runBackendCheck } from '@go-ship/core';
 import { ScanError } from '@go-ship/ingest';
 import {
   CheckBackendInputSchema,
@@ -12,7 +12,7 @@ import { logged, parseInput, requireProject } from './shared';
 
 /**
  * Phase 2, B5: check a backend phase in the user's project (read-only) plus the test output they
- * pasted. Static probes + imported pgTAP results; a phase passes only when nothing failed and the
+ * pasted. Static probes + imported test results (pgTAP/TAP, Vitest or Pest); a phase passes only when nothing failed and the
  * tests ran and passed. Reads local files, so it runs only for the local MCP user.
  */
 export function checkBackend(ctx: ServiceContext, raw: unknown) {
@@ -58,6 +58,8 @@ export function checkBackend(ctx: ServiceContext, raw: unknown) {
       const toolName =
         ctx.content.toolProfiles.find((t) => t.id === project.targetTool)?.name ??
         'your AI coding tool';
+      const emitter = emitterFor(contract.target);
+      const testCommand = pack.stack.testCommand;
       const check = runBackendCheck({
         id: ctx.ids.next('bck'),
         projectId: project.id,
@@ -66,8 +68,11 @@ export function checkBackend(ctx: ServiceContext, raw: unknown) {
         contract,
         revision: contract.revision,
         phases: pack.phases,
-        shipped: pack.files.filter((f) => /^supabase\/(migrations|tests)\//.test(f.path)),
-        testCount: compilePgTap(contract).assertions,
+        shipped:
+          contract.target === 'supabase'
+            ? pack.files.filter((f) => /^supabase\/(migrations|tests)\//.test(f.path))
+            : pack.files,
+        testCount: emitter?.testCount(contract) ?? 0,
         snapshot,
         phase,
         testOutput: input.testOutput,
@@ -80,7 +85,9 @@ export function checkBackend(ctx: ServiceContext, raw: unknown) {
           ? phase < total
             ? `Backend phase ${phase} passed. Paste check.fixPrompt (backend phase ${phase + 1}) into ${toolName}, then run check_backend again.`
             : 'All backend phases pass. Try the app with two users and signed out.'
-          : `Paste check.fixPrompt into ${toolName}, run "supabase test db", then call check_backend again with its output.`,
+          : `Paste check.fixPrompt into ${toolName}, run "${testCommand}", then call check_backend again with its output.`,
+        stack: pack.stack.label,
+        testCommand,
       };
     },
   );

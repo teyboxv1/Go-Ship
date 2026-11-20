@@ -25,6 +25,11 @@ export function backendBundle(
     '',
     `Made by Go Ship for ${toolName}. Build the frontend phases first; this adds the real backend.`,
     '',
+    `## Your backend: ${pack.stack.label}`,
+    ...pack.stack.reasons.map((r) => `- ${r}`),
+    '',
+    'The phases include the security rules (OWASP ASVS / API Top 10) for this stack, and `.claude/skills/` holds the backend skills for your coding agent.',
+    '',
     '## Before backend phase 1',
     'Copy these into your project, keeping the folders:',
     ...pack.files.map((f) => `- \`${f.path}\``),
@@ -35,7 +40,7 @@ export function backendBundle(
         `${i + 1}. Paste \`${p.path}\` into ${toolName}, in the same chat. Finish its "Done when" checks before the next one.`,
     ),
     '',
-    'After every phase run `supabase test db` and paste the result into Go Ship’s Build Check. A check only counts when it ran.',
+    `After every phase run \`${pack.stack.testCommand}\` and paste the result into Go Ship’s Build Check. A check only counts when it ran.`,
     '',
   ].join('\n');
   return [{ path: 'README.md', content: readme }, ...phases, ...pack.files];

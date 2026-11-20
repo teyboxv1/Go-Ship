@@ -97,7 +97,13 @@ export function laravelProbes(i: ProbeInput): BackendCheckItem[] {
         : '',
     }),
   );
-  out.push(testsItem(i.tests));
+  out.push(
+    testsItem(i.tests, {
+      command: './vendor/bin/pest --log-junit pest-results.xml',
+      formats: '`pest-results.xml`, or the full output of `./vendor/bin/pest` (or `php artisan test`)',
+      tests: 'tests/Feature/ (the GoShip Pest tests)',
+    }),
+  );
 
   const rules = files(i.snapshot, /(^|\/)app\/GoShip\/Rules\/[^/]+Rule\.php$/);
   const open = rules.filter(

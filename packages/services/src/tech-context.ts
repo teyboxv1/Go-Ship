@@ -41,6 +41,10 @@ export const loadTech = (ctx: ServiceContext, project: Project): TechState =>
     confirmed: false,
   };
 
+/** The user chose technical wording in the Tech Grill: they may change the backend stack. */
+export const isTechnical = (ctx: ServiceContext, project: Project) =>
+  loadTech(ctx, project).detailLevel !== 'non-technical';
+
 export const saveTech = (ctx: ServiceContext, s: TechState): TechState => {
   const next = { ...s, version: s.version + 1 };
   ctx.repos.tech.save(next, ctx.now());

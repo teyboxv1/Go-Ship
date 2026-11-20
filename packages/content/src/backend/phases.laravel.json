@@ -48,7 +48,12 @@
       "Replaying the same webhook event changes nothing",
       "A notification failure does not fail the user's action"
     ],
-    "needs": ["money", "jobs", "files", "integrations"]
+    "needs": [
+      "money",
+      "jobs",
+      "files",
+      "integrations"
+    ]
   },
   {
     "id": "hardening",
@@ -81,6 +86,25 @@
       "Every journey works end to end with real data after a page refresh",
       "Signing in as a second user shows none of the first user's records",
       "No page imports mock data anymore"
+    ],
+    "needs": []
+  },
+  {
+    "id": "deploy",
+    "optional": true,
+    "title": "Go live: Laravel Cloud or Forge (optional)",
+    "summary": "Deploy the Laravel server with a production Postgres, secrets and migrations.",
+    "steps": [
+      "Pick the host: Laravel Cloud (simplest, it creates the Postgres for you) or Forge (your own server, with a managed Postgres such as Neon).",
+      "Set the environment on the host, never in the repository: `APP_KEY` (new, `php artisan key:generate --show`), `APP_ENV=production`, `APP_DEBUG=false`, `APP_URL`, `DB_CONNECTION=pgsql` and the database credentials, `SANCTUM_STATEFUL_DOMAINS` and `SESSION_DOMAIN` for your frontend's domain.",
+      "Make the deploy run `php artisan migrate --force` after installing (Laravel Cloud and Forge both have a deploy script for it). Never edit a migration that is already live.",
+      "Cache config and routes on deploy: `php artisan config:cache` and `php artisan route:cache`.",
+      "Health check: open `/up` (Laravel's built-in health route) and expect 200; sign in as two users from the live frontend and confirm each sees only their own data; signed out, private routes return 401."
+    ],
+    "done": [
+      "`./vendor/bin/pest` (or `php artisan test`) still passes",
+      "`php artisan migrate --force` ran on production with no errors",
+      "`/up` returns 200 and two users plus signed out behave as the tests expect"
     ],
     "needs": []
   }

@@ -48,7 +48,12 @@
       "Replaying the same webhook event changes nothing",
       "A notification failure does not fail the user's action"
     ],
-    "needs": ["money", "jobs", "files", "integrations"]
+    "needs": [
+      "money",
+      "jobs",
+      "files",
+      "integrations"
+    ]
   },
   {
     "id": "hardening",
@@ -79,6 +84,26 @@
       "Every journey works end to end with real data after a page refresh",
       "Signing in as a second user shows none of the first user's records",
       "No page imports mock data anymore"
+    ],
+    "needs": []
+  },
+  {
+    "id": "deploy",
+    "optional": true,
+    "title": "Go live: Supabase + Vercel (optional)",
+    "summary": "Put the backend on a live Supabase project and the app on Vercel.",
+    "steps": [
+      "Create a Supabase project for production (separate from the one you test with). Pick the region closest to your users.",
+      "Link it and apply every migration: `supabase link --project-ref <ref>` then `supabase db push`. Never edit a migration that is already live — add a new one.",
+      "Deploy the Edge Functions, if the pack has any: `supabase functions deploy`. Put their secrets in with `supabase secrets set NAME=value`, never in code.",
+      "Import the repository into Vercel. In Project Settings → Environment Variables add the client variables (the Supabase URL and anon key). The service role key never goes into Vercel's frontend variables.",
+      "In Supabase → Authentication → URL Configuration, set the Site URL and redirect URLs to your Vercel domain.",
+      "Health check: open the live app, sign up as two different users, and confirm each sees only their own data; then sign out and confirm private screens are blocked."
+    ],
+    "done": [
+      "`supabase test db` still passes against your test project",
+      "`supabase db push` reports the production database is up to date",
+      "The live app works for two users and signed out, with no secret key in the browser"
     ],
     "needs": []
   }
