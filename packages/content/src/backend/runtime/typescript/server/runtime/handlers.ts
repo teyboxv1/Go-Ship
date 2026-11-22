@@ -17,20 +17,6 @@ export interface Ctx {
   viewer: Viewer;
 }
 
-/** A list the viewer may see, newest first, a page at a time (at most 100 rows). */
-export async function list(x: Ctx, query: Record<string, string | undefined>) {
-  const where = scope(x.c, x.op.entity, 'read', x.viewer);
-  if (!where) return { items: [], nextCursor: null };
-  const limit = Math.min(Math.max(Number(query.limit) || 20, 1), 100);
-  const offset = Math.max(Number(query.cursor) || 0, 0);
-  const order = x.e.audit ? sql` order by created_at desc, id` : sql` order by id`;
-  const items = await rows(
-    x.db,
-    sql`select * from ${ident(x.e.table)} where ${where}${order} limit ${limit} offset ${offset}`,
-  );
-  return { items, nextCursor: items.length === limit ? String(offset + limit) : null };
-}
-
 /**
  * Create a row: validated inputs, then — in one transaction, under row locks — the rows it points
  * at (a delivery address), the business rule, the row itself and its lines (an order's items).
@@ -61,6 +47,7 @@ export async function create(x: Ctx, body: unknown, key: string | undefined) {
       input,
       values,
       nested,
+      where: [],
       id: null,
       operation: x.op,
     });
@@ -98,6 +85,7 @@ export async function transition(x: Ctx, id: string, body: unknown) {
       input,
       values: { [field]: to },
       nested: {},
+      where: [],
       id,
       operation: x.op,
     });
@@ -131,6 +119,7 @@ export async function update(x: Ctx, id: string, body: unknown) {
       input,
       values,
       nested: {},
+      where: [],
       id,
       operation: x.op,
     });

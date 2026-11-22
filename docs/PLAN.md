@@ -368,8 +368,12 @@ Goal: prove the generated packs work on real apps, end to end, and log every gap
   is readable only where a query offers it and never with personal data; the sign-up table is owned
   by the user's id; password fields are dropped; validation fails `pii-read-all`), and creates take
   nested rows (`items (…)` → child lines, `address (…)` → linked row, one transaction, all three
-  stacks). Remaining gaps are in the build folder's `S5-GAPS.md` (list rules/filters, text owner
-  columns, profile row on sign-up, Build Check items).
+  stacks). Then (b5.3): lists run their rule (`where.push` / `$ctx->query`), their fixed slice and
+  caller filters (`?q=`, `?priceMax=`, `?sort=-price`, `?id=` / unique columns); a slice every
+  guest/shopper query shares becomes part of the read policy (RLS too), so drafts stay hidden in the
+  database; Build Check reads `src/pages/` as routes only in Next.js and joins nested React Router
+  paths. Remaining gaps are in the build folder's `S5-GAPS.md` (aggregates, column projection, text
+  owner columns, profile row on sign-up, other Build Check items).
 - **Known issue to watch.** In the S4 browser check, a real Laravel contract draft came back with 2
   failed validation checks ("unknown columns" in queries), so no phases were shown — a dead end for
   the user. Candidate fix: an automatic repair pass that sends validation findings back to the AI

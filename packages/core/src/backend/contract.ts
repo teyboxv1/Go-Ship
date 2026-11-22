@@ -27,7 +27,7 @@ import {
 } from './integrity/apply';
 
 /** Bump when compiled output changes for the same inputs (part of the cache basis). */
-export const CONTRACT_COMPILER_VERSION = 'b5.2';
+export const CONTRACT_COMPILER_VERSION = 'b5.3';
 
 export interface CompileInput {
   spec: BuildSpecContent;
@@ -109,7 +109,7 @@ export function compileContract(i: CompileInput): BackendContractContent {
     queryPatterns,
     roles,
     auth: authFor(i.selection.target, i.guestAllowed),
-    policies: derivePolicies(entities, roles, ops.operations),
+    policies: derivePolicies(entities, roles, ops.operations, queryPatterns),
     operations: ops.operations,
     stateMachines,
     invariants,

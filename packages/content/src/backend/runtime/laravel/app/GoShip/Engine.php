@@ -16,7 +16,8 @@ final class Engine
     public function __construct(private readonly Viewer $viewer) {}
 
     /**
-     * A list the viewer may see, newest first, a page at a time (at most 100 rows).
+     * A list the viewer may see, a page at a time (at most 100 rows): the access scope, the
+     * list's fixed slice and the caller's filters, then the business rule's own conditions.
      *
      * @param  array<string, mixed>  $op
      * @param  array<string, mixed>  $query
@@ -29,8 +30,15 @@ final class Engine
         }
         $limit = min(max((int) ($query['limit'] ?? 20) ?: 20, 1), 100);
         $offset = max((int) ($query['cursor'] ?? 0), 0);
+        $e = Contract::entity($op['entity']);
         $q = $this->model($op)::query()->visibleTo($this->viewer, 'read');
-        if (Contract::entity($op['entity'])['audit']) {
+        ListQuery::apply($q, $op, $e, $query);
+        // The list's business rule may add its own conditions (`$ctx->query->where(...)`).
+        RuleRunner::run($op['id'], new RuleContext($this->viewer, $query, [], null, $op, [], $q));
+        $sort = ListQuery::sort($op, $query);
+        if ($sort !== null) {
+            $q->orderBy($sort[0], $sort[1]);
+        } elseif ($e['audit']) {
             $q->orderByDesc('created_at');
         }
         $items = $q->orderBy('id')->limit($limit)->offset($offset)->get()

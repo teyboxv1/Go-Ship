@@ -52,11 +52,16 @@ export function value(e: ContractEntity, f: ContractField, ids: Map<string, stri
   }
 }
 
-/** A fixture row; calculated columns are left to the database. */
-export function insert(e: ContractEntity, id: string, ids: Map<string, string>) {
+/** A fixture row; calculated columns are left to the database; `fixed` = column → SQL value. */
+export function insert(
+  e: ContractEntity,
+  id: string,
+  ids: Map<string, string>,
+  fixed: Record<string, string> = {},
+) {
   const fields = e.fields.filter((f) => f.column !== 'id' && !f.derived);
   const cols = ['id', ...fields.map((f) => f.column)].map(q).join(', ');
-  const vals = [lit(id), ...fields.map((f) => value(e, f, ids))].join(', ');
+  const vals = [lit(id), ...fields.map((f) => fixed[f.column] ?? value(e, f, ids))].join(', ');
   return `insert into public.${q(e.table)} (${cols}) values (${vals})`;
 }
 
@@ -72,3 +77,9 @@ export function copyRow(
   const vals = [lit(to), ...fields.map((f) => change[f.column] ?? q(f.column))].join(', ');
   return `insert into public.${q(e.table)} (${cols}) select ${vals} from public.${q(e.table)} where id = ${lit(from)}`;
 }
+
+/** Runs SQL as a signed-in user (or a guest when null), then back to the test owner. */
+export const asUser = (user: string | null, sql: string) =>
+  user
+    ? `set local role authenticated;\nselect set_config('request.jwt.claim.sub', ${lit(user)}, true);\n${sql}\nreset role;`
+    : `set local role anon;\nselect set_config('request.jwt.claim.sub', '', true);\n${sql}\nreset role;`;

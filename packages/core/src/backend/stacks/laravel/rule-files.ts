@@ -35,6 +35,11 @@ export function laravelRuleFiles(c: BackendContractContent) {
         '    public function __invoke(RuleContext $ctx): void',
         '    {',
         ...op.rules.map((r) => `        // TODO ${line(r)}`),
+        ...(op.kind === 'list'
+          ? [
+              "        // A list: add conditions to $ctx->query, e.g. $ctx->query->where('starts_at', '<=', now());",
+            ]
+          : []),
         ...missing.map(({ group, f }) =>
           group
             ? `        // TODO set '${f.column}' (${line(f.name)}) on every row of $ctx->nested['${group}'], e.g. from database prices.`

@@ -128,6 +128,7 @@ describe('compileContract', () => {
       action: 'read',
       role: 'Customer',
       condition: 'own',
+      where: [],
     });
   });
 
@@ -166,6 +167,7 @@ describe('compileContract', () => {
       action: 'update',
       role: 'Seller',
       condition: 'tenant',
+      where: [],
     });
     expect(c.stateMachines[0]!.transitions.map((t) => t.to)).toEqual(['live', 'sold']);
   });

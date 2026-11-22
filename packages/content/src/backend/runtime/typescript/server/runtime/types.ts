@@ -44,6 +44,16 @@ export interface Policy {
   action: 'read' | 'create' | 'update' | 'delete';
   role: string;
   condition: 'all' | 'own' | 'tenant' | 'none';
+  /** Fixed slice the role may see (`is_published = true`). */
+  where: { column: string; value: string }[];
+}
+
+/** What a list filters on: always `where`; `filters` / `q` / `sort` from the query string. */
+export interface ListQuery {
+  where: { column: string; value: string }[];
+  filters: { key: string; column: string; type: string; match: 'eq' | 'contains' | 'range' }[];
+  search: string[];
+  sort: { key: string; column: string }[];
 }
 
 export interface Operation {
@@ -66,6 +76,8 @@ export interface Operation {
     column: string;
     inputs: { key: string; column: string }[];
   }[];
+  /** Lists only. */
+  query: ListQuery | null;
   idempotent: boolean;
   rateClass: 'auth' | 'write' | 'search' | 'default';
   pagination: 'cursor' | 'none';

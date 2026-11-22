@@ -7,6 +7,7 @@ import { compileContract } from './contract';
 import { parseWrites } from './nested';
 import { SUPABASE } from './test-fixture-helpers';
 import { SAMPLES, perfume } from './test-fixtures';
+import { listQuery } from './stacks/typescript/list-query';
 import { validateContract } from './validate';
 
 /* S5 perfume store: checkout with lines + address, and the customer data leak. */
@@ -116,8 +117,60 @@ describe('customer data stays private', () => {
 
   it('fails validation when personal data is readable by everyone (pass 4)', () => {
     const c = compiled();
-    c.policies.push({ entity: 'Customer', action: 'read', role: 'Visitor', condition: 'all' });
+    c.policies.push({
+      entity: 'Customer',
+      action: 'read',
+      role: 'Visitor',
+      condition: 'all',
+      where: [],
+    });
     const v = validateContract({ ...c, validation: [] });
     expect(v.validation.find((f) => f.code === 'pii-read-all')?.status).toBe('failed');
+  });
+});
+
+describe('list operations (S5 gaps 38, 39)', () => {
+  const readWhere = (c: BackendContractContent, role: string) =>
+    c.policies.find((p) => p.entity === 'Perfume' && p.action === 'read' && p.role === role)!.where;
+
+  it('hides drafts from guests and shoppers in the policy itself, not from staff', () => {
+    const c = compiled();
+    expect(readWhere(c, 'Visitor')).toEqual([{ column: 'published', value: 'true' }]);
+    expect(readWhere(c, 'Shopper')).toEqual([{ column: 'published', value: 'true' }]);
+    expect(readWhere(c, 'Admin')).toEqual([]);
+  });
+
+  it('keeps the slice off when the role also sees the table inside other rows', () => {
+    const s = structuredClone(perfume);
+    s.draft.operations.push({
+      name: 'listMyOrderLines',
+      source: 'R2',
+      kind: 'query',
+      exposure: 'authenticated',
+      entities: 'OrderItem, Perfume',
+      roles: 'Shopper',
+      writes: '',
+      concurrency: 'none',
+    });
+    expect(readWhere(compiled(s), 'Shopper')).toEqual([]);
+    expect(readWhere(compiled(s), 'Visitor')).toEqual([{ column: 'published', value: 'true' }]);
+  });
+
+  it('gives each list its fixed slice, filters, search and sorts', () => {
+    const c = compiled();
+    const op = c.operations.find((o) => o.id === 'browsePerfumes')!;
+    const q = listQuery(
+      c,
+      op,
+      c.entities.find((e) => e.name === 'Perfume')!,
+    );
+    expect(q.where).toEqual([{ column: 'published', value: 'true' }]);
+    expect(q.filters.map((f) => `${f.key}:${f.match}`)).toEqual([
+      'id:eq',
+      'name:contains',
+      'price:range',
+    ]);
+    expect(q.search).toEqual(['name']);
+    expect(q.sort).toEqual([{ key: 'price', column: 'price' }]);
   });
 });

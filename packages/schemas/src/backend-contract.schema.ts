@@ -114,6 +114,8 @@ export const PolicySchema = z.object({
   role: z.string(),
   /** `all`, `own` (owner path matches the user), `tenant` (same tenant) or `none`. */
   condition: z.enum(['all', 'own', 'tenant', 'none']),
+  /** Fixed slice the role may see (`is_published = true` for shoppers and guests). */
+  where: z.array(QueryWhereSchema).default([]),
 });
 export type Policy = z.infer<typeof PolicySchema>;
 

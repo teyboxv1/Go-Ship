@@ -1,4 +1,10 @@
-import type { ContractEntity, ContractRole, Operation, Policy } from '@go-ship/schemas';
+import type {
+  ContractEntity,
+  ContractRole,
+  Operation,
+  Policy,
+  QueryPattern,
+} from '@go-ship/schemas';
 
 /**
  * Baseline access, deny by default: staff and admins see everything; signed-in users see their
@@ -10,6 +16,7 @@ export function derivePolicies(
   entities: ContractEntity[],
   roles: ContractRole[],
   operations: Operation[],
+  patterns: QueryPattern[] = [],
 ): Policy[] {
   const out: Policy[] = [];
   const memo = new Map<string, Set<string>>();
@@ -25,12 +32,18 @@ export function derivePolicies(
       if (r.auth === 'admin' || r.auth === 'staff') {
         const cond = r.auth === 'staff' && e.owner.via === 'tenant' ? 'tenant' : 'all';
         for (const action of ['read', 'create', 'update', 'delete'] as const)
-          out.push({ entity: e.name, action, role: r.name, condition: cond });
+          out.push({ entity: e.name, action, role: r.name, condition: cond, where: [] });
       } else if (r.auth === 'user' && owned) {
         for (const action of ['read', 'create', 'update'] as const)
-          out.push({ entity: e.name, action, role: r.name, condition: 'own' });
+          out.push({ entity: e.name, action, role: r.name, condition: 'own', where: [] });
       } else if (shared && offered(r).has(e.name)) {
-        out.push({ entity: e.name, action: 'read', role: r.name, condition: 'all' });
+        out.push({
+          entity: e.name,
+          action: 'read',
+          role: r.name,
+          condition: 'all',
+          where: sharedSlice(e, entities, operations, patterns, r),
+        });
       }
     }
   }
@@ -42,16 +55,7 @@ export function derivePolicies(
  * (a product's category) or link to through a junction (a perfume's tags).
  */
 function offeredTables(entities: ContractEntity[], operations: Operation[], r: ContractRole) {
-  const out = new Set(
-    operations
-      .filter(
-        (o) =>
-          o.kind === 'query' &&
-          (o.exposure === 'public' ||
-            (r.auth === 'user' && (!o.roles.length || o.roles.includes(r.name)))),
-      )
-      .flatMap((o) => o.entities),
-  );
+  const out = new Set(operations.filter((o) => offers(o, r)).flatMap((o) => o.entities));
   for (const name of [...out]) {
     const e = entities.find((x) => x.name === name);
     for (const f of e?.fields ?? []) if (f.type === 'ref' && f.ref) out.add(f.ref);
@@ -59,4 +63,45 @@ function offeredTables(entities: ContractEntity[], operations: Operation[], r: C
       if (j.fields.some((f) => f.ref === name)) for (const f of j.fields) if (f.ref) out.add(f.ref);
   }
   return out;
+}
+
+const offers = (o: Operation, r: ContractRole) =>
+  o.kind === 'query' &&
+  (o.exposure === 'public' || (r.auth === 'user' && (!o.roles.length || o.roles.includes(r.name))));
+
+/** Does a row of `from` show `to` (a link to it, or a junction between them)? */
+const shows = (entities: ContractEntity[], from: string, to: string) =>
+  !!entities.find((x) => x.name === from)?.fields.some((f) => f.ref === to) ||
+  entities.some(
+    (j) =>
+      j.kind === 'junction' &&
+      j.fields.some((f) => f.ref === from) &&
+      j.fields.some((f) => f.ref === to),
+  );
+
+/**
+ * The fixed filter every query a role can run on this table shares (`is_published = true`):
+ * then drafts stay hidden from that role in the database itself. When the role also sees the
+ * table inside other rows (a product in an order line, a listing's category) → no filter.
+ */
+function sharedSlice(
+  e: ContractEntity,
+  entities: ContractEntity[],
+  operations: Operation[],
+  patterns: QueryPattern[],
+  r: ContractRole,
+): QueryPattern['where'] {
+  const queries = operations.filter((o) => offers(o, r));
+  const own = queries.filter((o) => o.entities[0] === e.name);
+  const inside = queries.some(
+    (o) =>
+      o.entities[0] !== e.name &&
+      (o.entities.includes(e.name) || shows(entities, o.entities[0]!, e.name)),
+  );
+  if (!own.length || inside) return [];
+  const slices = own.map((o) =>
+    patterns.filter((p) => p.by === o.id && p.entity === e.name).flatMap((p) => p.where),
+  );
+  const key = (w: { column: string; value: string }) => `${w.column}=${w.value}`;
+  return slices[0]!.filter((w) => slices.every((x) => x.some((y) => key(y) === key(w))));
 }

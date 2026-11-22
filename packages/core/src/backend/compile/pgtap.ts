@@ -1,17 +1,13 @@
 import type { BackendContractContent } from '@go-ship/schemas';
-import { insert, rowId, USER_A, USER_B } from './pgtap-fixtures';
+import { asUser, insert, rowId, USER_A, USER_B } from './pgtap-fixtures';
 import { integrityTests } from './pgtap-integrity';
 import { compileRpcs } from './rpc';
+import { hiddenRows, hiddenTests, inSlice } from './pgtap-slices';
 import { lit, orderTables, q } from './sql';
 
 export { USER_A, USER_B };
 
 type C = BackendContractContent;
-
-const asUser = (user: string | null, sql: string) =>
-  user
-    ? `set local role authenticated;\nselect set_config('request.jwt.claim.sub', ${lit(user)}, true);\n${sql}\nreset role;`
-    : `set local role anon;\nselect set_config('request.jwt.claim.sub', '', true);\n${sql}\nreset role;`;
 
 /**
  * pgTAP tests compiled from the contract (run with `supabase test db`). Every assertion maps to
@@ -27,7 +23,8 @@ export function compilePgTap(c: C): { sql: string; assertions: number } {
   const t: string[] = [];
   const setup = [
     `insert into auth.users (id, email) values (${lit(USER_A)}, 'a@test.local'), (${lit(USER_B)}, 'b@test.local') on conflict (id) do nothing;`,
-    ...ordered.map((e) => `${insert(e, ids.get(e.name)!, ids)};`),
+    ...ordered.map((e) => `${insert(e, ids.get(e.name)!, ids, inSlice(c, e))};`),
+    ...hiddenRows(c, ordered, ids),
   ];
 
   for (const e of ordered) {
@@ -94,6 +91,8 @@ export function compilePgTap(c: C): { sql: string; assertions: number } {
         `select is((select count(*) from public.${q(e.table)}), 1::bigint, ${lit(`guests can browse ${e.table}`)});`,
       ),
     );
+
+  t.push(...hiddenTests(c, ordered));
 
   // Mass assignment: the owner cannot change server-only columns (status, totals) directly.
   for (const e of ordered.filter((x) => x.owner.via === 'self')) {

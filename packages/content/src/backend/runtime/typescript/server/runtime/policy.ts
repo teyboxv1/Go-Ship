@@ -1,6 +1,6 @@
 import { sql, type SQL } from 'drizzle-orm';
-import { withUser } from './db';
-import type { Policy, RuntimeContract, Viewer } from './types';
+import { ident, withUser } from './db';
+import type { Entity, Policy, RuntimeContract, Viewer } from './types';
 
 const isStaff = (c: RuntimeContract, role: string) =>
   c.roles[role] === 'staff' || c.roles[role] === 'admin';
@@ -28,7 +28,8 @@ export function scope(
   const conditions: SQL[] = [];
   for (const p of c.policies) {
     if (p.entity !== entity || p.action !== action || !applies(c, p.role, viewer)) continue;
-    if (p.condition === 'all') return sql`true`;
+    if (p.condition === 'all' && !p.where?.length) return sql`true`;
+    if (p.condition === 'all') conditions.push(slice(e, p.where));
     if (p.condition === 'own' && e.ownSql) conditions.push(withUser(e.ownSql, viewer.id));
     if (p.condition === 'tenant' && e.tenantSql) conditions.push(withUser(e.tenantSql, viewer.id));
   }
@@ -36,6 +37,34 @@ export function scope(
   return sql.join(
     conditions.map((x) => sql`(${x})`),
     sql` or `,
+  );
+}
+
+const CASTS: Record<string, string> = {
+  bool: 'boolean',
+  int: 'bigint',
+  money: 'bigint',
+  numeric: 'numeric',
+  uuid: 'uuid',
+  ref: 'uuid',
+  date: 'date',
+  timestamptz: 'timestamptz',
+};
+
+/** A column compared with a contract value, cast to the column's type (`"is_published" = true`). */
+export function equals(e: Entity, column: string, value: unknown): SQL {
+  const type = e.columns.find((c) => c.column === column)?.type ?? 'text';
+  const cast = CASTS[type];
+  return cast
+    ? sql`${ident(column)} = ${value}::${sql.raw(cast)}`
+    : sql`${ident(column)} = ${value}`;
+}
+
+/** A policy's fixed slice: every `column = value` together. */
+export function slice(e: Entity, where: Policy['where']): SQL {
+  return sql.join(
+    where.map((w) => equals(e, w.column, w.value)),
+    sql` and `,
   );
 }
 

@@ -25,8 +25,12 @@ export function ownExpr(c: C, e: ContractEntity, depth = 0, row = q(e.table)): s
 
 const tenantExpr = (e: ContractEntity) => `public.is_member(${q(ownerColumn(e))})`;
 
+/** `is_published = true` slices of a policy, as SQL on this table's columns. */
+const sliceExpr = (p: Policy) =>
+  (p.where ?? []).map((w) => `${q(w.column)} = ${lit(w.value)}`).join(' and ');
+
 function condition(c: C, e: ContractEntity, p: Policy): string {
-  if (p.condition === 'all') return 'true';
+  if (p.condition === 'all') return sliceExpr(p) || 'true';
   if (p.condition === 'own') return ownExpr(c, e);
   if (p.condition === 'tenant') return tenantExpr(e);
   return 'false';

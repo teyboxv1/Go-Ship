@@ -44,8 +44,15 @@ final class Access
             if ($p['entity'] !== $entity || $p['action'] !== $action || ! self::applies($p['role'], $viewer)) {
                 continue;
             }
-            if ($p['condition'] === 'all') {
+            if ($p['condition'] === 'all' && empty($p['where'])) {
                 return ['true', []];
+            }
+            if ($p['condition'] === 'all') {
+                [$text, $values] = self::slice($e, $p['where']);
+                $parts[] = '('.$text.')';
+                array_push($bindings, ...$values);
+
+                continue;
             }
             $sql = match ($p['condition']) {
                 'own' => $e['ownSql'],
@@ -60,6 +67,51 @@ final class Access
         }
 
         return $parts ? [implode(' or ', $parts), $bindings] : null;
+    }
+
+    private const CASTS = [
+        'bool' => 'boolean', 'int' => 'bigint', 'money' => 'bigint', 'numeric' => 'numeric',
+        'uuid' => 'uuid', 'ref' => 'uuid', 'date' => 'date', 'timestamptz' => 'timestamptz',
+    ];
+
+    /**
+     * `column = value` cast to the column's type, as SQL + bindings (`"is_published" = ?::boolean`).
+     *
+     * @param  array<string, mixed>  $e
+     * @return array{0: string, 1: list<mixed>}
+     */
+    public static function equals(array $e, string $column, mixed $value): array
+    {
+        $type = 'text';
+        foreach ($e['columns'] as $c) {
+            if ($c['column'] === $column) {
+                $type = $c['type'];
+            }
+        }
+        $cast = self::CASTS[$type] ?? null;
+        $col = '"'.str_replace('"', '""', $column).'"';
+
+        return [$cast !== null ? $col.' = ?::'.$cast : $col.' = ?', [$value]];
+    }
+
+    /**
+     * A policy's fixed slice (`is_published = true`): every `column = value` together.
+     *
+     * @param  array<string, mixed>  $e
+     * @param  list<array{column: string, value: string}>  $where
+     * @return array{0: string, 1: list<mixed>}
+     */
+    public static function slice(array $e, array $where): array
+    {
+        $parts = [];
+        $bindings = [];
+        foreach ($where as $w) {
+            [$text, $values] = self::equals($e, $w['column'], $w['value']);
+            $parts[] = $text;
+            array_push($bindings, ...$values);
+        }
+
+        return [implode(' and ', $parts), $bindings];
     }
 
     /**

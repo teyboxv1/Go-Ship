@@ -1,5 +1,6 @@
 import type { BackendContractContent, ContractEntity } from '@go-ship/schemas';
 import { camel, snake } from '../../names';
+import { listRule, writeRule } from './rule-templates';
 import { runtimeContract } from './runtime-contract';
 
 const kebab = (s: string) => snake(s).replace(/_/g, '-');
@@ -33,7 +34,7 @@ export function unfilled(c: BackendContractContent, e: ContractEntity, inputs: s
   );
 }
 
-type RcOp = ReturnType<typeof runtimeContract>['operations'][number];
+export type RcOp = ReturnType<typeof runtimeContract>['operations'][number];
 
 /**
  * Required columns of a create's rows that no input fills — the main row's, then each nested
@@ -70,29 +71,7 @@ export function ruleFiles(c: BackendContractContent) {
     entries.push({ op: op.id, file });
     files.push({
       path: `server/rules/${file}.ts`,
-      content: [
-        "import type { Rule } from './types';",
-        '',
-        `/** Business rules for ${op.id}. Runs inside its transaction, before the write. */`,
-        'const rule: Rule = async ({ tx, values, nested, input, viewer }) => {',
-        ...op.rules.map((r) => `  // TODO ${r}`),
-        ...missing.map(({ group, f }) =>
-          group
-            ? `  // TODO set ${f.column} (${f.name}) on every row of nested.${group}, e.g. from database prices.`
-            : `  // TODO set values.${f.column} (${f.name}) on the server, e.g. from database prices.`,
-        ),
-        '  void tx;',
-        '  void nested;',
-        '  void values;',
-        '  void input;',
-        '  void viewer;',
-        '};',
-        '',
-        '/** Set to true when the TODOs above are built and tested. */',
-        'export const done = false;',
-        'export default rule;',
-        '',
-      ].join('\n'),
+      content: (op.kind === 'list' ? listRule(op) : writeRule(op, missing)).join('\n'),
     });
   }
   files.push({

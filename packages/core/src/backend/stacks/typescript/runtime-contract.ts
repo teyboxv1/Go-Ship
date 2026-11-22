@@ -3,6 +3,7 @@ import { ownExpr, ownerColumn } from '../../compile/rls';
 import { inputColumns } from '../../compile/rpc-parts';
 import { opRoute } from '../../api/routes';
 import { camel } from '../../names';
+import { listQuery } from './list-query';
 
 const USER = '{{user}}';
 
@@ -83,6 +84,7 @@ export function runtimeContract(c: BackendContractContent) {
               },
             ];
           }),
+          query: r.kind === 'list' ? listQuery(c, op, e) : null,
           idempotent: op.idempotent,
           rateClass: op.rateClass,
           pagination: op.pagination,
