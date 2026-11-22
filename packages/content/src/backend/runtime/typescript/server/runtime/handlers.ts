@@ -1,11 +1,12 @@
 import { sql, type SQL } from 'drizzle-orm';
 import type { Rule } from '../rules/types';
-import { ident, rows, withUser, type Db } from './db';
+import { ident, rows, withUser, type Db, type Row } from './db';
 import { HttpError } from './errors';
 import { remember, replay } from './idempotency';
 import { isStaff, scope } from './policy';
 import { inputSchema } from './validate';
 import type { Entity, Operation, RuntimeContract, Viewer } from './types';
+import { assertMayCreate, insert, inputValues, prepare, value } from './write';
 
 export interface Ctx {
   c: RuntimeContract;
@@ -15,11 +16,6 @@ export interface Ctx {
   e: Entity;
   viewer: Viewer;
 }
-
-const value = (e: Entity, column: string, v: unknown): SQL => {
-  const type = e.columns.find((x) => x.column === column)?.type;
-  return type === 'jsonb' ? sql`${JSON.stringify(v)}::jsonb` : sql`${v}`;
-};
 
 /** A list the viewer may see, newest first, a page at a time (at most 100 rows). */
 export async function list(x: Ctx, query: Record<string, string | undefined>) {
@@ -35,95 +31,51 @@ export async function list(x: Ctx, query: Record<string, string | undefined>) {
   return { items, nextCursor: items.length === limit ? String(offset + limit) : null };
 }
 
-function inputValues(x: Ctx, input: Record<string, unknown>) {
-  const values: Record<string, unknown> = {};
-  for (const i of x.op.inputs) if (input[i.key] !== undefined) values[i.column] = input[i.key];
-  return values;
-}
-
-/** Create a row: validated inputs + the owner + snapshots, under row locks, rules, then insert. */
+/**
+ * Create a row: validated inputs, then — in one transaction, under row locks — the rows it points
+ * at (a delivery address), the business rule, the row itself and its lines (an order's items).
+ */
 export async function create(x: Ctx, body: unknown, key: string | undefined) {
-  const input = inputSchema(x.e, x.op).parse(body) as Record<string, unknown>;
-  if (
-    !scope(x.c, x.op.entity, 'create', x.viewer) &&
-    !(x.op.exposure === 'public' && x.c.guestAllowed)
-  )
-    throw new HttpError(403, 'not_allowed', 'You cannot create this.');
+  const input = inputSchema(x.c, x.e, x.op).parse(body) as Record<string, unknown>;
+  assertMayCreate(x, x.op.entity);
+  for (const n of x.op.nested) assertMayCreate(x, n.entity);
   return x.db.transaction(async (tx) => {
     const again = await replay(x.op, x.viewer, tx, key);
     if (again) return again;
-    const values = inputValues(x, input);
-    for (const lock of x.op.locks) {
-      const target = x.c.entities[lock];
-      const link = x.e.columns.find((col) => col.ref === lock && values[col.column] !== undefined);
-      if (target && link)
-        await rows(
-          tx,
-          sql`select 1 from ${ident(target.table)} where id = ${values[link.column]}::uuid for update`,
-        );
-    }
-    if (x.e.owner === 'self' && x.e.ownerColumn) values[x.e.ownerColumn] = x.viewer.id;
-    if (x.e.owner === 'tenant' && x.e.tenantSql && !scopeAll(x)) await assertMember(x, tx, values);
-    for (const col of x.e.columns.filter((y) => y.snapshotOf && values[y.column] === undefined)) {
-      const [source, field] = col.snapshotOf!.split('.');
-      const parent = x.c.entities[source!];
-      const from = parent?.columns.find((y) => y.field === field);
-      const link = x.e.columns.find((y) => y.ref === source && values[y.column] !== undefined);
-      if (parent && from && link) {
-        const found = await rows(
-          tx,
-          sql`select ${ident(from.column)} as v from ${ident(parent.table)} where id = ${values[link.column]}::uuid`,
-        );
-        values[col.column] = found[0]?.v;
+    const values = inputValues(x.op.inputs, input);
+    await prepare(x, tx, x.op.entity, values);
+    const nested: Record<string, Row[]> = {};
+    for (const n of x.op.nested) {
+      const sent = input[n.key];
+      const list = (Array.isArray(sent) ? sent : sent ? [sent] : []) as Record<string, unknown>[];
+      nested[n.key] = [];
+      for (const item of list) {
+        const v = inputValues(n.inputs, item);
+        await prepare(x, tx, n.entity, v);
+        nested[n.key]!.push(v);
       }
     }
-    await x.rules[x.op.id]?.({ tx, viewer: x.viewer, input, values, id: null, operation: x.op });
-    const cols = Object.keys(values);
-    const inserted = cols.length
-      ? await rows(
-          tx,
-          sql`insert into ${ident(x.e.table)} (${sql.join(cols.map(ident), sql`, `)}) values (${sql.join(
-            cols.map((k) => value(x.e, k, values[k])),
-            sql`, `,
-          )}) returning *`,
-        )
-      : await rows(tx, sql`insert into ${ident(x.e.table)} default values returning *`);
-    // The new row must be one the caller may create (e.g. a review on THEIR visit, not someone
-    // else's): checked inside the transaction, so a refused row is rolled back.
-    const allowed = scope(x.c, x.op.entity, 'create', x.viewer);
-    if (allowed) {
-      const mine = await rows(
-        tx,
-        sql`select 1 from ${ident(x.e.table)} where id = ${inserted[0]!.id}::uuid and (${allowed})`,
-      );
-      if (!mine.length)
-        throw new HttpError(
-          403,
-          'not_allowed',
-          'You cannot add this to a record that is not yours.',
-        );
+    await x.rules[x.op.id]?.({
+      tx,
+      viewer: x.viewer,
+      input,
+      values,
+      nested,
+      id: null,
+      operation: x.op,
+    });
+    for (const n of x.op.nested.filter((y) => y.link === 'parent'))
+      for (const v of nested[n.key]!) values[n.column] = (await insert(x, tx, n.entity, v)).id;
+    const row: Row = { ...(await insert(x, tx, x.op.entity, values)) };
+    for (const n of x.op.nested.filter((y) => y.link === 'child')) {
+      const lines: Row[] = [];
+      for (const v of nested[n.key]!)
+        lines.push(await insert(x, tx, n.entity, { ...v, [n.column]: row.id }));
+      row[n.key] = lines;
     }
-    await remember(x.op, x.viewer, tx, key, inserted[0]!);
-    return inserted[0]!;
+    await remember(x.op, x.viewer, tx, key, row);
+    return row;
   });
-}
-
-const scopeAll = (x: Ctx) =>
-  x.c.policies.some(
-    (p) =>
-      p.entity === x.op.entity &&
-      p.action === 'create' &&
-      p.condition === 'all' &&
-      x.viewer.roles.has(p.role),
-  );
-
-async function assertMember(x: Ctx, tx: Db, values: Record<string, unknown>) {
-  const tenant = x.e.tenantColumn ? values[x.e.tenantColumn] : null;
-  const member = await rows(
-    tx,
-    sql`select 1 from tenant_members where tenant_id = ${tenant ?? null}::uuid and user_id = ${x.viewer.id}::uuid`,
-  );
-  if (!member.length) throw new HttpError(403, 'not_allowed', 'You do not belong to this shop.');
 }
 
 /** Move a status, only along the allowed moves and only by the roles (or owners) allowed. */
@@ -145,6 +97,7 @@ export async function transition(x: Ctx, id: string, body: unknown) {
       viewer: x.viewer,
       input,
       values: { [field]: to },
+      nested: {},
       id,
       operation: x.op,
     });
@@ -167,12 +120,20 @@ export async function transition(x: Ctx, id: string, body: unknown) {
 
 /** Update the allowed fields of a row the viewer may change. */
 export async function update(x: Ctx, id: string, body: unknown) {
-  const input = inputSchema(x.e, x.op).parse(body) as Record<string, unknown>;
+  const input = inputSchema(x.c, x.e, x.op).parse(body) as Record<string, unknown>;
   const where = scope(x.c, x.op.entity, 'update', x.viewer);
   if (!where) throw new HttpError(403, 'not_allowed', 'You cannot change this.');
   return x.db.transaction(async (tx) => {
-    const values = inputValues(x, input);
-    await x.rules[x.op.id]?.({ tx, viewer: x.viewer, input, values, id, operation: x.op });
+    const values = inputValues(x.op.inputs, input);
+    await x.rules[x.op.id]?.({
+      tx,
+      viewer: x.viewer,
+      input,
+      values,
+      nested: {},
+      id,
+      operation: x.op,
+    });
     const cols = Object.keys(values);
     if (!cols.length) throw new HttpError(422, 'invalid_input', 'Nothing to change.');
     const sets = sql.join(

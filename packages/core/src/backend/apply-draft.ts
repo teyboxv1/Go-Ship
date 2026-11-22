@@ -10,8 +10,8 @@ import type {
 import { parseConcurrency } from './draft-parse';
 import { addExclusion } from './integrity/apply';
 import { camel, findName, list } from './names';
-
-const AUTH_OP = /^(sign|log|register|reset|verify|otp|password|confirmEmail)/i;
+import { nestedInputs, parseWrites } from './nested';
+import { AUTH_OP, isAccountTable } from './ownership';
 const LIST_OP = /^(list|search|browse|find|get\w*s$|filter)/i;
 
 /** Operations from the draft: entities and roles resolved, transport and safety derived by code. */
@@ -41,6 +41,17 @@ export function buildOperations(
       continue;
     }
     seen.add(id);
+    const main = entities.find((e) => e.name === ents[0])!;
+    // Sign-up / sign-in on the account table is the auth provider's flow, not a row write.
+    if (AUTH_OP.test(id) && isAccountTable(main)) {
+      issues.push(
+        `${id} is a sign-in step: the auth provider handles it (see the auth routes), not a ${main.name} operation.`,
+      );
+      continue;
+    }
+    const writes = parseWrites(d.writes);
+    const nested = d.kind === 'command' ? nestedInputs(id, writes.groups, main, entities) : null;
+    if (nested) issues.push(...nested.issues);
     const parsed = parseConcurrency(d.concurrency, entities);
     for (const u of parsed?.unique ?? []) addUnique(entities, u);
     if (parsed?.overlap) addExclusion(entities, parsed.overlap, d.source.trim() || id);
@@ -66,7 +77,8 @@ export function buildOperations(
       roles: list(d.roles)
         .map((r) => findName(roleNames, r))
         .filter((r): r is string => !!r),
-      input: query ? [] : list(d.writes).map(camel),
+      input: query ? [] : writes.fields,
+      nested: nested?.nested ?? [],
       idempotent: query || critical,
       rateClass: AUTH_OP.test(id)
         ? 'auth'

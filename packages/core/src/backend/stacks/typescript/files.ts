@@ -33,6 +33,27 @@ export function unfilled(c: BackendContractContent, e: ContractEntity, inputs: s
   );
 }
 
+type RcOp = ReturnType<typeof runtimeContract>['operations'][number];
+
+/**
+ * Required columns of a create's rows that no input fills — the main row's, then each nested
+ * group's (`items` = an order's lines; their link to the order is filled by the runtime).
+ */
+export function unfilledForCreate(c: BackendContractContent, op: RcOp) {
+  const e = c.entities.find((x) => x.name === op.entity)!;
+  const parents = op.nested.filter((n) => n.link === 'parent').map((n) => n.column);
+  const main = unfilled(c, e, [...op.inputs.map((i) => i.column), ...parents]).map((f) => ({
+    group: null as string | null,
+    f,
+  }));
+  const nested = op.nested.flatMap((n) => {
+    const ne = c.entities.find((x) => x.name === n.entity);
+    const filled = [...n.inputs.map((i) => i.column), ...(n.link === 'child' ? [n.column] : [])];
+    return ne ? unfilled(c, ne, filled).map((f) => ({ group: n.key, f })) : [];
+  });
+  return [...main, ...nested];
+}
+
 /**
  * `server/rules/<operation>.ts` for every operation with business rules to finish (TODO lines
  * name each rule), plus `server/rules/index.ts`. A rule file sets `done = true` once built; until
@@ -43,15 +64,7 @@ export function ruleFiles(c: BackendContractContent) {
   const files: { path: string; content: string }[] = [];
   const entries: { op: string; file: string }[] = [];
   for (const op of rc.operations) {
-    const e = c.entities.find((x) => x.name === op.entity)!;
-    const missing =
-      op.kind === 'create'
-        ? unfilled(
-            c,
-            e,
-            op.inputs.map((i) => i.column),
-          )
-        : [];
+    const missing = op.kind === 'create' ? unfilledForCreate(c, op) : [];
     if (!op.rules.length && !missing.length) continue;
     const file = kebab(op.id);
     entries.push({ op: op.id, file });
@@ -61,13 +74,15 @@ export function ruleFiles(c: BackendContractContent) {
         "import type { Rule } from './types';",
         '',
         `/** Business rules for ${op.id}. Runs inside its transaction, before the write. */`,
-        'const rule: Rule = async ({ tx, values, input, viewer }) => {',
+        'const rule: Rule = async ({ tx, values, nested, input, viewer }) => {',
         ...op.rules.map((r) => `  // TODO ${r}`),
-        ...missing.map(
-          (f) =>
-            `  // TODO set values.${f.column} (${f.name}) on the server, e.g. from database prices.`,
+        ...missing.map(({ group, f }) =>
+          group
+            ? `  // TODO set ${f.column} (${f.name}) on every row of nested.${group}, e.g. from database prices.`
+            : `  // TODO set values.${f.column} (${f.name}) on the server, e.g. from database prices.`,
         ),
         '  void tx;',
+        '  void nested;',
         '  void values;',
         '  void input;',
         '  void viewer;',

@@ -59,11 +59,23 @@ class OperationRequest extends FormRequest
         if (! $this->validates($op)) {
             return;
         }
-        $allowed = array_column($op['inputs'], 'key');
-        $validator->after(function (Validator $v) use ($allowed): void {
+        $allowed = [...array_column($op['inputs'], 'key'), ...array_column($op['nested'] ?? [], 'key')];
+        $validator->after(function (Validator $v) use ($allowed, $op): void {
             foreach (array_keys($this->all()) as $key) {
                 if (! in_array($key, $allowed, true)) {
                     $v->errors()->add((string) $key, 'This field is not allowed.');
+                }
+            }
+            foreach ($op['nested'] ?? [] as $n) {
+                $sent = $this->input($n['key']);
+                $items = $n['link'] === 'child' ? (is_array($sent) ? $sent : []) : [$sent];
+                $keys = array_column($n['inputs'], 'key');
+                foreach ($items as $i => $item) {
+                    foreach (is_array($item) ? array_keys($item) : [] as $k) {
+                        if (! in_array($k, $keys, true)) {
+                            $v->errors()->add($n['key'].'.'.$i.'.'.$k, 'This field is not allowed.');
+                        }
+                    }
                 }
             }
         });

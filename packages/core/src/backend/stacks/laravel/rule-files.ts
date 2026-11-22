@@ -1,5 +1,5 @@
 import type { BackendContractContent } from '@go-ship/schemas';
-import { unfilled } from '../typescript/files';
+import { unfilledForCreate } from '../typescript/files';
 import { line, q, studly } from './php';
 import { laravelContract } from './runtime-contract';
 
@@ -13,15 +13,7 @@ export function laravelRuleFiles(c: BackendContractContent) {
   const files: { path: string; content: string }[] = [];
   const entries: { op: string; cls: string }[] = [];
   for (const op of rc.operations) {
-    const e = c.entities.find((x) => x.name === op.entity)!;
-    const missing =
-      op.kind === 'create'
-        ? unfilled(
-            c,
-            e,
-            op.inputs.map((i) => i.column),
-          )
-        : [];
+    const missing = op.kind === 'create' ? unfilledForCreate(c, op) : [];
     if (!op.rules.length && !missing.length) continue;
     const cls = `${studly(op.id)}Rule`;
     entries.push({ op: op.id, cls });
@@ -43,9 +35,10 @@ export function laravelRuleFiles(c: BackendContractContent) {
         '    public function __invoke(RuleContext $ctx): void',
         '    {',
         ...op.rules.map((r) => `        // TODO ${line(r)}`),
-        ...missing.map(
-          (f) =>
-            `        // TODO set $ctx->values['${f.column}'] (${line(f.name)}) on the server, e.g. from database prices.`,
+        ...missing.map(({ group, f }) =>
+          group
+            ? `        // TODO set '${f.column}' (${line(f.name)}) on every row of $ctx->nested['${group}'], e.g. from database prices.`
+            : `        // TODO set $ctx->values['${f.column}'] (${line(f.name)}) on the server, e.g. from database prices.`,
         ),
         '    }',
         '}',

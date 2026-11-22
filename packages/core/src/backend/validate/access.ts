@@ -27,6 +27,22 @@ export const objectAccess: Pass = (c) => {
           e.name,
         ),
       );
+  // Personal data (emails, phones, names) read by every user or guest is a leak, not a catalog.
+  for (const p of c.policies.filter((x) => x.action === 'read' && x.condition === 'all')) {
+    const role = c.roles.find((r) => r.name === p.role);
+    const e = c.entities.find((x) => x.name === p.entity);
+    const pii = e?.fields.filter((f) => f.pii).map((f) => f.name) ?? [];
+    if (role && (role.auth === 'user' || role.auth === 'anonymous') && pii.length)
+      out.push(
+        finding(
+          4,
+          'pii-read-all',
+          'failed',
+          `Every ${p.role} can read all ${e!.name} rows, including ${pii.join(', ')}.`,
+          e!.name,
+        ),
+      );
+  }
   for (const o of c.operations.filter((x) => x.kind === 'command' && x.exposure === 'public')) {
     const main = c.entities.find((e) => e.name === o.entities[0]);
     if (main && main.owner.via !== 'none' && !c.auth.guestAllowed)
@@ -79,6 +95,29 @@ export const massAssignment: Pass = (c) => {
           'server-field',
           'autofix',
           `${o.id} accepted ${drop.join(', ')} from the caller — the server sets these now.`,
+          o.id,
+        ),
+      );
+    }
+    // Nested rows (an order's lines): the same rules, plus the link column the server fills.
+    for (const n of o.nested) {
+      const ne = c.entities.find((e) => e.name === n.entity);
+      const nf = (x: string) =>
+        ne?.fields.find(
+          (f) => f.name === x || camel(f.column) === x || camel(f.column) === `${x}Id`,
+        );
+      const bad = n.input.filter((x) => {
+        const f = nf(x);
+        return x === 'id' || !f || f.serverOnly || (n.link === 'child' && f.column === n.column);
+      });
+      if (!bad.length) continue;
+      n.input = n.input.filter((x) => !bad.includes(x));
+      out.push(
+        finding(
+          5,
+          'nested-input',
+          'autofix',
+          `${o.id} accepted ${bad.join(', ')} in "${n.key}" — removed (server-set or not a ${n.entity} column).`,
           o.id,
         ),
       );

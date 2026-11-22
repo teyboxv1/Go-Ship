@@ -4,7 +4,6 @@ import type {
   ContractField,
   ContractRole,
   ContractTarget,
-  Policy,
 } from '@go-ship/schemas';
 import { fieldFromSpec } from './field-types';
 import { snake, tableName } from './names';
@@ -39,6 +38,8 @@ export function deriveEntities(spec: BuildSpecContent): ContractEntity[] {
     const fields: ContractField[] = [ID];
     for (const f of e.fields) {
       if (/^(id|uuid)$/i.test(f.name)) continue;
+      // Sign-in secrets live with the auth provider (hashed), never in an app table.
+      if (CREDENTIAL.test(f.name)) continue;
       const field = fieldFromSpec(f, names);
       // Every table already gets created_at / updated_at (audit columns).
       if (field.column === 'created_at' || field.column === 'updated_at') continue;
@@ -66,21 +67,30 @@ export function deriveEntities(spec: BuildSpecContent): ContractEntity[] {
   for (const { parent, child } of children) {
     const c = entities.find((x) => x.name === child);
     if (!c || c.fields.some((f) => f.type === 'ref' && f.ref === parent)) continue;
-    c.fields.splice(1, 0, {
-      name: `${parent[0]!.toLowerCase()}${parent.slice(1)}Id`,
-      column: `${snake(parent)}_id`,
-      type: 'ref',
-      ref: parent,
-      onDelete: 'cascade',
-      nullable: false,
-      unique: false,
-      pii: false,
-      serverOnly: false,
-      notes: 'Parent row (belongs to one)',
-    });
+    c.fields.splice(1, 0, childLink(parent));
   }
   const seen = new Set<string>();
   return [...entities, ...junctions.filter((j) => !seen.has(j.table) && seen.add(j.table))];
+}
+
+/** Mock sign-in fields a frontend spec may carry (`password`, `otpCode`). */
+const CREDENTIAL =
+  /^(password|password_?hash|hashed_?password|passcode|pin|otp|otp_?code|verification_?code|secret|token)$/i;
+
+/** The link a child row keeps to the one parent it belongs to (`order_items.order_id`). */
+export function childLink(parent: string): ContractField {
+  return {
+    name: `${parent[0]!.toLowerCase()}${parent.slice(1)}Id`,
+    column: `${snake(parent)}_id`,
+    type: 'ref',
+    ref: parent,
+    onDelete: 'cascade',
+    nullable: false,
+    unique: false,
+    pii: false,
+    serverOnly: false,
+    notes: 'Parent row (belongs to one)',
+  };
 }
 
 function junction(a: string, b: string): ContractEntity {
@@ -131,40 +141,6 @@ export function deriveRoles(spec: BuildSpecContent): ContractRole[] {
   }));
 }
 
-/**
- * Baseline access, deny by default: staff and admins see everything; signed-in users see public
- * catalog rows and only their own records; anonymous users read public rows only.
- * Junction and internal tables follow their parents and are never public.
- */
-export function derivePolicies(entities: ContractEntity[], roles: ContractRole[]): Policy[] {
-  const out: Policy[] = [];
-  for (const e of entities.filter((x) => x.kind === 'core' || x.kind === 'lookup')) {
-    // Tenant rows (a shop's listings) are a public catalog for buyers; only staff of the tenant manage them.
-    const owned = e.owner.via === 'self' || e.owner.via === 'relation';
-    for (const r of roles) {
-      if (r.auth === 'admin' || r.auth === 'staff') {
-        const cond = r.auth === 'staff' && e.owner.via === 'tenant' ? 'tenant' : 'all';
-        for (const action of ['read', 'create', 'update', 'delete'] as const)
-          out.push({ entity: e.name, action, role: r.name, condition: cond });
-      } else if (r.auth === 'user') {
-        out.push({
-          entity: e.name,
-          action: 'read',
-          role: r.name,
-          condition: owned ? 'own' : 'all',
-        });
-        if (owned) {
-          out.push({ entity: e.name, action: 'create', role: r.name, condition: 'own' });
-          out.push({ entity: e.name, action: 'update', role: r.name, condition: 'own' });
-        }
-      } else if (!owned) {
-        out.push({ entity: e.name, action: 'read', role: r.name, condition: 'all' });
-      }
-    }
-  }
-  return out;
-}
-
 export function authFor(target: ContractTarget, guestAllowed: boolean) {
   return {
     provider:
@@ -177,3 +153,5 @@ export function authFor(target: ContractTarget, guestAllowed: boolean) {
     guestAllowed,
   };
 }
+
+export { derivePolicies } from './policies';

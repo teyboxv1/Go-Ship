@@ -117,6 +117,21 @@ export const PolicySchema = z.object({
 });
 export type Policy = z.infer<typeof PolicySchema>;
 
+/**
+ * Rows a create operation writes together with its main row, in the same transaction:
+ * `child` = lines that point at the new row (`order_items.order_id`), sent as a list;
+ * `parent` = one row the new row points at (`orders.address_id`), written first, sent as an object.
+ */
+export const NestedInputSchema = z.object({
+  key: z.string(),
+  entity: z.string(),
+  link: z.enum(['child', 'parent']),
+  /** The linking column: on the child table for `child`, on the main table for `parent`. */
+  column: z.string(),
+  input: z.array(z.string()),
+});
+export type NestedInput = z.infer<typeof NestedInputSchema>;
+
 export const OperationSchema = z.object({
   id: z.string(),
   /** Spec rule id, journey step or screen action this operation serves. */
@@ -129,6 +144,8 @@ export const OperationSchema = z.object({
   roles: z.array(z.string()),
   /** Fields the caller may set (transport schema, separate from columns). Everything else is ignored. */
   input: z.array(z.string()),
+  /** Rows written with the main row (an order's lines, its delivery address). */
+  nested: z.array(NestedInputSchema).default([]),
   idempotent: z.boolean(),
   rateClass: z.enum(['auth', 'write', 'search', 'default']),
   pagination: z.enum(['cursor', 'none']),

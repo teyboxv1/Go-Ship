@@ -40,7 +40,8 @@ final class Engine
     }
 
     /**
-     * Create a row: validated inputs + owner + snapshots, under row locks and the rule, then insert.
+     * Create a row: validated inputs, then in one transaction under row locks: the rows it points
+     * at (a delivery address), the business rule, the row itself and its lines (an order's items).
      *
      * @param  array<string, mixed>  $op
      * @param  array<string, mixed>  $input
@@ -48,44 +49,100 @@ final class Engine
      */
     public function create(array $op, array $input, ?string $key): array
     {
-        $class = $this->model($op);
-        $guest = $op['exposure'] === 'public' && Contract::get()['guestAllowed'];
-        if (Gate::forUser($this->viewer->user)->denies('create', $class) && ! $guest) {
-            throw new HttpError(403, 'not_allowed', 'You cannot create this.');
+        $this->assertMayCreate($op, $op['entity']);
+        foreach ($op['nested'] as $n) {
+            $this->assertMayCreate($op, $n['entity']);
         }
 
-        return DB::transaction(function () use ($op, $input, $key, $class): array {
+        return DB::transaction(function () use ($op, $input, $key): array {
             $again = Idempotency::replay($op, $this->viewer, $key);
             if ($again !== null) {
                 return $again;
             }
-            $e = Contract::entity($op['entity']);
-            $values = self::inputValues($op, $input);
-            $this->lockParents($op, $e, $values);
-            if ($e['owner'] === 'self' && $e['ownerColumn']) {
-                $values[$e['ownerColumn']] = $this->viewer->id;
+            $values = $this->prepare($op, $op['entity'], self::valuesOf($op['inputs'], $input));
+            $nested = [];
+            foreach ($op['nested'] as $n) {
+                $sent = $input[$n['key']] ?? [];
+                $items = $n['link'] === 'child' ? $sent : [$sent];
+                $nested[$n['key']] = [];
+                foreach ($items as $item) {
+                    $nested[$n['key']][] = $this->prepare($op, $n['entity'], self::valuesOf($n['inputs'], $item));
+                }
             }
-            if ($e['owner'] === 'tenant' && $e['tenantSql'] && ! $this->createsForAll($op)) {
-                $this->assertMember($e, $values);
-            }
-            $values = $this->snapshots($e, $values);
-            $ctx = new RuleContext($this->viewer, $input, $values, null, $op);
+            $ctx = new RuleContext($this->viewer, $input, $values, null, $op, $nested);
             RuleRunner::run($op['id'], $ctx);
 
-            $model = new $class;
-            self::write($model, $ctx->values);
-            $id = $model->getKey();
-            // The new row must be one the caller may create (a review on THEIR visit, not someone
-            // else's): checked inside the transaction, so a refused row is rolled back.
-            if (Access::scope($op['entity'], 'create', $this->viewer) !== null
-                && ! $class::query()->whereKey($id)->visibleTo($this->viewer, 'create')->exists()) {
-                throw new HttpError(403, 'not_allowed', 'You cannot add this to a record that is not yours.');
+            foreach ($op['nested'] as $n) {
+                if ($n['link'] === 'parent') {
+                    foreach ($ctx->nested[$n['key']] as $v) {
+                        $ctx->values[$n['column']] = $this->insertRow($n['entity'], $v)['id'];
+                    }
+                }
             }
-            $row = $class::query()->findOrFail($id)->toArray();
+            $row = $this->insertRow($op['entity'], $ctx->values);
+            foreach ($op['nested'] as $n) {
+                if ($n['link'] === 'child') {
+                    $row[$n['key']] = [];
+                    foreach ($ctx->nested[$n['key']] as $v) {
+                        $row[$n['key']][] = $this->insertRow($n['entity'], [...$v, $n['column'] => $row['id']]);
+                    }
+                }
+            }
             Idempotency::remember($op, $this->viewer, $key, $row);
 
             return $row;
         });
+    }
+
+    /** @param array<string, mixed> $op */
+    private function assertMayCreate(array $op, string $entity): void
+    {
+        $guest = $op['exposure'] === 'public' && Contract::get()['guestAllowed'];
+        if (Gate::forUser($this->viewer->user)->denies('create', Contract::model($entity)) && ! $guest) {
+            throw new HttpError(403, 'not_allowed', 'You cannot create this.');
+        }
+    }
+
+    /**
+     * What the server fills before the rule runs: locks, owner, tenant membership, snapshots.
+     *
+     * @param  array<string, mixed>  $op
+     * @param  array<string, mixed>  $values
+     * @return array<string, mixed>
+     */
+    private function prepare(array $op, string $entity, array $values): array
+    {
+        $e = Contract::entity($entity);
+        $this->lockParents($op, $e, $values);
+        if ($e['owner'] === 'self' && $e['ownerColumn']) {
+            $values[$e['ownerColumn']] = $this->viewer->id;
+        }
+        if ($e['owner'] === 'tenant' && $e['tenantSql'] && ! $this->createsForAll($entity)) {
+            $this->assertMember($e, $values);
+        }
+
+        return $this->snapshots($e, $values);
+    }
+
+    /**
+     * Writes the row, then checks it is one the caller may create (a review on THEIR visit, a
+     * line on THEIR order): inside the transaction, so a refused row is rolled back.
+     *
+     * @param  array<string, mixed>  $values
+     * @return array<string, mixed>
+     */
+    private function insertRow(string $entity, array $values): array
+    {
+        $class = Contract::model($entity);
+        $model = new $class;
+        self::write($model, $values);
+        $id = $model->getKey();
+        if (Access::scope($entity, 'create', $this->viewer) !== null
+            && ! $class::query()->whereKey($id)->visibleTo($this->viewer, 'create')->exists()) {
+            throw new HttpError(403, 'not_allowed', 'You cannot add this to a record that is not yours.');
+        }
+
+        return $class::query()->findOrFail($id)->toArray();
     }
 
     /**
@@ -194,8 +251,18 @@ final class Engine
      */
     private static function inputValues(array $op, array $input): array
     {
+        return self::valuesOf($op['inputs'], $input);
+    }
+
+    /**
+     * @param  list<array{key: string, column: string}>  $inputs
+     * @param  array<string, mixed>  $input
+     * @return array<string, mixed>
+     */
+    private static function valuesOf(array $inputs, array $input): array
+    {
         $values = [];
-        foreach ($op['inputs'] as $i) {
+        foreach ($inputs as $i) {
             if (array_key_exists($i['key'], $input)) {
                 $values[$i['column']] = $input[$i['key']];
             }
@@ -257,11 +324,10 @@ final class Engine
         return $values;
     }
 
-    /** @param array<string, mixed> $op */
-    private function createsForAll(array $op): bool
+    private function createsForAll(string $entity): bool
     {
         foreach (Contract::get()['policies'] as $p) {
-            if ($p['entity'] === $op['entity'] && $p['action'] === 'create' && $p['condition'] === 'all'
+            if ($p['entity'] === $entity && $p['action'] === 'create' && $p['condition'] === 'all'
                 && $this->viewer->has($p['role'])) {
                 return true;
             }

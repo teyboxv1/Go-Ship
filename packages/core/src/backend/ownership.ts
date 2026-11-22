@@ -77,3 +77,31 @@ export function applyOwnership(entities: ContractEntity[], lines: string[]): str
   }
   return issues;
 }
+
+/** Sign-up, sign-in and code checks: the auth provider's job, not a table operation. */
+export const AUTH_OP = /^(sign|log|register|reset|verify|otp|password|confirmEmail)/i;
+const MY_ACCOUNT = /^(get|update|edit|view)My(Profile|Account|Details)$/i;
+
+/** The table whose row is the user's own account (`customers.id` = the auth user's id). */
+export const isAccountTable = (e: ContractEntity) =>
+  e.owner.via === 'self' && e.owner.path === `${e.table}.id`;
+
+/**
+ * A table people sign up into (`registerWithEmail` → Customer) or read as "my profile" holds one
+ * row per user: when the draft gave it no owner, the row's id is the signed-in user's id. Without
+ * this, "get my profile" lists every customer to every user.
+ */
+export function ownAccountTables(
+  entities: ContractEntity[],
+  operations: { name: string; entities: string }[],
+) {
+  const names = entities.map((e) => e.name);
+  for (const d of operations) {
+    const id = camel(d.name);
+    if (!AUTH_OP.test(id) && !MY_ACCOUNT.test(id)) continue;
+    const main = findName(names, d.entities.split(/[,;]/)[0]?.trim() ?? '');
+    const e = main && entities.find((x) => x.name === main);
+    if (e && e.kind === 'core' && e.owner.via === 'none')
+      e.owner = { via: 'self', path: `${e.table}.id` };
+  }
+}

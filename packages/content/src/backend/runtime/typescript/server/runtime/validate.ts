@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import type { Column, Entity, Operation } from './types';
+import type { Column, Entity, Operation, RuntimeContract } from './types';
 
 function base(col: Column): z.ZodType {
   switch (col.type) {
@@ -41,17 +41,29 @@ function withChecks(schema: z.ZodType, col: Column, e: Entity): z.ZodType {
   return s;
 }
 
-/**
- * The request body an operation accepts: only its inputs (unknown fields are refused, so
- * nobody can send a status, price or owner), with types and limits from the contract.
- */
-export function inputSchema(e: Entity, op: Operation) {
-  const shape: Record<string, z.ZodType> = {};
-  for (const input of op.inputs) {
+function shape(e: Entity, inputs: Operation['inputs']) {
+  const out: Record<string, z.ZodType> = {};
+  for (const input of inputs) {
     const col = e.columns.find((x) => x.column === input.column);
     if (!col) continue;
     const s = withChecks(base(col), col, e);
-    shape[input.key] = col.nullable ? s.nullable().optional() : s;
+    out[input.key] = col.nullable ? s.nullable().optional() : s;
   }
-  return z.strictObject(shape);
+  return out;
+}
+
+/**
+ * The request body an operation accepts: only its inputs (unknown fields are refused, so
+ * nobody can send a status, price or owner), with types and limits from the contract. Lines
+ * (an order's items) are a list of 1–100 objects; a row it points at (an address) is one object.
+ */
+export function inputSchema(c: RuntimeContract, e: Entity, op: Operation) {
+  const out = shape(e, op.inputs);
+  for (const n of op.nested) {
+    const ne = c.entities[n.entity];
+    if (!ne) continue;
+    const item = z.strictObject(shape(ne, n.inputs));
+    out[n.key] = n.link === 'child' ? z.array(item).min(1).max(100) : item;
+  }
+  return z.strictObject(out);
 }

@@ -69,6 +69,20 @@ export function runtimeContract(c: BackendContractContent) {
           exposure: op.exposure,
           roles: op.roles,
           inputs: inputColumns(e, op).map((i) => ({ key: i.key, column: i.field.column })),
+          nested: op.nested.flatMap((n) => {
+            const ne = c.entities.find((x) => x.name === n.entity);
+            if (!ne) return [];
+            const inputs = inputColumns(ne, { ...op, input: n.input });
+            return [
+              {
+                key: n.key,
+                entity: n.entity,
+                link: n.link,
+                column: n.column,
+                inputs: inputs.map((i) => ({ key: i.key, column: i.field.column })),
+              },
+            ];
+          }),
           idempotent: op.idempotent,
           rateClass: op.rateClass,
           pagination: op.pagination,

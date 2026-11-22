@@ -55,6 +55,17 @@ export interface Operation {
   exposure: 'public' | 'authenticated' | 'internal';
   roles: string[];
   inputs: { key: string; column: string }[];
+  /**
+   * Rows written with the main row: `child` = a list of lines linked to it by `column`
+   * (an order's items); `parent` = one row it points at by `column` (its delivery address).
+   */
+  nested: {
+    key: string;
+    entity: string;
+    link: 'child' | 'parent';
+    column: string;
+    inputs: { key: string; column: string }[];
+  }[];
   idempotent: boolean;
   rateClass: 'auth' | 'write' | 'search' | 'default';
   pagination: 'cursor' | 'none';

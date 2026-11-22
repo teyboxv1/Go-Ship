@@ -8,14 +8,38 @@ use Illuminate\Validation\Rule;
 final class Validation
 {
     /**
+     * Rules for the main row's inputs, plus each nested group: lines (an order's `items`) as a
+     * list of 1–100 objects, a linked row (a delivery `address`) as one object.
+     *
      * @param  array<string, mixed>  $e
      * @param  array<string, mixed>  $op
      * @return array<string, list<mixed>>
      */
     public static function rules(array $e, array $op): array
     {
+        $rules = self::columns($e, $op['inputs'], '');
+        foreach ($op['nested'] ?? [] as $n) {
+            $child = $n['link'] === 'child';
+            $rules[$n['key']] = $child ? ['required', 'array', 'min:1', 'max:100'] : ['required', 'array'];
+            $prefix = $child ? $n['key'].'.*.' : $n['key'].'.';
+            if ($child) {
+                $rules[$n['key'].'.*'] = ['array'];
+            }
+            $rules = [...$rules, ...self::columns(Contract::entity($n['entity']), $n['inputs'], $prefix)];
+        }
+
+        return $rules;
+    }
+
+    /**
+     * @param  array<string, mixed>  $e
+     * @param  list<array{key: string, column: string}>  $inputs
+     * @return array<string, list<mixed>>
+     */
+    private static function columns(array $e, array $inputs, string $prefix): array
+    {
         $rules = [];
-        foreach ($op['inputs'] as $input) {
+        foreach ($inputs as $input) {
             $col = null;
             foreach ($e['columns'] as $c) {
                 if ($c['column'] === $input['column']) {
@@ -26,7 +50,7 @@ final class Validation
                 continue;
             }
             $presence = $col['nullable'] ? ['sometimes', 'nullable'] : [$col['type'] === 'jsonb' ? 'present' : 'required'];
-            $rules[$input['key']] = [...$presence, ...self::base($col), ...self::checks($col, $e)];
+            $rules[$prefix.$input['key']] = [...$presence, ...self::base($col), ...self::checks($col, $e)];
         }
 
         return $rules;

@@ -363,6 +363,13 @@ Goal: prove the generated packs work on real apps, end to end, and log every gap
 - **Comparison.** For at least one app, build the same first message with plain Claude Code (no Go
   Ship) and compare: runs end to end, permission holes (try reading another user's data), tests
   passing, fix rounds needed, and whether adding one feature afterwards breaks things.
+- **First run (perfume store, TypeScript).** All 5 frontend phases passed; backend stopped after
+  phase 1 on two blockers, now fixed (compiler b5.2): access is deny-by-default (an ownerless table
+  is readable only where a query offers it and never with personal data; the sign-up table is owned
+  by the user's id; password fields are dropped; validation fails `pii-read-all`), and creates take
+  nested rows (`items (…)` → child lines, `address (…)` → linked row, one transaction, all three
+  stacks). Remaining gaps are in the build folder's `S5-GAPS.md` (list rules/filters, text owner
+  columns, profile row on sign-up, Build Check items).
 - **Known issue to watch.** In the S4 browser check, a real Laravel contract draft came back with 2
   failed validation checks ("unknown columns" in queries), so no phases were shown — a dead end for
   the user. Candidate fix: an automatic repair pass that sends validation findings back to the AI

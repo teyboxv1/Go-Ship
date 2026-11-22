@@ -79,15 +79,38 @@ final class GoShip
     }
 
     /**
-     * Required columns the create operation does not fill (a business rule must set them).
+     * Required columns the create operation (or its lines) does not fill: a rule must set them.
      *
      * @param  array<string, mixed>  $op
      * @return list<array<string, mixed>>
      */
     public static function unfilled(array $op): array
     {
-        $e = Contract::entity($op['entity']);
-        $filled = array_column($op['inputs'], 'column');
+        $parents = [];
+        foreach ($op['nested'] as $n) {
+            if ($n['link'] === 'parent') {
+                $parents[] = $n['column'];
+            }
+        }
+        $out = self::unfilledIn($op['entity'], [...array_column($op['inputs'], 'column'), ...$parents]);
+        foreach ($op['nested'] as $n) {
+            $filled = array_column($n['inputs'], 'column');
+            if ($n['link'] === 'child') {
+                $filled[] = $n['column'];
+            }
+            $out = [...$out, ...self::unfilledIn($n['entity'], $filled)];
+        }
+
+        return $out;
+    }
+
+    /**
+     * @param  list<string>  $filled
+     * @return list<array<string, mixed>>
+     */
+    private static function unfilledIn(string $entity, array $filled): array
+    {
+        $e = Contract::entity($entity);
         $out = [];
         foreach ($e['columns'] as $c) {
             if (! $c['nullable'] && ! $c['derived'] && ! $c['snapshotOf'] && $c['column'] !== 'id'
@@ -101,16 +124,33 @@ final class GoShip
     }
 
     /**
-     * A valid request body for a create operation (links point at rows the caller may use).
+     * A valid request body for a create operation, with its lines and linked rows.
      *
      * @param  array<string, mixed>  $op
      * @return array<string, mixed>
      */
     public static function payload(array $op, string $userId): array
     {
-        $e = Contract::entity($op['entity']);
+        $body = self::values($op['entity'], $op['inputs'], $userId);
+        foreach ($op['nested'] as $n) {
+            $item = self::values($n['entity'], $n['inputs'], $userId);
+            $body[$n['key']] = $n['link'] === 'child' ? [$item] : $item;
+        }
+
+        return $body;
+    }
+
+    /**
+     * Valid values for some inputs of a table (links point at rows the caller may use).
+     *
+     * @param  list<array{key: string, column: string}>  $inputs
+     * @return array<string, mixed>
+     */
+    private static function values(string $entity, array $inputs, string $userId): array
+    {
+        $e = Contract::entity($entity);
         $body = [];
-        foreach ($op['inputs'] as $input) {
+        foreach ($inputs as $input) {
             $col = self::column($e, $input['column']);
             if ($col['type'] === 'ref' && $col['ref']) {
                 $parent = self::seed($col['ref'], $userId);

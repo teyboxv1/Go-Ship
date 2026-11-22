@@ -17,6 +17,8 @@ import {
   deriveStorage,
 } from './derive-extras';
 import { parseQueryPattern, parseStateMachine } from './draft-parse';
+import { linkNestedChildren } from './nested';
+import { ownAccountTables } from './ownership';
 import {
   applyDraftRules,
   checksFromNotes,
@@ -25,7 +27,7 @@ import {
 } from './integrity/apply';
 
 /** Bump when compiled output changes for the same inputs (part of the cache basis). */
-export const CONTRACT_COMPILER_VERSION = 'b5.1';
+export const CONTRACT_COMPILER_VERSION = 'b5.2';
 
 export interface CompileInput {
   spec: BuildSpecContent;
@@ -46,7 +48,10 @@ export function contractSkeleton(spec: BuildSpecContent) {
  */
 export function compileContract(i: CompileInput): BackendContractContent {
   const { entities, roles } = contractSkeleton(i.spec);
+  // An order's lines need their link to the order before ownership is read.
+  linkNestedChildren(i.draft.operations, entities);
   const issues = applyOwnership(entities, i.draft.ownership);
+  ownAccountTables(entities, i.draft.operations);
   // A child row (an order line) is owned through its parent when the draft says nothing.
   for (const e of entities.filter((x) => x.owner.via === 'none')) {
     const fk = e.fields.find((f) => f.type === 'ref' && /^Parent row/.test(f.notes));
@@ -104,7 +109,7 @@ export function compileContract(i: CompileInput): BackendContractContent {
     queryPatterns,
     roles,
     auth: authFor(i.selection.target, i.guestAllowed),
-    policies: derivePolicies(entities, roles),
+    policies: derivePolicies(entities, roles, ops.operations),
     operations: ops.operations,
     stateMachines,
     invariants,

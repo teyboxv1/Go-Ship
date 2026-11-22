@@ -12,6 +12,8 @@ final class RuleContext
      * @param  array<string, mixed>  $input  The validated request body.
      * @param  array<string, mixed>  $values  Column values about to be written (inputs, owner, snapshots).
      * @param  array<string, mixed>  $operation
+     * @param  array<string, list<array<string, mixed>>>  $nested  Rows written with it, by request
+     *                                                             key (an order's `items`); set columns here too.
      */
     public function __construct(
         public readonly Viewer $viewer,
@@ -19,5 +21,6 @@ final class RuleContext
         public array $values,
         public readonly ?string $id,
         public readonly array $operation,
+        public array $nested = [],
     ) {}
 }

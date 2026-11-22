@@ -38,11 +38,11 @@ beforeAll(async () => {
 }, 60_000);
 afterAll(() => ctx?.close());
 
-/** A valid request body for a create operation (links point at rows the caller may use). */
-async function payload(op: Operation, user: User) {
-  const e = contract.entities[op.entity]!;
+/** Valid values for some inputs of a table (links point at rows the caller may use). */
+async function values(entity: string, inputs: Operation['inputs'], user: User) {
+  const e = contract.entities[entity]!;
   const body: Row = {};
-  for (const input of op.inputs) {
+  for (const input of inputs) {
     const col = e.columns.find((c) => c.column === input.column)!;
     if (col.type === 'ref' && col.ref) {
       const parent = await seed(ctx.db, col.ref, user.id);
@@ -57,10 +57,20 @@ async function payload(op: Operation, user: User) {
   return body;
 }
 
-/** Required columns the create operation does not fill (a business rule must set them). */
-function unfilled(op: Operation) {
-  const e = contract.entities[op.entity]!;
-  const filled = new Set(op.inputs.map((i) => i.column));
+/** A valid request body for a create operation, with its lines and linked rows. */
+async function payload(op: Operation, user: User) {
+  const body = await values(op.entity, op.inputs, user);
+  for (const n of op.nested) {
+    const item = await values(n.entity, n.inputs, user);
+    body[n.key] = n.link === 'child' ? [item] : item;
+  }
+  return body;
+}
+
+/** Required columns of one table a create does not fill (a business rule must set them). */
+function unfilledIn(entity: string, inputs: Operation['inputs'], linked: string[]) {
+  const e = contract.entities[entity]!;
+  const filled = new Set([...inputs.map((i) => i.column), ...linked]);
   return e.columns.filter(
     (c) =>
       !c.nullable &&
@@ -72,6 +82,20 @@ function unfilled(op: Operation) {
       c.type !== 'bool' &&
       !(c.type === 'enum' && c.enumValues?.length),
   );
+}
+
+/** Required columns the create operation (or its lines) does not fill. */
+function unfilled(op: Operation) {
+  return [
+    ...unfilledIn(
+      op.entity,
+      op.inputs,
+      op.nested.filter((n) => n.link === 'parent').map((n) => n.column),
+    ),
+    ...op.nested.flatMap((n) =>
+      unfilledIn(n.entity, n.inputs, n.link === 'child' ? [n.column] : []),
+    ),
+  ];
 }
 
 for (const op of contract.operations.filter((o) => o.exposure !== 'internal')) {
