@@ -27,6 +27,21 @@ export const objectAccess: Pass = (c) => {
           e.name,
         ),
       );
+  // The owner column holds the signed-in user's id: anything but a uuid breaks every own-row check.
+  for (const e of c.entities.filter((x) => x.owner.via === 'self' || x.owner.via === 'tenant')) {
+    const col = /\.(\w+)$/.exec(e.owner.path.split('→')[0]!.trim())?.[1];
+    const f = e.fields.find((x) => x.column === col);
+    if (f && f.type !== 'uuid' && f.type !== 'ref')
+      out.push(
+        finding(
+          4,
+          'owner-type',
+          'failed',
+          `${e.name}.${f.name} holds the owner but is ${f.type}, not a user id (uuid).`,
+          e.name,
+        ),
+      );
+  }
   // Personal data (emails, phones, names) read by every user or guest is a leak, not a catalog.
   for (const p of c.policies.filter((x) => x.action === 'read' && x.condition === 'all')) {
     const role = c.roles.find((r) => r.name === p.role);

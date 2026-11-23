@@ -372,8 +372,14 @@ Goal: prove the generated packs work on real apps, end to end, and log every gap
   caller filters (`?q=`, `?priceMax=`, `?sort=-price`, `?id=` / unique columns); a slice every
   guest/shopper query shares becomes part of the read policy (RLS too), so drafts stay hidden in the
   database; Build Check reads `src/pages/` as routes only in Next.js and joins nested React Router
-  paths. Remaining gaps are in the build folder's `S5-GAPS.md` (aggregates, column projection, text
-  owner columns, profile row on sign-up, other Build Check items).
+  paths. Then (b5.4), the backend fix plan: owner columns are always the user's uuid (a spec's
+  text `customerId` is retyped; a link to the account row is the owner); sign-up creates the
+  account row by trigger on every stack; sometimes-set fields are optional; `<Entity>Id` fields
+  and "belongs to" relations become foreign keys; list fields are JSON; `check_backend` fails runs
+  with failed suites and counts each failure once; packs and fix prompts use each stack's own words;
+  totals (`sum …; count; group …`) and staff-only columns (cost price) on all three stacks; one
+  AI repair try before a contract shows "blocked"; stack reasons ignore open questions and later
+  work. Remaining gaps are in the build folder's `S5-GAPS.md` (Build Check and frontend prompt items).
 - **Known issue to watch.** In the S4 browser check, a real Laravel contract draft came back with 2
   failed validation checks ("unknown columns" in queries), so no phases were shown — a dead end for
   the user. Candidate fix: an automatic repair pass that sends validation findings back to the AI

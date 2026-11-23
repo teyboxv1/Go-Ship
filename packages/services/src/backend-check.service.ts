@@ -56,7 +56,7 @@ export function checkBackend(ctx: ServiceContext, raw: unknown) {
         throw e;
       }
       const toolName =
-        ctx.content.toolProfiles.find((t) => t.id === project.targetTool)?.name ??
+        ctx.content.toolProfiles.find((t) => t.id === (input.toolId ?? project.targetTool))?.name ??
         'your AI coding tool';
       const emitter = emitterFor(contract.target);
       const testCommand = pack.stack.testCommand;

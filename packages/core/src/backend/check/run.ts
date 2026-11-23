@@ -37,6 +37,17 @@ export interface BackendCheckInput {
   now: string;
 }
 
+/** What to run and what never to loosen, in the chosen stack's own words (S5 gap 32). */
+function stackWords(target: BackendContractContent['target']) {
+  return {
+    command: emitterFor(target)?.testCommand ?? 'the backend tests',
+    loosen:
+      target === 'supabase'
+        ? 'Turn off row-level security or grant a table to everyone'
+        : 'Remove or loosen an access check (server/contract.json, app/GoShip/contract.json or the runtime)',
+  };
+}
+
 function fixPrompt(
   i: BackendCheckInput,
   phase: BackendPhase,
@@ -54,6 +65,7 @@ function fixPrompt(
       : `All ${i.phases.length} backend phases of ${i.projectName} pass Go Ship's checks. Try every journey with two different users and as a signed-out visitor.`;
   }
   const fix = items.filter((x) => x.status === 'failed');
+  const words = stackWords(i.contract.target);
   const verify = items.filter((x) => x.status === 'not_verified' || x.status === 'warning');
   return [
     `# Backend fix pass — Phase ${i.phase} of ${i.phases.length}: ${phase.title}`,
@@ -81,12 +93,12 @@ function fixPrompt(
     '',
     '## Do not',
     '- Edit the generated migration or tests; put changes in new migration files.',
-    '- Turn off row-level security, or change a test so it passes.',
-    '- Say a test passed without running `supabase test db`.',
+    `- ${words.loosen}, or change a test so it passes.`,
+    `- Say a test passed without running \`${words.command}\`.`,
     '',
     '## Done when',
     ...fix.map((x) => `- [ ] ${x.title}`),
-    '- [ ] `supabase test db` passes every test (paste the output into Go Ship)',
+    `- [ ] \`${words.command}\` passes every test (paste the full output into Go Ship)`,
     '',
   ].join('\n');
 }

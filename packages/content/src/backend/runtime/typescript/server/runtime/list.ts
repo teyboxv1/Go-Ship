@@ -56,6 +56,25 @@ function filtersFor(e: Entity, q: ListQuery, query: Record<string, string | unde
 }
 
 /**
+ * Totals of the rows the viewer may see (a dashboard): one row per group with `count` and
+ * `<column>_sum` per summed column. Column names come from the contract, never the request.
+ */
+function totals(x: Ctx, a: NonNullable<ListQuery['aggregate']>, where: SQL) {
+  const picks: SQL[] = [
+    ...a.group.map((col) => ident(col)),
+    ...(a.count ? [sql`count(*)::int as count`] : []),
+    ...a.sum.map((col) => sql`coalesce(sum(${ident(col)}), 0) as ${ident(`${col}_sum`)}`),
+  ];
+  const group = a.group.length
+    ? sql` group by ${sql.join(a.group.map(ident), sql`, `)} order by ${sql.join(a.group.map(ident), sql`, `)}`
+    : sql``;
+  return rows(
+    x.db,
+    sql`select ${sql.join(picks, sql`, `)} from ${ident(x.e.table)} where ${where}${group}`,
+  );
+}
+
+/**
  * A list the viewer may see, a page at a time (at most 100 rows): the access scope, the list's
  * fixed slice and the caller's filters, then the business rule's own conditions (`where.push`).
  */
@@ -64,7 +83,7 @@ export async function list(x: Ctx, query: Record<string, string | undefined>) {
   if (!allowed) return { items: [], nextCursor: null };
   const limit = Math.min(Math.max(Number(query.limit) || 20, 1), 100);
   const offset = Math.max(Number(query.cursor) || 0, 0);
-  const q = x.op.query ?? { where: [], filters: [], search: [], sort: [] };
+  const q = x.op.query ?? { where: [], aggregate: null, filters: [], search: [], sort: [] };
   const { where, order } = filtersFor(x.e, q, query);
   await x.rules[x.op.id]?.({
     tx: x.db,
@@ -80,6 +99,7 @@ export async function list(x: Ctx, query: Record<string, string | undefined>) {
     [allowed, ...where].map((w) => sql`(${w})`),
     sql` and `,
   );
+  if (q.aggregate) return { items: await totals(x, q.aggregate, all), nextCursor: null };
   const items = await rows(
     x.db,
     sql`select * from ${ident(x.e.table)} where ${all}${order} limit ${limit} offset ${offset}`,

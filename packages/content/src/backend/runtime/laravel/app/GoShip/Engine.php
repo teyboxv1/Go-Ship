@@ -35,6 +35,9 @@ final class Engine
         ListQuery::apply($q, $op, $e, $query);
         // The list's business rule may add its own conditions (`$ctx->query->where(...)`).
         RuleRunner::run($op['id'], new RuleContext($this->viewer, $query, [], null, $op, [], $q));
+        if (! empty($op['query']['aggregate'])) {
+            return ['items' => ListQuery::totals($q, $op['query']['aggregate']), 'nextCursor' => null];
+        }
         $sort = ListQuery::sort($op, $query);
         if ($sort !== null) {
             $q->orderBy($sort[0], $sort[1]);

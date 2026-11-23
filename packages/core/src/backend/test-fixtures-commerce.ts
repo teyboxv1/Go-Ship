@@ -15,6 +15,7 @@ export const perfume: Sample = {
         f('price', 'number', 'SAR'),
         f('stock', 'number'),
         f('published', 'boolean'),
+        f('costPrice', 'number', 'optional'),
         f('tags', 'list of Tag'),
       ]),
       entity('Tag', [f('label', 'string')]),
@@ -25,7 +26,7 @@ export const perfume: Sample = {
         f('mobile', 'string'),
         f('password', 'string'),
       ]),
-      entity('Address', [f('city', 'string'), f('street', 'string')]),
+      entity('Address', [f('customerId', 'string'), f('city', 'string'), f('street', 'string')]),
       entity('Order', [
         f('total', 'number', 'optional — the checkout rule sets it'),
         f('status', 'enum(placed|paid|shipped)'),
@@ -57,6 +58,7 @@ export const perfume: Sample = {
         'fullName, email, password',
       ),
       op('getMyProfile', 'query', 'authenticated', 'Customer', 'Shopper'),
+      op('getSalesTotals', 'query', 'authenticated', 'Order', 'Admin'),
       op(
         'placeOrder',
         'command',
@@ -77,8 +79,11 @@ export const perfume: Sample = {
       },
     ],
     stateMachines: [],
-    queryPatterns: ['Perfume: filter published=true, name, price; sort price; by browsePerfumes'],
-    ownership: ['Order: shopper', 'OrderItem: via Order', 'Address: shopper'],
+    queryPatterns: [
+      'Perfume: filter published=true, name, price; sort price; by browsePerfumes',
+      'Order: sum total; count; group status; by getSalesTotals',
+    ],
+    ownership: ['Order: shopper', 'OrderItem: via Order', 'Address: customer'],
     checks: [],
     derived: [],
   },

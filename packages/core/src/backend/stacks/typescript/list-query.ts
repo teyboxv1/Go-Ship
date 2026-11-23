@@ -41,8 +41,11 @@ export function listQuery(c: BackendContractContent, op: Operation, e: ContractE
   const sort = [...new Set(patterns.flatMap((p) => p.sort))]
     .filter((col) => e.fields.some((f) => f.column === col) || col === 'created_at')
     .map((column) => ({ key: camel(column), column }));
+  const aggregate = patterns.find((p) => p.aggregate)?.aggregate ?? null;
   return {
     where: patterns.flatMap((p) => p.where),
+    /** Totals instead of rows: `{ sum: ['total_sar'], count: true, group: ['status'] }`. */
+    aggregate,
     filters,
     search: filters.filter((f) => f.match === 'contains').map((f) => f.column),
     sort,

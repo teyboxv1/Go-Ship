@@ -38,3 +38,39 @@ describe('Phase 2 — Backend Contract (service)', () => {
     expect(ctx.repos.backendContracts.history(id).map((h) => h.revision)).toEqual([2, 1]);
   });
 });
+
+describe('Backend Contract repair pass (S4 known issue)', () => {
+  it('sends failed checks back to the AI once before showing "blocked"', async () => {
+    const n = { spec: 0, draft: 0 };
+    const base = counted(n);
+    const seen: (string[] | undefined)[] = [];
+    const ai = {
+      ...base,
+      async contractDraft(i: Parameters<typeof base.contractDraft>[0]) {
+        seen.push(i.repair?.failed);
+        const d = await base.contractDraft(i);
+        // The first draft forgets the slot guard: two customers could book the same slot (a failed check).
+        return i.repair
+          ? d
+          : {
+              ...d,
+              operations: d.operations.map((o) => ({ ...o, concurrency: 'none' })),
+            };
+      },
+    };
+    const { call, ctx } = await connectTestClient(ai);
+    const id = await planned(call);
+    const c = await ensureBackendContract(ctx, id);
+    expect(n.draft).toBe(2);
+    expect(seen[0]).toBeUndefined();
+    expect(seen[1]!.join(' ')).toMatch(/taken twice/);
+    expect(c.validation.filter((f) => f.status === 'failed')).toEqual([]);
+  });
+
+  it('does not call the AI again when the first draft passes', async () => {
+    const n = { spec: 0, draft: 0 };
+    const { call, ctx } = await connectTestClient(counted(n));
+    await ensureBackendContract(ctx, await planned(call));
+    expect(n.draft).toBe(1);
+  });
+});

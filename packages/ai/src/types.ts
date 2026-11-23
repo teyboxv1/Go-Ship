@@ -166,6 +166,8 @@ export interface ContractDraftInput {
   /** e.g. `money: high, concurrency: high, identity: low`. */
   capabilities: string;
   guestAllowed: boolean;
+  /** A second try: the checks the first draft failed, and that draft (JSON). */
+  repair?: { failed: string[]; previous: string };
 }
 
 export interface ReviewBuildInput {

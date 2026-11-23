@@ -73,15 +73,33 @@ function summary(text: string, format: 'vitest' | 'pest'): Omit<TestRun, 'source
       ? (/^\s*Tests\s+(?!Files).*$/m.exec(text)?.[0] ?? '')
       : (/^\s*Tests:\s+.*$/m.exec(text)?.[0] ?? '');
   const passed = count(/(\d+)\s+passed/, line);
-  const failed = count(/(\d+)\s+failed/, line);
+  const testsFailed = count(/(\d+)\s+failed/, line);
   const other = count(/(\d+)\s+(?:skipped|todo|risky|incomplete|pending)/, line);
-  const failures = [
-    ...new Set(
-      [...text.matchAll(/^\s*(?:FAIL(?:ED)?\s+|×\s+|⨯\s+|✗\s+)(.+?)\s*$/gm)].map((m) => m[1]!),
-    ),
-  ].filter((f) => !/^Tests?\b/.test(f));
+  // A suite that cannot run ("No test found in suite", an import error) fails the run too, even
+  // when every test that ran passed: Vitest prints it as "Failed Suites 2" / "Test Files 1 failed".
+  const suites = count(/Failed Suites\s+(\d+)/, text);
+  const files = count(/^\s*Test Files\s+(\d+)\s+failed/m, text);
+  const broken = suites || (testsFailed ? 0 : files);
+  const failed = testsFailed + broken;
   const total = passed + failed + other;
-  return { format, total, passed, failed, planned: total || null, failures };
+  return { format, total, passed, failed, planned: total || null, failures: failureNames(text) };
+}
+
+/**
+ * One name per failed test or suite. Vitest lists each failure twice (`× name 14ms` and
+ * `FAIL file > suite > name`): a × name already covered by a FAIL line is not counted again.
+ */
+function failureNames(text: string): string[] {
+  const clean = (s: string) => s.replace(/\s+\d+(?:\.\d+)?m?s$/, '').trim();
+  const pick = (re: RegExp) =>
+    [...new Set([...text.matchAll(re)].map((m) => clean(m[1]!)))].filter(
+      (f) => !/^Tests?\b/.test(f),
+    );
+  const full = pick(/^\s*FAIL(?:ED)?\s+(.+?)\s*$/gm);
+  const short = pick(/^\s*(?:×|⨯|✗)\s+(.+?)\s*$/gm).filter(
+    (s) => !full.some((f) => f === s || f.endsWith(` > ${s}`)),
+  );
+  return [...full, ...short];
 }
 
 /**

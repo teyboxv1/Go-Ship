@@ -9,10 +9,21 @@ import type {
 } from '@go-ship/schemas';
 import { parseConcurrency } from './draft-parse';
 import { addExclusion } from './integrity/apply';
-import { camel, findName, list } from './names';
+import { camel, findName, list, snake } from './names';
 import { nestedInputs, parseWrites } from './nested';
 import { AUTH_OP, isAccountTable } from './ownership';
+
 const LIST_OP = /^(list|search|browse|find|get\w*s$|filter)/i;
+/** Totals and short fixed lists (analytics, live banners, featured) never need paging (gap 27). */
+const SMALL_LIST = new Set(
+  'analytics stats statistics summary report totals dashboard count counts live featured banner'.split(
+    ' ',
+  ),
+);
+const small = (id: string) =>
+  snake(id)
+    .split('_')
+    .some((w) => SMALL_LIST.has(w));
 
 /** Operations from the draft: entities and roles resolved, transport and safety derived by code. */
 export function buildOperations(
@@ -87,7 +98,7 @@ export function buildOperations(
             ? 'search'
             : 'default'
           : 'write',
-      pagination: query && LIST_OP.test(id) ? 'cursor' : 'none',
+      pagination: query && LIST_OP.test(id) && !small(id) ? 'cursor' : 'none',
       ...(transaction ? { transaction } : {}),
       errors: query
         ? ['400 invalid filter', '401 not signed in', '403 not allowed']

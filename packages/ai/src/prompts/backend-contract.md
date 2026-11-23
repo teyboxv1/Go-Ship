@@ -32,22 +32,22 @@ Guest checkout / booking without an account: {{guest}}
    - `source`: the rule id it enforces (R3) or the screen action / journey step it serves.
    - `exposure`: `public` (anyone, signed in or not), `authenticated` (signed-in users) or `internal` (only the server: webhooks, jobs, admin automations — never called from the browser).
    - `entities`: tables it reads or writes, main one first. `roles`: who may call it.
-   - `writes`: only the fields the caller may send. Never the price, total, status, owner or ids the server must set.
+   - `writes`: only the fields the caller may send. Never the price, total, status, owner or ids the server must set. Rows created together with the main row go in brackets with their own fields: lines of the new row (`items (productId, quantity)`) or one row it points at (`address (city, street)`), e.g. `writes: "notes, items (productId, quantity), address (city, street)"`.
    - `concurrency`: `overlap:Table(resource,start,end)` when bookings of the same resource (barber, room, court, table) must not overlap in time — use this for any booking with a duration, even if the table has no end field yet (leave `end` out and Go Ship adds it). `lock:Table` when two people could take the same countable item (stock, seats). `unique:Table(field,field)` when a unique pair prevents duplicates (one review per order). Otherwise `none`.
 2. `invariants`: for EVERY business rule, how it is enforced. `rule` = its id. `enforcement`: `constraint` (unique/check/foreign key), `rls` (who can see or change a row), `transaction` (several writes that must succeed together, or stock/slot changes), `service` (server logic in an operation), `job` (later, in the background). `location` = the operation name, or `Table(field,…)` for a constraint.
 3. `stateMachines`: one line per status field, allowed moves only: `Table.field: from>to by Role via operationName; …`.
-4. `queryPatterns`: one line per list or search the screens need: `Table: filter field,field; sort field; by operationName`. A fixed filter the screen always applies is written `field=value` (e.g. `Listing: filter status=live, city; sort price; by browseListings`). These decide the database indexes, so list only real ones.
+4. `queryPatterns`: one line per list or search the screens need: `Table: filter field,field; sort field; by operationName`. A fixed filter the screen always applies is written `field=value` (e.g. `Listing: filter status=live, city; sort price; by browseListings`). Totals for a dashboard or report are written `sum field,field; count; group field` (e.g. `Order: sum totalSar; count; group status; filter createdAt; by getAnalytics`) — the server returns one row per group, never the raw rows. These decide the database indexes, so list only real ones.
 5. `ownership`: one line per table that belongs to someone. `Table: field` when the row holds the owner's user id (e.g. `Booking: customer`), `Table: via ParentTable` when it is owned through its parent, `Table: tenant TenantTable` when it belongs to a shop, vendor or organization. Leave out public catalog tables.
 6. `checks`: every limit the rules or field notes give, so the DATABASE refuses bad data (not only the screen). One per line:
    - range: `OrderLine.quantity: 1..10`, `Product.price: 0.50..50.00` (money in normal units), `Item.stock: >= 0`
    - text length: `Review.text: max 500`
    - allowed values: `Ticket.kind: in(adult|child)`
    - order of two fields on the same row: `Booking: checkIn < checkOut`
-   Only use numbers the rules or notes state; never invent limits.
+     Only use numbers the rules or notes state; never invent limits.
 7. `derived`: every field that is calculated from other data, so it can never drift:
    - from the same row: `Order.starsEarned = floor(total / 100)` (only this row's fields, numbers, + - * /, floor/round/ceil)
    - from a child table: `Customer.starBalance = sum(StarTransaction.stars)`, `Post.likeCount = count(Like)`
-   Leave a field out if it is typed in by a person.
+     Leave a field out if it is typed in by a person.
 
 # Rules
 
@@ -56,6 +56,10 @@ Guest checkout / booking without an account: {{guest}}
 - If guest checkout is allowed, the checkout or booking command is `public` and its owner field may be empty for guests.
 - Money is computed on the server. Payments and webhooks are `internal` commands.
 - Be concrete and short. Identifiers in English; `statement` in {{language}}.
+
+# Repair
+
+{{repair}}
 
 # Output format
 

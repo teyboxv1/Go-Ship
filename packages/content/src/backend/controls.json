@@ -23,7 +23,24 @@
     ],
     "phase": "data",
     "rule": "Personal rows are filtered by owner in the database (policies), never only in the frontend. Never pass a user id from the browser to decide whose data to show.",
-    "check": "pgTAP: \"a user cannot see another user's …\""
+    "check": "pgTAP: \"a user cannot see another user's …\"",
+    "stacks": ["supabase"]
+  },
+  {
+    "id": "own-rows-server",
+    "title": "Users see only their own records",
+    "asvs": ["V8"],
+    "apiTop10": ["API1"],
+    "when": [
+      {
+        "capability": "identity",
+        "min": "low"
+      }
+    ],
+    "phase": "data",
+    "rule": "Personal rows are filtered by owner on the server (the access rules in server/contract.json or app/GoShip/contract.json), never only in the frontend. Never take a user id from the browser to decide whose data to show.",
+    "check": "Generated tests: \"a user never sees another user's rows\"",
+    "stacks": ["typescript", "laravel"]
   },
   {
     "id": "scoped-queries",
@@ -113,7 +130,24 @@
     ],
     "phase": "operations",
     "rule": "Every database or edge function checks sign-in, role and row ownership itself before changing data. Roles live in `user_roles` and are granted by an admin or the service role.",
-    "check": "Compiled functions start with sign-in and role guards; manual test as the wrong role"
+    "check": "Compiled functions start with sign-in and role guards; manual test as the wrong role",
+    "stacks": ["supabase"]
+  },
+  {
+    "id": "function-roles-server",
+    "title": "Role checks inside every function",
+    "asvs": ["V8"],
+    "apiTop10": ["API5"],
+    "when": [
+      {
+        "capability": "identity",
+        "min": "high"
+      }
+    ],
+    "phase": "operations",
+    "rule": "Every operation checks sign-in, role and row ownership on the server before changing data (the runtime does this from the contract — never bypass it with a hand-written route). Roles live in `user_roles` and are granted by an admin, never by the user.",
+    "check": "Generated tests: \"refuses users without the role (403)\"; manual test as the wrong role",
+    "stacks": ["typescript", "laravel"]
   },
   {
     "id": "input-validation",
@@ -123,7 +157,19 @@
     "when": ["always"],
     "phase": "operations",
     "rule": "Validate payloads at the boundary (types, lengths, ranges, allowed values) and ignore fields not listed in the operation's input. Edge functions parse with a schema before doing anything.",
-    "check": "Operation inputs in docs/openapi.json; Build Check looks for schema parsing in edge functions"
+    "check": "Operation inputs in docs/openapi.json; Build Check looks for schema parsing in edge functions",
+    "stacks": ["supabase"]
+  },
+  {
+    "id": "input-validation-server",
+    "title": "Validate every input",
+    "asvs": ["V2", "V1"],
+    "apiTop10": ["API3", "API8"],
+    "when": ["always"],
+    "phase": "operations",
+    "rule": "Validate payloads at the boundary (types, lengths, ranges, allowed values) and refuse fields not listed in the operation's input. The runtime parses every request against the contract before doing anything.",
+    "check": "Operation inputs in docs/openapi.json; generated tests \"refuses fields only the server sets (422)\"",
+    "stacks": ["typescript", "laravel"]
   },
   {
     "id": "no-string-sql",
@@ -133,7 +179,19 @@
     "when": ["always"],
     "phase": "operations",
     "rule": "Use the Supabase client, RPC arguments or parameterized queries. Never concatenate user input into SQL or into `execute` in a function.",
-    "check": "Build Check greps for string-built SQL"
+    "check": "Build Check greps for string-built SQL",
+    "stacks": ["supabase"]
+  },
+  {
+    "id": "no-string-sql-server",
+    "title": "No SQL built from strings",
+    "asvs": ["V1"],
+    "apiTop10": ["API8"],
+    "when": ["always"],
+    "phase": "operations",
+    "rule": "Use the ORM or bound query parameters (Drizzle `sql` template, Eloquent / query builder bindings). Never concatenate user input into SQL.",
+    "check": "Build Check greps for string-built SQL",
+    "stacks": ["typescript", "laravel"]
   },
   {
     "id": "rate-limits",
@@ -143,7 +201,19 @@
     "when": ["always"],
     "phase": "hardening",
     "rule": "Keep Supabase Auth rate limits on (sign-in, sign-up, OTP, password reset). Limit write and search functions per user or IP (edge function limiter or a counter table) and answer 429 with Retry-After. Cap page sizes.",
-    "check": "Manual: repeat a sign-in 20 times → 429; page size capped in the adapters"
+    "check": "Manual: repeat a sign-in 20 times → 429; page size capped in the adapters",
+    "stacks": ["supabase"]
+  },
+  {
+    "id": "rate-limits-server",
+    "title": "Rate limits",
+    "asvs": ["V2"],
+    "apiTop10": ["API4", "API6"],
+    "when": ["always"],
+    "phase": "hardening",
+    "rule": "Keep the sign-in limits of your auth library on (sign-in, sign-up, password reset). The runtime limits write and search operations per user or IP and answers 429 with Retry-After; keep page sizes capped.",
+    "check": "Manual: repeat a sign-in 20 times → 429; page size capped at 100",
+    "stacks": ["typescript", "laravel"]
   },
   {
     "id": "idempotency",
@@ -222,7 +292,24 @@
     ],
     "phase": "flows",
     "rule": "Server code calls only the integration hosts in the contract (an allow-list), with timeouts, and treats every response as untrusted input.",
-    "check": "Manual review of edge functions"
+    "check": "Manual review of edge functions",
+    "stacks": ["supabase"]
+  },
+  {
+    "id": "outbound-requests-server",
+    "title": "Controlled outbound requests",
+    "asvs": ["V1", "V12"],
+    "apiTop10": ["API7", "API10"],
+    "when": [
+      {
+        "capability": "integrations",
+        "min": "high"
+      }
+    ],
+    "phase": "flows",
+    "rule": "Server code calls only the integration hosts in the contract (an allow-list), with timeouts, and treats every response as untrusted input.",
+    "check": "Manual review of the server code that calls outside services",
+    "stacks": ["typescript", "laravel"]
   },
   {
     "id": "jobs-dedupe",
@@ -247,7 +334,19 @@
     "when": ["always"],
     "phase": "hardening",
     "rule": "Only the anon key and project URL reach the browser. The service role key and payment secrets live in server environment variables, never in frontend code or the repository.",
-    "check": "Build Check scans frontend files for the service role key and secret names"
+    "check": "Build Check scans frontend files for the service role key and secret names",
+    "stacks": ["supabase"]
+  },
+  {
+    "id": "secrets-server",
+    "title": "Secrets stay on the server",
+    "asvs": ["V13", "V11"],
+    "apiTop10": ["API8"],
+    "when": ["always"],
+    "phase": "hardening",
+    "rule": "Only public settings reach the browser. The database URL, auth secret and payment secrets live in server environment variables, never in frontend code or the repository.",
+    "check": "Build Check scans frontend files for secret names",
+    "stacks": ["typescript", "laravel"]
   },
   {
     "id": "sessions",
@@ -262,7 +361,24 @@
     ],
     "phase": "hardening",
     "rule": "Use Supabase Auth sessions through the official client (cookie-based with SSR); sign out clears the session; email confirmation stays on for real users.",
-    "check": "Manual: sign out, then the back button shows no private data"
+    "check": "Manual: sign out, then the back button shows no private data",
+    "stacks": ["supabase"]
+  },
+  {
+    "id": "sessions-server",
+    "title": "Sessions",
+    "asvs": ["V7", "V6"],
+    "apiTop10": ["API2"],
+    "when": [
+      {
+        "capability": "identity",
+        "min": "low"
+      }
+    ],
+    "phase": "hardening",
+    "rule": "Sessions are http-only cookies set by the server (Better Auth or Sanctum), never tokens in localStorage; sign out clears the session; email verification stays on for real users.",
+    "check": "Manual: sign out, then the back button shows no private data",
+    "stacks": ["typescript", "laravel"]
   },
   {
     "id": "personal-data",

@@ -19,11 +19,21 @@ const ownerOf = (e: ContractEntity) => /\.(\w+)$/.exec(e.owner.path.split('→')
  * Indexes from real access paths, not "every column" (Phase 2, §1 #4): one per query pattern
  * (filters, then sort), plus link and owner columns used in joins and row-level security.
  * - A list of a user's own rows ("my orders, newest first") puts the owner column first, because
- *   row-level security always filters by it.
+ *   row-level security always filters by it — but not a staff list of everyone's rows (S5 gap 34).
  * - A fixed filter (`status = 'live'`) becomes a partial index over just that slice.
  * An index whose columns are a prefix of a unique group or a wider index is dropped as a duplicate.
  */
-export function planIndexes(c: Pick<BackendContractContent, 'entities' | 'queryPatterns'>) {
+export function planIndexes(
+  c: Pick<BackendContractContent, 'entities' | 'queryPatterns'> &
+    Partial<Pick<BackendContractContent, 'operations' | 'roles'>>,
+) {
+  // A staff list of everyone's rows (admin: all orders by status) is not filtered by an owner.
+  const staffOnly = (opId: string) => {
+    const op = c.operations?.find((o) => o.id === opId);
+    const staff = (r: string) =>
+      c.roles?.some((x) => x.name === r && (x.auth === 'staff' || x.auth === 'admin'));
+    return !!op && op.roles.length > 0 && op.roles.every(staff);
+  };
   const byTable = new Map<string, PlannedIndex[]>();
   const skipped: PlannedIndex[] = [];
   const entity = (name: string) => c.entities.find((e) => e.name === name);
@@ -62,7 +72,8 @@ export function planIndexes(c: Pick<BackendContractContent, 'entities' | 'queryP
     if (!e) continue;
     const owner = e.owner.via === 'self' ? ownerOf(e) : undefined;
     // (A profile row's owner is its own id — the primary key already covers it.)
-    const lead = owner && owner !== 'id' && !p.filter.includes(owner) ? [owner] : [];
+    const lead =
+      owner && owner !== 'id' && !p.filter.includes(owner) && !staffOnly(p.by) ? [owner] : [];
     add(e, [...new Set([...lead, ...p.filter, ...p.sort])], p.id, p.where ?? []);
   }
   for (const e of c.entities) {

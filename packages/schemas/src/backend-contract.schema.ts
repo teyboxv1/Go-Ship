@@ -55,6 +55,8 @@ export const ContractFieldSchema = z.object({
   snapshotOf: z.string().optional(),
   /** Set by the server only (price, status, owner) — never accepted as input. */
   serverOnly: z.boolean().default(false),
+  /** Seen only by staff (cost price, margin, internal notes): never sent to shoppers or guests. */
+  staffOnly: z.boolean().default(false),
   /** Calculated by the database (generated column or trigger) — never written. */
   derived: DerivedSchema.optional(),
   /** Unique ignoring case (emails): a unique index on lower(column). */
@@ -95,6 +97,10 @@ export const QueryPatternSchema = z.object({
   sort: z.array(z.string()),
   /** Fixed filters (`status = 'live'`) → partial index. */
   where: z.array(QueryWhereSchema).default([]),
+  /** Totals instead of rows (a dashboard): summed columns, a row count, grouped by columns. */
+  aggregate: z
+    .object({ sum: z.array(z.string()), count: z.boolean(), group: z.array(z.string()) })
+    .optional(),
   /** Operation that runs this query. */
   by: z.string(),
 });

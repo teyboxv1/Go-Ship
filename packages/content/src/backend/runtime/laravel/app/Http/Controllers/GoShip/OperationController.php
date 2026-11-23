@@ -5,6 +5,7 @@ namespace App\Http\Controllers\GoShip;
 use App\GoShip\Engine;
 use App\GoShip\Errors;
 use App\GoShip\OperationRequest;
+use App\GoShip\Visible;
 use Illuminate\Database\QueryException;
 use Illuminate\Http\JsonResponse;
 
@@ -17,14 +18,17 @@ final class OperationController
         $engine = new Engine($request->viewer());
         $id = (string) $request->route('id');
         try {
+            $viewer = $request->viewer();
+            $show = fn (array $body): array => Visible::strip($op, $viewer, $body);
+
             return match ($op['kind']) {
-                'list' => response()->json($engine->list($op, $request->query())),
+                'list' => response()->json($show($engine->list($op, $request->query()))),
                 'create' => response()->json(
-                    $engine->create($op, $request->validated(), $request->header('Idempotency-Key')),
+                    $show($engine->create($op, $request->validated(), $request->header('Idempotency-Key'))),
                     201,
                 ),
-                'transition' => response()->json($engine->transition($op, $id, $request->json()->all())),
-                default => response()->json($engine->update($op, $id, $request->validated())),
+                'transition' => response()->json($show($engine->transition($op, $id, $request->json()->all()))),
+                default => response()->json($show($engine->update($op, $id, $request->validated()))),
             };
         } catch (QueryException $e) {
             return Errors::fromQuery($e);

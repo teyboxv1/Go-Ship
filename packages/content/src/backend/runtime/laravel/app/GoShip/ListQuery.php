@@ -77,6 +77,36 @@ final class ListQuery
         return null;
     }
 
+    /**
+     * Totals of the rows the viewer may see (a dashboard): one row per group with `count` and
+     * `<column>_sum` per summed column. Column names come from the contract, never the request.
+     *
+     * @template TModel of \Illuminate\Database\Eloquent\Model
+     *
+     * @param  Builder<TModel>  $q
+     * @param  array{sum: list<string>, count: bool, group: list<string>}  $a
+     * @return list<array<string, mixed>>
+     */
+    public static function totals(Builder $q, array $a): array
+    {
+        $quote = fn (string $c): string => '"'.str_replace('"', '""', $c).'"';
+        $picks = array_map($quote, $a['group']);
+        if ($a['count']) {
+            $picks[] = 'count(*)::int as count';
+        }
+        foreach ($a['sum'] as $col) {
+            $picks[] = 'coalesce(sum('.$quote($col).'), 0) as '.$quote($col.'_sum');
+        }
+        $base = $q->toBase();
+        $base->columns = null;
+        $base->selectRaw(implode(', ', $picks));
+        foreach ($a['group'] as $col) {
+            $base->groupBy($col)->orderBy($col);
+        }
+
+        return array_map(fn ($r): array => (array) $r, $base->get()->all());
+    }
+
     /** @param array<string, mixed> $f */
     private static function checked(array $f, string $v): string
     {

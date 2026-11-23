@@ -1,4 +1,5 @@
 import type { BackendContractContent, ContractEntity, ContractField } from '@go-ship/schemas';
+import { accountTriggers } from './account-sql';
 import { SUPABASE_IDENTITY, type Identity } from './identity';
 import { planIndexes } from './indexes';
 import { aggregateTriggers, caseInsensitiveIndexes, checkSql, exclusionSql } from './integrity-sql';
@@ -50,6 +51,9 @@ function columnSql(c: C, e: ContractEntity, f: ContractField, id: Identity): str
   if (f.type === 'money') sql += ` check (${q(f.column)} >= 0)`;
   if (f.type === 'ref' && f.ref) {
     const t = tableOf(c, f.ref);
+    // A link to the user's own account row that owns this row: filled with the user's id.
+    const owner = e.owner.via === 'self' && e.owner.path === `${e.table}.${f.column}`;
+    if (owner && id.uid) sql += ` default ${id.uid}`;
     if (t) sql += ` references public.${q(t)}(id) on delete ${f.onDelete ?? 'restrict'}`;
   } else if (f.type === 'uuid' && /auth user id/i.test(f.notes)) {
     sql += `${id.uid ? ` default ${id.uid}` : ''} references ${id.users}(id) on delete set null`;
@@ -113,6 +117,7 @@ export function schemaSql(c: C, identity: Identity = SUPABASE_IDENTITY): string 
     '-- Tables, constraints and indexes (compiled by Go Ship from the Backend Contract).',
     ...(c.entities.some((e) => e.exclusions.length) ? [BTREE_GIST] : []),
     ...ordered.map((e) => table(c, e, identity)),
+    ...accountTriggers(c, identity),
     ...indexes.map(
       (i) =>
         `create index if not exists ${q(i.name)} on public.${q(i.table)} (${i.columns.map(q).join(', ')})${i.where.length ? ` where ${i.where.map((w) => `${q(w.column)} = ${lit(w.value)}`).join(' and ')}` : ''}; -- ${i.reason}`,

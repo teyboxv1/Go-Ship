@@ -4,6 +4,7 @@ import type { Db } from './db';
 import { HttpError, toResponse } from './errors';
 import { create, transition, update, type Ctx } from './handlers';
 import { list } from './list';
+import { visible } from './visible';
 import { hasOperationRole } from './policy';
 import { limited } from './rate-limit';
 import type { RuntimeContract, Viewer } from './types';
@@ -43,13 +44,14 @@ export function operationsRouter(c: RuntimeContract, db: Db, rules: Record<strin
           throw new HttpError(429, 'too_many_requests', 'Too many requests. Try again soon.');
         }
         const x: Ctx = { c, db, rules, op, e, viewer };
-        if (op.kind === 'list') return ctx.json(await list(x, ctx.req.query()));
+        const show = (v: unknown) => visible(c, op, viewer, v) as Record<string, unknown>;
+        if (op.kind === 'list') return ctx.json(show(await list(x, ctx.req.query())));
         const body: unknown = await ctx.req.json().catch(() => ({}));
         if (op.kind === 'create')
-          return ctx.json(await create(x, body, ctx.req.header('idempotency-key')), 201);
+          return ctx.json(show(await create(x, body, ctx.req.header('idempotency-key'))), 201);
         if (op.kind === 'transition')
-          return ctx.json(await transition(x, ctx.req.param('id') ?? '', body));
-        return ctx.json(await update(x, ctx.req.param('id') ?? '', body));
+          return ctx.json(show(await transition(x, ctx.req.param('id') ?? '', body)));
+        return ctx.json(show(await update(x, ctx.req.param('id') ?? '', body)));
       } catch (err) {
         const r = toResponse(err);
         return ctx.json(r.body, r.status as 400);

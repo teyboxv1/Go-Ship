@@ -10,6 +10,8 @@ export interface Column {
   ref: string | null;
   nullable: boolean;
   serverOnly: boolean;
+  /** Seen only by staff (cost price, margin): removed from every other response. */
+  staffOnly: boolean;
   derived: boolean;
   snapshotOf: string | null;
   enumValues: string[] | null;
@@ -51,6 +53,8 @@ export interface Policy {
 /** What a list filters on: always `where`; `filters` / `q` / `sort` from the query string. */
 export interface ListQuery {
   where: { column: string; value: string }[];
+  /** Totals instead of rows (a dashboard): one row per group with count and sums. */
+  aggregate: { sum: string[]; count: boolean; group: string[] } | null;
   filters: { key: string; column: string; type: string; match: 'eq' | 'contains' | 'range' }[];
   search: string[];
   sort: { key: string; column: string }[];

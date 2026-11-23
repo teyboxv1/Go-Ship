@@ -3,7 +3,15 @@ import { asUser, insert, rowId, USER_A, USER_B } from './pgtap-fixtures';
 import { integrityTests } from './pgtap-integrity';
 import { compileRpcs } from './rpc';
 import { hiddenRows, hiddenTests, inSlice } from './pgtap-slices';
+import { isAccountTable } from '../ownership';
 import { lit, orderTables, q } from './sql';
+
+const upsert = (e: C['entities'][number]) => {
+  const cols = e.fields.filter((f) => f.column !== 'id' && !f.derived).map((f) => q(f.column));
+  return cols.length
+    ? ` on conflict (id) do update set ${cols.map((x) => `${x} = excluded.${x}`).join(', ')}`
+    : ' on conflict (id) do nothing';
+};
 
 export { USER_A, USER_B };
 
@@ -23,7 +31,11 @@ export function compilePgTap(c: C): { sql: string; assertions: number } {
   const t: string[] = [];
   const setup = [
     `insert into auth.users (id, email) values (${lit(USER_A)}, 'a@test.local'), (${lit(USER_B)}, 'b@test.local') on conflict (id) do nothing;`,
-    ...ordered.map((e) => `${insert(e, ids.get(e.name)!, ids, inSlice(c, e))};`),
+    // A profile row already exists (created by the sign-up trigger): the fixture fills it in.
+    ...ordered.map(
+      (e) =>
+        `${insert(e, ids.get(e.name)!, ids, inSlice(c, e))}${isAccountTable(e) ? upsert(e) : ''};`,
+    ),
     ...hiddenRows(c, ordered, ids),
   ];
 
@@ -55,7 +67,8 @@ export function compilePgTap(c: C): { sql: string; assertions: number } {
       );
 
   for (const e of ordered.filter((x) => x.owner.via === 'self' || x.owner.via === 'relation')) {
-    const count = `(select count(*) from public.${q(e.table)})`;
+    // User B owns every fixture row; A's own profile row (made at sign-up) is not B's.
+    const count = `(select count(*) from public.${q(e.table)}${isAccountTable(e) ? ` where id <> ${lit(USER_A)}` : ''})`;
     const ownRead = c.policies.some(
       (p) => p.entity === e.name && p.action === 'read' && p.condition === 'own',
     );

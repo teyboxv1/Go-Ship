@@ -4,6 +4,7 @@ import {
   allowsGuestCheckout,
   capabilityProfile,
   compileContract,
+  contractBlocked,
   contractSkeleton,
   draftContext,
   availableStacks,
@@ -15,7 +16,9 @@ import {
   BackendContractContentSchema,
   ContractDraftAiOutputSchema,
   type BackendContract,
+  type BackendContractContent,
   type CapabilityProfile,
+  type ContractDraftAiOutput,
 } from '@go-ship/schemas';
 import { createHash } from 'node:crypto';
 import { z } from 'zod';
@@ -87,42 +90,65 @@ export async function ensureBackendContract(
   if (latest?.basis === basis) return latest;
 
   const skeleton = contractSkeleton(spec);
-  // No backend needed (or none possible): no AI call, an empty draft compiles to a structure-only contract.
-  const draft =
-    selection.target === 'none'
-      ? {
-          operations: [],
-          invariants: [],
-          stateMachines: [],
-          queryPatterns: [],
-          ownership: [],
-          checks: [],
-          derived: [],
-        }
-      : ContractDraftAiOutputSchema.parse(
-          await ctx.ai.contractDraft({
-            language: project.language,
-            tool: tool.name,
-            target: TARGET_TEXT[selection.target],
-            projectName: project.input.name,
-            summary: blueprint.summary,
-            ...draftContext(skeleton.entities, skeleton.roles, spec),
-            journeys: blueprint.journeys
-              .filter((j) => j.status !== 'rejected')
-              .map((j) => `${j.role}: ${j.steps.map((s) => s.label).join(' → ')}`),
-            capabilities: capabilityLine(caps),
-            guestAllowed,
-          }),
-        );
-
+  const facts = {
+    language: project.language,
+    tool: tool.name,
+    target: selection.target === 'none' ? '' : TARGET_TEXT[selection.target],
+    projectName: project.input.name,
+    summary: blueprint.summary,
+    ...draftContext(skeleton.entities, skeleton.roles, spec),
+    journeys: blueprint.journeys
+      .filter((j) => j.status !== 'rejected')
+      .map((j) => `${j.role}: ${j.steps.map((s) => s.label).join(' → ')}`),
+    capabilities: capabilityLine(caps),
+    guestAllowed,
+  };
   // The 12 validation passes: mechanical fixes applied, judgment items and failures recorded;
   // the previous revision is the baseline for schema-change safety (pass 11).
-  const content = BackendContractContentSchema.parse(
-    validateContract(compileContract({ spec, caps, selection, guestAllowed, draft }), latest),
-  );
+  const build = (draft: ContractDraftAiOutput) =>
+    BackendContractContentSchema.parse(
+      validateContract(compileContract({ spec, caps, selection, guestAllowed, draft }), latest),
+    );
+  // No backend needed (or none possible): no AI call, an empty draft compiles to a structure-only contract.
+  if (selection.target === 'none') return save(ctx, project.id, latest, basis, build(EMPTY_DRAFT));
+  const draft = ContractDraftAiOutputSchema.parse(await ctx.ai.contractDraft(facts));
+  let content = build(draft);
+  // A draft that fails a check gets ONE repair try with the failed checks, before the user ever
+  // sees "blocked" (the S4 dead end: unknown columns in a query → no phases).
+  const failed = contractBlocked(content);
+  if (failed.length) {
+    const repaired = ContractDraftAiOutputSchema.parse(
+      await ctx.ai.contractDraft({
+        ...facts,
+        repair: { failed: failed.map((f) => f.message), previous: JSON.stringify(draft, null, 2) },
+      }),
+    );
+    const second = build(repaired);
+    if (contractBlocked(second).length <= failed.length) content = second;
+  }
+  return save(ctx, project.id, latest, basis, content);
+}
+
+const EMPTY_DRAFT: ContractDraftAiOutput = {
+  operations: [],
+  invariants: [],
+  stateMachines: [],
+  queryPatterns: [],
+  ownership: [],
+  checks: [],
+  derived: [],
+};
+
+function save(
+  ctx: ServiceContext,
+  projectId: string,
+  latest: BackendContract | null,
+  basis: string,
+  content: BackendContractContent,
+): BackendContract {
   const contract: BackendContract = {
     ...content,
-    projectId: project.id,
+    projectId,
     revision: (latest?.revision ?? 0) + 1,
     basis,
     createdAt: ctx.now(),

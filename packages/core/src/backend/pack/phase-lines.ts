@@ -4,13 +4,20 @@ import { compileRpcs } from '../compile/rpc';
 
 type C = BackendContractContent;
 
+/** The generated test suite of each stack, in its own words (S5 gap 32). */
+const TESTS: Partial<Record<C['target'], string>> = {
+  supabase: 'pgTAP tests (`supabase/tests`)',
+  typescript: 'Vitest tests (`tests/backend.test.ts`)',
+  laravel: 'Pest tests (`tests/Feature/BackendContractTest.php`)',
+};
+
 /** Project-specific facts each backend phase needs, as Markdown list lines. */
 export function phaseLines(c: C, id: BackendPhaseId, testCount: number): string[] {
   switch (id) {
     case 'data':
       return [
         `${c.entities.length} tables: ${c.entities.map((e) => e.table).join(', ')}.`,
-        `${testCount} pgTAP tests come with the migration.`,
+        `${testCount} ${TESTS[c.target] ?? 'tests'} come with the backend.`,
       ];
     case 'operations': {
       const unfinished = compileRpcs(c)

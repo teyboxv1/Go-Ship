@@ -46,6 +46,7 @@ export function runtimeContract(c: BackendContractContent) {
             ref: f.ref ?? null,
             nullable: f.nullable,
             serverOnly: f.serverOnly,
+            staffOnly: f.staffOnly,
             derived: !!f.derived,
             snapshotOf: f.snapshotOf ?? null,
             enumValues: f.enumValues ?? null,

@@ -5,9 +5,11 @@ import type {
   Operation,
 } from '@go-ship/schemas';
 import { camel, snake } from '../names';
+import { deny, guards, rowGuard } from './rpc-guards';
 import { nestedSql } from './rpc-nested';
+import { totalsRpc } from './rpc-totals';
 import { cast, hasDefault, inputColumns } from './rpc-parts';
-import { ownExpr, ownerColumn } from './rls';
+import { ownerColumn } from './rls';
 import { lit, q } from './sql';
 
 type C = BackendContractContent;
@@ -22,40 +24,7 @@ export interface CompiledRpc {
   complete: boolean;
   /** Payload keys that map to columns of the main table. */
   inputs: { key: string; field: ContractField }[];
-  kind: 'insert' | 'transition' | 'update';
-}
-
-const staffRole = (c: C, name: string) =>
-  c.roles.some((r) => r.name === name && (r.auth === 'staff' || r.auth === 'admin'));
-const userRole = (c: C, name: string) => c.roles.some((r) => r.name === name && r.auth === 'user');
-
-/** Who may act on an existing row: staff by role, users only on rows they own. */
-function rowGuard(c: C, e: ContractEntity, roles: string[]): string {
-  const parts = roles.map((r) =>
-    staffRole(c, r)
-      ? `public.has_role(${lit(r)})`
-      : userRole(c, r)
-        ? `(${ownExpr(c, e)})`
-        : 'false',
-  );
-  return parts.length ? [...new Set(parts)].join(' or ') : 'false';
-}
-
-const deny = (msg: string, code = '42501') => [
-  `    raise exception ${lit(msg)} using errcode = ${lit(code)};`,
-];
-
-function guards(c: C, op: Operation): string[] {
-  const out: string[] = [];
-  if (op.exposure !== 'public')
-    out.push(`  if auth.uid() is null then`, ...deny('Sign in first'), `  end if;`);
-  if (op.roles.length && op.roles.every((r) => staffRole(c, r)))
-    out.push(
-      `  if not (${op.roles.map((r) => `public.has_role(${lit(r)})`).join(' or ')}) then`,
-      ...deny(`Only ${op.roles.join(' or ')} can do this`),
-      `  end if;`,
-    );
-  return out;
+  kind: 'insert' | 'transition' | 'update' | 'totals';
 }
 
 function body(c: C, op: Operation, e: ContractEntity) {
@@ -171,9 +140,15 @@ function body(c: C, op: Operation, e: ContractEntity) {
 export function compileRpcs(c: C): CompiledRpc[] {
   return c.operations
     .filter((o) => o.transport === 'rpc')
-    .flatMap((op) => {
+    .flatMap((op): CompiledRpc[] => {
       const e = c.entities.find((x) => x.name === op.entities[0]);
       if (!e) return [];
+      // Totals for a dashboard: a read-only function, not a write.
+      const t = op.kind === 'query' ? totalsRpc(c, op) : null;
+      if (op.kind === 'query')
+        return t
+          ? [{ ...t, operation: op.id, complete: true, inputs: [], kind: 'totals' as const }]
+          : [];
       const name = snake(op.id);
       const b = body(c, op, e);
       const idem = op.idempotent

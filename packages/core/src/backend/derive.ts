@@ -6,7 +6,7 @@ import type {
   ContractTarget,
 } from '@go-ship/schemas';
 import { fieldFromSpec } from './field-types';
-import { snake, tableName } from './names';
+import { findName, snake, tableName } from './names';
 
 const ID: ContractField = {
   name: 'id',
@@ -16,6 +16,7 @@ const ID: ContractField = {
   unique: true,
   pii: false,
   serverOnly: true,
+  staffOnly: false,
   notes: 'Primary key',
 };
 
@@ -64,6 +65,7 @@ export function deriveEntities(spec: BuildSpecContent): ContractEntity[] {
       audit: true,
     };
   });
+  children.push(...relationLinks(spec, names));
   for (const { parent, child } of children) {
     const c = entities.find((x) => x.name === child);
     if (!c || c.fields.some((f) => f.type === 'ref' && f.ref === parent)) continue;
@@ -71,6 +73,24 @@ export function deriveEntities(spec: BuildSpecContent): ContractEntity[] {
   }
   const seen = new Set<string>();
   return [...entities, ...junctions.filter((j) => !seen.has(j.table) && seen.add(j.table))];
+}
+
+/**
+ * "belongs to Order" on OrderItem, or "has many OrderItem" on Order: the child needs its link to
+ * the parent even when the spec's field list forgot it (S5 gap 24 — order lines with no order).
+ */
+function relationLinks(spec: BuildSpecContent, names: string[]) {
+  const out: { parent: string; child: string }[] = [];
+  for (const e of spec.entities)
+    for (const rel of e.relations.flatMap((r) => r.split(/[;,]/))) {
+      const up = /^\s*(?:belongs to|is part of)\s+(?:one\s+|an?\s+)?(\w+)/i.exec(rel);
+      const down = /^\s*has many\s+(\w+)/i.exec(rel);
+      const parent = up && findName(names, up[1]!);
+      const child = down && findName(names, down[1]!);
+      if (parent && parent !== e.name) out.push({ parent, child: e.name });
+      if (child && child !== e.name) out.push({ parent: e.name, child });
+    }
+  return out;
 }
 
 /** Mock sign-in fields a frontend spec may carry (`password`, `otpCode`). */
@@ -89,6 +109,7 @@ export function childLink(parent: string): ContractField {
     unique: false,
     pii: false,
     serverOnly: false,
+    staffOnly: false,
     notes: 'Parent row (belongs to one)',
   };
 }
@@ -105,6 +126,7 @@ function junction(a: string, b: string): ContractEntity {
     unique: false,
     pii: false,
     serverOnly: false,
+    staffOnly: false,
     notes: '',
   });
   return {
