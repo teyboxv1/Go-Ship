@@ -17,6 +17,8 @@ import {
   deriveStorage,
 } from './derive-extras';
 import { parseQueryPattern, parseStateMachine } from './draft-parse';
+import { linkNestedChildren } from './nested';
+import { ownAccountTables, relaxAccountTables } from './ownership';
 import {
   applyDraftRules,
   checksFromNotes,
@@ -25,7 +27,7 @@ import {
 } from './integrity/apply';
 
 /** Bump when compiled output changes for the same inputs (part of the cache basis). */
-export const CONTRACT_COMPILER_VERSION = 'b5.0';
+export const CONTRACT_COMPILER_VERSION = 'b5.4';
 
 export interface CompileInput {
   spec: BuildSpecContent;
@@ -46,7 +48,12 @@ export function contractSkeleton(spec: BuildSpecContent) {
  */
 export function compileContract(i: CompileInput): BackendContractContent {
   const { entities, roles } = contractSkeleton(i.spec);
+  // An order's lines need their link to the order before ownership is read.
+  linkNestedChildren(i.draft.operations, entities);
+  // Account tables first: a row pointing at the user's own account row is owned by that user.
+  ownAccountTables(entities, i.draft.operations);
   const issues = applyOwnership(entities, i.draft.ownership);
+  relaxAccountTables(entities);
   // A child row (an order line) is owned through its parent when the draft says nothing.
   for (const e of entities.filter((x) => x.owner.via === 'none')) {
     const fk = e.fields.find((f) => f.type === 'ref' && /^Parent row/.test(f.notes));
@@ -89,6 +96,14 @@ export function compileContract(i: CompileInput): BackendContractContent {
     (l, n) => parseQueryPattern(l, entities, n + 1),
     issues,
   );
+  // Totals cannot be read straight from a table on Supabase: they run as a database function.
+  for (const o of ops.operations)
+    if (
+      i.selection.target === 'supabase' &&
+      o.kind === 'query' &&
+      queryPatterns.some((p) => p.by === o.id && p.aggregate)
+    )
+      o.transport = 'rpc';
   const invariants = buildInvariants(i.draft.invariants, i.spec.rules);
   const integrations = deriveIntegrations(i.caps);
 
@@ -96,6 +111,7 @@ export function compileContract(i: CompileInput): BackendContractContent {
     version: 1,
     compilerVersion: CONTRACT_COMPILER_VERSION,
     target: i.selection.target,
+    ...(i.selection.variant ? { variant: i.selection.variant } : {}),
     reasons: i.selection.reasons,
     blocked: i.selection.blocked,
     capabilities: i.caps,
@@ -103,7 +119,7 @@ export function compileContract(i: CompileInput): BackendContractContent {
     queryPatterns,
     roles,
     auth: authFor(i.selection.target, i.guestAllowed),
-    policies: derivePolicies(entities, roles),
+    policies: derivePolicies(entities, roles, ops.operations, queryPatterns),
     operations: ops.operations,
     stateMachines,
     invariants,

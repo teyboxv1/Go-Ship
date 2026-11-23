@@ -81,11 +81,21 @@ export function parseQueryPattern(
   const fixed = filters
     .map((x) => /^(\w+)\s*=\s*'?([\w-]+)'?$/.exec(x))
     .filter((x): x is RegExpExecArray => !!x);
+  // Totals for a dashboard: `sum totalSar; count; group status` — only real columns of the table.
+  const real = (xs: string[]) =>
+    xs.map((f) => fieldOf(e, f)?.column).filter((x): x is string => !!x);
+  const sum = real(part('sum')).filter((col) =>
+    ['money', 'int', 'numeric'].includes(e?.fields.find((f) => f.column === col)?.type ?? ''),
+  );
+  const count = m[2]!.split(';').some((p) => /^\s*count\b/i.test(p));
+  const group = real(part('group'));
+  const aggregate = sum.length || count ? { aggregate: { sum, count, group } } : {};
   return {
     items: [
       {
         id: `Q${n}`,
         entity: entityName,
+        ...aggregate,
         filter: cols(filters.filter((x) => !x.includes('='))),
         where: fixed.map((w) => ({
           column: fieldOf(e, w[1]!)?.column ?? snake(w[1]!),

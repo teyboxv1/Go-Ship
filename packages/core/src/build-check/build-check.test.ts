@@ -4,7 +4,7 @@ import { architectures } from '@go-ship/content';
 import { emptyBlueprint } from '../grill-up/test-helpers';
 import { sequentialIds } from '../shared/deps';
 import { doneWhen } from './checklist';
-import { detectRoutes } from './routes';
+import { detectRoutes, isLinked } from './routes';
 import { runBuildCheck } from './run';
 
 const snap = (
@@ -75,6 +75,62 @@ describe('route detection', () => {
       '/menu',
       '/orders/:id',
       '/rewards',
+    ]);
+  });
+});
+
+describe('React Router apps (S5 perfume store)', () => {
+  const router = `export const router = createBrowserRouter([
+  { path: '/', element: <ShopLayout />, children: [
+    { index: true, element: <HomePage /> },
+    { path: 'account', element: <AccountPage /> },
+  ] },
+  { path: '/admin', element: <AdminLayout />, children: [
+    { path: 'products', element: <AdminProductsPage /> },
+    { path: 'orders', element: <AdminOrdersPage /> },
+  ] },
+]);`;
+  const app = snap(
+    {
+      'src/router.tsx': router,
+      'src/pages/HomePage.tsx': 'export default function HomePage() {}',
+      'src/pages/AccountPage.tsx': 'export default function AccountPage() {}',
+      'src/pages/admin/AdminProductsPage.tsx': '',
+      'src/components/layout/AdminLayout.tsx':
+        '<NavLink to="products">Products</NavLink><NavLink to="/admin/orders">Orders</NavLink>',
+      'src/components/layout/Header.tsx':
+        '<Link to="/account">Account</Link><Link to="/admin">Admin</Link>',
+    },
+    { react: '19', 'react-router-dom': '7' },
+  );
+
+  it('reads src/pages as screens, not routes, and joins nested paths to their parents', () => {
+    expect(detectRoutes(app).routes.map((r) => r.route)).toEqual([
+      '/',
+      '/account',
+      '/admin',
+      '/admin/orders',
+      '/admin/products',
+    ]);
+  });
+
+  it('counts a relative link inside a nested layout', () => {
+    expect(isLinked(app, '/admin/products')).toBe(true);
+    expect(isLinked(app, '/admin/missing')).toBe(false);
+  });
+
+  it('reads nested JSX <Route> trees', () => {
+    const jsx = snap(
+      {
+        'src/App.tsx':
+          '<Routes><Route path="/admin" element={<Admin a={1} />}><Route path="offers" element={<Offers />} /></Route><Route path="cart" /></Routes>',
+      },
+      { 'react-router-dom': '7' },
+    );
+    expect(detectRoutes(jsx).routes.map((r) => r.route)).toEqual([
+      '/admin',
+      '/admin/offers',
+      '/cart',
     ]);
   });
 });

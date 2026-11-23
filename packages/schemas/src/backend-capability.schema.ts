@@ -44,8 +44,14 @@ export const BlockedCapabilitySchema = z.object({
 });
 export type BlockedCapability = z.infer<typeof BlockedCapabilitySchema>;
 
+/** How a TypeScript backend sits next to the frontend: inside a Next.js app, or a Hono server. */
+export const StackVariantSchema = z.enum(['next', 'hono']);
+export type StackVariant = z.infer<typeof StackVariantSchema>;
+
 export const TargetSelectionSchema = z.object({
   target: ContractTargetSchema,
+  /** Only for `typescript`: where the server code lives. */
+  variant: StackVariantSchema.optional(),
   reasons: z.array(z.string()),
   blocked: z.array(BlockedCapabilitySchema),
 });

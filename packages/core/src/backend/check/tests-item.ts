@@ -1,11 +1,29 @@
 import type { BackendCheckItem, TestRun } from '@go-ship/schemas';
 import { item } from './item';
 
-/** The imported pgTAP run. Nothing imported = not verified; never assumed to pass. */
-export function testsItem(t: TestRun): BackendCheckItem {
+export interface TestsHow {
+  /** What the user runs. */
+  command: string;
+  /** What Go Ship can read from it. */
+  formats: string;
+  /** The generated test file(s) to restore when tests went missing. */
+  tests: string;
+}
+
+const SUPABASE: TestsHow = {
+  command: 'supabase test db',
+  formats: 'the full output of `supabase test db` (TAP), or a JUnit XML report',
+  tests: 'supabase/tests/backend_contract.test.sql',
+};
+
+/**
+ * The imported test run (pgTAP, Vitest or Pest). Nothing imported = not verified; never assumed
+ * to pass. The id stays `pgtap-results` for every stack: Build Check keys on it.
+ */
+export function testsItem(t: TestRun, how: TestsHow = SUPABASE): BackendCheckItem {
   const base = {
     id: 'pgtap-results',
-    title: '`supabase test db` passes',
+    title: `\`${how.command}\` passes`,
     phase: 'data' as const,
     evidence: 'imported' as const,
   };
@@ -14,14 +32,14 @@ export function testsItem(t: TestRun): BackendCheckItem {
       ...base,
       status: 'not_verified',
       detail: 'No test output was provided, so nothing is verified yet.',
-      fix: 'Run `supabase test db` and paste the whole output into Go Ship.',
+      fix: `Run \`${how.command}\` and paste the whole output into Go Ship.`,
     });
   if (t.format === 'unknown')
     return item({
       ...base,
       status: 'not_verified',
       detail: 'Go Ship could not read the pasted output.',
-      fix: 'Paste the full output of `supabase test db` (TAP), or a JUnit XML report.',
+      fix: `Paste ${how.formats}.`,
     });
   if (t.failed)
     return item({
@@ -35,7 +53,7 @@ export function testsItem(t: TestRun): BackendCheckItem {
       ...base,
       status: 'warning',
       detail: `${t.passed} tests passed, but Go Ship compiled ${t.expected}. Were tests removed?`,
-      fix: 'Restore supabase/tests/backend_contract.test.sql from the backend pack and run the tests again.',
+      fix: `Restore ${how.tests} from the backend pack and run the tests again.`,
     });
   return item({
     ...base,

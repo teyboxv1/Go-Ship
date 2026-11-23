@@ -5,7 +5,10 @@ import { finding, okIfEmpty, type Pass } from './finding';
 /** Pass 10 — indexes come from query patterns; duplicates are dropped and reported. */
 export const indexes: Pass = (c) => {
   const out: ValidationFinding[] = [];
-  for (const q of c.queryPatterns.filter((x) => !x.filter.length && !x.sort.length))
+  // A fixed filter (`is_published = true`) is a lookup too (S5 gap 26).
+  for (const q of c.queryPatterns.filter(
+    (x) => !x.filter.length && !x.sort.length && !(x.where ?? []).length,
+  ))
     out.push(
       finding(
         10,

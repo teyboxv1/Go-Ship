@@ -1,11 +1,10 @@
 import { PGlite } from '@electric-sql/pglite';
 import { btree_gist } from '@electric-sql/pglite/contrib/btree_gist';
-import type { ToolProfile } from '@go-ship/schemas';
 import { describe, expect, it } from 'vitest';
 import { allowsGuestCheckout } from '../../prompt/conflicts';
 import { capabilityProfile } from '../capabilities';
 import { compileContract } from '../contract';
-import { selectTarget } from '../select-target';
+import { SUPABASE } from '../test-fixture-helpers';
 import { SAMPLES, barber, type Sample } from '../test-fixtures';
 import { validateContract } from '../validate';
 import {
@@ -23,26 +22,13 @@ import {
  * a policy or constraint is removed (mutation check).
  */
 
-const lovable = {
-  id: 'lovable',
-  name: 'Lovable',
-  backend: {
-    targets: ['supabase'],
-    migrations: true,
-    serverFunctions: true,
-    runsTests: false,
-    notes: [],
-    verifiedAt: '2026-11-16',
-  },
-} as unknown as ToolProfile;
-
 function contractOf(s: Sample) {
   const caps = capabilityProfile(s.blueprint, s.spec, null);
   return validateContract(
     compileContract({
       spec: s.spec,
       caps,
-      selection: selectTarget(caps, lovable, null),
+      selection: SUPABASE,
       guestAllowed: allowsGuestCheckout(s.blueprint),
       draft: s.draft,
     }),

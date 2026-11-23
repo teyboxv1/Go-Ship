@@ -9,10 +9,21 @@ import type {
 } from '@go-ship/schemas';
 import { parseConcurrency } from './draft-parse';
 import { addExclusion } from './integrity/apply';
-import { camel, findName, list } from './names';
+import { camel, findName, list, snake } from './names';
+import { nestedInputs, parseWrites } from './nested';
+import { AUTH_OP, isAccountTable } from './ownership';
 
-const AUTH_OP = /^(sign|log|register|reset|verify|otp|password|confirmEmail)/i;
 const LIST_OP = /^(list|search|browse|find|get\w*s$|filter)/i;
+/** Totals and short fixed lists (analytics, live banners, featured) never need paging (gap 27). */
+const SMALL_LIST = new Set(
+  'analytics stats statistics summary report totals dashboard count counts live featured banner'.split(
+    ' ',
+  ),
+);
+const small = (id: string) =>
+  snake(id)
+    .split('_')
+    .some((w) => SMALL_LIST.has(w));
 
 /** Operations from the draft: entities and roles resolved, transport and safety derived by code. */
 export function buildOperations(
@@ -41,6 +52,17 @@ export function buildOperations(
       continue;
     }
     seen.add(id);
+    const main = entities.find((e) => e.name === ents[0])!;
+    // Sign-up / sign-in on the account table is the auth provider's flow, not a row write.
+    if (AUTH_OP.test(id) && isAccountTable(main)) {
+      issues.push(
+        `${id} is a sign-in step: the auth provider handles it (see the auth routes), not a ${main.name} operation.`,
+      );
+      continue;
+    }
+    const writes = parseWrites(d.writes);
+    const nested = d.kind === 'command' ? nestedInputs(id, writes.groups, main, entities) : null;
+    if (nested) issues.push(...nested.issues);
     const parsed = parseConcurrency(d.concurrency, entities);
     for (const u of parsed?.unique ?? []) addUnique(entities, u);
     if (parsed?.overlap) addExclusion(entities, parsed.overlap, d.source.trim() || id);
@@ -55,7 +77,7 @@ export function buildOperations(
       kind: d.kind,
       exposure: d.exposure,
       transport:
-        target === 'own-api'
+        target === 'typescript' || target === 'laravel'
           ? 'http'
           : d.exposure === 'internal'
             ? 'edge'
@@ -66,7 +88,8 @@ export function buildOperations(
       roles: list(d.roles)
         .map((r) => findName(roleNames, r))
         .filter((r): r is string => !!r),
-      input: query ? [] : list(d.writes).map(camel),
+      input: query ? [] : writes.fields,
+      nested: nested?.nested ?? [],
       idempotent: query || critical,
       rateClass: AUTH_OP.test(id)
         ? 'auth'
@@ -75,7 +98,7 @@ export function buildOperations(
             ? 'search'
             : 'default'
           : 'write',
-      pagination: query && LIST_OP.test(id) ? 'cursor' : 'none',
+      pagination: query && LIST_OP.test(id) && !small(id) ? 'cursor' : 'none',
       ...(transaction ? { transaction } : {}),
       errors: query
         ? ['400 invalid filter', '401 not signed in', '403 not allowed']

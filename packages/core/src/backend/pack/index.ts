@@ -1,19 +1,23 @@
 import type {
   BackendContent,
   BackendContractContent,
+  Language,
   ToolProfile,
   ValidationFinding,
 } from '@go-ship/schemas';
 import { checkOpenApi } from '../api/openapi-check';
 import { compileOpenApi } from '../api/openapi';
-import { compileBackendFiles, type BackendFile } from '../compile';
-import { compilePgTap } from '../compile/pgtap';
+import type { BackendFile } from '../compile';
+import { emitterFor } from '../stacks';
 import { contractBlocked } from '../validate';
 import { backendPhases, type BackendPhase } from './backend-phases';
 import { contractDoc } from './contract-doc';
 import { renderSkill } from './skills';
+import { stackInfo, type StackInfo } from './stack-info';
 
 export interface BackendPack {
+  /** The chosen stack, why, and what a technical user may switch to. */
+  stack: StackInfo;
   phases: BackendPhase[];
   files: BackendFile[];
   /** Failed validation checks: no prompts are made until they are fixed (gate G1). */
@@ -35,36 +39,51 @@ export function buildBackendPack(input: {
   tool: ToolProfile;
   projectName: string;
   revision: number;
+  /** Language of the stack label (reasons are already in the project's language). */
+  language?: Language;
+  /** The user reads technical detail (Tech Grill level): they may change the stack. */
+  technical?: boolean;
 }): BackendPack {
   const { contract: c, content, tool, projectName, revision } = input;
+  const stack = stackInfo(c, content.stackRules, input.language ?? 'en', tool, input.technical);
   const blocked = contractBlocked(c);
   const doc: BackendFile = { path: DOC, content: contractDoc(c, content, projectName, revision) };
-  if (blocked.length || c.target === 'none')
-    return { phases: [], files: [doc], blocked, apiProblems: [] };
+  const emitter = emitterFor(c.target);
+  if (blocked.length || !emitter) return { stack, phases: [], files: [doc], blocked, apiProblems: [] };
 
-  const sql = compileBackendFiles(c, revision);
+  const sql = emitter.files(c, revision, content.runtime);
   const api = compileOpenApi(c, projectName, revision);
   const files: BackendFile[] = [
     ...sql,
     doc,
-    ...(c.target === 'supabase' || c.target === 'own-api'
-      ? [{ path: OPENAPI, content: `${JSON.stringify(api, null, 2)}\n` }]
-      : []),
-    ...content.skills.map((s) => renderSkill(s, DOC)),
+    { path: OPENAPI, content: `${JSON.stringify(api, null, 2)}\n` },
+    ...(content.skills[emitter.id as keyof typeof content.skills] ?? content.skills.supabase).map(
+      (s) => renderSkill(s, DOC),
+    ),
   ];
   const migration = sql.find((f) => f.path.includes('/migrations/'))?.path ?? '';
-  const tests = sql.find((f) => f.path.includes('/tests/'))?.path ?? '';
+  const tests =
+    sql.find(
+      (f) =>
+        (f.path.includes('/tests/') &&
+          /\.(test\.)?(sql|ts)$/.test(f.path) &&
+          /test/.test(f.path)) ||
+        /^tests\/Feature\/\w+Test\.php$/.test(f.path),
+    )?.path ?? '';
   const phases = backendPhases(
     c,
     content,
     tool,
     projectName,
     { migration, tests, doc: DOC, openapi: OPENAPI },
-    c.target === 'supabase' ? compilePgTap(c).assertions : 0,
+    emitter.testCount(c),
+    (id, n) => emitter.phaseLines(c, id, n),
   );
-  return { phases, files, blocked, apiProblems: checkOpenApi(api, c) };
+  return { stack, phases, files, blocked, apiProblems: checkOpenApi(api, c) };
 }
 
 export { selectControls, controlLine } from './controls';
 export type { BackendPhase } from './backend-phases';
 export { backendBundle, backendFolderName } from './bundle';
+export { STACK_CHOICE, stackInfo, stackLabel } from './stack-info';
+export type { StackInfo, StackOption } from './stack-info';

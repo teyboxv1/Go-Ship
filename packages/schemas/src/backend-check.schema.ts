@@ -35,7 +35,7 @@ export type BackendCheckItem = z.infer<typeof BackendCheckItemSchema>;
 export const TestRunSchema = z.object({
   /** imported = the user pasted the output of `supabase test db`; none = nothing ran here. */
   source: z.enum(['imported', 'none']),
-  format: z.enum(['tap', 'pg_prove', 'junit', 'unknown']),
+  format: z.enum(['tap', 'pg_prove', 'junit', 'vitest', 'pest', 'unknown']),
   total: z.number().int().min(0),
   passed: z.number().int().min(0),
   failed: z.number().int().min(0),
@@ -74,7 +74,9 @@ export const CheckBackendInputSchema = z.object({
   projectRoot: z.string().trim().min(1, 'Give the path of your project folder'),
   /** Which backend phase to check (1-based). Default: the first one not passed yet. */
   phase: z.number().int().min(1).optional(),
-  /** The full output of `supabase test db` (or pg_prove / JUnit XML), pasted by the user. */
+  /** The full output of the stack's test command (`supabase test db`, Vitest, Pest or JUnit XML). */
   testOutput: z.string().max(400_000).optional(),
+  /** The AI coding tool the user builds with (default: the project's saved tool). */
+  toolId: z.string().optional(),
 });
 export type CheckBackendInput = z.infer<typeof CheckBackendInputSchema>;

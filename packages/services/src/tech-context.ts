@@ -1,4 +1,6 @@
 import {
+  availableStacks,
+  capabilityProfile,
   chosenTool,
   DomainError,
   keepUserChoices,
@@ -38,6 +40,10 @@ export const loadTech = (ctx: ServiceContext, project: Project): TechState =>
     unresolved: [],
     confirmed: false,
   };
+
+/** The user chose technical wording in the Tech Grill: they may change the backend stack. */
+export const isTechnical = (ctx: ServiceContext, project: Project) =>
+  loadTech(ctx, project).detailLevel !== 'non-technical';
 
 export const saveTech = (ctx: ServiceContext, s: TechState): TechState => {
   const next = { ...s, version: s.version + 1 };
@@ -87,12 +93,24 @@ export function refreshDecisions(ctx: ServiceContext, project: Project, s: TechS
   if (nextMandatory(s)) return { ...s, decisions: [], assumptions: [], unresolved: [] };
   const { tool, source } = resolveTool(ctx, project, s);
   const c = flowContext(ctx, project);
+  const bp = requireBlueprint(ctx, project.id);
   const r = recommendStack({
     state: s,
     signals: c.signals,
     tool,
     toolSource: source,
     copy: c.copy,
+    backend: {
+      caps: capabilityProfile(
+        bp,
+        ctx.repos.buildSpecs.get(project.id),
+        s,
+        project.input.projectType,
+      ),
+      rules: ctx.content.backend.stackRules,
+      language: project.language,
+      available: availableStacks(),
+    },
   });
   return { ...s, ...r, decisions: keepUserChoices(r.decisions, s.decisions) };
 }

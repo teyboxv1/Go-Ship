@@ -7,24 +7,96 @@
     "when": ["always"],
     "phase": "data",
     "rule": "Row-level security stays on for every table. Never disable it to make a screen work — add or fix a policy in the contract instead.",
-    "check": "pgTAP: \"row-level security is on\" for every table"
+    "check": "pgTAP: \"row-level security is on\" for every table",
+    "stacks": ["supabase"]
   },
   {
     "id": "own-rows",
     "title": "Users see only their own records",
     "asvs": ["V8"],
     "apiTop10": ["API1"],
-    "when": [{ "capability": "identity", "min": "low" }],
+    "when": [
+      {
+        "capability": "identity",
+        "min": "low"
+      }
+    ],
     "phase": "data",
     "rule": "Personal rows are filtered by owner in the database (policies), never only in the frontend. Never pass a user id from the browser to decide whose data to show.",
-    "check": "pgTAP: \"a user cannot see another user's …\""
+    "check": "pgTAP: \"a user cannot see another user's …\"",
+    "stacks": ["supabase"]
+  },
+  {
+    "id": "own-rows-server",
+    "title": "Users see only their own records",
+    "asvs": ["V8"],
+    "apiTop10": ["API1"],
+    "when": [
+      {
+        "capability": "identity",
+        "min": "low"
+      }
+    ],
+    "phase": "data",
+    "rule": "Personal rows are filtered by owner on the server (the access rules in server/contract.json or app/GoShip/contract.json), never only in the frontend. Never take a user id from the browser to decide whose data to show.",
+    "check": "Generated tests: \"a user never sees another user's rows\"",
+    "stacks": ["typescript", "laravel"]
+  },
+  {
+    "id": "scoped-queries",
+    "title": "Every list is scoped",
+    "asvs": ["V8"],
+    "apiTop10": ["API1", "API5"],
+    "when": ["always"],
+    "stacks": ["typescript", "laravel"],
+    "phase": "data",
+    "rule": "Every read and write goes through the Go Ship runtime, which adds the owner or tenant condition from the contract. Never query an app table directly in a route without that scope.",
+    "check": "Generated tests: \"a user never sees another user's rows\""
+  },
+  {
+    "id": "strict-inputs",
+    "title": "Only allowed fields are accepted",
+    "asvs": ["V8", "V2"],
+    "apiTop10": ["API3"],
+    "when": ["always"],
+    "stacks": ["typescript", "laravel"],
+    "phase": "data",
+    "rule": "Requests accept only the operation's inputs; unknown fields (status, price, owner) are refused with 422. The server sets owners, snapshots and calculated values.",
+    "check": "Generated tests: \"refuses fields only the server sets\""
+  },
+  {
+    "id": "laravel-fillable",
+    "title": "No mass assignment in models",
+    "asvs": ["V8", "V2"],
+    "apiTop10": ["API3"],
+    "when": ["always"],
+    "stacks": ["laravel"],
+    "phase": "data",
+    "rule": "Every model lists only the operation inputs in `$fillable`; never `$guarded = []`. Owners, statuses and prices are set by the server with `forceFill`.",
+    "check": "Build Check: \"No mass assignment ($guarded = [])\""
+  },
+  {
+    "id": "laravel-sanctum-spa",
+    "title": "Cookie sessions with CSRF protection",
+    "asvs": ["V3", "V4"],
+    "apiTop10": ["API2"],
+    "when": ["always"],
+    "stacks": ["laravel"],
+    "phase": "connect",
+    "rule": "The frontend signs in with Sanctum SPA sessions: `GET /sanctum/csrf-cookie` first, then requests with cookies and the `X-XSRF-TOKEN` header. Only the frontend's own origin is allowed (`FRONTEND_URL`, `SANCTUM_STATEFUL_DOMAINS`); tokens never go in localStorage.",
+    "check": "Manual: a request without the CSRF cookie is refused with 419"
   },
   {
     "id": "tenant-isolation",
     "title": "Shops and vendors stay separate",
     "asvs": ["V8"],
     "apiTop10": ["API1"],
-    "when": [{ "capability": "ownership", "min": "high" }],
+    "when": [
+      {
+        "capability": "ownership",
+        "min": "high"
+      }
+    ],
     "phase": "data",
     "rule": "Staff change only rows of a tenant they belong to (`tenant_members`); membership is granted by an admin, never self-assigned.",
     "check": "Policies use public.is_member(); manual test with two tenants"
@@ -34,20 +106,48 @@
     "title": "No mass assignment",
     "asvs": ["V8", "V2"],
     "apiTop10": ["API3"],
-    "when": [{ "capability": "identity", "min": "low" }],
+    "when": [
+      {
+        "capability": "identity",
+        "min": "low"
+      }
+    ],
     "phase": "data",
     "rule": "Users write only the columns granted to them. Status, totals, prices and owners change only through the database functions.",
-    "check": "pgTAP: \"… can only change through a database function\""
+    "check": "pgTAP: \"… can only change through a database function\"",
+    "stacks": ["supabase"]
   },
   {
     "id": "function-roles",
     "title": "Role checks inside every function",
     "asvs": ["V8"],
     "apiTop10": ["API5"],
-    "when": [{ "capability": "identity", "min": "high" }],
+    "when": [
+      {
+        "capability": "identity",
+        "min": "high"
+      }
+    ],
     "phase": "operations",
     "rule": "Every database or edge function checks sign-in, role and row ownership itself before changing data. Roles live in `user_roles` and are granted by an admin or the service role.",
-    "check": "Compiled functions start with sign-in and role guards; manual test as the wrong role"
+    "check": "Compiled functions start with sign-in and role guards; manual test as the wrong role",
+    "stacks": ["supabase"]
+  },
+  {
+    "id": "function-roles-server",
+    "title": "Role checks inside every function",
+    "asvs": ["V8"],
+    "apiTop10": ["API5"],
+    "when": [
+      {
+        "capability": "identity",
+        "min": "high"
+      }
+    ],
+    "phase": "operations",
+    "rule": "Every operation checks sign-in, role and row ownership on the server before changing data (the runtime does this from the contract — never bypass it with a hand-written route). Roles live in `user_roles` and are granted by an admin, never by the user.",
+    "check": "Generated tests: \"refuses users without the role (403)\"; manual test as the wrong role",
+    "stacks": ["typescript", "laravel"]
   },
   {
     "id": "input-validation",
@@ -57,7 +157,19 @@
     "when": ["always"],
     "phase": "operations",
     "rule": "Validate payloads at the boundary (types, lengths, ranges, allowed values) and ignore fields not listed in the operation's input. Edge functions parse with a schema before doing anything.",
-    "check": "Operation inputs in docs/openapi.json; Build Check looks for schema parsing in edge functions"
+    "check": "Operation inputs in docs/openapi.json; Build Check looks for schema parsing in edge functions",
+    "stacks": ["supabase"]
+  },
+  {
+    "id": "input-validation-server",
+    "title": "Validate every input",
+    "asvs": ["V2", "V1"],
+    "apiTop10": ["API3", "API8"],
+    "when": ["always"],
+    "phase": "operations",
+    "rule": "Validate payloads at the boundary (types, lengths, ranges, allowed values) and refuse fields not listed in the operation's input. The runtime parses every request against the contract before doing anything.",
+    "check": "Operation inputs in docs/openapi.json; generated tests \"refuses fields only the server sets (422)\"",
+    "stacks": ["typescript", "laravel"]
   },
   {
     "id": "no-string-sql",
@@ -67,7 +179,19 @@
     "when": ["always"],
     "phase": "operations",
     "rule": "Use the Supabase client, RPC arguments or parameterized queries. Never concatenate user input into SQL or into `execute` in a function.",
-    "check": "Build Check greps for string-built SQL"
+    "check": "Build Check greps for string-built SQL",
+    "stacks": ["supabase"]
+  },
+  {
+    "id": "no-string-sql-server",
+    "title": "No SQL built from strings",
+    "asvs": ["V1"],
+    "apiTop10": ["API8"],
+    "when": ["always"],
+    "phase": "operations",
+    "rule": "Use the ORM or bound query parameters (Drizzle `sql` template, Eloquent / query builder bindings). Never concatenate user input into SQL.",
+    "check": "Build Check greps for string-built SQL",
+    "stacks": ["typescript", "laravel"]
   },
   {
     "id": "rate-limits",
@@ -77,7 +201,19 @@
     "when": ["always"],
     "phase": "hardening",
     "rule": "Keep Supabase Auth rate limits on (sign-in, sign-up, OTP, password reset). Limit write and search functions per user or IP (edge function limiter or a counter table) and answer 429 with Retry-After. Cap page sizes.",
-    "check": "Manual: repeat a sign-in 20 times → 429; page size capped in the adapters"
+    "check": "Manual: repeat a sign-in 20 times → 429; page size capped in the adapters",
+    "stacks": ["supabase"]
+  },
+  {
+    "id": "rate-limits-server",
+    "title": "Rate limits",
+    "asvs": ["V2"],
+    "apiTop10": ["API4", "API6"],
+    "when": ["always"],
+    "phase": "hardening",
+    "rule": "Keep the sign-in limits of your auth library on (sign-in, sign-up, password reset). The runtime limits write and search operations per user or IP and answers 429 with Retry-After; keep page sizes capped.",
+    "check": "Manual: repeat a sign-in 20 times → 429; page size capped at 100",
+    "stacks": ["typescript", "laravel"]
   },
   {
     "id": "idempotency",
@@ -85,8 +221,14 @@
     "asvs": ["V2"],
     "apiTop10": ["API6"],
     "when": [
-      { "capability": "money", "min": "low" },
-      { "capability": "concurrency", "min": "high" }
+      {
+        "capability": "money",
+        "min": "low"
+      },
+      {
+        "capability": "concurrency",
+        "min": "high"
+      }
     ],
     "phase": "flows",
     "rule": "Send a new idempotency key (a UUID) with every booking, order or payment request and reuse it on retry, so a double click or a lost response never creates two.",
@@ -97,7 +239,12 @@
     "title": "Prices on the server",
     "asvs": ["V2"],
     "apiTop10": ["API6"],
-    "when": [{ "capability": "money", "min": "low" }],
+    "when": [
+      {
+        "capability": "money",
+        "min": "low"
+      }
+    ],
     "phase": "flows",
     "rule": "The server computes every amount from the database prices; totals sent by the browser are ignored. Order and booking lines keep the price at the time of sale.",
     "check": "Totals are server-only columns; snapshot columns in docs/backend-contract.md"
@@ -107,7 +254,12 @@
     "title": "Verified payment webhooks",
     "asvs": ["V2", "V13"],
     "apiTop10": ["API10"],
-    "when": [{ "capability": "money", "min": "high" }],
+    "when": [
+      {
+        "capability": "money",
+        "min": "high"
+      }
+    ],
     "phase": "flows",
     "rule": "The payment webhook verifies the provider signature, rejects events older than the replay window, and records each event id once (unique) before acting on it. Use the provider's test mode until launch.",
     "check": "Manual: replaying the same event changes nothing"
@@ -117,7 +269,12 @@
     "title": "Safe uploads",
     "asvs": ["V5"],
     "apiTop10": ["API4"],
-    "when": [{ "capability": "files", "min": "low" }],
+    "when": [
+      {
+        "capability": "files",
+        "min": "low"
+      }
+    ],
     "phase": "flows",
     "rule": "Uploads go to the storage bucket in the contract with its size and type limits; private files are served only through short-lived signed URLs, and storage policies check the owner.",
     "check": "Storage policies per bucket; manual: another user's signed URL request fails"
@@ -127,17 +284,44 @@
     "title": "Controlled outbound requests",
     "asvs": ["V1", "V12"],
     "apiTop10": ["API7", "API10"],
-    "when": [{ "capability": "integrations", "min": "high" }],
+    "when": [
+      {
+        "capability": "integrations",
+        "min": "high"
+      }
+    ],
     "phase": "flows",
     "rule": "Server code calls only the integration hosts in the contract (an allow-list), with timeouts, and treats every response as untrusted input.",
-    "check": "Manual review of edge functions"
+    "check": "Manual review of edge functions",
+    "stacks": ["supabase"]
+  },
+  {
+    "id": "outbound-requests-server",
+    "title": "Controlled outbound requests",
+    "asvs": ["V1", "V12"],
+    "apiTop10": ["API7", "API10"],
+    "when": [
+      {
+        "capability": "integrations",
+        "min": "high"
+      }
+    ],
+    "phase": "flows",
+    "rule": "Server code calls only the integration hosts in the contract (an allow-list), with timeouts, and treats every response as untrusted input.",
+    "check": "Manual review of the server code that calls outside services",
+    "stacks": ["typescript", "laravel"]
   },
   {
     "id": "jobs-dedupe",
     "title": "Background jobs run once",
     "asvs": ["V2"],
     "apiTop10": ["API6"],
-    "when": [{ "capability": "jobs", "min": "low" }],
+    "when": [
+      {
+        "capability": "jobs",
+        "min": "low"
+      }
+    ],
     "phase": "flows",
     "rule": "Each job has an idempotency key (the event id), retries with backoff, and moves to a dead-letter list after its last retry instead of disappearing.",
     "check": "Jobs table in docs/backend-contract.md"
@@ -150,24 +334,63 @@
     "when": ["always"],
     "phase": "hardening",
     "rule": "Only the anon key and project URL reach the browser. The service role key and payment secrets live in server environment variables, never in frontend code or the repository.",
-    "check": "Build Check scans frontend files for the service role key and secret names"
+    "check": "Build Check scans frontend files for the service role key and secret names",
+    "stacks": ["supabase"]
+  },
+  {
+    "id": "secrets-server",
+    "title": "Secrets stay on the server",
+    "asvs": ["V13", "V11"],
+    "apiTop10": ["API8"],
+    "when": ["always"],
+    "phase": "hardening",
+    "rule": "Only public settings reach the browser. The database URL, auth secret and payment secrets live in server environment variables, never in frontend code or the repository.",
+    "check": "Build Check scans frontend files for secret names",
+    "stacks": ["typescript", "laravel"]
   },
   {
     "id": "sessions",
     "title": "Sessions",
     "asvs": ["V7", "V6"],
     "apiTop10": ["API2"],
-    "when": [{ "capability": "identity", "min": "low" }],
+    "when": [
+      {
+        "capability": "identity",
+        "min": "low"
+      }
+    ],
     "phase": "hardening",
     "rule": "Use Supabase Auth sessions through the official client (cookie-based with SSR); sign out clears the session; email confirmation stays on for real users.",
-    "check": "Manual: sign out, then the back button shows no private data"
+    "check": "Manual: sign out, then the back button shows no private data",
+    "stacks": ["supabase"]
+  },
+  {
+    "id": "sessions-server",
+    "title": "Sessions",
+    "asvs": ["V7", "V6"],
+    "apiTop10": ["API2"],
+    "when": [
+      {
+        "capability": "identity",
+        "min": "low"
+      }
+    ],
+    "phase": "hardening",
+    "rule": "Sessions are http-only cookies set by the server (Better Auth or Sanctum), never tokens in localStorage; sign out clears the session; email verification stays on for real users.",
+    "check": "Manual: sign out, then the back button shows no private data",
+    "stacks": ["typescript", "laravel"]
   },
   {
     "id": "personal-data",
     "title": "Personal data",
     "asvs": ["V14", "V16"],
     "apiTop10": [],
-    "when": [{ "capability": "personalData", "min": "low" }],
+    "when": [
+      {
+        "capability": "personalData",
+        "min": "low"
+      }
+    ],
     "phase": "hardening",
     "rule": "Never log personal fields (marked pii in the contract). Deleting an account anonymizes the rows listed under retention. Say in the privacy page what is kept and why (PDPL in Saudi Arabia, GDPR in the EU).",
     "check": "Retention table in docs/backend-contract.md"
@@ -187,7 +410,12 @@
     "title": "Backups",
     "asvs": [],
     "apiTop10": [],
-    "when": [{ "capability": "ops", "min": "low" }],
+    "when": [
+      {
+        "capability": "ops",
+        "min": "low"
+      }
+    ],
     "phase": "hardening",
     "rule": "Turn on backups that meet the recovery point and time in the contract, and do one restore test before launch.",
     "check": "Manual restore test"

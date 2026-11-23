@@ -1,4 +1,5 @@
 import type { TechCopyLang, TechDecision, TechState, ToolProfile } from '@go-ship/schemas';
+import { backendDecision, type BackendChoiceInput } from './backend-decision';
 import { answerFor, fillCopy, mandatoryValue } from './questions';
 import type { ProductSignals } from './signals';
 import { assumptionsFor, dynValue, integrationsDecision } from './stack-extras';
@@ -11,6 +12,8 @@ export interface StackInput {
   /** Did the user pick the tool, or did Go Ship recommend it (FR-07)? */
   toolSource: 'user' | 'recommended';
   copy: TechCopyLang;
+  /** Backend stack choice (ADR 003): when given, Go Ship names the stack it will build and why. */
+  backend?: BackendChoiceInput;
 }
 
 export interface StackResult {
@@ -32,6 +35,7 @@ export function recommendStack({
   tool,
   toolSource,
   copy,
+  backend,
 }: StackInput): StackResult {
   const r = (k: string, vars: Record<string, string> = {}) => fillCopy(copy.reasons[k]!, vars);
   const ch = (k: string, vars: Record<string, string> = {}) => fillCopy(copy.choices[k]!, vars);
@@ -118,20 +122,18 @@ export function recommendStack({
     signals.accounts ||
     (signals.payments && !signals.noInAppPayment) ||
     live;
-  if (needsBackend)
-    add({
-      area: 'backend',
-      choice: ch('backend.baas'),
-      scope: 'future',
-      reason: [r('backend.baas'), cheap ? r('backend.free') : ''].filter(Boolean).join(' '),
-    });
-  else
-    add({
-      area: 'backend',
-      choice: ch('backend.none'),
-      scope: 'now',
-      reason: r('backend.none'),
-    });
+  // Go Ship picks the stack (ADR 003): Supabase, a TypeScript server or Laravel, with plain reasons.
+  add(
+    backendDecision({
+      needsBackend,
+      cheap,
+      tool,
+      state: { ...s, decisions: [...d, ...s.decisions.filter((x) => x.source === 'user')] },
+      backend,
+      r,
+      ch,
+    }),
+  );
 
   const hosting = dyn(s, 'hosting');
   if (hosting === 'own')

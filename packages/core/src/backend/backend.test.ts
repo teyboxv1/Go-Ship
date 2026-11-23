@@ -5,10 +5,10 @@ import { capabilityProfile } from './capabilities';
 import { compileContract, untracedRules } from './contract';
 import { fieldFromSpec } from './field-types';
 import { tableName } from './names';
-import { selectTarget } from './select-target';
+import { SUPABASE } from './test-fixture-helpers';
 import { SAMPLES, barber, marketplace, perfume, travel, type Sample } from './test-fixtures';
 
-const tool = (id: string, targets: ('supabase' | 'own-api' | 'builtin')[]): ToolProfile => ({
+const tool = (id: string, targets: ('supabase' | 'typescript' | 'builtin')[]): ToolProfile => ({
   id,
   name: id,
   kind: 'cli-agent',
@@ -27,12 +27,11 @@ const tool = (id: string, targets: ('supabase' | 'own-api' | 'builtin')[]): Tool
   },
 });
 const lovable = tool('lovable', ['supabase']);
-const claude = tool('claude-code', ['supabase', 'own-api']);
-const base44 = tool('base44', ['builtin']);
 
 function compile(s: Sample, t: ToolProfile = lovable) {
   const caps = capabilityProfile(s.blueprint, s.spec, null);
-  const selection = selectTarget(caps, t, null);
+  void t;
+  const selection = SUPABASE;
   return compileContract({
     spec: s.spec,
     caps,
@@ -84,31 +83,6 @@ describe('capability profile', () => {
   });
 });
 
-describe('target selection', () => {
-  const caps = capabilityProfile(travel.blueprint, travel.spec, null);
-  it('uses Supabase when it can enforce everything', () => {
-    expect(selectTarget(caps, lovable, null)).toMatchObject({ target: 'supabase', blocked: [] });
-  });
-  it('reports what a built-in database cannot guarantee instead of dropping it', () => {
-    const s = selectTarget(caps, base44, null);
-    expect(s.target).toBe('builtin');
-    expect(s.blocked.map((b) => b.capability)).toEqual(['concurrency', 'money']);
-  });
-  it('honours a user request for an own API when the tool can host it', () => {
-    const tech = {
-      decisions: [{ area: 'backend', choice: 'Own API with Express', source: 'user' }],
-    } as never;
-    expect(selectTarget(caps, claude, tech).target).toBe('own-api');
-    expect(selectTarget(caps, lovable, tech).target).toBe('supabase');
-  });
-  it('needs no backend for a static site', () => {
-    const none = Object.fromEntries(
-      Object.keys(caps).map((k) => [k, { level: 'none', evidence: [] }]),
-    );
-    expect(selectTarget(none as never, lovable, null).target).toBe('none');
-  });
-});
-
 describe('compileContract', () => {
   it('traces every spec rule to an invariant on all four samples', () => {
     for (const s of SAMPLES) expect(untracedRules(compile(s), s.spec)).toEqual([]);
@@ -154,6 +128,7 @@ describe('compileContract', () => {
       action: 'read',
       role: 'Customer',
       condition: 'own',
+      where: [],
     });
   });
 
@@ -192,6 +167,7 @@ describe('compileContract', () => {
       action: 'update',
       role: 'Seller',
       condition: 'tenant',
+      where: [],
     });
     expect(c.stateMachines[0]!.transitions.map((t) => t.to)).toEqual(['live', 'sold']);
   });

@@ -45,7 +45,101 @@ jobs:
       - run: pnpm install --frozen-lockfile
       - name: Install pgTAP in the Postgres container
         run: docker exec ${{ job.services.postgres.id }} bash -c "apt-get update -qq && apt-get install -y -qq postgresql-16-pgtap"
-      - name: Compile the sample backends (travel, perfume store, barber, marketplace)
+      - name: Compile the sample backends (every sample in test-fixtures)
         run: npx tsx scripts/backend-samples/emit.ts backend-samples-out
       - name: Apply migrations and run pgTAP on real Postgres
         run: bash scripts/backend-samples/run.sh backend-samples-out
+
+  # Phase 2, TypeScript stack: each sample's generated Hono + Drizzle + Better Auth server runs its
+  # own generated test suite against Postgres 16 (the same suites run on PGlite in `pnpm test`).
+  typescript:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: goship_test
+        ports: ['5432:5432']
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      TEST_DATABASE_URL: postgres://postgres:postgres@localhost:5432/goship_test
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: pnpm }
+      - run: pnpm install --frozen-lockfile
+      - name: Generate the TypeScript backend for every sample
+        run: npx tsx scripts/backend-samples/emit-ts.ts .tmp-ts
+      - name: Run each generated test suite on real Postgres
+        run: |
+          for dir in .tmp-ts/*/; do
+            echo "::group::$dir"
+            (cd "$dir" && npx vitest run) || exit 1
+            echo "::endgroup::"
+          done
+
+  # Phase 2, Laravel stack: each sample's generated backend is copied over a fresh Laravel 13 app
+  # (PHP 8.4, Sanctum, Pest), migrated twice on Postgres 16, and its generated Pest suite runs.
+  # Ends with a mutation check: a leaking owner scope must fail the suite.
+  laravel:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: goship_test
+        ports: ['5432:5432']
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      DB_CONNECTION: pgsql
+      DB_HOST: 127.0.0.1
+      DB_PORT: 5432
+      DB_DATABASE: goship_test
+      DB_USERNAME: postgres
+      DB_PASSWORD: postgres
+      PGHOST: localhost
+      PGUSER: postgres
+      PGPASSWORD: postgres
+      PGDATABASE: goship_test
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: pnpm }
+      - run: pnpm install --frozen-lockfile
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.4'
+          extensions: pdo_pgsql, pgsql
+          tools: composer:v2
+          coverage: none
+      - name: Composer cache folder
+        id: composer-cache
+        run: echo "dir=$(composer config --global cache-files-dir)" >> "$GITHUB_OUTPUT"
+      - uses: actions/cache@v4
+        with:
+          path: ${{ steps.composer-cache.outputs.dir }}
+          key: composer-laravel13-sanctum4.5-pest5.3-${{ runner.os }}
+      - name: Create a Laravel 13 app with Sanctum and Pest
+        run: |
+          composer create-project laravel/laravel:^13.0 .tmp-laravel/skeleton --prefer-dist --no-interaction
+          cd .tmp-laravel/skeleton
+          composer require laravel/sanctum:^4.5 --no-interaction
+          composer remove --dev phpunit/phpunit --no-interaction
+          composer require --dev pestphp/pest:^5.3 --with-all-dependencies --no-interaction
+          rm -f tests/Feature/ExampleTest.php tests/Unit/ExampleTest.php
+      - name: Generate the Laravel backend for every sample
+        run: npx tsx scripts/backend-samples/emit-laravel.ts .tmp-laravel/out
+      - name: Migrate twice and run each Pest suite on Postgres 16, then the mutation check
+        run: bash scripts/backend-samples/run-laravel.sh .tmp-laravel/skeleton .tmp-laravel/out

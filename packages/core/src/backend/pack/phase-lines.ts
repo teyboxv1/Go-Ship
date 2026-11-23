@@ -4,13 +4,20 @@ import { compileRpcs } from '../compile/rpc';
 
 type C = BackendContractContent;
 
+/** The generated test suite of each stack, in its own words (S5 gap 32). */
+const TESTS: Partial<Record<C['target'], string>> = {
+  supabase: 'pgTAP tests (`supabase/tests`)',
+  typescript: 'Vitest tests (`tests/backend.test.ts`)',
+  laravel: 'Pest tests (`tests/Feature/BackendContractTest.php`)',
+};
+
 /** Project-specific facts each backend phase needs, as Markdown list lines. */
 export function phaseLines(c: C, id: BackendPhaseId, testCount: number): string[] {
   switch (id) {
     case 'data':
       return [
         `${c.entities.length} tables: ${c.entities.map((e) => e.table).join(', ')}.`,
-        `${testCount} pgTAP tests come with the migration.`,
+        `${testCount} ${TESTS[c.target] ?? 'tests'} come with the backend.`,
       ];
     case 'operations': {
       const unfinished = compileRpcs(c)
@@ -58,5 +65,10 @@ export function phaseLines(c: C, id: BackendPhaseId, testCount: number): string[
       ];
     case 'connect':
       return adapterMap(c).map((a) => `\`${a.file}\` → \`${a.fn}\`: \`${a.call}\``);
+    case 'deploy':
+      return [
+        `Environment variables to set on the host: ${c.environment.vars.map((v) => `\`${v.name}\`${v.scope === 'client' ? ' (client)' : ' (secret)'}`).join(', ')}.`,
+        `Backups: recovery point ${c.environment.backups.rpo}, recovery time ${c.environment.backups.rto}.`,
+      ];
   }
 }

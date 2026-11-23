@@ -8,7 +8,7 @@ export const registerBackendPlan = (server: McpServer, ctx: ServiceContext) =>
     {
       title: 'Backend: plan',
       description:
-        "Phase 2. Plan the real backend for the user's app (after the frontend prompt): where it lives (Supabase, own API, the tool's built-in database, or none) and why, the Backend Contract (tables, roles, access rules, operations, status flows, every business rule with how it is enforced and tested) and the 12 validation checks. Show contract.target and contract.reasons first, then contract.blocked (decisions the user must make) and validation items with status judgment or failed. Cached: repeat calls cost nothing until the product changes.",
+        "Phase 2. Plan the real backend for the user's app (after the frontend prompt). Go Ship picks the stack itself (users never choose frameworks): Supabase, an own TypeScript server (Next.js or Hono + Postgres), an own Laravel server (+ Postgres), the tool's built-in database, or none. Returns contract (tables, roles, access rules, operations, status flows, every business rule with how it is enforced and tested, and the 12 validation checks) and stack: label, variant, the plain reasons, blocked items, testCommand (supabase test db / npx vitest run tests / ./vendor/bin/pest) and, for technical users, options + canChange. Show \"Your backend: <stack.label>\" and stack.reasons first, then contract.blocked (decisions the user must make) and validation items with status judgment or failed. Only when stack.canChange and the user asks, use choose_backend_stack. Cached: repeat calls cost nothing until the product changes.",
       inputSchema: PlanBackendInputSchema.shape,
     },
     (args) => runTool(ctx, planBackend, args),

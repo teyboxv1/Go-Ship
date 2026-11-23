@@ -1,7 +1,27 @@
-import type { BackendCheck, BackendContract, ValidationFinding } from '@go-ship/schemas';
+import type {
+  BackendCheck,
+  BackendContract,
+  BlockedCapability,
+  ValidationFinding,
+} from '@go-ship/schemas';
 import { download, request } from './http';
 
+export type StackId = 'supabase' | 'typescript' | 'laravel';
+
+/** The chosen backend stack in plain words (core `StackInfo`). */
+export interface StackView {
+  target: BackendContract['target'];
+  label: string;
+  variant?: 'next' | 'hono';
+  reasons: string[];
+  blocked: BlockedCapability[];
+  testCommand: string;
+  options: { target: BackendContract['target']; label: string }[];
+  canChange: boolean;
+}
+
 export interface BackendPackView {
+  stack: StackView;
   phases: { id: string; title: string; summary: string; markdown: string }[];
   files: { path: string; content: string }[];
   blocked: ValidationFinding[];
@@ -20,6 +40,11 @@ export const backendApi = {
   latest: (id: string) => request<BackendView>(base(id)),
   plan: (id: string) => request<BackendView>(base(id), { method: 'POST' }),
   download: (id: string) => download(`${base(id)}/download`),
+  chooseStack: (id: string, stack: StackId) =>
+    request<{ stack: StackId }>(`${base(id)}/stack`, {
+      method: 'POST',
+      body: JSON.stringify({ stack }),
+    }),
   checks: (id: string) =>
     request<{ checks: BackendCheck[]; lastPassedPhase: number }>(
       `/api/projects/${encodeURIComponent(id)}/backend-checks`,

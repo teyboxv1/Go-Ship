@@ -55,3 +55,6 @@ export const op = (
   writes = '',
   concurrency = 'none',
 ) => ({ name, source: name, kind, exposure, entities, roles, writes, concurrency });
+
+/** A fixed Supabase stack choice, for tests about the contract (not about choosing the stack). */
+export const SUPABASE = { target: 'supabase' as const, reasons: ['test'], blocked: [] };

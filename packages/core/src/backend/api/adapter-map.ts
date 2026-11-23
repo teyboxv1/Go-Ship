@@ -1,6 +1,7 @@
 import type { BackendContractContent, Operation } from '@go-ship/schemas';
 import { inputColumns } from '../compile/rpc-parts';
 import { snake } from '../names';
+import { opRoute } from './routes';
 
 export interface AdapterEntry {
   operation: string;
@@ -31,13 +32,22 @@ function supabaseCall(c: BackendContractContent, op: Operation): string {
 }
 
 function httpCall(c: BackendContractContent, op: Operation): string {
-  const e = c.entities.find((x) => x.name === op.entities[0])!;
-  const base = `/api/v1/${e.table.replace(/_/g, '-')}`;
-  if (op.kind === 'query') return `fetch('${base}?limit=20')`;
-  const key = op.idempotent ? `, headers: { 'Idempotency-Key': idempotencyKey }` : '';
-  return CREATE.test(op.id)
-    ? `fetch('${base}', { method: 'POST', body: JSON.stringify(input)${key} })`
-    : `fetch(\`${base}/\${id}/${snake(op.id)}\`, { method: 'POST', body: JSON.stringify(input)${key} })`;
+  const r = opRoute(c, op);
+  const headers = `headers: { 'Content-Type': 'application/json'${op.idempotent ? `, 'Idempotency-Key': idempotencyKey` : ''} }`;
+  if (r.method === 'GET') return `fetch('${r.path}?limit=20', { credentials: 'include' })`;
+  const url = r.path.includes(':id') ? `\`${r.path.replace(':id', '${id}')}\`` : `'${r.path}'`;
+  return `fetch(${url}, { method: 'POST', credentials: 'include', ${headers}, body: JSON.stringify(input) })`;
+}
+
+/** Laravel (Sanctum SPA): fetch the CSRF cookie first, then send it back as X-XSRF-TOKEN. */
+function laravelCall(c: BackendContractContent, op: Operation): string {
+  const r = opRoute(c, op);
+  if (r.method === 'GET')
+    return `fetch('${r.path}?limit=20', { credentials: 'include', headers: { Accept: 'application/json' } })`;
+  const url = r.path.includes(':id') ? `\`${r.path.replace(':id', '${id}')}\`` : `'${r.path}'`;
+  const token = `decodeURIComponent(document.cookie.match(/(?:^|; )XSRF-TOKEN=([^;]*)/)?.[1] ?? '')`;
+  const headers = `headers: { 'Content-Type': 'application/json', Accept: 'application/json', 'X-XSRF-TOKEN': ${token}${op.idempotent ? `, 'Idempotency-Key': idempotencyKey` : ''} }`;
+  return `fetch('/sanctum/csrf-cookie', { credentials: 'include' }).then(() => fetch(${url}, { method: 'POST', credentials: 'include', ${headers}, body: JSON.stringify(input) }))`;
 }
 
 /**
@@ -46,13 +56,18 @@ function httpCall(c: BackendContractContent, op: Operation): string {
  * operations have no adapter: the browser never calls them.
  */
 export function adapterMap(c: BackendContractContent): AdapterEntry[] {
-  if (c.target !== 'supabase' && c.target !== 'own-api') return [];
+  if (c.target === 'none' || c.target === 'builtin') return [];
   return c.operations
     .filter((o) => o.exposure !== 'internal')
     .map((op) => ({
       operation: op.id,
       file: `src/services/${kebab(op.entities[0]!)}.ts`,
       fn: op.id,
-      call: c.target === 'supabase' ? supabaseCall(c, op) : httpCall(c, op),
+      call:
+        c.target === 'supabase'
+          ? supabaseCall(c, op)
+          : c.target === 'laravel'
+            ? laravelCall(c, op)
+            : httpCall(c, op),
     }));
 }

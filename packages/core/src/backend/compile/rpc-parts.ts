@@ -16,15 +16,16 @@ const CASTS: Partial<Record<ContractField['type'], string>> = {
   timestamptz: 'timestamptz',
 };
 
-export function cast(e: ContractEntity, f: ContractField, key: string) {
-  if (f.type === 'jsonb') return `payload->${lit(key)}`;
-  const v = `payload->>${lit(key)}`;
+/** `payload->>'key'` cast to the column type; `src` is another JSON value (a line of a list). */
+export function cast(e: ContractEntity, f: ContractField, key: string, src = 'payload') {
+  if (f.type === 'jsonb') return `${src}->${lit(key)}`;
+  const v = `${src}->>${lit(key)}`;
   const t = CASTS[f.type];
   return t ? `(${v})::${t}` : v;
 }
 
 /** Payload keys → columns of the main table (`barber` → `barber_id`). */
-export function inputColumns(e: ContractEntity, op: Operation) {
+export function inputColumns(e: ContractEntity, op: Pick<Operation, 'input'>) {
   return op.input
     .map((key) => ({
       key,

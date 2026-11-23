@@ -23,7 +23,7 @@
       "notes": [
         "Connect your own Supabase project (official integration, all plans) so the schema and data stay portable; Lovable Cloud is the built-in alternative."
       ],
-      "verifiedAt": "2026-11-16"
+      "verifiedAt": "2026-11-17"
     }
   },
   {
@@ -51,7 +51,7 @@
         "Built-in NoSQL entities with row-level security; no SQL migrations, so Postgres constraints and pgTAP tests do not apply.",
         "Backend logic stays tied to the Base44 SDK."
       ],
-      "verifiedAt": "2026-11-16"
+      "verifiedAt": "2026-11-17"
     }
   },
   {
@@ -71,14 +71,14 @@
       ]
     },
     "backend": {
-      "targets": ["builtin", "supabase", "own-api"],
+      "targets": ["builtin", "supabase", "typescript", "laravel"],
       "migrations": true,
       "serverFunctions": true,
       "runsTests": true,
       "notes": [
         "Built-in PostgreSQL that Agent can create and migrate; restores with checkpoints."
       ],
-      "verifiedAt": "2026-11-16"
+      "verifiedAt": "2026-11-17"
     }
   },
   {
@@ -98,14 +98,14 @@
       ]
     },
     "backend": {
-      "targets": ["supabase", "own-api"],
+      "targets": ["supabase", "typescript"],
       "migrations": true,
       "serverFunctions": true,
       "runsTests": false,
       "notes": [
         "One-click Supabase or Neon from the Vercel Marketplace; Next.js route handlers for an own API."
       ],
-      "verifiedAt": "2026-11-16"
+      "verifiedAt": "2026-11-17"
     }
   },
   {
@@ -126,12 +126,12 @@
       ]
     },
     "backend": {
-      "targets": ["supabase", "own-api"],
+      "targets": ["supabase", "typescript", "laravel"],
       "migrations": true,
       "serverFunctions": true,
       "runsTests": true,
       "notes": [],
-      "verifiedAt": "2026-11-16"
+      "verifiedAt": "2026-11-17"
     }
   },
   {
@@ -148,12 +148,12 @@
       "notes": ["Split work into small steps and review each diff before continuing."]
     },
     "backend": {
-      "targets": ["supabase", "own-api"],
+      "targets": ["supabase", "typescript", "laravel"],
       "migrations": true,
       "serverFunctions": true,
       "runsTests": true,
       "notes": [],
-      "verifiedAt": "2026-11-16"
+      "verifiedAt": "2026-11-17"
     }
   },
   {
@@ -174,12 +174,12 @@
       ]
     },
     "backend": {
-      "targets": ["supabase", "own-api"],
+      "targets": ["supabase", "typescript", "laravel"],
       "migrations": true,
       "serverFunctions": true,
       "runsTests": true,
       "notes": [],
-      "verifiedAt": "2026-11-16"
+      "verifiedAt": "2026-11-17"
     }
   }
 ]

@@ -1,23 +1,18 @@
-import type { BackendContractContent, ToolProfile } from '@go-ship/schemas';
+import type { BackendContractContent } from '@go-ship/schemas';
 import { describe, expect, it } from 'vitest';
 import { allowsGuestCheckout } from '../../prompt/conflicts';
 import { capabilityProfile } from '../capabilities';
 import { compileContract } from '../contract';
-import { selectTarget } from '../select-target';
+import { SUPABASE } from '../test-fixture-helpers';
 import { SAMPLES, barber, marketplace, perfume, travel, type Sample } from '../test-fixtures';
 import { contractBlocked, validateContract } from '.';
-
-const lovable = {
-  name: 'Lovable',
-  backend: { targets: ['supabase'] },
-} as unknown as ToolProfile;
 
 function raw(s: Sample, guest = allowsGuestCheckout(s.blueprint)) {
   const caps = capabilityProfile(s.blueprint, s.spec, null);
   return compileContract({
     spec: s.spec,
     caps,
-    selection: selectTarget(caps, lovable, null),
+    selection: SUPABASE,
     guestAllowed: guest,
     draft: s.draft,
   });

@@ -6,6 +6,9 @@ type SpecField = BuildSpecContent['entities'][number]['fields'][number];
 const MONEY = /(price|amount|total|cost|fee|balance|subtotal|refund|payout|salary)/i;
 const PII =
   /(email|phone|mobile|address|passport|national.?id|birth|dob|full.?name|first.?name|last.?name)/i;
+/** What the shop pays or keeps to itself: never in a shopper's or guest's response (S5 gap 40). */
+const STAFF_ONLY =
+  /^(internal|admin|staff)[A-Z_]|(Internal|Secret|Token|Hash)$|^(cost|costPrice|margin|profit|supplier\w*|wholesale\w*)$/;
 const SERVER_ONLY =
   /^(status|total|subtotal|owner|created_?at|updated_?at|created_?by|paid_?at|confirmed_?at)$/i;
 
@@ -23,12 +26,18 @@ export function fieldFromSpec(f: SpecField, entities: string[]): ContractField {
     column: snake(name),
     nullable:
       /optional|nullable|\?$/.test(`${lower} ${f.notes.toLowerCase()}`) ||
+      // Set only sometimes: "unique if set", "when scope is product", "either email or mobile".
+      /\b(if (set|given|provided|any)|when|either|only (for|if|when)|unless)\b/i.test(f.notes) ||
+      // The target of a scoped choice ("all products" has none): Offer.targetId next to Offer.scope.
+      /^target/i.test(name) ||
       /(notes?|comment|description|bio|image|photo|avatar|logo|url|website|middle_?name|reason|cancel)/i.test(
         name,
       ),
     unique: /\bunique\b/i.test(f.notes),
     pii: PII.test(name),
     serverOnly: SERVER_ONLY.test(name),
+    staffOnly:
+      STAFF_ONLY.test(name) || /\b((staff|admin|internal)[ -]only|internal)\b/i.test(f.notes),
     notes: f.notes,
   };
 
@@ -58,6 +67,23 @@ export function fieldFromSpec(f: SpecField, entities: string[]): ContractField {
     const column = /_?id$/i.test(snake(name)) ? snake(name) : `${snake(name)}_id`;
     return { ...base, column, type: 'ref', ref: refTarget, onDelete: 'restrict' };
   }
+
+  // Several values in one field (`images: string[]`, `statusHistory: array`): JSON, never a short
+  // text column a 5-image product cannot fit in (S5 gap 25).
+  if (
+    /\[\]$|^(array|list)\b/.test(lower) ||
+    (/^(string|text)$/.test(lower) && /(images|photos|gallery|history|lines|tags)$/i.test(name))
+  )
+    return {
+      ...base,
+      type: 'jsonb',
+      notes: `multi-valued — review for a child table. ${f.notes}`.trim(),
+    };
+
+  // `categoryId: string` names another table: a real foreign key, not free text (S5 gap 24).
+  const idOf = /^(.+?)_?Id$/.exec(name);
+  const idTarget = idOf && /^(string|text|uuid|id)$/.test(lower) && findName(entities, idOf[1]!);
+  if (idTarget) return { ...base, type: 'ref', ref: idTarget, onDelete: 'restrict' };
 
   if (/^(id|uuid)$/i.test(name) || lower === 'uuid') return { ...base, type: 'uuid' };
   if (/bool/.test(lower)) return { ...base, type: 'bool' };

@@ -33,6 +33,7 @@ export function addExclusion(entities: ContractEntity[], o: Overlap, source: str
         unique: false,
         pii: false,
         serverOnly: false,
+        staffOnly: false,
         caseInsensitive: false,
         notes: 'End of the booked time',
       });

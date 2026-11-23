@@ -25,8 +25,12 @@ export function ownExpr(c: C, e: ContractEntity, depth = 0, row = q(e.table)): s
 
 const tenantExpr = (e: ContractEntity) => `public.is_member(${q(ownerColumn(e))})`;
 
+/** `is_published = true` slices of a policy, as SQL on this table's columns. */
+const sliceExpr = (p: Policy) =>
+  (p.where ?? []).map((w) => `${q(w.column)} = ${lit(w.value)}`).join(' and ');
+
 function condition(c: C, e: ContractEntity, p: Policy): string {
-  if (p.condition === 'all') return 'true';
+  if (p.condition === 'all') return sliceExpr(p) || 'true';
   if (p.condition === 'own') return ownExpr(c, e);
   if (p.condition === 'tenant') return tenantExpr(e);
   return 'false';
@@ -53,6 +57,24 @@ export const writableColumns = (e: ContractEntity) =>
     .map((f) => f.column);
 
 /**
+ * Reading: the whole row, or — when some columns are staff-only (cost price, margin) — only the
+ * other columns, so the browser API never returns them; staff read those through a function.
+ */
+function readGrants(e: ContractEntity): string[] {
+  const hidden = e.fields.some((f) => f.staffOnly);
+  if (!hidden) return [`grant select on public.${q(e.table)} to anon, authenticated;`];
+  const cols = [
+    'id',
+    ...e.fields.filter((f) => f.column !== 'id' && !f.staffOnly).map((f) => f.column),
+  ];
+  if (e.audit) cols.push('created_at', 'updated_at');
+  return [
+    `revoke select on public.${q(e.table)} from anon, authenticated;`,
+    `grant select (${cols.map(q).join(', ')}) on public.${q(e.table)} to anon, authenticated;`,
+  ];
+}
+
+/**
  * Table grants for the Supabase API roles. Writes are granted per column, so status, totals and
  * owners change only through Go Ship's database functions (mass assignment blocked in the DB).
  */
@@ -60,9 +82,9 @@ function grantsFor(e: ContractEntity): string {
   const cols = writableColumns(e).map(q).join(', ');
   return [
     `alter table public.${q(e.table)} enable row level security;`,
-    `grant select on public.${q(e.table)} to anon;`,
+    ...readGrants(e),
     `revoke insert, update on public.${q(e.table)} from authenticated;`,
-    `grant select, delete on public.${q(e.table)} to authenticated;`,
+    `grant delete on public.${q(e.table)} to authenticated;`,
     ...(cols
       ? [`grant insert (${cols}), update (${cols}) on public.${q(e.table)} to authenticated;`]
       : []),

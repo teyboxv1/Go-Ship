@@ -5,7 +5,6 @@ import type {
   ToolProfile,
 } from '@go-ship/schemas';
 import { controlLine, selectControls } from './controls';
-import { phaseLines } from './phase-lines';
 
 export interface BackendPhase {
   id: BackendPhaseTemplate['id'];
@@ -25,10 +24,16 @@ const list = (xs: string[]) => xs.map((x) => (x.startsWith('- ') ? x : `- ${x}`)
 const fill = (s: string, p: BackendPaths) =>
   s.replace(/\{(migration|tests|doc|openapi)\}/g, (_, k: keyof BackendPaths) => p[k]);
 
-const DO_NOT = [
+const DO_NOT_SUPABASE = [
   'Edit the generated migration or test file by hand — new changes go in new migration files.',
   'Turn off row-level security or grant a table to everyone to make a screen work.',
   'Put the service role key or any secret in frontend code.',
+  'Mark a check as done without running it.',
+];
+const DO_NOT_SERVER = [
+  'Edit the generated migration, runtime, contract or test files by hand — new changes go in new migration files.',
+  'Remove an access scope or policy check from a query to make a screen work.',
+  'Put the database URL, auth secret or any other server secret in frontend code.',
   'Mark a check as done without running it.',
 ];
 
@@ -36,13 +41,14 @@ function render(
   t: BackendPhaseTemplate,
   i: number,
   total: number,
-  head: { project: string; tool: string },
+  head: { project: string; tool: string; target: string },
   lines: string[],
   rules: string[],
   p: BackendPaths,
 ): string {
   return [
     `# Backend Phase ${i + 1} of ${total} — ${t.title}`,
+    ...(t.optional ? ['', '_Optional: skip it until you are ready to go live._'] : []),
     `Project: **${head.project}** · Tool: ${head.tool} · Read \`${p.doc}\` first: it is the Backend Contract (tables, roles, operations, rules and their tests).`,
     '',
     '## Build',
@@ -51,7 +57,7 @@ function render(
     ...(rules.length ? ['', '## Security rules (OWASP ASVS 5.0 / API Top 10)', ...rules] : []),
     '',
     '## Do not',
-    list(DO_NOT),
+    list(head.target === 'supabase' ? DO_NOT_SUPABASE : DO_NOT_SERVER),
     '',
     '## Done when',
     t.done.map((d) => `- [ ] ${d}`).join('\n'),
@@ -71,17 +77,18 @@ export function backendPhases(
   project: string,
   paths: BackendPaths,
   testCount: number,
+  /** Project facts per phase, from the stack's emitter. */
+  facts: (phase: BackendPhaseTemplate['id'], testCount: number) => string[],
 ): BackendPhase[] {
-  if (c.target !== 'supabase') return [];
   const controls = selectControls(c, content);
-  const templates = content.phases.filter(
-    (t) => !t.needs.length || t.needs.some((k) => c.capabilities[k].level !== 'none'),
-  );
+  const templates = (
+    content.phases[c.target as keyof typeof content.phases] ?? content.phases.supabase
+  ).filter((t) => !t.needs.length || t.needs.some((k) => c.capabilities[k].level !== 'none'));
   const max = tool.promptStyle.maxChars;
   return templates.map((t, i) => {
-    const lines = phaseLines(c, t.id, testCount);
+    const lines = facts(t.id, testCount);
     const rules = controls.filter((x) => x.phase === t.id).map(controlLine);
-    const head = { project, tool: tool.name };
+    const head = { project, tool: tool.name, target: c.target };
     let md = render(t, i, templates.length, head, lines, rules, paths);
     for (let keep = 12; md.length > max && keep >= 3; keep = Math.floor(keep / 2)) {
       const cut =

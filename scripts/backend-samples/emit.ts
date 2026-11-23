@@ -5,20 +5,17 @@
  */
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import type { ToolProfile } from '@go-ship/schemas';
 import {
   POSTGRES_TEST_SHIM,
   allowsGuestCheckout,
   capabilityProfile,
   compileBackendFiles,
   compileContract,
-  selectTarget,
   validateContract,
 } from '../../packages/core/src';
 import { SAMPLES } from '../../packages/core/src/backend/test-fixtures';
 
 const out = process.argv[2] ?? 'backend-samples-out';
-const supabaseTool = { name: 'CI', backend: { targets: ['supabase'] } } as unknown as ToolProfile;
 
 mkdirSync(out, { recursive: true });
 writeFileSync(join(out, 'shim.sql'), POSTGRES_TEST_SHIM);
@@ -28,7 +25,7 @@ for (const s of SAMPLES) {
     compileContract({
       spec: s.spec,
       caps,
-      selection: selectTarget(caps, supabaseTool, null),
+      selection: { target: 'supabase', reasons: [], blocked: [] },
       guestAllowed: allowsGuestCheckout(s.blueprint),
       draft: s.draft,
     }),

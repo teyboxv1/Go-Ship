@@ -1,4 +1,4 @@
-import type { ContractEntity } from '@go-ship/schemas';
+import type { ContractEntity, ContractField } from '@go-ship/schemas';
 import { parseOwnership } from './draft-parse';
 import { camel, findName, snake } from './names';
 
@@ -43,6 +43,15 @@ export function applyOwnership(entities: ContractEntity[], lines: string[]): str
           (f.name === target || f.column === `${snake(target).replace(/_id$/, '')}_id`),
       );
       const parent = fk && entities.find((p) => p.name === fk.ref);
+      // The parent is the user's own account row (customers.id = user id): the link IS the owner,
+      // filled by the server — never an id the browser must send.
+      if (fk && parent && isAccountTable(parent)) {
+        fk.serverOnly = true;
+        fk.nullable = true;
+        fk.onDelete = 'cascade';
+        e.owner = { via: 'self', path: `${e.table}.${fk.column}` };
+        continue;
+      }
       if (fk && parent) {
         e.owner = { via: 'relation', path: `${e.table}.${fk.column} → ${parent.table}` };
         continue;
@@ -50,30 +59,70 @@ export function applyOwnership(entities: ContractEntity[], lines: string[]): str
     }
     const column =
       o.via === 'tenant' ? `${snake(target)}_id` : snake(target).replace(/_id$/, '') + '_id';
-    if (!e.fields.some((f) => f.column === column))
-      e.fields.push({
-        name: camel(column),
-        column,
-        type: o.via === 'tenant' ? 'ref' : 'uuid',
-        ...(o.via === 'tenant'
-          ? {
-              ref:
-                findName(
-                  entities.map((x) => x.name),
-                  o.target,
-                ) ?? o.target,
-            }
-          : {}),
-        nullable: o.via === 'self',
-        unique: false,
-        pii: false,
-        serverOnly: o.via !== 'tenant',
-        notes:
-          o.via === 'tenant'
-            ? 'Tenant this row belongs to'
-            : 'Signed-in user who owns the row (auth user id); empty for guest rows',
-      });
+    const field: ContractField = {
+      name: camel(column),
+      column,
+      type: o.via === 'tenant' ? 'ref' : 'uuid',
+      ...(o.via === 'tenant'
+        ? {
+            ref:
+              findName(
+                entities.map((x) => x.name),
+                o.target,
+              ) ?? o.target,
+          }
+        : {}),
+      nullable: o.via === 'self',
+      unique: false,
+      pii: false,
+      serverOnly: o.via !== 'tenant',
+      staffOnly: false,
+      notes:
+        o.via === 'tenant'
+          ? 'Tenant this row belongs to'
+          : 'Signed-in user who owns the row (auth user id); empty for guest rows',
+    };
+    // A spec field with the same name (`customerId: string`) becomes the real owner column: a
+    // text owner breaks every "own rows" comparison with the user's uuid (S5 gap 28).
+    const i = e.fields.findIndex((f) => f.column === column);
+    if (i < 0) e.fields.push(field);
+    else if (o.via === 'self' || e.fields[i]!.type !== 'ref')
+      e.fields[i] = { ...field, name: e.fields[i]!.name };
     e.owner = { via: o.via, path: `${e.table}.${column}` };
   }
   return issues;
+}
+
+/** Sign-up, sign-in and code checks: the auth provider's job, not a table operation. */
+export const AUTH_OP = /^(sign|log|register|reset|verify|otp|password|confirmEmail)/i;
+const MY_ACCOUNT = /^(get|update|edit|view)My(Profile|Account|Details)$/i;
+
+/** The table whose row is the user's own account (`customers.id` = the auth user's id). */
+export const isAccountTable = (e: ContractEntity) =>
+  e.owner.via === 'self' && e.owner.path === `${e.table}.id`;
+
+/**
+ * A table people sign up into (`registerWithEmail` → Customer) or read as "my profile" holds one
+ * row per user: when the draft gave it no owner, the row's id is the signed-in user's id. Without
+ * this, "get my profile" lists every customer to every user.
+ */
+export function ownAccountTables(
+  entities: ContractEntity[],
+  operations: { name: string; entities: string }[],
+) {
+  const names = entities.map((e) => e.name);
+  for (const d of operations) {
+    const id = camel(d.name);
+    if (!AUTH_OP.test(id) && !MY_ACCOUNT.test(id)) continue;
+    const main = findName(names, d.entities.split(/[,;]/)[0]?.trim() ?? '');
+    const e = main && entities.find((x) => x.name === main);
+    if (!e || e.kind !== 'core' || e.owner.via !== 'none') continue;
+    e.owner = { via: 'self', path: `${e.table}.id` };
+  }
+}
+
+/** An account row is created at sign-up with only the email and name: the rest comes later. */
+export function relaxAccountTables(entities: ContractEntity[]) {
+  for (const e of entities.filter(isAccountTable))
+    for (const f of e.fields) if (f.column !== 'id' && !f.derived) f.nullable = true;
 }

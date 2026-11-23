@@ -4,7 +4,6 @@ import {
   buildBackendPack,
   capabilityProfile,
   compileContract,
-  selectTarget,
   validateContract,
 } from '@go-ship/core';
 import { describe, expect, it } from 'vitest';
@@ -18,7 +17,7 @@ function packOf(s: Sample, tool = lovable) {
     compileContract({
       spec: s.spec,
       caps,
-      selection: selectTarget(caps, tool, null),
+      selection: { target: 'supabase', reasons: [], blocked: [] },
       guestAllowed: allowsGuestCheckout(s.blueprint),
       draft: s.draft,
     }),

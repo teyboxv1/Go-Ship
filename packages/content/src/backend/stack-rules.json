@@ -1,0 +1,133 @@
+{
+  "signals": {
+    "laravel": ["laravel", "php", "symfony", "codeigniter", "wordpress", "lumen"],
+    "typescript": [
+      "typescript",
+      "node",
+      "nodejs",
+      "node.js",
+      "next.js",
+      "nextjs",
+      "express",
+      "nestjs",
+      "hono",
+      "javascript"
+    ],
+    "supabase": ["supabase"]
+  },
+  "phpHosting": [
+    "cpanel",
+    "shared hosting",
+    "hostinger",
+    "siteground",
+    "godaddy",
+    "php hosting",
+    "laravel forge",
+    "laravel cloud",
+    "ploi"
+  ],
+  "complex": [
+    {
+      "all": [
+        {
+          "capability": "integrations",
+          "min": "high"
+        },
+        {
+          "capability": "ops",
+          "min": "low"
+        }
+      ],
+      "why": {
+        "en": "connects to several outside services",
+        "ar": "يتصل بعدة خدمات خارجية"
+      }
+    },
+    {
+      "all": [
+        {
+          "capability": "jobs",
+          "min": "high"
+        },
+        {
+          "capability": "ops",
+          "min": "low"
+        }
+      ],
+      "why": {
+        "en": "runs work in the background (reminders, emails, retries)",
+        "ar": "يشغّل أعمالًا في الخلفية (تذكيرات، رسائل، إعادة محاولة)"
+      }
+    },
+    {
+      "all": [
+        {
+          "capability": "ownership",
+          "min": "high"
+        }
+      ],
+      "why": {
+        "en": "has several shops or vendors, each with their own data",
+        "ar": "فيه عدة متاجر أو بائعين، لكل منهم بياناته"
+      }
+    },
+    {
+      "all": [
+        {
+          "capability": "money",
+          "min": "high"
+        },
+        {
+          "capability": "ops",
+          "min": "low"
+        }
+      ],
+      "why": {
+        "en": "takes real payments from real customers",
+        "ar": "يستقبل مدفوعات حقيقية من عملاء حقيقيين"
+      }
+    }
+  ],
+  "reasons": {
+    "en": {
+      "noServer": "{tool} cannot run its own server, so your backend is Supabase: a managed database with sign-in and file storage, nothing to run yourself.",
+      "builtin": "{tool} keeps your data in its own built-in database.",
+      "preference": "You asked for {stack}, and {tool} can build it.",
+      "preferenceNotHosted": "You asked for {stack}, but {tool} cannot build it; your backend is {fallback} instead.",
+      "existing": "Your existing code is {stack}, so the backend uses the same.",
+      "phpHosting": "Your hosting runs PHP, so your backend is Laravel, the most complete PHP framework.",
+      "complex": "Your app {why}, so it gets its own server, written in TypeScript like your app's screens, on a Postgres database.",
+      "simple": "Your app needs accounts and saved data, which Supabase handles with nothing to run or maintain: the simplest and cheapest choice.",
+      "variantNext": "The server lives inside your Next.js app (one project to deploy).",
+      "variantHono": "The server is a small Hono app next to your frontend (one repository).",
+      "notReady": "Go Ship does not build {stack} backends yet, so your backend is Supabase for now.",
+      "labels": {
+        "supabase": "Supabase (managed Postgres + sign-in + storage)",
+        "typescript": "Own server: TypeScript API + Postgres",
+        "laravel": "Own server: Laravel + Postgres",
+        "builtin": "{tool} built-in database",
+        "none": "No backend needed"
+      }
+    },
+    "ar": {
+      "noServer": "{tool} لا يستطيع تشغيل خادم خاص، لذلك الخادم هو Supabase: قاعدة بيانات مُدارة مع تسجيل الدخول وتخزين الملفات، دون أي شيء تديره بنفسك.",
+      "builtin": "{tool} يحفظ بياناتك في قاعدة بياناته المدمجة.",
+      "preference": "طلبت {stack}، و{tool} يستطيع بناءه.",
+      "preferenceNotHosted": "طلبت {stack}، لكن {tool} لا يستطيع بناءه؛ لذلك الخادم هو {fallback}.",
+      "existing": "كودك الحالي مكتوب بـ {stack}، لذلك يستخدم الخادم نفس التقنية.",
+      "phpHosting": "استضافتك تشغّل PHP، لذلك الخادم هو Laravel، أكمل إطار عمل لـ PHP.",
+      "complex": "تطبيقك {why}، لذلك يحصل على خادم خاص مكتوب بـ TypeScript مثل شاشات التطبيق، مع قاعدة بيانات Postgres.",
+      "simple": "تطبيقك يحتاج حسابات وبيانات محفوظة، وSupabase يوفّر ذلك دون أي تشغيل أو صيانة: الخيار الأبسط والأرخص.",
+      "variantNext": "الخادم داخل تطبيق Next.js نفسه (مشروع واحد للنشر).",
+      "variantHono": "الخادم تطبيق Hono صغير بجانب الواجهة (مستودع واحد).",
+      "notReady": "Go Ship لا يبني خوادم {stack} بعد، لذلك الخادم هو Supabase حاليًا.",
+      "labels": {
+        "supabase": "Supabase (Postgres مُدار + تسجيل دخول + تخزين)",
+        "typescript": "خادم خاص: TypeScript API + Postgres",
+        "laravel": "خادم خاص: Laravel + Postgres",
+        "builtin": "قاعدة بيانات {tool} المدمجة",
+        "none": "لا حاجة لخادم"
+      }
+    }
+  }
+}

@@ -1,12 +1,12 @@
 'use client';
 import { useCallback, useEffect, useState } from 'react';
 import type { BackendCheck } from '@go-ship/schemas';
-import { backendApi, type BackendView } from '@/lib/api-client/backend';
+import { backendApi, type BackendView, type StackId } from '@/lib/api-client/backend';
 import { saveFile } from '@/lib/save-file';
 
 type Busy = null | 'loading' | 'plan' | 'download';
 
-/** Backend step: the last plan (no AI), planning (AI when stale), and the ZIP download. */
+/** Backend step: the last plan (no AI), planning (AI when stale), stack change and the ZIP download. */
 export function useBackend(projectId: string) {
   const [view, setView] = useState<BackendView>({ contract: null, pack: null });
   const [checks, setChecks] = useState<BackendCheck[]>([]);
@@ -42,6 +42,12 @@ export function useBackend(projectId: string) {
     busy,
     error,
     plan: () => run('plan', async () => setView(await backendApi.plan(projectId))),
+    /** Technical users: record another stack, then plan the backend again for it. */
+    chooseStack: (stack: StackId) =>
+      run('plan', async () => {
+        await backendApi.chooseStack(projectId, stack);
+        setView(await backendApi.plan(projectId));
+      }),
     download: () =>
       run('download', async () => {
         const { blob, filename } = await backendApi.download(projectId);

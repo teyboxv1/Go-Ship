@@ -1,0 +1,157 @@
+import { readdirSync, readFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { PGlite } from '@electric-sql/pglite';
+import { btree_gist } from '@electric-sql/pglite/contrib/btree_gist';
+import { sql } from 'drizzle-orm';
+import { drizzle as drizzlePglite } from 'drizzle-orm/pglite';
+import { drizzle as drizzlePostgres } from 'drizzle-orm/postgres-js';
+import postgres from 'postgres';
+import { contract, createApp } from '../server/app';
+import { ident, rows, type Db, type Row } from '../server/runtime/db';
+import type { Column, Entity } from '../server/runtime/types';
+
+const ORIGIN = 'http://localhost:3000';
+const MIGRATIONS = join(import.meta.dirname, '..', 'server', 'db', 'migrations');
+
+/**
+ * A fresh database with the migration applied, and the API on top. PGlite (Postgres in memory) by
+ * default; set TEST_DATABASE_URL to run on a real Postgres — its database name must contain "test",
+ * because the schema is wiped first.
+ */
+export async function setup() {
+  const files = readdirSync(MIGRATIONS)
+    .filter((f) => f.endsWith('.sql'))
+    .sort();
+  const sqlText = files.map((f) => readFileSync(join(MIGRATIONS, f), 'utf8'));
+  const url = process.env.TEST_DATABASE_URL;
+  let db: Db;
+  let close: () => Promise<void>;
+  if (url) {
+    if (!/test/i.test(new URL(url).pathname))
+      throw new Error('TEST_DATABASE_URL must point to a test database');
+    const client = postgres(url, { max: 1, onnotice: () => {} });
+    await client.unsafe('drop schema if exists public cascade; create schema public;');
+    for (const s of sqlText) await client.unsafe(s);
+    db = drizzlePostgres(client) as unknown as Db;
+    close = () => client.end();
+  } else {
+    const pg = await PGlite.create({ extensions: { btree_gist } });
+    for (const s of sqlText) await pg.exec(s);
+    db = drizzlePglite(pg) as unknown as Db;
+    close = () => pg.close();
+  }
+  const { app } = createApp({ db, secret: 'test-secret-'.padEnd(48, 'x'), baseURL: ORIGIN });
+  return { app, db, close };
+}
+
+type App = Awaited<ReturnType<typeof setup>>['app'];
+
+export async function call(
+  app: App,
+  method: string,
+  path: string,
+  opts: { cookie?: string; body?: unknown; headers?: Record<string, string> } = {},
+) {
+  const res = await app.request(ORIGIN + path, {
+    method,
+    headers: {
+      origin: ORIGIN,
+      'content-type': 'application/json',
+      ...(opts.cookie ? { cookie: opts.cookie } : {}),
+      ...opts.headers,
+    },
+    ...(opts.body !== undefined ? { body: JSON.stringify(opts.body) } : {}),
+  });
+  const text = await res.text();
+  return { status: res.status, body: (text ? JSON.parse(text) : null) as Row & { items?: Row[] } };
+}
+
+/** Signs a user up and returns their id and session cookie. */
+export async function signUp(app: App, email: string) {
+  const res = await app.request(ORIGIN + '/api/auth/sign-up/email', {
+    method: 'POST',
+    headers: { origin: ORIGIN, 'content-type': 'application/json' },
+    body: JSON.stringify({ email, password: 'test-password-123', name: email.split('@')[0] }),
+  });
+  if (res.status !== 200) throw new Error('sign-up failed: ' + (await res.text()));
+  const body = (await res.json()) as { user: { id: string } };
+  return { id: body.user.id, cookie: (res.headers.get('set-cookie') ?? '').split(';')[0]! };
+}
+
+export const grantRole = (db: Db, userId: string, role: string) =>
+  rows(db, sql`insert into user_roles (user_id, role) values (${userId}::uuid, ${role})`);
+
+const isEnd = (e: Entity, col: Column) =>
+  /(^|_)(end|ends|until|finish|to|checkout|return)(_|$)/.test(col.column) ||
+  e.checks.some((k) => k.kind === 'compare' && k.other === col.column);
+
+/** A value that passes the column's type and checks (dates of a range end later than starts). */
+export function validValue(e: Entity, col: Column, n = 0): unknown {
+  const allowed = e.checks.find((k) => k.kind === 'in' && k.column === col.column)?.values?.[0];
+  if (allowed) return allowed;
+  const range = e.checks.find((k) => k.kind === 'range' && k.column === col.column);
+  const num = (base: number) => Math.max(Math.min(base, range?.max ?? base), range?.min ?? base);
+  const day = String(10 + (n % 18)).padStart(2, '0');
+  switch (col.type) {
+    case 'int':
+      return num(1);
+    case 'numeric':
+      return num(1);
+    case 'money':
+      return num(1000);
+    case 'bool':
+      return false;
+    case 'date':
+      return isEnd(e, col) ? '2031-06-' + day : '2031-05-' + day;
+    case 'timestamptz':
+      return isEnd(e, col) ? '2031-05-' + day + 'T11:00:00Z' : '2031-05-' + day + 'T10:00:00Z';
+    case 'enum':
+      return col.enumValues?.[0] ?? null;
+    case 'jsonb':
+      return [];
+    default:
+      return /email/.test(col.column)
+        ? 'u' + n + '@example.test'
+        : (col.field + ' ' + n).slice(0, 30);
+  }
+}
+
+let counter = 0;
+
+/** Inserts a valid row (parents first), owned by `owner` when the table has owners. */
+export async function seed(
+  db: Db,
+  entity: string,
+  owner: string | null,
+  over: Row = {},
+): Promise<Row> {
+  const e = contract.entities[entity]!;
+  // A profile row's id is the user's id: one per user.
+  if (e.ownerColumn === 'id' && owner) {
+    const existing = await rows(db, sql`select * from ${ident(e.table)} where id = ${owner}::uuid`);
+    if (existing[0]) return existing[0];
+  }
+  const n = ++counter;
+  const values: Row = {};
+  for (const col of e.columns) {
+    if (col.column === 'id' || col.derived || col.column in over) continue;
+    if (col.column === e.ownerColumn) values[col.column] = owner;
+    else if (col.type === 'ref' && col.ref)
+      values[col.column] = (await seed(db, col.ref, owner)).id;
+    else if (col.type === 'uuid') values[col.column] = owner;
+    else if (!col.nullable) values[col.column] = validValue(e, col, n);
+  }
+  Object.assign(values, over);
+  if (e.owner === 'self' && e.ownerColumn === 'id') values.id = owner;
+  const cols = Object.keys(values);
+  const out = await rows(
+    db,
+    sql`insert into ${ident(e.table)} (${sql.join(cols.map(ident), sql`, `)}) values (${sql.join(
+      cols.map((k) =>
+        Array.isArray(values[k]) ? sql`${JSON.stringify(values[k])}::jsonb` : sql`${values[k]}`,
+      ),
+      sql`, `,
+    )}) returning *`,
+  );
+  return out[0]!;
+}

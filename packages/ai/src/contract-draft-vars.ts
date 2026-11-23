@@ -18,5 +18,18 @@ export function contractDraftVars(i: ContractDraftInput): Record<string, string>
     journeys: lines(i.journeys, '(none)'),
     capabilities: i.capabilities || 'basic saved data',
     guest: i.guestAllowed ? 'yes — allowed' : 'no — sign-in required',
+    repair: i.repair
+      ? [
+          "Your previous draft failed Go Ship's checks:",
+          lines(i.repair.failed, '(none)'),
+          '',
+          'Previous draft:',
+          '```json',
+          i.repair.previous,
+          '```',
+          '',
+          'Return the whole draft again with these problems fixed. Change nothing else.',
+        ].join('\n')
+      : '(none — this is the first draft)',
   };
 }

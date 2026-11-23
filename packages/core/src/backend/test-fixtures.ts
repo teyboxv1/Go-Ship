@@ -1,9 +1,10 @@
 /* The four sample apps of the Phase 2 plan, small but realistic. Tests only. */
 import { bp, entity, f, op, rule, spec, type Sample } from './test-fixture-helpers';
 
+import { clinic } from './test-fixtures-clinic';
 import { coffee, marketplace, perfume } from './test-fixtures-commerce';
 
-export { coffee, marketplace, perfume };
+export { clinic, coffee, marketplace, perfume };
 export type { Sample };
 
 export const barber: Sample = {
@@ -129,4 +130,4 @@ export const travel: Sample = {
   },
 };
 
-export const SAMPLES = [barber, travel, perfume, marketplace, coffee];
+export const SAMPLES = [barber, travel, perfume, marketplace, coffee, clinic];

@@ -30,11 +30,15 @@ interface Source {
   label: string;
 }
 
-/** Every confirmed fact with a short label for evidence. */
+/** Not facts about what is built now: unanswered questions and guesses (S5 gap 19). */
+const NOT_NOW = new Set<string>(['openQuestions', 'assumptions']);
+const LATER = /\b(later|future|phase 2|not in (this|the first) (build|version)|out of scope)\b/i;
+
+/** Every confirmed fact about what is built now, with a short label for evidence. */
 function sources(bp: Blueprint, spec: BuildSpecContent | null): Source[] {
-  const items = BLUEPRINT_SECTIONS.flatMap((s) =>
+  const items = BLUEPRINT_SECTIONS.filter((s) => !NOT_NOW.has(s)).flatMap((s) =>
     bp[s]
-      .filter((i) => i.status !== 'rejected')
+      .filter((i) => i.status !== 'rejected' && !LATER.test(i.text))
       .map((i) => ({ text: i.text, label: `${s}: ${i.text}` })),
   );
   const rules = (spec?.rules ?? []).map((r) => ({
@@ -45,8 +49,20 @@ function sources(bp: Blueprint, spec: BuildSpecContent | null): Source[] {
     text: `${e.name} ${e.fields.map((f) => f.name).join(' ')}`,
     label: `entity ${e.name}`,
   }));
-  return [{ text: bp.summary, label: 'summary' }, ...items, ...rules, ...fields];
+  return [
+    { text: bp.summary, label: 'summary' },
+    ...items,
+    ...rules.filter((r) => !LATER.test(r.text)),
+    ...fields,
+  ];
 }
+
+/** Words of what the Tech Stack planned for later (`future` scope): never evidence for now. */
+const laterWords = (tech: TechState | null) =>
+  (tech?.decisions ?? [])
+    .filter((d) => d.scope === 'future')
+    .map((d) => `${d.area} ${d.choice}`.toLowerCase())
+    .join(' ');
 
 const cap = (level: CapabilityLevel, evidence: string[] = []): Capability => ({
   level,
@@ -64,7 +80,15 @@ export function capabilityProfile(
   projectType = 'web-application',
 ): CapabilityProfile {
   const src = sources(bp, spec);
-  const hits = (re: RegExp) => src.filter((s) => re.test(s.text)).map((s) => s.label);
+  const later = laterWords(tech);
+  // A hit only counts when the word that matched is not something planned for later.
+  const now = (re: RegExp, text: string) => {
+    const words = [...text.matchAll(new RegExp(re.source, re.flags.replace('g', '') + 'g'))].map(
+      (m) => m[0].toLowerCase(),
+    );
+    return words.some((w) => !later.includes(w));
+  };
+  const hits = (re: RegExp) => src.filter((s) => now(re, s.text)).map((s) => s.label);
   const signals = productSignals(bp, projectType);
   const roles = spec?.roles ?? [];
   const roleText = roles.map((r) => `${r.name} ${r.description}`).join(' ');
@@ -95,7 +119,7 @@ export function capabilityProfile(
   const concurrency = conc.length ? cap('high', conc) : cap('none');
 
   const integrationNames = [
-    ...signals.integrations,
+    ...signals.integrations.filter((n) => !later.includes(n.toLowerCase())),
     ...(money.level === 'high' ? ['payments'] : []),
   ];
   const integrations =

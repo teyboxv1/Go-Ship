@@ -1,4 +1,5 @@
 import type { ContractEntity, ContractField, ValidationFinding } from '@go-ship/schemas';
+import { ownerColumn } from '../compile/rls';
 import { snake } from '../names';
 import { OWNED_NAME, clone, finding, okIfEmpty, type Pass } from './finding';
 
@@ -53,7 +54,9 @@ export const normalization: Pass = (c) => {
             e.name,
           ),
         );
-      if (f.snapshotOf || f.derived || f.type === 'ref' || f.column === 'id') continue;
+      // The owner column is the signed-in user, never a copy of a parent's owner.
+      const owner = e.owner.via === 'self' && f.column === ownerColumn(e);
+      if (f.snapshotOf || f.derived || f.type === 'ref' || f.column === 'id' || owner) continue;
       for (const r of e.fields.filter((x) => x.type === 'ref')) {
         const parent = fixed.entities.find((p) => p.name === r.ref);
         const copied = parent && copiedFrom(e, f, r, parent);

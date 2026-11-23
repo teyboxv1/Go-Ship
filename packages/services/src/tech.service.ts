@@ -1,4 +1,4 @@
-import { DomainError, isValidAnswer, nextMandatory, techPhase, warningFor } from '@go-ship/core';
+import { DomainError, isValidAnswer, nextMandatory, techPhase } from '@go-ship/core';
 import {
   MANDATORY_TECH,
   ProjectIdInputSchema,
@@ -18,6 +18,7 @@ import {
   resolveTool,
   saveTech,
 } from './tech-context';
+import { withUserDecision } from './tech-decision';
 import { answeredQuestions, currentQuestion } from './tech-question';
 
 /** What the Tech Grill screen shows: phase, current question, progress, answers, recommendation. */
@@ -140,25 +141,9 @@ export function techCustomize(ctx: ServiceContext, raw: unknown) {
   return run(ctx, 'tech_customize', input.projectId, raw, async () => {
     const project = requireTechProject(ctx, input.projectId);
     const s = loadTech(ctx, project);
-    if (techPhase(s) === 'mandatory' || !s.decisions.length)
-      throw new DomainError('INVALID_STATE', 'Finish the questions to get a recommendation first');
     if (input.area === 'tool')
       throw new DomainError('VALIDATION', 'Change the AI coding tool by editing the tool question');
-    const { tool } = resolveTool(ctx, project, s);
-    const maturity = s.answers.find((a) => a.questionId === 'maturity')?.value ?? '';
-    const copy = ctx.content.techCopy[project.language];
-    const decisions = s.decisions.map((d) => {
-      if (d.area !== input.area) return d;
-      const warning = warningFor({ area: d.area, choice: input.choice }, tool, maturity, copy);
-      return {
-        area: d.area,
-        scope: d.scope,
-        reason: d.reason,
-        choice: input.choice,
-        source: 'user' as const,
-        ...(warning ? { warning } : {}),
-      };
-    });
+    const decisions = withUserDecision(ctx, project, s, input.area, input.choice);
     return view(ctx, project, saveTech(ctx, { ...s, decisions, confirmed: false }));
   });
 }

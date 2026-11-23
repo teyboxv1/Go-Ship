@@ -330,6 +330,65 @@ for user repos). MVP = Supabase target.
 | B6  | Frontend integration & samples  | Connect-frontend phase; travel, perfume store, barber, marketplace end to end             | Next    |
 | B7  | Benchmark & optimization        | Extra cases, token and iteration metrics, cross-agent runs, optional tools, sandbox       |         |
 
+## Backend stacks — Go Ship picks Supabase, TypeScript or Laravel
+
+Decision record: `docs/adr/003-backend-stacks.md`. Non-technical users never choose a framework:
+Go Ship picks the stack from the app's needs (rules as data in `content/src/backend/stack-rules.json`),
+always on Postgres, and explains why. One Backend Contract, one emitter per stack.
+
+| #   | Milestone                  | Contents                                                                    | Status  |
+| --- | -------------------------- | --------------------------------------------------------------------------- | ------- |
+| S0  | Strategy & data            | ADR-003, verified library versions, stack rules, schema (stacks, variant)   | ✅ Done |
+| S1  | Stack selection & emitters | `selectStack`, Tech Stack integration, emitter interface, shared SQL core   | ✅ Done |
+| S2  | TypeScript emitter         | Drizzle + Better Auth + Hono/Next, policies, Vitest, CI job                 | ✅ Done |
+| S3  | Laravel emitter            | Laravel 13 + Sanctum + Pest, policies, FormRequests, services, CI job       | ✅ Done |
+| S4  | Stack-aware pack & screens | Phases, skills, controls, Build Check, web reasons + override, deploy phase | ✅ Done |
+| S5  | Real builds                | Barber (Supabase), travel (TypeScript), one Laravel app with Claude Code    | Next    |
+
+### S5 — Real builds (notes for the next session)
+
+Goal: prove the generated packs work on real apps, end to end, and log every gap Go Ship shows.
+
+- **Tools to install first.** This machine has Node 24 and pnpm 10 only. Barber needs Docker + the
+  Supabase CLI (`supabase test db`); Laravel needs PHP 8.4 + Composer (Pest). Without them Build
+  Check can only report backend tests as "not verified".
+- **Order.** Start with the travel app (TypeScript — needs only Node), then barber (Supabase), then
+  one Laravel app. Build each in its own folder outside the repo, ideally one session per app.
+- **Flow per app.** Go Ship web or MCP: project → Grill Up → Tech Grill → design → frontend phases
+  with `check_build` → `backend_plan` → `generate_backend_prompt` → backend phases (deploy is
+  optional) → paste the stack's full test output into `check_backend` until each phase passes.
+- **Ideas.** Prefer a real user-style first message for each app (the user's own wording is the
+  better test); otherwise use the sample barber and travel ideas.
+- **Cost.** Every Grill, Tech and contract-draft step is a real Claude call on the configured key.
+- **Comparison.** For at least one app, build the same first message with plain Claude Code (no Go
+  Ship) and compare: runs end to end, permission holes (try reading another user's data), tests
+  passing, fix rounds needed, and whether adding one feature afterwards breaks things.
+- **First run (perfume store, TypeScript).** All 5 frontend phases passed; backend stopped after
+  phase 1 on two blockers, now fixed (compiler b5.2): access is deny-by-default (an ownerless table
+  is readable only where a query offers it and never with personal data; the sign-up table is owned
+  by the user's id; password fields are dropped; validation fails `pii-read-all`), and creates take
+  nested rows (`items (…)` → child lines, `address (…)` → linked row, one transaction, all three
+  stacks). Then (b5.3): lists run their rule (`where.push` / `$ctx->query`), their fixed slice and
+  caller filters (`?q=`, `?priceMax=`, `?sort=-price`, `?id=` / unique columns); a slice every
+  guest/shopper query shares becomes part of the read policy (RLS too), so drafts stay hidden in the
+  database; Build Check reads `src/pages/` as routes only in Next.js and joins nested React Router
+  paths. Then (b5.4), the backend fix plan: owner columns are always the user's uuid (a spec's
+  text `customerId` is retyped; a link to the account row is the owner); sign-up creates the
+  account row by trigger on every stack; sometimes-set fields are optional; `<Entity>Id` fields
+  and "belongs to" relations become foreign keys; list fields are JSON; `check_backend` fails runs
+  with failed suites and counts each failure once; packs and fix prompts use each stack's own words;
+  totals (`sum …; count; group …`) and staff-only columns (cost price) on all three stacks; one
+  AI repair try before a contract shows "blocked"; stack reasons ignore open questions and later
+  work. Remaining gaps are in the build folder's `S5-GAPS.md` (Build Check and frontend prompt items).
+- **Known issue to watch.** In the S4 browser check, a real Laravel contract draft came back with 2
+  failed validation checks ("unknown columns" in queries), so no phases were shown — a dead end for
+  the user. Candidate fix: an automatic repair pass that sends validation findings back to the AI
+  once before showing "blocked".
+- **Later hardening (Go Ship's own DB), not S5:** indexes on `project_id` in child tables, and one
+  shared project-ownership guard used by every service.
+- **Local-only state** (not in git): `apps/web/.env.local` (API key), `go-ship.db` (test data), and
+  the Go Ship MCP server entry in `~/.claude.json`. A new machine needs these recreated.
+
 ## Next step
 
 Write the detailed requirements for **Stage 1 (Project Input)**: field specs, extraction prompt, JSON schema, confirmation-screen UX, and the sample-idea test set.
