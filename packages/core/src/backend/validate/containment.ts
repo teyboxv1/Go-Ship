@@ -2,6 +2,7 @@ import type { ValidationFinding } from '@go-ship/schemas';
 import { catalog } from '../access/scope';
 import { containAccess } from '../policies';
 import { finding, okIfEmpty, type Pass } from './finding';
+import { unenforcedRules } from './invariants';
 
 /**
  * Pass 4 (containment, C0 task 5) — policies are derived again from the operations as they stand
@@ -27,8 +28,10 @@ export const containment: Pass = (c) => {
         ),
       );
   }
+  const contract = { ...c, policies };
+  out.push(...unenforcedRules(contract));
   return {
-    contract: { ...c, policies },
+    contract,
     findings: okIfEmpty(
       4,
       'containment',

@@ -10,6 +10,8 @@ import {
   availableStacks,
   selectStack,
   stackInfo,
+  securityUpdateOf,
+  upgradeContract,
   validateContract,
 } from '@go-ship/core';
 import {
@@ -51,17 +53,8 @@ const capabilityLine = (caps: CapabilityProfile) =>
     .map(([k, c]) => `${k}: ${c.level}`)
     .join(', ');
 
-/**
- * Phase 2, B1: the project's Backend Contract. Capabilities and target are computed by code; one
- * AI call drafts operations, invariants, state machines, query patterns and ownership; the rest is
- * compiled deterministically. Cached by a basis of every input (spec, capabilities, target, tool
- * backend facts, prompt template, compiler version); a changed basis adds a new revision.
- */
-export async function ensureBackendContract(
-  ctx: ServiceContext,
-  projectId: string,
-  toolId?: string,
-): Promise<BackendContract> {
+/** Every input of the contract's cache basis, computed by code (no AI). */
+async function contractInputs(ctx: ServiceContext, projectId: string, toolId?: string) {
   const { project, tool, tech, blueprint, decisions, spec } = await loadSpecContext(
     ctx,
     projectId,
@@ -77,17 +70,49 @@ export async function ensureBackendContract(
     available: availableStacks(),
   });
   const guestAllowed = allowsGuestCheckout(blueprint, decisions);
-  const basis = hash({
+  const inputs = {
     spec: spec.basis,
     caps,
     selection,
     guestAllowed,
     toolBackend: tool.backend ?? null,
     prompt: promptHash('backend-contract'),
-    compiler: CONTRACT_COMPILER_VERSION,
-  });
+  };
+  return { project, tool, blueprint, spec, caps, selection, guestAllowed, inputs };
+}
+
+/** The cache basis a contract of this project would have under `compiler` (tests and upgrades). */
+export async function backendContractBasis(
+  ctx: ServiceContext,
+  projectId: string,
+  compiler: string,
+  toolId?: string,
+) {
+  const { inputs } = await contractInputs(ctx, projectId, toolId);
+  return hash({ ...inputs, compiler });
+}
+
+/**
+ * Phase 2, B1: the project's Backend Contract. Capabilities and target are computed by code; one
+ * AI call drafts operations, invariants, state machines, query patterns and ownership; the rest is
+ * compiled deterministically. Cached by a basis of every input (spec, capabilities, target, tool
+ * backend facts, prompt template, compiler version); a changed basis adds a new revision.
+ */
+export async function ensureBackendContract(
+  ctx: ServiceContext,
+  projectId: string,
+  toolId?: string,
+): Promise<BackendContract> {
+  const { project, tool, blueprint, spec, caps, selection, guestAllowed, inputs } =
+    await contractInputs(ctx, projectId, toolId);
+  const basis = hash({ ...inputs, compiler: CONTRACT_COMPILER_VERSION });
   const latest = ctx.repos.backendContracts.latest(project.id);
   if (latest?.basis === basis) return latest;
+  // Only the compiler changed (C0 task 8): re-validate the stored contract, no AI call.
+  if (latest && latest.basis === hash({ ...inputs, compiler: latest.compilerVersion })) {
+    const { content } = upgradeContract(BackendContractContentSchema.parse(latest), latest.revision);
+    return save(ctx, project.id, latest, basis, BackendContractContentSchema.parse(content));
+  }
 
   const skeleton = contractSkeleton(spec);
   const facts = {
@@ -189,6 +214,8 @@ export function planBackend(ctx: ServiceContext, raw: unknown) {
             }
           : {}),
         history: ctx.repos.backendContracts.history(input.projectId),
+        // C0 task 9: set when this revision was upgraded without AI and access narrowed.
+        ...(securityUpdateOf(contract) ? { securityUpdate: securityUpdateOf(contract) } : {}),
       };
     },
   );

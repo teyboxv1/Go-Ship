@@ -10,6 +10,7 @@ import type { BackendFile } from '../compile';
 import type { BackendPhase } from '../pack/backend-phases';
 import { emitterFor } from '../stacks';
 import type { ProbeInput } from './probes';
+import { unverifiedRuleItems, unverifiedRuleTitles } from './rules-item';
 import { parseTestOutput } from './test-output';
 
 const ORDER: BackendPhaseId[] = ['data', 'operations', 'flows', 'hardening', 'connect', 'deploy'];
@@ -48,6 +49,19 @@ function stackWords(target: BackendContractContent['target']) {
   };
 }
 
+/** The last phase is done: never "all pass" while critical rules are unverified (C0 task 10). */
+function finalMessage(i: BackendCheckInput): string {
+  const open = unverifiedRuleTitles(i.contract);
+  if (!open.length)
+    return `All ${i.phases.length} backend phases of ${i.projectName} pass Go Ship's checks. Try every journey with two different users and as a signed-out visitor.`;
+  return [
+    `The ${i.phases.length} backend phases of ${i.projectName} are built, but ${open.length} critical rule${open.length > 1 ? 's are' : ' is'} not verified:`,
+    ...open.map((t) => `- ${t}`),
+    '',
+    "On Go Ship's evidence the app is not ready to go live: test each of these rules by hand (two users at once, and the wrong user), and try every journey with two different users and as a signed-out visitor.",
+  ].join('\n');
+}
+
 function fixPrompt(
   i: BackendCheckInput,
   phase: BackendPhase,
@@ -62,7 +76,7 @@ function fixPrompt(
           '',
           next.markdown,
         ].join('\n')
-      : `All ${i.phases.length} backend phases of ${i.projectName} pass Go Ship's checks. Try every journey with two different users and as a signed-out visitor.`;
+      : finalMessage(i);
   }
   const fix = items.filter((x) => x.status === 'failed');
   const words = stackWords(i.contract.target);
@@ -119,9 +133,10 @@ export function runBackendCheck(i: BackendCheckInput): BackendCheck {
     tests,
   };
   const included = new Set(i.phases.map((p) => p.id));
-  const all = (emitterFor(i.contract.target)?.probes(probe) ?? []).filter((x) =>
-    included.has(x.phase),
-  );
+  const all = [
+    ...(emitterFor(i.contract.target)?.probes(probe) ?? []),
+    ...unverifiedRuleItems(i.contract, [...included]),
+  ].filter((x) => included.has(x.phase));
   const items = all.map((x) =>
     ORDER.indexOf(x.phase) > current
       ? {
@@ -136,10 +151,15 @@ export function runBackendCheck(i: BackendCheckInput): BackendCheck {
     STATUSES.map((s) => [s, items.filter((x) => x.status === s).length]),
   ) as BackendCheck['counts'];
   const testsOk = items.find((x) => x.id === 'pgtap-results')?.status === 'passed';
+  // A phase with unverified critical rules may move on (else the loop dead-ends until C3),
+  // but it never reads as "passes" (C0 task 10).
   const passed = counts.failed === 0 && testsOk;
-  const summary = passed
-    ? `Backend phase ${i.phase} passes: ${counts.passed} checks passed, ${tests.passed} tests ran and passed${counts.not_verified ? `; ${counts.not_verified} to try by hand` : ''}.`
-    : `Backend phase ${i.phase} is not done: ${counts.failed} failed, ${counts.not_verified} not verified${testsOk ? '' : ' (tests not passed or not run)'}.`;
+  const rules = items.filter((x) => x.id === 'rule-unverified' && x.status === 'not_verified');
+  const summary = !passed
+    ? `Backend phase ${i.phase} is not done: ${counts.failed} failed, ${counts.not_verified} not verified${testsOk ? '' : ' (tests not passed or not run)'}.`
+    : rules.length
+      ? `Backend phase ${i.phase} can move on, but ${rules.length} critical rule${rules.length > 1 ? 's are' : ' is'} not verified: ${counts.passed} checks passed, ${tests.passed} tests ran and passed.`
+      : `Backend phase ${i.phase} passes: ${counts.passed} checks passed, ${tests.passed} tests ran and passed${counts.not_verified ? `; ${counts.not_verified} to try by hand` : ''}.`;
   return {
     id: i.id,
     projectId: i.projectId,

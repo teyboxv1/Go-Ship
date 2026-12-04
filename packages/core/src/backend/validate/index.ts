@@ -6,6 +6,7 @@ import type { Pass } from './finding';
 import { enforceable, guestConflicts, refsResolve, traceable } from './refs';
 import { normalization } from './normal';
 import { indexes, migrationSafety } from './schema-checks';
+import { narrowedFindings } from './security-changes';
 
 /** Fixing passes run first so the checks see the fixed contract. */
 const PASSES: Pass[] = [
@@ -39,8 +40,9 @@ export function validateContract(
     if (r.contract) c = r.contract;
     findings.push(...r.findings);
   }
-  findings.push(...migrationSafety(previous, c));
+  findings.push(...migrationSafety(previous, c), ...narrowedFindings(previous, c));
   return { ...c, validation: findings.sort((a, b) => a.pass - b.pass) };
 }
 
 export { contractBlocked, heldOperations, operationBlocks, withoutHeld } from './holds';
+export { securityChanges } from './security-changes';

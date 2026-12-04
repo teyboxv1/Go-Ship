@@ -30,3 +30,4 @@ export {
 } from './stacks';
 export { OWN_SERVER_IDENTITY, SUPABASE_IDENTITY, type Identity } from './compile/identity';
 export { runBackendCheck, parseTestOutput, type BackendCheckInput } from './check/run';
+export { upgradeContract, securityUpdateOf, type SecurityUpdate } from './upgrade';

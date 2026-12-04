@@ -69,7 +69,11 @@ describe('validation passes', () => {
       e.exclusions = [];
     });
     c.operations.forEach((o) => delete o.transaction);
-    expect(contractBlocked(validateContract(c)).map((f) => f.code)).toEqual(['unguarded']);
+    // C0: the slot rule (constraint on Appointment(barber, startsAt)) now has no artifact either.
+    expect(contractBlocked(validateContract(c)).map((f) => f.code)).toEqual([
+      'invariant-unenforced',
+      'unguarded',
+    ]);
   });
 
   it('keeps copies on records as snapshots, and suspects copies elsewhere (pass 9)', () => {
