@@ -4,6 +4,8 @@ import type {
   ContractEntity,
   Exclusion,
 } from '@go-ship/schemas';
+import { noExecute } from './helpers-sql';
+import type { Identity } from './identity';
 
 const q = (id: string) => `"${id.replace(/"/g, '""')}"`;
 const lit = (s: string) => `'${s.replace(/'/g, "''")}'`;
@@ -56,7 +58,12 @@ export function caseInsensitiveIndexes(c: Pick<BackendContractContent, 'entities
  * sum/count columns stay correct: after any insert, update or delete on the child table, the
  * parent's column is recomputed. Runs as definer because users cannot write calculated columns.
  */
-export function aggregateTriggers(c: Pick<BackendContractContent, 'entities'>): string[] {
+export function aggregateTriggers(
+  c: Pick<BackendContractContent, 'entities'>,
+  id: Identity,
+): string[] {
+  // Supabase API roles exist only there: an own server has no `anon` / `authenticated`.
+  const supabase = id.users === 'auth.users';
   return c.entities.flatMap((parent) =>
     parent.fields
       .filter((f) => f.derived && f.derived.kind !== 'formula')
@@ -71,13 +78,14 @@ export function aggregateTriggers(c: Pick<BackendContractContent, 'entities'>): 
           [
             `-- ${parent.table}.${f.column} = ${d.source}`,
             `create or replace function public.${fn}() returns trigger`,
-            `language plpgsql security definer set search_path = public as $$`,
+            `language plpgsql security definer set search_path = '' as $$`,
             `begin`,
             `  update public.${q(parent.table)} p set ${q(f.column)} = (`,
             `    select ${value} from public.${q(child.table)} c where c.${via} = p.id)`,
             `   where p.id in (case when tg_op <> 'INSERT' then old.${via} end, case when tg_op <> 'DELETE' then new.${via} end);`,
             `  return null;`,
             `end $$;`,
+            noExecute(`public.${fn}()`, supabase),
             `drop trigger if exists ${fn} on public.${q(child.table)};`,
             `create trigger ${fn} after insert or update or delete on public.${q(child.table)}`,
             `  for each row execute function public.${fn}();`,

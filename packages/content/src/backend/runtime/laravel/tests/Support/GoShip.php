@@ -22,8 +22,8 @@ final class GoShip
     public static function staffRoles(): array
     {
         $out = [];
-        foreach (Contract::get()['roles'] as $name => $auth) {
-            if ($auth === 'staff' || $auth === 'admin') {
+        foreach (Contract::get()['roles'] as $name => $kind) {
+            if ($kind === 'granted') {
                 $out[] = (string) $name;
             }
         }

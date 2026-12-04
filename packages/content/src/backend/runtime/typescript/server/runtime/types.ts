@@ -1,6 +1,7 @@
 /* Shapes of server/contract.json (written by Go Ship from the Backend Contract). */
 
-export type Auth = 'anonymous' | 'user' | 'staff' | 'admin';
+/** `granted`: the viewer must hold the role in user_roles; `signed-in`: any signed-in viewer. */
+export type RoleKind = 'granted' | 'signed-in';
 
 export interface Column {
   name: string;
@@ -10,7 +11,7 @@ export interface Column {
   ref: string | null;
   nullable: boolean;
   serverOnly: boolean;
-  /** Seen only by staff (cost price, margin): removed from every other response. */
+  /** Internal (cost price, margin): removed from every response until field grants (C2). */
   staffOnly: boolean;
   derived: boolean;
   snapshotOf: string | null;
@@ -91,7 +92,7 @@ export interface Operation {
 }
 
 export interface RuntimeContract {
-  roles: Record<string, Auth>;
+  roles: Record<string, RoleKind>;
   guestAllowed: boolean;
   entities: Record<string, Entity>;
   policies: Policy[];

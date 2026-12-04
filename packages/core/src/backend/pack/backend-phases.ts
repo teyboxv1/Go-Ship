@@ -45,6 +45,7 @@ function render(
   lines: string[],
   rules: string[],
   p: BackendPaths,
+  held: string[] = [],
 ): string {
   return [
     `# Backend Phase ${i + 1} of ${total} — ${t.title}`,
@@ -55,6 +56,7 @@ function render(
     list(t.steps.map((s) => fill(s, p))),
     ...(lines.length ? ['', '## For this project', list(lines)] : []),
     ...(rules.length ? ['', '## Security rules (OWASP ASVS 5.0 / API Top 10)', ...rules] : []),
+    ...held,
     '',
     '## Do not',
     list(head.target === 'supabase' ? DO_NOT_SUPABASE : DO_NOT_SERVER),
@@ -79,6 +81,8 @@ export function backendPhases(
   testCount: number,
   /** Project facts per phase, from the stack's emitter. */
   facts: (phase: BackendPhaseTemplate['id'], testCount: number) => string[],
+  /** The "Held actions" section, shown in the first phase. */
+  held: string[] = [],
 ): BackendPhase[] {
   const controls = selectControls(c, content);
   const templates = (
@@ -89,13 +93,14 @@ export function backendPhases(
     const lines = facts(t.id, testCount);
     const rules = controls.filter((x) => x.phase === t.id).map(controlLine);
     const head = { project, tool: tool.name, target: c.target };
-    let md = render(t, i, templates.length, head, lines, rules, paths);
+    const h = i === 0 ? held : [];
+    let md = render(t, i, templates.length, head, lines, rules, paths, h);
     for (let keep = 12; md.length > max && keep >= 3; keep = Math.floor(keep / 2)) {
       const cut =
         lines.length > keep
           ? [...lines.slice(0, keep), `…and ${lines.length - keep} more in \`${paths.doc}\`.`]
           : lines;
-      md = render(t, i, templates.length, head, cut, rules, paths);
+      md = render(t, i, templates.length, head, cut, rules, paths, h);
     }
     return { id: t.id, title: t.title, summary: t.summary, markdown: md };
   });

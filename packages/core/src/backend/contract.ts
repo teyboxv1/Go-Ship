@@ -8,7 +8,8 @@ import type {
   TargetSelection,
 } from '@go-ship/schemas';
 import { applyOwnership, buildInvariants, buildOperations } from './apply-draft';
-import { authFor, deriveEntities, derivePolicies, deriveRoles } from './derive';
+import { authFor, deriveEntities, deriveRoles } from './derive';
+import { derivePolicies } from './policies';
 import {
   deriveEnvironment,
   deriveIntegrations,
@@ -27,7 +28,7 @@ import {
 } from './integrity/apply';
 
 /** Bump when compiled output changes for the same inputs (part of the cache basis). */
-export const CONTRACT_COMPILER_VERSION = 'b5.4';
+export const CONTRACT_COMPILER_VERSION = 'b5.5';
 
 export interface CompileInput {
   spec: BuildSpecContent;
@@ -52,7 +53,11 @@ export function compileContract(i: CompileInput): BackendContractContent {
   linkNestedChildren(i.draft.operations, entities);
   // Account tables first: a row pointing at the user's own account row is owned by that user.
   ownAccountTables(entities, i.draft.operations);
-  const issues = applyOwnership(entities, i.draft.ownership);
+  const issues = applyOwnership(
+    entities,
+    i.draft.ownership,
+    roles.map((r) => r.name),
+  );
   relaxAccountTables(entities);
   // A child row (an order line) is owned through its parent when the draft says nothing.
   for (const e of entities.filter((x) => x.owner.via === 'none')) {
@@ -76,15 +81,9 @@ export function compileContract(i: CompileInput): BackendContractContent {
   stateMachines.push(...missingStateMachines(entities, stateMachines));
   // Rules the database enforces itself: checks, calculated columns, limits from the notes, text caps.
   issues.push(...applyDraftRules(entities, i.draft.checks ?? [], i.draft.derived ?? []));
-  checksFromNotes(entities, i.spec);
+  issues.push(...checksFromNotes(entities, i.spec));
   defaultTextLimits(entities);
   const hasMoney = entities.some((e) => e.fields.some((f) => f.type === 'money'));
-  // Public operations (browse, search, guest checkout) need a signed-out role to read the catalog.
-  if (
-    ops.operations.some((o) => o.exposure === 'public') &&
-    !roles.some((r) => r.auth === 'anonymous')
-  )
-    roles.push({ name: 'Visitor', from: '', auth: 'anonymous' });
   // A status move writes a server-only column, which users cannot write directly: on Supabase it
   // must run as a database function that checks who may make that move.
   const moves = new Set(stateMachines.flatMap((m) => m.transitions.map((t) => t.operation)));
@@ -119,7 +118,12 @@ export function compileContract(i: CompileInput): BackendContractContent {
     queryPatterns,
     roles,
     auth: authFor(i.selection.target, i.guestAllowed),
-    policies: derivePolicies(entities, roles, ops.operations, queryPatterns),
+    policies: derivePolicies({
+      entities,
+      operations: ops.operations,
+      stateMachines,
+      queryPatterns,
+    }),
     operations: ops.operations,
     stateMachines,
     invariants,

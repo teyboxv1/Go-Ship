@@ -88,7 +88,7 @@ describe('phase 2 — data model', () => {
     });
   });
 
-  it('pages only long lists, and a staff list is not indexed by owner (gaps 27, 34)', () => {
+  it('pages only long lists; every list of owned rows leads with the owner (gap 27, C0)', () => {
     const s = structuredClone(coffee);
     s.draft.operations.push(
       op('listLiveOffers', 'query', 'public', 'MenuItem', 'Customer'),
@@ -99,7 +99,11 @@ describe('phase 2 — data model', () => {
     const c = compiled(s);
     expect(c.operations.find((o) => o.id === 'listLiveOffers')!.pagination).toBe('none');
     expect(c.operations.find((o) => o.id === 'listOrders')!.pagination).toBe('cursor');
-    expect(schemaSql(c)).toContain('"orders_status_idx"');
+    // C0: Manager's list of everyone's orders is held, so owned rows are always listed by owner.
+    expect(c.validation).toContainEqual(
+      expect.objectContaining({ code: 'unresolved-permission', subject: 'listOrders' }),
+    );
+    expect(schemaSql(c)).toContain('"orders_customer_id_status_idx"');
   });
 });
 
@@ -136,7 +140,12 @@ describe('phase 3 — each stack in its own words (gaps 32, 36)', () => {
 
 describe('phase 4 — totals and staff-only columns', () => {
   it('reads `sum …; count; group …` and compiles a Supabase totals function', () => {
-    const c = compiled();
+    // A shopper's own totals (C0: the Admin's totals over every order are held until C2).
+    const s = structuredClone(perfume);
+    s.draft.operations = s.draft.operations.map((o) =>
+      o.name === 'getSalesTotals' ? { ...o, roles: 'Shopper' } : o,
+    );
+    const c = compiled(s);
     expect(c.queryPatterns.find((p) => p.by === 'getSalesTotals')!.aggregate).toEqual({
       sum: ['total'],
       count: true,

@@ -1,20 +1,26 @@
 import type { ColumnCheck, ContractEntity, ContractField, Derived } from '@go-ship/schemas';
-import { camel, findName, snake } from '../names';
+import { findName, snake } from '../names';
+import { isMiss, resolveColumn, unresolvedIssue } from '../resolve';
 
 /* Parses the AI's one-line database rules. Anything that does not fit the grammar is an issue. */
 
-const fieldOf = (e: ContractEntity, f: string) =>
-  e.fields.find(
-    (x) =>
-      x.name.toLowerCase() === f.trim().toLowerCase() ||
-      x.column === snake(f) ||
-      camel(x.column) === f.trim(),
-  );
+/** A field of the row through the shared resolver (C0 task 2). */
+const fieldOf = (e: ContractEntity, f: string) => {
+  const r = resolveColumn(e, f);
+  return isMiss(r) ? undefined : r.field;
+};
 
 /** A column of the row, including the audit columns every table gets. */
-const columnOf = (e: ContractEntity, f: string) =>
-  fieldOf(e, f)?.column ??
-  (e.audit && ['created_at', 'updated_at'].includes(snake(f)) ? snake(f) : undefined);
+const columnOf = (e: ContractEntity, f: string) => {
+  const r = resolveColumn(e, f);
+  return isMiss(r) ? undefined : r.column;
+};
+
+/** The first name of `names` that is not a column of `e`, as an unresolved-reference issue. */
+const missing = (e: ContractEntity, line: string, names: string[]) => {
+  const miss = names.map((n) => resolveColumn(e, n)).find(isMiss);
+  return miss ? { issue: unresolvedIssue(`check "${line.trim()}"`, miss, e.name) } : null;
+};
 
 const entityOf = (entities: ContractEntity[], name: string) =>
   entities.find(
@@ -39,6 +45,7 @@ export function parseCheck(line: string, entities: ContractEntity[], source: str
     const e = entityOf(entities, cmp[1]!);
     const a = e && columnOf(e, cmp[2]!);
     const b = e && columnOf(e, cmp[4]!);
+    if (e && (!a || !b)) return missing(e, line, [cmp[2]!, cmp[4]!])!;
     if (!e || !a || !b) return { issue: `Check not understood: "${line}"` };
     const check: ColumnCheck = {
       kind: 'compare',
@@ -52,6 +59,7 @@ export function parseCheck(line: string, entities: ContractEntity[], source: str
   const m = /^\s*([^.:]+)\.([^:]+):\s*(.+?)\s*$/.exec(line);
   const e = m && entityOf(entities, m[1]!);
   const f = m && e && fieldOf(e, m[2]!);
+  if (m && e && !f) return missing(e, line, [m[2]!]) ?? { issue: `Check not understood: "${line}"` };
   if (!m || !e || !f) return { issue: `Check not understood: "${line}"` };
   const rule = m[3]!;
   const range = /^(-?[\d.]+)\s*(?:\.\.|–|-|to)\s*(-?[\d.]+)$/.exec(rule);

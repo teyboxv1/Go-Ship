@@ -1,8 +1,26 @@
 import type { BackendTarget } from '@go-ship/schemas';
-import { laravelEmitter } from './laravel';
-import { supabaseEmitter } from './supabase';
-import { typescriptEmitter } from './typescript';
+import { withoutHeld } from '../validate/holds';
+import { laravelEmitter as laravel } from './laravel';
+import { supabaseEmitter as supabase } from './supabase';
+import { typescriptEmitter as typescript } from './typescript';
 import type { StackEmitter } from './types';
+
+/**
+ * Every emitter sees the contract without its held operations (C0 task 5b), whoever calls it:
+ * the pack, Build Check or the CI sample scripts.
+ */
+const contained = (e: StackEmitter): StackEmitter => ({
+  ...e,
+  files: (c, revision, assets) => e.files(withoutHeld(c), revision, assets),
+  adapters: (c) => e.adapters(withoutHeld(c)),
+  phaseLines: (c, phase, n) => e.phaseLines(withoutHeld(c), phase, n),
+  probes: (i) => e.probes({ ...i, contract: withoutHeld(i.contract) }),
+  testCount: (c) => e.testCount(withoutHeld(c)),
+});
+
+const supabaseEmitter = contained(supabase);
+const typescriptEmitter = contained(typescript);
+const laravelEmitter = contained(laravel);
 
 /** Every stack Go Ship can generate (ADR 003). */
 const EMITTERS: StackEmitter[] = [supabaseEmitter, typescriptEmitter, laravelEmitter];

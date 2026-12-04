@@ -8,7 +8,12 @@ export {
 } from './contract';
 export { draftContext } from './draft-context';
 export { tableName, snake, camel } from './names';
-export { validateContract, contractBlocked } from './validate';
+export {
+  validateContract,
+  contractBlocked,
+  operationBlocks,
+  heldOperations,
+} from './validate';
 export * from './compile';
 export { compileOpenApi } from './api/openapi';
 export { checkOpenApi } from './api/openapi-check';

@@ -176,4 +176,4 @@ export function authFor(target: ContractTarget, guestAllowed: boolean) {
   };
 }
 
-export { derivePolicies } from './policies';
+

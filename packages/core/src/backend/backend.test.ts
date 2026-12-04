@@ -5,7 +5,7 @@ import { capabilityProfile } from './capabilities';
 import { compileContract, untracedRules } from './contract';
 import { fieldFromSpec } from './field-types';
 import { tableName } from './names';
-import { SUPABASE } from './test-fixture-helpers';
+import { SUPABASE, op } from './test-fixture-helpers';
 import { SAMPLES, barber, marketplace, perfume, travel, type Sample } from './test-fixtures';
 
 const tool = (id: string, targets: ('supabase' | 'typescript' | 'builtin')[]): ToolProfile => ({
@@ -159,16 +159,21 @@ describe('compileContract', () => {
     );
   });
 
-  it('gives tenant-scoped access to staff in a marketplace', () => {
-    const c = compile(marketplace);
+  it('gives a role tenant-scoped access only through its own operations (C0)', () => {
+    expect(compile(marketplace).policies.some((p) => p.role === 'Seller')).toBe(false);
+    const s = structuredClone(marketplace);
+    s.draft.operations.push(
+      op('updateListing', 'command', 'authenticated', 'Listing', 'Seller', 'title, price'),
+    );
+    const c = compile(s);
     expect(c.entities.find((e) => e.name === 'Listing')!.owner.via).toBe('tenant');
-    expect(c.policies).toContainEqual({
+    expect(c.policies.filter((p) => p.role === 'Seller')).toEqual([{
       entity: 'Listing',
       action: 'update',
       role: 'Seller',
       condition: 'tenant',
       where: [],
-    });
+    }]);
     expect(c.stateMachines[0]!.transitions.map((t) => t.to)).toEqual(['live', 'sold']);
   });
 

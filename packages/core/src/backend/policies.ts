@@ -1,73 +1,71 @@
-import type {
-  ContractEntity,
-  ContractRole,
-  Operation,
-  Policy,
-  QueryPattern,
-} from '@go-ship/schemas';
+import type { BackendContractContent, ContractEntity, Operation, Policy } from '@go-ship/schemas';
+import { holdSentence } from './access/holds';
+import { ANON, createdBy, operationNeeds } from './access/needs';
+import { scopeOf } from './access/scope';
 
-/**
- * Baseline access, deny by default: staff and admins see everything; signed-in users see their
- * own records and the public rows an operation offers them; anonymous users only rows a public
- * operation lists. A table with no owner and no such operation (or with personal data) stays
- * staff-only — never "everyone reads everything". Junction and internal tables are never public.
+/*
+ * Access containment (fix plan C0, task 5): deny by default, and every policy comes from an
+ * operation that names the role, scoped by the table's structure. Role names and levels never
+ * create access. A need that cannot be scoped safely emits nothing and holds its operation.
  */
-export function derivePolicies(
-  entities: ContractEntity[],
-  roles: ContractRole[],
-  operations: Operation[],
-  patterns: QueryPattern[] = [],
-): Policy[] {
-  const out: Policy[] = [];
-  const memo = new Map<string, Set<string>>();
-  const offered = (r: ContractRole) => {
-    if (!memo.has(r.name)) memo.set(r.name, offeredTables(entities, operations, r));
-    return memo.get(r.name)!;
-  };
-  for (const e of entities.filter((x) => x.kind === 'core' || x.kind === 'lookup')) {
-    // Tenant rows (a shop's listings) are a public catalog for buyers; only staff of the tenant manage them.
-    const owned = e.owner.via === 'self' || e.owner.via === 'relation';
-    const shared = !owned && !e.fields.some((f) => f.pii);
-    for (const r of roles) {
-      if (r.auth === 'admin' || r.auth === 'staff') {
-        const cond = r.auth === 'staff' && e.owner.via === 'tenant' ? 'tenant' : 'all';
-        for (const action of ['read', 'create', 'update', 'delete'] as const)
-          out.push({ entity: e.name, action, role: r.name, condition: cond, where: [] });
-      } else if (r.auth === 'user' && owned) {
-        for (const action of ['read', 'create', 'update'] as const)
-          out.push({ entity: e.name, action, role: r.name, condition: 'own', where: [] });
-      } else if (shared && offered(r).has(e.name)) {
-        out.push({
-          entity: e.name,
-          action: 'read',
-          role: r.name,
-          condition: 'all',
-          where: sharedSlice(e, entities, operations, patterns, r),
-        });
-      }
+
+type C = Pick<
+  BackendContractContent,
+  'entities' | 'operations' | 'stateMachines' | 'queryPatterns'
+>;
+
+export interface Containment {
+  policies: Policy[];
+  /** Held operations: id → the plain sentences that explain why. */
+  holds: Map<string, string[]>;
+}
+
+export function containAccess(c: C): Containment {
+  const needs = operationNeeds(c);
+  const policies: Policy[] = [];
+  const seen = new Set<string>();
+  const holds = new Map<string, string[]>();
+  const creates = new Map<string, Set<string>>();
+  for (const n of needs) {
+    if (!creates.has(n.role)) creates.set(n.role, createdBy(needs, n.role));
+    const s = scopeOf(c, n, creates.get(n.role)!);
+    const e = c.entities.find((x) => x.name === n.entity);
+    if (!s.ok) {
+      if (n.optional) continue;
+      const list = holds.get(n.op.id) ?? [];
+      const line = holdSentence(n, e, s.reason);
+      if (!list.includes(line)) holds.set(n.op.id, [...list, line]);
+      continue;
+    }
+    // Junction rows are readable through their own structural policy (compile/rls.ts).
+    if (!e || e.kind === 'junction') continue;
+    for (const condition of s.conditions) {
+      const where = condition === 'all' ? sharedSlice(c, e, n.role) : [];
+      const key = `${e.name}|${n.action}|${n.role}|${condition}|${JSON.stringify(where)}`;
+      if (seen.has(key)) continue;
+      seen.add(key);
+      policies.push({ entity: e.name, action: n.action, role: n.role, condition, where });
     }
   }
-  return out;
+  // A row a role adds is a row it may see again (the insert returns it): its own rows only.
+  for (const p of [...policies])
+    if (p.action === 'create' && p.condition === 'own') {
+      const key = `${p.entity}|read|${p.role}|own|[]`;
+      if (!seen.has(key)) {
+        seen.add(key);
+        policies.push({ ...p, action: 'read' });
+      }
+    }
+  return { policies, holds };
 }
 
-/**
- * Tables a role's queries show: the tables each query names, plus what those rows point at
- * (a product's category) or link to through a junction (a perfume's tags).
- */
-function offeredTables(entities: ContractEntity[], operations: Operation[], r: ContractRole) {
-  const out = new Set(operations.filter((o) => offers(o, r)).flatMap((o) => o.entities));
-  for (const name of [...out]) {
-    const e = entities.find((x) => x.name === name);
-    for (const f of e?.fields ?? []) if (f.type === 'ref' && f.ref) out.add(f.ref);
-    for (const j of entities.filter((x) => x.kind === 'junction'))
-      if (j.fields.some((f) => f.ref === name)) for (const f of j.fields) if (f.ref) out.add(f.ref);
-  }
-  return out;
-}
+export const derivePolicies = (c: C): Policy[] => containAccess(c).policies;
 
-const offers = (o: Operation, r: ContractRole) =>
+/** Queries a caller runs: listed roles, plus the signed-out caller for public queries. */
+const runs = (o: Operation, role: string) =>
   o.kind === 'query' &&
-  (o.exposure === 'public' || (r.auth === 'user' && (!o.roles.length || o.roles.includes(r.name))));
+  o.exposure !== 'internal' &&
+  (role === ANON ? o.exposure === 'public' : o.roles.includes(role));
 
 /** Does a row of `from` show `to` (a link to it, or a junction between them)? */
 const shows = (entities: ContractEntity[], from: string, to: string) =>
@@ -80,28 +78,24 @@ const shows = (entities: ContractEntity[], from: string, to: string) =>
   );
 
 /**
- * The fixed filter every query a role can run on this table shares (`is_published = true`):
- * then drafts stay hidden from that role in the database itself. When the role also sees the
- * table inside other rows (a product in an order line, a listing's category) → no filter.
+ * The fixed filter every query a caller runs on this table shares (`is_published = true`): then
+ * drafts stay hidden from that caller in the database itself. When the caller also sees the table
+ * inside other rows (a product in an order line, a listing's category) → no filter.
  */
-function sharedSlice(
-  e: ContractEntity,
-  entities: ContractEntity[],
-  operations: Operation[],
-  patterns: QueryPattern[],
-  r: ContractRole,
-): QueryPattern['where'] {
-  const queries = operations.filter((o) => offers(o, r));
+function sharedSlice(c: C, e: ContractEntity, role: string): Policy['where'] {
+  const queries = c.operations.filter((o) => runs(o, role));
   const own = queries.filter((o) => o.entities[0] === e.name);
   const inside = queries.some(
     (o) =>
       o.entities[0] !== e.name &&
-      (o.entities.includes(e.name) || shows(entities, o.entities[0]!, e.name)),
+      (o.entities.includes(e.name) || shows(c.entities, o.entities[0]!, e.name)),
   );
   if (!own.length || inside) return [];
   const slices = own.map((o) =>
-    patterns.filter((p) => p.by === o.id && p.entity === e.name).flatMap((p) => p.where),
+    c.queryPatterns.filter((p) => p.by === o.id && p.entity === e.name).flatMap((p) => p.where),
   );
   const key = (w: { column: string; value: string }) => `${w.column}=${w.value}`;
   return slices[0]!.filter((w) => slices.every((x) => x.some((y) => key(y) === key(w))));
 }
+
+export { ANON };

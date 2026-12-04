@@ -1,6 +1,7 @@
 import type { BackendContractContent, ContractEntity } from '@go-ship/schemas';
 import { isAccountTable } from '../ownership';
 import type { Identity } from './identity';
+import { noExecute } from './helpers-sql';
 import { q } from './sql';
 
 /* The account row ("my profile") is created by the database the moment someone signs up. */
@@ -39,11 +40,12 @@ export function accountTriggers(
     return [
       `-- ${e.name}: one row per user, created on sign-up.`,
       `create or replace function public.${q(fn)}() returns trigger`,
-      `language plpgsql security definer set search_path = public as $$`,
+      `language plpgsql security definer set search_path = '' as $$`,
       `begin`,
       `  insert into public.${q(e.table)} (${cols}) values (${vals}) on conflict (id) do nothing;`,
       `  return new;`,
       `end $$;`,
+      noExecute(`public.${q(fn)}()`, supabase),
       `drop trigger if exists ${q(fn)} on ${id.users};`,
       `create trigger ${q(fn)} after insert on ${id.users}`,
       `  for each row execute function public.${q(fn)}();`,

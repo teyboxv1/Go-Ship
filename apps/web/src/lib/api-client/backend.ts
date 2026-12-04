@@ -25,6 +25,8 @@ export interface BackendPackView {
   phases: { id: string; title: string; summary: string; markdown: string }[];
   files: { path: string; content: string }[];
   blocked: ValidationFinding[];
+  /** Actions Go Ship held back (C0): not built, each with its plain explanation. */
+  held: ValidationFinding[];
   apiProblems: string[];
 }
 

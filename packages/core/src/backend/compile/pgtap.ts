@@ -3,6 +3,7 @@ import { asUser, insert, rowId, USER_A, USER_B } from './pgtap-fixtures';
 import { integrityTests } from './pgtap-integrity';
 import { compileRpcs } from './rpc';
 import { hiddenRows, hiddenTests, inSlice } from './pgtap-slices';
+import { ANON } from '../access/needs';
 import { isAccountTable } from '../ownership';
 import { lit, orderTables, q } from './sql';
 
@@ -91,11 +92,9 @@ export function compilePgTap(c: C): { sql: string; assertions: number } {
   }
 
   // The public catalog (what browse/search operations show) is readable when signed out.
-  const anon = new Set(c.roles.filter((r) => r.auth === 'anonymous').map((r) => r.name));
   for (const e of ordered.filter((x) =>
     c.policies.some(
-      (p) =>
-        p.entity === x.name && p.action === 'read' && p.condition === 'all' && anon.has(p.role),
+      (p) => p.entity === x.name && p.action === 'read' && p.condition === 'all' && p.role === ANON,
     ),
   ))
     t.push(

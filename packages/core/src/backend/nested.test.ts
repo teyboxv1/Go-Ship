@@ -89,43 +89,42 @@ describe('customer data stays private', () => {
     expect(c.operations.map((o) => o.id)).not.toContain('registerWithEmail');
   });
 
-  it('no user or guest reads every row of a table with personal data', () => {
+  it('no role or guest reads every row of a table with personal data', () => {
     for (const s of SAMPLES) {
       const c = compiled(s);
       const pii = new Set(c.entities.filter((e) => e.fields.some((f) => f.pii)).map((e) => e.name));
       const open = c.policies.filter(
-        (p) =>
-          p.action === 'read' &&
-          p.condition === 'all' &&
-          pii.has(p.entity) &&
-          c.roles.some((r) => r.name === p.role && (r.auth === 'user' || r.auth === 'anonymous')),
+        (p) => p.action === 'read' && p.condition === 'all' && pii.has(p.entity),
       );
       expect(open, s.name).toEqual([]);
     }
   });
 
-  it('keeps tables no query offers staff-only, and catalog lookups readable', () => {
+  it('keeps tables no query offers closed, and catalog lookups readable', () => {
     const c = compiled();
     const reads = (entity: string) =>
       c.policies.filter((p) => p.entity === entity && p.action === 'read').map((p) => p.role);
-    expect(reads('Tag')).toContain('Visitor'); // a perfume's tags, through the junction
-    expect(reads('Customer')).toEqual(['Shopper', 'Admin']);
+    expect(reads('Tag')).toContain('anon'); // a perfume's tags, through the junction
+    // C0: no role reaches other users' rows by its name (the Admin totals query is held).
+    expect(reads('Customer')).toEqual(['Shopper']);
     expect(c.policies.find((p) => p.entity === 'Customer' && p.role === 'Shopper')!.condition).toBe(
       'own',
     );
   });
 
-  it('fails validation when personal data is readable by everyone (pass 4)', () => {
+  it('never keeps a policy that lets everyone read personal data (pass 4)', () => {
     const c = compiled();
     c.policies.push({
       entity: 'Customer',
       action: 'read',
-      role: 'Visitor',
+      role: 'anon',
       condition: 'all',
       where: [],
     });
+    // Policies are derived again from the operations on every validation (C0 containment).
     const v = validateContract({ ...c, validation: [] });
-    expect(v.validation.find((f) => f.code === 'pii-read-all')?.status).toBe('failed');
+    expect(v.policies.some((p) => p.entity === 'Customer' && p.condition === 'all')).toBe(false);
+    expect(v.validation.find((f) => f.code === 'unscoped-all')).toBeUndefined();
   });
 });
 
@@ -133,11 +132,12 @@ describe('list operations (S5 gaps 38, 39)', () => {
   const readWhere = (c: BackendContractContent, role: string) =>
     c.policies.find((p) => p.entity === 'Perfume' && p.action === 'read' && p.role === role)!.where;
 
-  it('hides drafts from guests and shoppers in the policy itself, not from staff', () => {
+  it('hides drafts from guests and shoppers in the policy itself', () => {
     const c = compiled();
-    expect(readWhere(c, 'Visitor')).toEqual([{ column: 'published', value: 'true' }]);
+    expect(readWhere(c, 'anon')).toEqual([{ column: 'published', value: 'true' }]);
     expect(readWhere(c, 'Shopper')).toEqual([{ column: 'published', value: 'true' }]);
-    expect(readWhere(c, 'Admin')).toEqual([]);
+    // C0: Admin has no operation on perfumes, so no policy (never one from the role's name).
+    expect(c.policies.some((p) => p.entity === 'Perfume' && p.role === 'Admin')).toBe(false);
   });
 
   it('keeps the slice off when the role also sees the table inside other rows', () => {
@@ -153,7 +153,7 @@ describe('list operations (S5 gaps 38, 39)', () => {
       concurrency: 'none',
     });
     expect(readWhere(compiled(s), 'Shopper')).toEqual([]);
-    expect(readWhere(compiled(s), 'Visitor')).toEqual([{ column: 'published', value: 'true' }]);
+    expect(readWhere(compiled(s), 'anon')).toEqual([{ column: 'published', value: 'true' }]);
   });
 
   it('gives each list its fixed slice, filters, search and sorts', () => {

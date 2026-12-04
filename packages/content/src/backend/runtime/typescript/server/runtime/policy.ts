@@ -2,32 +2,41 @@ import { sql, type SQL } from 'drizzle-orm';
 import { ident, withUser } from './db';
 import type { Entity, Policy, RuntimeContract, Viewer } from './types';
 
-const isStaff = (c: RuntimeContract, role: string) =>
-  c.roles[role] === 'staff' || c.roles[role] === 'admin';
+/** The signed-out caller of public lists (Go Ship's `anon` policies). */
+const ANON = 'anon';
 
-/** Does this contract role apply to the viewer? Guests get guest roles; users get user roles + granted staff roles. */
+/** A role every viewer must be granted in user_roles (it does not act on its own rows). */
+const isGranted = (c: RuntimeContract, role: string) => c.roles[role] === 'granted';
+
+/**
+ * Does a policy's role apply to the viewer? Guests get only the `anon` policies; a signed-in
+ * viewer gets the roles that act on their own rows, plus the roles an admin granted them.
+ * Never decided by a role's name.
+ */
 function applies(c: RuntimeContract, role: string, viewer: Viewer): boolean {
-  const auth = c.roles[role];
-  if (!viewer.id) return auth === 'anonymous';
-  if (auth === 'user') return true;
-  return isStaff(c, role) && viewer.roles.has(role);
+  if (!viewer.id) return role === ANON;
+  if (role === ANON || !(role in c.roles)) return false;
+  return !isGranted(c, role) || viewer.roles.has(role);
 }
 
 /**
  * Which rows the viewer may touch for an action, as SQL (deny by default): `true` for everyone's
  * rows, the owner or tenant condition from the contract, or `null` when nothing is allowed.
+ * `only` limits it to some roles' policies (the roles allowed to make a status move).
  */
 export function scope(
   c: RuntimeContract,
   entity: string,
   action: Policy['action'],
   viewer: Viewer,
+  only?: Set<string>,
 ): SQL | null {
   const e = c.entities[entity];
   if (!e) return null;
   const conditions: SQL[] = [];
   for (const p of c.policies) {
     if (p.entity !== entity || p.action !== action || !applies(c, p.role, viewer)) continue;
+    if (only && !only.has(p.role)) continue;
     if (p.condition === 'all' && !p.where?.length) return sql`true`;
     if (p.condition === 'all') conditions.push(slice(e, p.where));
     if (p.condition === 'own' && e.ownSql) conditions.push(withUser(e.ownSql, viewer.id));
@@ -68,10 +77,10 @@ export function slice(e: Entity, where: Policy['where']): SQL {
   );
 }
 
-/** A staff-only operation needs one of its roles. */
+/** An operation whose roles must all be granted needs one of them. */
 export function hasOperationRole(c: RuntimeContract, roles: string[], viewer: Viewer): boolean {
-  if (!roles.length || !roles.every((r) => isStaff(c, r))) return true;
+  if (!roles.length || !roles.every((r) => isGranted(c, r))) return true;
   return roles.some((r) => viewer.roles.has(r));
 }
 
-export { isStaff };
+export { isGranted };

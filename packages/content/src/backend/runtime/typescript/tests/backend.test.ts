@@ -18,7 +18,7 @@ let b: User;
 let staff: User;
 
 const staffRoles = Object.entries(contract.roles)
-  .filter(([, auth]) => auth === 'staff' || auth === 'admin')
+  .filter(([, kind]) => kind === 'granted')
   .map(([name]) => name);
 const isStaffOnly = (op: Operation) =>
   op.roles.length > 0 && op.roles.every((r) => staffRoles.includes(r));

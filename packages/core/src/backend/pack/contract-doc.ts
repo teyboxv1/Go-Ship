@@ -1,3 +1,4 @@
+import { heldSection } from './held';
 import type { BackendContent, BackendContractContent } from '@go-ship/schemas';
 import { adapterMap } from '../api/adapter-map';
 import { planIndexes } from '../compile/indexes';
@@ -62,6 +63,7 @@ export function contractDoc(
           ...c.blocked.map((b) => `- **${b.capability}** — ${b.need}: ${b.why}`),
         ]
       : []),
+    ...heldSection(c),
     '',
     '## What the app needs',
     table(

@@ -1,5 +1,6 @@
 import type { BackendContractContent, ValidationFinding } from '@go-ship/schemas';
 import { massAssignment, objectAccess } from './access';
+import { containment } from './containment';
 import { concurrency, money, stateMachines } from './domain';
 import type { Pass } from './finding';
 import { enforceable, guestConflicts, refsResolve, traceable } from './refs';
@@ -15,6 +16,7 @@ const PASSES: Pass[] = [
   refsResolve,
   traceable,
   enforceable,
+  containment,
   objectAccess,
   stateMachines,
   concurrency,
@@ -41,6 +43,4 @@ export function validateContract(
   return { ...c, validation: findings.sort((a, b) => a.pass - b.pass) };
 }
 
-/** Gate G1: no failed pass. Judgment items are shown to the user but do not block. */
-export const contractBlocked = (c: BackendContractContent) =>
-  c.validation.filter((f) => f.status === 'failed');
+export { contractBlocked, heldOperations, operationBlocks, withoutHeld } from './holds';

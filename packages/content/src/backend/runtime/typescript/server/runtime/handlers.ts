@@ -1,9 +1,9 @@
 import { sql, type SQL } from 'drizzle-orm';
 import type { Rule } from '../rules/types';
-import { ident, rows, withUser, type Db, type Row } from './db';
+import { ident, rows, type Db, type Row } from './db';
 import { HttpError } from './errors';
 import { remember, replay } from './idempotency';
-import { isStaff, scope } from './policy';
+import { scope } from './policy';
 import { inputSchema } from './validate';
 import type { Entity, Operation, RuntimeContract, Viewer } from './types';
 import { assertMayCreate, insert, inputValues, prepare, value } from './write';
@@ -71,12 +71,10 @@ export async function transition(x: Ctx, id: string, body: unknown) {
   const to = moves[0]!.to;
   const field = moves[0]!.field;
   const froms = moves.filter((m) => m.to === to).map((m) => m.from);
-  const guards: SQL[] = [];
-  for (const by of new Set(moves.map((m) => m.by))) {
-    if (isStaff(x.c, by) && x.viewer.roles.has(by)) guards.push(sql`true`);
-    else if (x.c.roles[by] === 'user' && x.e.ownSql) guards.push(withUser(x.e.ownSql, x.viewer.id));
-  }
-  if (!guards.length) throw new HttpError(403, 'not_allowed', 'Not allowed.');
+  // The roles allowed to make this move, each within its own update scope (never a whole table).
+  const allowed = scope(x.c, x.op.entity, 'update', x.viewer, new Set(moves.map((m) => m.by)));
+  if (!allowed) throw new HttpError(403, 'not_allowed', 'Not allowed.');
+  const guards: SQL[] = [allowed];
   return x.db.transaction(async (tx) => {
     const input = (body ?? {}) as Record<string, unknown>;
     await x.rules[x.op.id]?.({

@@ -123,7 +123,7 @@ export function schemaSql(c: C, identity: Identity = SUPABASE_IDENTITY): string 
         `create index if not exists ${q(i.name)} on public.${q(i.table)} (${i.columns.map(q).join(', ')})${i.where.length ? ` where ${i.where.map((w) => `${q(w.column)} = ${lit(w.value)}`).join(' and ')}` : ''}; -- ${i.reason}`,
     ),
     ...caseInsensitiveIndexes(c),
-    ...aggregateTriggers(c),
+    ...aggregateTriggers(c, identity),
     ...(audited.length ? [UPDATED_AT] : []),
     ...audited.map(
       (e) =>
