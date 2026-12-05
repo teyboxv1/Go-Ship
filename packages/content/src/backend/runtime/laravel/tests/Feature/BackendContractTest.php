@@ -213,7 +213,8 @@ foreach ($contract['entities'] as $name => $e) {
 
 // Held operations (C0): Go Ship did not generate them, so no route may serve them, even to a
 // user with every role. The list comes from goship/held-routes.json (generated with this suite).
-$heldFile = base_path('goship/held-routes.json');
+// Read before the app boots (test collection), so the path is relative to this file.
+$heldFile = dirname(__DIR__, 2).'/goship/held-routes.json';
 foreach (is_file($heldFile) ? json_decode((string) file_get_contents($heldFile), true) : [] as $h) {
     it($h['id'].' is held: no route serves it (404)', function () use ($h) {
         $r = GoShip::call($this, $h['method'], str_replace(':id', (string) Str::uuid(), $h['path']), $this->staff);
