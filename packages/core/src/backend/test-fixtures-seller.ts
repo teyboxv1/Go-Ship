@@ -4,7 +4,9 @@ import { marketplace } from './test-fixtures';
 /*
  * T-SEC-1 (fix plan §6): the marketplace sample plus the seller's own operations — add a listing
  * to their store (a database function: the store row is locked), edit it, mark it sold (a status
- * move), rename their store, and read the offers on their listings. Tests only.
+ * move), rename their store, read their store's listings and the offers on them. Tests only.
+ * The sample's public `browseListings` is held (its R1 "live listings only" names no column and
+ * the query has no status filter), so sellers see their listings through their own query.
  */
 export const marketplaceSellers: Sample = {
   ...marketplace,
@@ -18,6 +20,7 @@ export const marketplaceSellers: Sample = {
       op('markSold', 'command', 'authenticated', 'Listing', 'Seller'),
       op('updateStore', 'command', 'authenticated', 'Store', 'Seller', 'name'),
       op('listStoreOffers', 'query', 'authenticated', 'Offer', 'Seller'),
+      op('listStoreListings', 'query', 'authenticated', 'Listing', 'Seller'),
     ],
   },
 };

@@ -9,9 +9,12 @@ import { finding } from './finding';
  * operations are held; when it names only a table, the whole contract is blocked, because every
  * write to that table would be unprotected. Runs in pass 4, on the re-derived policies.
  */
-export function unenforcedRules(c: BackendContractContent): ValidationFinding[] {
+export function unenforcedRules(
+  c: BackendContractContent,
+  ruleHeld: Set<string> = new Set(),
+): ValidationFinding[] {
   return c.invariants
-    .filter((v) => databaseRule(v) && c0Critical(c, v) && !hasArtifact(c, v))
+    .filter((v) => databaseRule(v) && c0Critical(c, v) && !hasArtifact(c, v, ruleHeld))
     .flatMap((v) => {
       const why = `${v.id} (${v.source}) "${v.statement}" must be enforced by the database (${v.enforcement} on ${v.location || 'no location'}), but nothing Go Ship generates enforces it`;
       const ops = locationOps(c, v);

@@ -1,7 +1,8 @@
 import type { BackendContractContent, ContractEntity, Operation, Policy } from '@go-ship/schemas';
-import { holdSentence } from './access/holds';
+import { holdSentence, visibilityHoldSentence } from './access/holds';
 import { ANON, createdBy, operationNeeds } from './access/needs';
 import { scopeOf } from './access/scope';
+import { sliceAllowed, type VisibilityRule } from './rules/visibility';
 
 /*
  * Access containment (fix plan C0, task 5): deny by default, and every policy comes from an
@@ -18,29 +19,50 @@ export interface Containment {
   policies: Policy[];
   /** Held operations: id → the plain sentences that explain why. */
   holds: Map<string, string[]>;
+  /** Tables whose unfiltered reads were held for an `rls` rule (the rule is handled by the hold). */
+  ruleHeld: Set<string>;
 }
 
-export function containAccess(c: C): Containment {
-  const needs = operationNeeds(c);
+export interface ContainOptions {
+  /** `rls` rules per table (rules/visibility.ts): an unfiltered `all` read never carries one. */
+  visibility?: Map<string, VisibilityRule[]>;
+  /** Held operations: they add no policy, but the roles' own rows stay as the whole app has them. */
+  exclude?: Set<string>;
+}
+
+export function containAccess(c: C, opts: ContainOptions = {}): Containment {
+  const all = operationNeeds(c);
+  const needs = opts.exclude ? all.filter((n) => !opts.exclude!.has(n.op.id)) : all;
   const policies: Policy[] = [];
   const seen = new Set<string>();
   const holds = new Map<string, string[]>();
   const creates = new Map<string, Set<string>>();
+  const ruleHeld = new Set<string>();
+  const hold = (id: string, line: string) => {
+    const list = holds.get(id) ?? [];
+    if (!list.includes(line)) holds.set(id, [...list, line]);
+  };
   for (const n of needs) {
-    if (!creates.has(n.role)) creates.set(n.role, createdBy(needs, n.role));
+    if (!creates.has(n.role)) creates.set(n.role, createdBy(all, n.role));
     const s = scopeOf(c, n, creates.get(n.role)!);
     const e = c.entities.find((x) => x.name === n.entity);
     if (!s.ok) {
-      if (n.optional) continue;
-      const list = holds.get(n.op.id) ?? [];
-      const line = holdSentence(n, e, s.reason);
-      if (!list.includes(line)) holds.set(n.op.id, [...list, line]);
+      if (!n.optional) hold(n.op.id, holdSentence(n, e, s.reason));
       continue;
     }
     // Junction rows are readable through their own structural policy (compile/rls.ts).
     if (!e || e.kind === 'junction') continue;
-    for (const condition of s.conditions) {
-      const where = condition === 'all' ? sharedSlice(c, e, n.role) : [];
+    const rules = opts.visibility?.get(e.name) ?? [];
+    const sliced = (cond: Policy['condition']) => (cond === 'all' ? sharedSlice(c, e, n.role) : []);
+    const broken = s.conditions.includes('all') ? sliceAllowed(rules, sliced('all')) : null;
+    const conditions = broken ? s.conditions.filter((x) => x !== 'all') : s.conditions;
+    if (broken && !conditions.length) {
+      ruleHeld.add(e.name);
+      if (!n.optional) hold(n.op.id, visibilityHoldSentence(n, e, broken.rule));
+      continue;
+    }
+    for (const condition of conditions) {
+      const where = sliced(condition);
       const key = `${e.name}|${n.action}|${n.role}|${condition}|${JSON.stringify(where)}`;
       if (seen.has(key)) continue;
       seen.add(key);
@@ -56,10 +78,11 @@ export function containAccess(c: C): Containment {
         policies.push({ ...p, action: 'read' });
       }
     }
-  return { policies, holds };
+  return { policies, holds, ruleHeld };
 }
 
-export const derivePolicies = (c: C): Policy[] => containAccess(c).policies;
+export const derivePolicies = (c: C, opts: ContainOptions = {}): Policy[] =>
+  containAccess(c, opts).policies;
 
 /** Queries a caller runs: listed roles, plus the signed-out caller for public queries. */
 const runs = (o: Operation, role: string) =>

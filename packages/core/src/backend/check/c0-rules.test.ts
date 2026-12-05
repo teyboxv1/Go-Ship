@@ -4,6 +4,7 @@ import { describe, expect, it } from 'vitest';
 import { emitterFor } from '../stacks';
 import { compileSample, packOf } from '../test-compile';
 import { grove, review } from '../test-fixtures-unfamiliar';
+import { liveListings } from '../test-fixtures-visibility';
 import { contractBlocked, withoutHeld } from '../validate';
 import { runBackendCheck } from './run';
 
@@ -62,5 +63,42 @@ describe('T-INV-0: unenforced critical rules', () => {
     expect(last.fixPrompt).not.toMatch(/All \d+ backend phases .* pass/);
     expect(last.fixPrompt).toMatch(/INV-5 \(R5\): No self-review/);
     expect(last.fixPrompt).toMatch(/not ready to go live/);
+  });
+});
+
+describe('C0 release fix: an rls rule no policy is tied to is never reported as passing', () => {
+  it('marketplace R2 (rls on Offer, no column named) is not_verified and the final message is not a pass', () => {
+    const c = compileSample(liveListings, 'typescript');
+    const pack = packOf(c, backendContent, CLAUDE_CODE);
+    const files = pack.files.map((x) => ({
+      path: x.path,
+      content: x.content.replace(/done\s*=\s*false/g, 'done = true').replace(/\/\/ TODO.*$/gm, ''),
+    }));
+    const testCount = emitterFor('typescript')!.testCount(withoutHeld(c));
+    const upTo = pack.phases.findIndex((p) => p.id === 'hardening') + 1;
+    const last = runBackendCheck({
+      id: 'bc',
+      projectId: 'p',
+      projectName: 'Market',
+      toolName: 'Claude Code',
+      contract: c,
+      revision: 1,
+      phases: pack.phases.slice(0, upTo),
+      shipped: pack.files,
+      testCount,
+      snapshot: { files, dependencies: {}, skipped: 0, truncated: false },
+      phase: upTo,
+      testOutput: ` Test Files  1 passed (1)
+      Tests  ${testCount} passed (${testCount})`,
+      now: '2026-12-05T00:00:00Z',
+    });
+    const r2 = last.items.find((x) => x.id === 'rule-unverified' && x.title.includes('(R2)'));
+    expect(r2?.status).toBe('not_verified');
+    // R1 is tied to Listing(status) by the status = live filter: not listed as unverified.
+    expect(last.items.some((x) => x.id === 'rule-unverified' && x.title.includes('(R1)'))).toBe(
+      false,
+    );
+    expect(last.fixPrompt).not.toMatch(/All \d+ backend phases .* pass/);
+    expect(last.fixPrompt).toMatch(/INV-2 \(R2\)/);
   });
 });

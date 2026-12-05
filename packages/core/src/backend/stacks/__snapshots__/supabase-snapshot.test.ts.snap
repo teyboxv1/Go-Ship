@@ -78,7 +78,7 @@ grant execute on function public.has_role(text) to authenticated;
 alter table public."barbers" enable row level security;
 grant select on public."barbers" to anon, authenticated;
 revoke insert, update on public."barbers" from authenticated;
-grant delete on public."barbers" to authenticated;
+revoke delete on public."barbers" from anon, authenticated;
 grant insert ("name"), update ("name") on public."barbers" to authenticated;
 
 drop policy if exists "barbers_read_authenticated" on public."barbers";
@@ -92,7 +92,7 @@ create policy "barbers_read_anon" on public."barbers"
 alter table public."appointments" enable row level security;
 grant select on public."appointments" to anon, authenticated;
 revoke insert, update on public."appointments" from authenticated;
-grant delete on public."appointments" to authenticated;
+revoke delete on public."appointments" from anon, authenticated;
 grant insert ("barber_id", "starts_at", "ends_at"), update ("barber_id", "starts_at", "ends_at") on public."appointments" to authenticated;
 
 drop policy if exists "appointments_create_authenticated" on public."appointments";
@@ -290,7 +290,7 @@ grant execute on function public.has_role(text) to authenticated;
 alter table public."clinics" enable row level security;
 grant select on public."clinics" to anon, authenticated;
 revoke insert, update on public."clinics" from authenticated;
-grant delete on public."clinics" to authenticated;
+revoke delete on public."clinics" from anon, authenticated;
 grant insert ("name"), update ("name") on public."clinics" to authenticated;
 
 drop policy if exists "clinics_read_authenticated" on public."clinics";
@@ -304,7 +304,7 @@ create policy "clinics_read_anon" on public."clinics"
 alter table public."visits" enable row level security;
 grant select on public."visits" to anon, authenticated;
 revoke insert, update on public."visits" from authenticated;
-grant delete on public."visits" to authenticated;
+revoke delete on public."visits" from anon, authenticated;
 grant insert ("clinic_id", "starts_at", "ends_at", "reason"), update ("clinic_id", "starts_at", "ends_at", "reason") on public."visits" to authenticated;
 
 drop policy if exists "visits_read_authenticated" on public."visits";
@@ -322,7 +322,7 @@ create policy "visits_update_authenticated" on public."visits"
 alter table public."reviews" enable row level security;
 grant select on public."reviews" to anon, authenticated;
 revoke insert, update on public."reviews" from authenticated;
-grant delete on public."reviews" to authenticated;
+revoke delete on public."reviews" from anon, authenticated;
 grant insert ("visit_id", "stars", "comment"), update ("visit_id", "stars", "comment") on public."reviews" to authenticated;
 
 drop policy if exists "reviews_create_authenticated" on public."reviews";
@@ -579,13 +579,13 @@ grant execute on function public.has_role(text) to authenticated;
 alter table public."customers" enable row level security;
 grant select on public."customers" to anon, authenticated;
 revoke insert, update on public."customers" from authenticated;
-grant delete on public."customers" to authenticated;
+revoke delete on public."customers" from anon, authenticated;
 grant insert ("name", "email"), update ("name", "email") on public."customers" to authenticated;
 
 alter table public."menu_items" enable row level security;
 grant select on public."menu_items" to anon, authenticated;
 revoke insert, update on public."menu_items" from authenticated;
-grant delete on public."menu_items" to authenticated;
+revoke delete on public."menu_items" from anon, authenticated;
 grant insert ("name", "price", "category"), update ("name", "price", "category") on public."menu_items" to authenticated;
 
 drop policy if exists "menu_items_read_authenticated" on public."menu_items";
@@ -599,7 +599,7 @@ create policy "menu_items_read_anon" on public."menu_items"
 alter table public."orders" enable row level security;
 grant select on public."orders" to anon, authenticated;
 revoke insert, update on public."orders" from authenticated;
-grant delete on public."orders" to authenticated;
+revoke delete on public."orders" from anon, authenticated;
 
 drop policy if exists "orders_create_authenticated" on public."orders";
 create policy "orders_create_authenticated" on public."orders"
@@ -612,7 +612,7 @@ create policy "orders_read_authenticated" on public."orders"
 alter table public."order_lines" enable row level security;
 grant select on public."order_lines" to anon, authenticated;
 revoke insert, update on public."order_lines" from authenticated;
-grant delete on public."order_lines" to authenticated;
+revoke delete on public."order_lines" from anon, authenticated;
 grant insert ("order_id", "menu_item_id", "quantity"), update ("order_id", "menu_item_id", "quantity") on public."order_lines" to authenticated;
 ",
     "path": "supabase/migrations/0001_backend_contract.sql",
@@ -806,35 +806,19 @@ grant execute on function public.is_member(uuid) to authenticated;
 alter table public."stores" enable row level security;
 grant select on public."stores" to anon, authenticated;
 revoke insert, update on public."stores" from authenticated;
-grant delete on public."stores" to authenticated;
+revoke delete on public."stores" from anon, authenticated;
 grant insert ("name"), update ("name") on public."stores" to authenticated;
-
-drop policy if exists "stores_read_authenticated" on public."stores";
-create policy "stores_read_authenticated" on public."stores"
-  for select to authenticated using (true);
-
-drop policy if exists "stores_read_anon" on public."stores";
-create policy "stores_read_anon" on public."stores"
-  for select to anon using (true);
 
 alter table public."listings" enable row level security;
 grant select on public."listings" to anon, authenticated;
 revoke insert, update on public."listings" from authenticated;
-grant delete on public."listings" to authenticated;
+revoke delete on public."listings" from anon, authenticated;
 grant insert ("title", "price", "store_id"), update ("title", "price", "store_id") on public."listings" to authenticated;
-
-drop policy if exists "listings_read_authenticated" on public."listings";
-create policy "listings_read_authenticated" on public."listings"
-  for select to authenticated using (true);
-
-drop policy if exists "listings_read_anon" on public."listings";
-create policy "listings_read_anon" on public."listings"
-  for select to anon using (true);
 
 alter table public."offers" enable row level security;
 grant select on public."offers" to anon, authenticated;
 revoke insert, update on public."offers" from authenticated;
-grant delete on public."offers" to authenticated;
+revoke delete on public."offers" from anon, authenticated;
 grant insert ("listing_id", "amount"), update ("listing_id", "amount") on public."offers" to authenticated;
 
 drop policy if exists "offers_create_authenticated" on public."offers";
@@ -852,7 +836,7 @@ create policy "offers_read_authenticated" on public."offers"
     "content": "-- Backend Contract tests (compiled by Go Ship). Run: supabase test db
 begin;
 create extension if not exists pgtap;
-select plan(18);
+select plan(16);
 
 -- Fixture rows: user B owns every personal row.
 insert into auth.users (id, email) values ('00000000-0000-4000-8000-00000000000a', 'a@test.local'), ('00000000-0000-4000-8000-00000000000b', 'b@test.local') on conflict (id) do nothing;
@@ -882,14 +866,6 @@ reset role;
 set local role anon;
 select set_config('request.jwt.claim.sub', '', true);
 select is((select count(*) from public."offers"), 0::bigint, 'guests cannot read offers');
-reset role;
-set local role anon;
-select set_config('request.jwt.claim.sub', '', true);
-select is((select count(*) from public."stores"), 1::bigint, 'guests can browse stores');
-reset role;
-set local role anon;
-select set_config('request.jwt.claim.sub', '', true);
-select is((select count(*) from public."listings"), 1::bigint, 'guests can browse listings');
 reset role;
 set local role authenticated;
 select set_config('request.jwt.claim.sub', '00000000-0000-4000-8000-00000000000b', true);
@@ -1076,7 +1052,7 @@ alter table public."perfumes" enable row level security;
 revoke select on public."perfumes" from anon, authenticated;
 grant select ("id", "name", "price", "stock", "published", "created_at", "updated_at") on public."perfumes" to anon, authenticated;
 revoke insert, update on public."perfumes" from authenticated;
-grant delete on public."perfumes" to authenticated;
+revoke delete on public."perfumes" from anon, authenticated;
 grant insert ("name", "price", "stock", "published", "cost_price"), update ("name", "price", "stock", "published", "cost_price") on public."perfumes" to authenticated;
 
 drop policy if exists "perfumes_read_authenticated" on public."perfumes";
@@ -1090,7 +1066,7 @@ create policy "perfumes_read_anon" on public."perfumes"
 alter table public."tags" enable row level security;
 grant select on public."tags" to anon, authenticated;
 revoke insert, update on public."tags" from authenticated;
-grant delete on public."tags" to authenticated;
+revoke delete on public."tags" from anon, authenticated;
 grant insert ("label"), update ("label") on public."tags" to authenticated;
 
 drop policy if exists "tags_read_authenticated" on public."tags";
@@ -1104,7 +1080,7 @@ create policy "tags_read_anon" on public."tags"
 alter table public."customers" enable row level security;
 grant select on public."customers" to anon, authenticated;
 revoke insert, update on public."customers" from authenticated;
-grant delete on public."customers" to authenticated;
+revoke delete on public."customers" from anon, authenticated;
 grant insert ("full_name", "email", "mobile"), update ("full_name", "email", "mobile") on public."customers" to authenticated;
 
 drop policy if exists "customers_read_authenticated" on public."customers";
@@ -1114,7 +1090,7 @@ create policy "customers_read_authenticated" on public."customers"
 alter table public."addresses" enable row level security;
 grant select on public."addresses" to anon, authenticated;
 revoke insert, update on public."addresses" from authenticated;
-grant delete on public."addresses" to authenticated;
+revoke delete on public."addresses" from anon, authenticated;
 grant insert ("city", "street"), update ("city", "street") on public."addresses" to authenticated;
 
 drop policy if exists "addresses_create_authenticated" on public."addresses";
@@ -1128,7 +1104,7 @@ create policy "addresses_read_authenticated" on public."addresses"
 alter table public."orders" enable row level security;
 grant select on public."orders" to anon, authenticated;
 revoke insert, update on public."orders" from authenticated;
-grant delete on public."orders" to authenticated;
+revoke delete on public."orders" from anon, authenticated;
 grant insert ("address_id"), update ("address_id") on public."orders" to authenticated;
 
 drop policy if exists "orders_create_authenticated" on public."orders";
@@ -1142,7 +1118,7 @@ create policy "orders_read_authenticated" on public."orders"
 alter table public."order_items" enable row level security;
 grant select on public."order_items" to anon, authenticated;
 revoke insert, update on public."order_items" from authenticated;
-grant delete on public."order_items" to authenticated;
+revoke delete on public."order_items" from anon, authenticated;
 grant insert ("order_id", "perfume_id", "quantity"), update ("order_id", "perfume_id", "quantity") on public."order_items" to authenticated;
 
 drop policy if exists "order_items_create_authenticated" on public."order_items";
@@ -1156,7 +1132,7 @@ create policy "order_items_read_authenticated" on public."order_items"
 alter table public."perfume_tags" enable row level security;
 grant select on public."perfume_tags" to anon, authenticated;
 revoke insert, update on public."perfume_tags" from authenticated;
-grant delete on public."perfume_tags" to authenticated;
+revoke delete on public."perfume_tags" from anon, authenticated;
 grant insert ("perfume_id", "tag_id"), update ("perfume_id", "tag_id") on public."perfume_tags" to authenticated;
 
 drop policy if exists "perfume_tags_read" on public."perfume_tags";
@@ -1419,7 +1395,7 @@ grant execute on function public.has_role(text) to authenticated;
 alter table public."flights" enable row level security;
 grant select on public."flights" to anon, authenticated;
 revoke insert, update on public."flights" from authenticated;
-grant delete on public."flights" to authenticated;
+revoke delete on public."flights" from anon, authenticated;
 grant insert ("origin", "destination", "depart_date", "price", "seats_left"), update ("origin", "destination", "depart_date", "price", "seats_left") on public."flights" to authenticated;
 
 drop policy if exists "flights_read_authenticated" on public."flights";
@@ -1433,7 +1409,7 @@ create policy "flights_read_anon" on public."flights"
 alter table public."bookings" enable row level security;
 grant select on public."bookings" to anon, authenticated;
 revoke insert, update on public."bookings" from authenticated;
-grant delete on public."bookings" to authenticated;
+revoke delete on public."bookings" from anon, authenticated;
 grant insert ("flight_id", "email"), update ("flight_id", "email") on public."bookings" to authenticated;
 
 drop policy if exists "bookings_create_authenticated" on public."bookings";

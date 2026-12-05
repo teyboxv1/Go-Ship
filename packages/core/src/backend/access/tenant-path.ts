@@ -29,9 +29,7 @@ export interface Hop {
 }
 
 export type TenantPath =
-  | { kind: 'self' }
-  | { kind: 'path'; hops: Hop[] }
-  | { kind: 'none' | 'ambiguous' };
+  { kind: 'self' } | { kind: 'path'; hops: Hop[] } | { kind: 'none' | 'ambiguous' };
 
 const MAX_HOPS = 3;
 
@@ -46,7 +44,9 @@ export function tenantPath(c: Entities, e: ContractEntity): TenantPath {
   if (e.name === t.name) return { kind: 'self' };
   if (e.owner.via === 'tenant') {
     const col = ownerColumn(e);
-    return col ? { kind: 'path', hops: [{ from: e.name, column: col, to: t.name }] } : { kind: 'none' };
+    return col
+      ? { kind: 'path', hops: [{ from: e.name, column: col, to: t.name }] }
+      : { kind: 'none' };
   }
   let frontier: Hop[][] = [[]];
   for (let depth = 0; depth < MAX_HOPS; depth++) {

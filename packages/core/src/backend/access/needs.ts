@@ -32,7 +32,7 @@ export function writeAction(c: Pick<C, 'stateMachines'>, op: Operation): 'create
 }
 
 /** Tables a query's rows show besides its own: what they link to, and junction partners. */
-function shownBy(c: C, name: string): string[] {
+export function shownBy(c: Pick<C, 'entities'>, name: string): string[] {
   const out = new Set<string>();
   const e = c.entities.find((x) => x.name === name);
   for (const f of e?.fields ?? []) if (f.type === 'ref' && f.ref) out.add(f.ref);
@@ -50,7 +50,10 @@ export function operationNeeds(c: C): Need[] {
   const out: Need[] = [];
   for (const op of c.operations) {
     if (op.exposure === 'internal') continue;
-    const callers = [...op.roles, ...(op.kind === 'query' && op.exposure === 'public' ? [ANON] : [])];
+    const callers = [
+      ...op.roles,
+      ...(op.kind === 'query' && op.exposure === 'public' ? [ANON] : []),
+    ];
     const add = (entity: string, action: Policy['action'], optional = false) => {
       for (const role of callers) out.push({ op, role, entity, action, optional });
     };
@@ -70,6 +73,8 @@ export function operationNeeds(c: C): Need[] {
 /** Tables a role adds rows to in some operation (its own rows: rule (a) of the containment). */
 export function createdBy(needs: Need[], role: string): Set<string> {
   return new Set(
-    needs.filter((n) => n.role === role && n.action === 'create' && !n.optional).map((n) => n.entity),
+    needs
+      .filter((n) => n.role === role && n.action === 'create' && !n.optional)
+      .map((n) => n.entity),
   );
 }

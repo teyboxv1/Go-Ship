@@ -108,13 +108,18 @@ function readGrants(e: ContractEntity): string[] {
  * Table grants for the Supabase API roles. Writes are granted per column, so status, totals and
  * owners change only through Go Ship's database functions (mass assignment blocked in the DB).
  */
-function grantsFor(e: ContractEntity): string {
+function grantsFor(c: C, e: ContractEntity): string {
   const cols = writableColumns(e).map(q).join(', ');
+  // Delete only where a policy allows it: a stale delete policy from an older revision then has
+  // no grant to work with (C0 release fix, existing databases).
+  const deletes = c.policies.some((p) => p.entity === e.name && p.action === 'delete');
   return [
     `alter table public.${q(e.table)} enable row level security;`,
     ...readGrants(e),
     `revoke insert, update on public.${q(e.table)} from authenticated;`,
-    `grant delete on public.${q(e.table)} to authenticated;`,
+    deletes
+      ? `grant delete on public.${q(e.table)} to authenticated;`
+      : `revoke delete on public.${q(e.table)} from anon, authenticated;`,
     ...(cols
       ? [`grant insert (${cols}), update (${cols}) on public.${q(e.table)} to authenticated;`]
       : []),
@@ -178,7 +183,7 @@ export function accessSql(c: C): string {
     ...(c.roles.length || tenant ? [HAS_ROLE] : []),
     ...(tenant ? [tenantSql(tenant)] : []),
     ...c.entities.flatMap((e) => [
-      grantsFor(e),
+      grantsFor(c, e),
       ...(e.kind === 'junction' ? junctionPolicies(c, e) : policiesFor(c, e)),
     ]),
   ].join('\n\n');

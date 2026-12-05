@@ -33,7 +33,8 @@ export function c0Critical(c: C, v: Invariant): boolean {
 }
 
 /** Database rules need a compiled artifact; server rules are code the coding tool writes. */
-export const databaseRule = (v: Invariant) => v.enforcement === 'constraint' || v.enforcement === 'rls';
+export const databaseRule = (v: Invariant) =>
+  v.enforcement === 'constraint' || v.enforcement === 'rls';
 
 /** Critical rules only the coding tool can implement (C0 cannot check them: never "passed"). */
 export const unverifiedRules = (c: C) =>
