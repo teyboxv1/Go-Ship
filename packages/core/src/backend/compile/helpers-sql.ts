@@ -31,7 +31,7 @@ create policy "user_roles_read_own" on public.user_roles
   for select to authenticated using (user_id = auth.uid());
 grant select on public.user_roles to authenticated;
 
--- Roles are granted by an admin or the service role, never by the user themselves.
+-- Roles are granted with the service role (server side), never by the user themselves.
 create or replace function public.has_role(r text) returns boolean
 language sql stable security definer set search_path = '' as $$
   select exists (select 1 from public.user_roles where user_id = auth.uid() and role = r)

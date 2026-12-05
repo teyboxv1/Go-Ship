@@ -62,13 +62,17 @@ function body(c: C, op: Operation, e: ContractEntity) {
       inputs: [],
       lines: [
         ...locks,
+        // Out of scope first (42501, as RLS would refuse it), then the state check (P0001).
+        `  if not exists (select 1 from public.${q(e.table)} where id = (payload->>'id')::uuid and (${rowGuard(c, e, by, 'update')})) then`,
+        ...deny(`Not found or not yours`),
+        `  end if;`,
         `  update public.${q(e.table)} set ${q(machine.field)} = ${lit(to)}`,
         `   where id = (payload->>'id')::uuid`,
         `     and ${q(machine.field)} in (${same.map((t) => lit(t.from)).join(', ')})`,
         `     and (${rowGuard(c, e, by, 'update')})`,
         `   returning to_jsonb(${q(e.table)}.*) into result;`,
         `  if result is null then`,
-        ...deny(`Not allowed: this ${e.name} cannot move to ${to} now, or not by you`, 'P0001'),
+        ...deny(`Not allowed: this ${e.name} cannot move to ${to} now`, 'P0001'),
         `  end if;`,
         ...newRowCheck(c, e, by, 'update', true),
         ...todos,
@@ -91,7 +95,7 @@ function body(c: C, op: Operation, e: ContractEntity) {
               `   where id = (payload->>'id')::uuid and (${rowGuard(c, e, op.roles, 'update')})`,
               `   returning to_jsonb(${q(e.table)}.*) into result;`,
               `  if result is null then`,
-              ...deny(`Not found or not yours`, 'P0002'),
+              ...deny(`Not found or not yours`),
               `  end if;`,
               ...newRowCheck(c, e, op.roles, 'update', true),
             ]

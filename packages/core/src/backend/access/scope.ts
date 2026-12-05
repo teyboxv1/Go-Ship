@@ -7,7 +7,8 @@ import { tenantPath } from './tenant-path';
  * The scope of one need, from the table's structure — never from the role (C0 task 5):
  * (a) owned rows the role adds itself (or the user's own account row) → own;
  * (b) rows that reach the tenant through a unique link chain → tenant (an OR with (a));
- * (c) catalog rows (no user owner, no personal data) → read only, with the fixed slice;
+ * (c) catalog rows (no user owner, no personal data; on a tenant path only for public queries)
+ *     → read only, with the fixed slice;
  * (d) anything else is unresolved: closed, and the operation is held.
  */
 
@@ -59,8 +60,12 @@ export function scopeOf(c: Entities, n: Need, creates: Set<string>): Scope {
   const newTenant = path.kind === 'self' && n.action === 'create';
   if (signedIn && !newTenant && (path.kind === 'self' || path.kind === 'path'))
     conditions.push('tenant');
-  // (c) Catalog reads, with the fixed slice of the role's queries.
-  if (n.action === 'read' && catalog(e)) conditions.push('all');
+  // (c) Catalog reads, with the fixed slice of the role's queries. Rows on a tenant path (a
+  // store's listings, a site's equipment) are a catalog only for a public query: the app shows
+  // them to signed-out visitors anyway. A signed-in-only query reads its own tenant's rows.
+  const tenantRows = path.kind === 'self' || path.kind === 'path';
+  if (n.action === 'read' && catalog(e) && (!tenantRows || n.op.exposure === 'public'))
+    conditions.push('all');
   if (conditions.length) return { ok: true, conditions };
   if (path.kind === 'ambiguous') return { ok: false, reason: 'path' };
   if (userOwned(e)) return { ok: false, reason: signedIn ? 'others-rows' : 'guest-owned' };

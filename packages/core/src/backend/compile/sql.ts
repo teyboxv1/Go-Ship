@@ -1,5 +1,6 @@
 import type { BackendContractContent, ContractEntity, ContractField } from '@go-ship/schemas';
 import { accountTriggers } from './account-sql';
+import { noExecute } from './helpers-sql';
 import { SUPABASE_IDENTITY, type Identity } from './identity';
 import { planIndexes } from './indexes';
 import { aggregateTriggers, caseInsensitiveIndexes, checkSql, exclusionSql } from './integrity-sql';
@@ -124,7 +125,10 @@ export function schemaSql(c: C, identity: Identity = SUPABASE_IDENTITY): string 
     ),
     ...caseInsensitiveIndexes(c),
     ...aggregateTriggers(c, identity),
-    ...(audited.length ? [UPDATED_AT] : []),
+    ...(audited.length
+      ? [`${UPDATED_AT}
+${noExecute('public.set_updated_at()', identity.users === 'auth.users')}`]
+      : []),
     ...audited.map(
       (e) =>
         `drop trigger if exists ${q(`${e.table}_updated_at`)} on public.${q(e.table)};\ncreate trigger ${q(`${e.table}_updated_at`)} before update on public.${q(e.table)}\n  for each row execute function public.set_updated_at();`,
