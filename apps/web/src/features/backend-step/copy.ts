@@ -16,7 +16,8 @@ export const backendCopy: Record<Lang, Record<string, string>> = {
     variantHono: 'a Hono server',
     stackBlocked: 'Not possible with this tool',
     changeStack: 'Change stack',
-    changeStackHint: 'You chose technical detail, so you can pick another stack. The plan is redone for it.',
+    changeStackHint:
+      'You chose technical detail, so you can pick another stack. The plan is redone for it.',
     useStack: 'Use this stack',
     cancel: 'Cancel',
     needs: 'What your app needs',
@@ -58,6 +59,15 @@ export const backendCopy: Record<Lang, Record<string, string>> = {
     evidence_static: 'Code scan',
     evidence_imported: 'Your test output',
     evidence_manual: 'Try it yourself',
+    securityTitle: 'Security update for apps you already built',
+    securityIntro:
+      'Go Ship generated this backend before ({revs}). Those versions let some users reach data of other users. A new Go Ship version does not change an app you already deployed: it keeps the old access until you apply this update yourself. Go Ship never changes your production database.',
+    securityChanges: 'What changed',
+    securityFunctions: 'Database functions removed',
+    securityHeld: 'Held actions',
+    securityFiles: 'Update files (in the download)',
+    securitySteps:
+      'Follow "Security update" in backend phase 1: back up, run the preflight on staging, apply the migrations, run the verify file and your tests, then repeat on production.',
   },
   ar: {
     title: 'الخادم الحقيقي',
@@ -115,5 +125,14 @@ export const backendCopy: Record<Lang, Record<string, string>> = {
     evidence_static: 'فحص الكود',
     evidence_imported: 'نتيجة اختباراتك',
     evidence_manual: 'جرّبه بنفسك',
+    securityTitle: 'تحديث أمني للتطبيقات التي بنيتها سابقًا',
+    securityIntro:
+      'أنشأ Go Ship هذا الخادم من قبل ({revs}). كانت تلك النسخ تسمح لبعض المستخدمين بالوصول إلى بيانات مستخدمين آخرين. إصدار Go Ship الجديد لا يغيّر تطبيقًا نشرته من قبل: يبقى الوصول القديم حتى تطبّق هذا التحديث بنفسك. Go Ship لا يغيّر قاعدة بيانات الإنتاج أبدًا.',
+    securityChanges: 'ما الذي تغيّر',
+    securityFunctions: 'دوال قاعدة البيانات المحذوفة',
+    securityHeld: 'إجراءات معلّقة',
+    securityFiles: 'ملفات التحديث (في التنزيل)',
+    securitySteps:
+      'اتبع قسم "Security update" في المرحلة الأولى للخادم: خذ نسخة احتياطية، شغّل ملف الفحص المسبق على بيئة الاختبار، طبّق ملفات الترحيل، شغّل ملف التحقق واختباراتك، ثم كرّر على الإنتاج.',
   },
 };

@@ -7,6 +7,7 @@ import { BackendPhaseCard } from '../components/backend-phase-card';
 import { ChecksCard } from '../components/checks-card';
 import { RulesCard, TablesCard } from '../components/data-cards';
 import { DecisionsCard } from '../components/decisions-card';
+import { SecurityUpdateCard } from '../components/security-update-card';
 import { TargetCard } from '../components/target-card';
 import { backendCopy } from '../copy';
 import { useBackend } from '../hooks/use-backend';
@@ -69,6 +70,7 @@ export function BackendScreen({ projectId }: { projectId: string }) {
             <p className="text-sm text-ink-soft">{c.noBackend}</p>
           ) : (
             <>
+              {pack.securityUpdate && <SecurityUpdateCard update={pack.securityUpdate} copy={c} />}
               <DecisionsCard contract={contract} copy={c} />
               <TablesCard contract={contract} copy={c} />
               <RulesCard contract={contract} copy={c} />

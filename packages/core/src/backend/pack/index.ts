@@ -13,6 +13,7 @@ import { contractBlocked, operationBlocks, withoutHeld } from '../validate';
 import { backendPhases, type BackendPhase } from './backend-phases';
 import { contractDoc } from './contract-doc';
 import { heldSection } from './held';
+import { securityUpdateOfPack, securitySection, type PackSecurityUpdate } from './security';
 import { renderSkill } from './skills';
 import { stackInfo, type StackInfo } from './stack-info';
 
@@ -27,6 +28,11 @@ export interface BackendPack {
   held: ValidationFinding[];
   /** Problems the OpenAPI check found (gate G2 for the compiler; should always be empty). */
   apiProblems: string[];
+  /**
+   * Set when earlier revisions had access this one does not: an app built from them keeps that
+   * access until the user applies the update (files + steps in the first phase).
+   */
+  securityUpdate: PackSecurityUpdate | null;
 }
 
 const DOC = 'docs/backend-contract.md';
@@ -46,6 +52,8 @@ export function buildBackendPack(input: {
   language?: Language;
   /** The user reads technical detail (Tech Grill level): they may change the stack. */
   technical?: boolean;
+  /** Earlier recorded revisions of this backend (the security update removes what they named). */
+  previous?: Array<BackendContractContent & { revision?: number }>;
 }): BackendPack {
   const { contract: c, content, tool, projectName, revision } = input;
   const stack = stackInfo(c, content.stackRules, input.language ?? 'en', tool, input.technical);
@@ -54,10 +62,19 @@ export function buildBackendPack(input: {
   const doc: BackendFile = { path: DOC, content: contractDoc(c, content, projectName, revision) };
   const emitter = emitterFor(c.target);
   if (blocked.length || !emitter)
-    return { stack, phases: [], files: [doc], blocked, held, apiProblems: [] };
+    return {
+      stack,
+      phases: [],
+      files: [doc],
+      blocked,
+      held,
+      apiProblems: [],
+      securityUpdate: null,
+    };
 
   const built = withoutHeld(c);
-  const sql = emitter.files(built, revision, content.runtime);
+  const security = securityUpdateOfPack(c, input.previous ?? [], revision);
+  const sql = [...emitter.files(built, revision, content.runtime), ...(security?.files ?? [])];
   const api = compileOpenApi(built, projectName, revision);
   const files: BackendFile[] = [
     ...sql,
@@ -84,13 +101,25 @@ export function buildBackendPack(input: {
     { migration, tests, doc: DOC, openapi: OPENAPI },
     emitter.testCount(built),
     (id, n) => emitter.phaseLines(built, id, n),
-    heldSection(c),
+    [
+      ...securitySection(security?.update ?? null, c.target, emitter.testCommand),
+      ...heldSection(c),
+    ],
   );
-  return { stack, phases, files, blocked, held, apiProblems: checkOpenApi(api, built) };
+  return {
+    stack,
+    phases,
+    files,
+    blocked,
+    held,
+    apiProblems: checkOpenApi(api, built),
+    securityUpdate: security?.update ?? null,
+  };
 }
 
 export { selectControls, controlLine } from './controls';
 export type { BackendPhase } from './backend-phases';
+export type { PackSecurityUpdate } from './security';
 export { backendBundle, backendFolderName } from './bundle';
 export { STACK_CHOICE, stackInfo, stackLabel } from './stack-info';
 export type { StackInfo, StackOption } from './stack-info';

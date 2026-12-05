@@ -67,4 +67,39 @@ describe('Backend Contract upgrade without AI (C0)', () => {
     expect(n.draft).toBe(1);
     expect(plan.securityUpdate.changes.join('\n')).toMatch(/listAppointments is held/);
   });
+
+  it('the pack after an upgrade carries the security update: files, steps and the removed access', async () => {
+    const n = { spec: 0, draft: 0 };
+    const { call, ctx } = await connectTestClient(counted(n));
+    const id = await planned(call);
+    const current = await ensureBackendContract(ctx, id);
+    const old: BackendContract = {
+      ...current,
+      revision: current.revision + 1,
+      compilerVersion: 'b5.4',
+      basis: await backendContractBasis(ctx, id, 'b5.4'),
+      policies: [...current.policies, ...wide],
+      validation: [],
+    };
+    ctx.repos.backendContracts.insert(old);
+    const pack = (await call('generate_backend_prompt', { projectId: id })).data;
+    const paths = pack.files.map((f: { path: string }) => f.path);
+    const r = old.revision + 1;
+    expect(paths).toEqual(
+      expect.arrayContaining([
+        expect.stringMatching(/_backend_contract_security\.sql$/),
+        `goship/security/r${r}-preflight.sql`,
+        `goship/security/r${r}-verify.sql`,
+      ]),
+    );
+    const sql = pack.files.find((f: { path: string }) => f.path.endsWith('_security.sql')).content;
+    expect(sql).toContain("'appointments_delete_authenticated'");
+    expect(pack.securityUpdate.changes).toEqual(
+      expect.arrayContaining([expect.stringMatching(/Barber could delete Appointment rows/)]),
+    );
+    const first = pack.phases[0].markdown as string;
+    expect(first).toMatch(/## Security update/);
+    expect(first).toMatch(/does not change an app you already deployed/);
+    expect(first).toMatch(/Go Ship never changes your production database/);
+  });
 });
