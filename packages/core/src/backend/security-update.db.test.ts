@@ -1,11 +1,12 @@
 import { backendContent, findToolProfile } from '@go-ship/content';
-import { BackendContractContentSchema, type BackendContractContent } from '@go-ship/schemas';
+import type { BackendContractContent } from '@go-ship/schemas';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { asUser, freshDb, uid, type Db } from './compile/test-db';
 import { buildBackendPack } from './pack';
 import { upgradeContract } from './upgrade';
+import { readContractContent } from './versions';
 
 /*
  * C0 release fix, the upgrade path (fix plan §4 "Supabase app built from a b5.4 pack"). A real
@@ -15,10 +16,9 @@ import { upgradeContract } from './upgrade';
  */
 
 const FIX = join(__dirname, '__fixtures__', 'b5.4');
+/** The stored b5.4 (v1) contract, read as Go Ship reads it since C1: through the v1 → v2 upgrader. */
 const stored = (name: string) =>
-  BackendContractContentSchema.parse(
-    JSON.parse(readFileSync(join(FIX, `${name}.contract.json`), 'utf8')),
-  );
+  readContractContent(JSON.parse(readFileSync(join(FIX, `${name}.contract.json`), 'utf8')));
 const oldMigration = (name: string) => readFileSync(join(FIX, `${name}.migration.sql`), 'utf8');
 
 /** The pack of the upgraded revision 2 (no AI call), with revision 1 as its recorded history. */
