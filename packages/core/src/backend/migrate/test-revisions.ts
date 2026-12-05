@@ -59,7 +59,16 @@ export function revisionsOf(r1: C): [C, C, C] {
     ...e,
     fields: e.fields.map((f) => (f.column === 'name' ? { ...f, unique: true } : f)),
   }));
-  r2 = { ...r2, entities: [...r2.entities, review(r2)] };
+  r2 = {
+    ...r2,
+    entities: [...r2.entities, review(r2)],
+    // The new column can be filled by whoever books (r3 makes it required).
+    operations: r2.operations.map((o) =>
+      o.effect === 'create' && o.entities[0] === 'Appointment'
+        ? { ...o, input: [...o.input, 'note'] }
+        : o,
+    ),
+  };
   const r3 = mapEntity(r2, 'Appointment', (e) => ({
     ...e,
     fields: e.fields.map((f) => (f.column === 'note' ? { ...f, nullable: false } : f)),
