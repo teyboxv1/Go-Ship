@@ -12,7 +12,8 @@ import { readContractContent } from './versions';
  * C0 release fix, the upgrade path (fix plan §4 "Supabase app built from a b5.4 pack"). A real
  * b5.4 database (the 4be9a8e compiler's migration, frozen in __fixtures__/b5.4 with its stored
  * contract) is exploited, then gets this pack's migrations — exactly as a user applies them — and
- * the same attempts are repeated. Legitimate actions must still work afterwards.
+ * the same attempts are repeated. Legitimate actions must still work afterwards. Since C1
+ * checkpoint C the removal is part of the delta (T-MIG-SEC, scenario A: b5.4 without the update).
  */
 
 const FIX = join(__dirname, '__fixtures__', 'b5.4');
@@ -54,11 +55,26 @@ const allTrue = (o: Record<string, boolean>) =>
 const allFalse = (o: Record<string, boolean>) =>
   Object.fromEntries(Object.keys(o).map((k) => [k, false]));
 
-/** Apply the upgrade: the new contract migration, then the security update, then its check. */
+/**
+ * Apply the upgrade as C1 checkpoint C ships it: the read-only inspection, then the delta — which
+ * refuses a database built before C until it is adopted — then the adoption of revision 1 (the
+ * b5.4 structure), the read-only preflight, the delta r1 → r2 (it removes the old access and
+ * verifies it is gone) and the r2 baseline (nothing to do).
+ */
 async function applyUpgrade(db: Db, file: (s: string) => string) {
-  await db.exec(file('_backend_contract.sql'));
-  await db.exec(file('_backend_contract_security.sql'));
-  await db.exec(file('-verify.sql'));
+  await db.exec(file('goship/preflight/installed.sql'));
+  await expect(db.exec(file('_goship_r2.sql'))).rejects.toThrow(/adopt/);
+  await db.exec(file('goship/adopt/r1.sql'));
+  await db.exec(file('goship/preflight/r2.sql'));
+  await db.exec(file('_goship_r2.sql'));
+  await db.exec(file('_goship_r2_baseline.sql'));
+  const ledger = await db.query<{ revision: number; kind: string }>(
+    'select revision, kind from public.goship_revisions order by revision',
+  );
+  expect(ledger.rows).toEqual([
+    { revision: 1, kind: 'adopted' },
+    { revision: 2, kind: 'delta' },
+  ]);
 }
 
 const policyNames = async (db: Db) =>
@@ -317,7 +333,7 @@ describe('security update: marketplace sellers built from b5.4', () => {
     );
     await applyUpgrade(db, file);
     expect(await policyNames(db)).toContain('my_own_rule');
-    expect(file('_backend_contract_security.sql')).toMatch(/was not created by Go Ship/);
+    expect(file('_goship_r2.sql')).toMatch(/was not created by Go Ship/);
     await db.close();
   }, 120_000);
 });
