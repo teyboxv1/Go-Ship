@@ -5,7 +5,7 @@ import type {
   TestRun,
 } from '@go-ship/schemas';
 import type { BackendFile } from '../compile';
-import { files, item } from './item';
+import { files, GENERATED_SQL, item } from './item';
 import { testsItem } from './tests-item';
 
 export interface ProbeInput {
@@ -27,7 +27,7 @@ export function dataProbes(i: ProbeInput): BackendCheckItem[] {
   const migration =
     inProject.find(
       (f) => f.path.endsWith(`/${name}`) || f.path === `supabase/migrations/${name}`,
-    ) ?? inProject.find((f) => /Backend Contract revision \d+/.test(f.content));
+    ) ?? inProject.find((f) => GENERATED_SQL.test(f.content));
   out.push(
     migration
       ? item({

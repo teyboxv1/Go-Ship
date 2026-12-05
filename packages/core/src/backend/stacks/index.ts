@@ -1,5 +1,5 @@
 import type { BackendTarget } from '@go-ship/schemas';
-import { withoutHeld } from '../validate/holds';
+import { heldOperations, withoutHeld } from '../validate/holds';
 import { heldRoutesFile } from './held-routes';
 import { laravelEmitter as laravel } from './laravel';
 import { supabaseEmitter as supabase } from './supabase';
@@ -13,8 +13,12 @@ import type { StackEmitter } from './types';
 const contained = (e: StackEmitter): StackEmitter => ({
   ...e,
   // Own-server stacks also list the held routes, so their tests prove nothing serves them.
-  files: (c, revision, assets) => [
-    ...e.files(withoutHeld(c), revision, assets),
+  // Earlier revisions are contained the same way: no migration grants a held operation.
+  files: (c, revision, assets, m) => [
+    ...e.files(withoutHeld(c), revision, assets, {
+      history: (m?.history ?? []).map((h) => ({ ...h, contract: withoutHeld(h.contract) })),
+      held: [...heldOperations(c)],
+    }),
     ...(e.id === 'supabase' ? [] : [heldRoutesFile(c)]),
   ],
   adapters: (c) => e.adapters(withoutHeld(c)),
@@ -36,5 +40,5 @@ export const emitterFor = (target: BackendTarget | 'none'): StackEmitter | undef
 /** Stacks the stack selection may choose; anything else falls back to Supabase with a reason. */
 export const availableStacks = (): BackendTarget[] => EMITTERS.map((e) => e.id);
 
-export type { BackendAssets, StackEmitter } from './types';
+export type { BackendAssets, MigrationInput, StackEmitter } from './types';
 export { laravelEmitter, supabaseEmitter, typescriptEmitter };

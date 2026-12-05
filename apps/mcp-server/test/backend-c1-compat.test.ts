@@ -1,7 +1,7 @@
 import { contractPromptHashes, promptHash } from '@go-ship/ai';
 import {
   CONTRACT_COMPILER_VERSION,
-  UPGRADE_STRUCTURE_HOLD,
+  MIGRATION_UNSUPPORTED,
   contractBlocked,
   readStoredContract,
   structureDelta,
@@ -18,7 +18,7 @@ import { connectTestClient } from './client';
  * T-COMPAT-1, C1 checkpoint B: rows stored by b5.4, b5.5 (C0) and checkpoint A become v2 contracts
  * with zero AI calls. The stored rows are read through the upgrader, never rewritten; every effect
  * not declared by the AI is labelled (structural or legacy-inferred); the database structure does
- * not change (else the upgrade would be held until checkpoint C).
+ * not change. Since checkpoint C the pack carries the delta from the stored revision.
  */
 
 const FIX = join(__dirname, '../../../packages/core/src/backend/__fixtures__');
@@ -81,7 +81,16 @@ describe('T-COMPAT-1 (C1 checkpoint B): stored contracts → v2, no AI', () => {
         );
       // Semantics: the tables are what the stored row had; no structure hold.
       expect(structureDelta(asStored, next)).toEqual([]);
-      expect(next.validation.some((f) => f.code === UPGRADE_STRUCTURE_HOLD)).toBe(false);
+      // Checkpoint B's whole-upgrade hold is gone (C); nothing to migrate structurally here.
+      expect(next.validation.some((f) => f.code === 'upgrade-structure-held')).toBe(false);
+      const pack = (await s.call('generate_backend_prompt', { projectId: s.id })).data;
+      expect(pack.blocked.some((f: { code: string }) => f.code === MIGRATION_UNSUPPORTED)).toBe(
+        false,
+      );
+      // C: the stored revision is the start of the chain: a delta into the upgraded revision.
+      expect(pack.files.map((f: { path: string }) => f.path)).toContain(
+        `goship/preflight/r${revision + 1}.sql`,
+      );
       expect(next.entities.map((e) => e.table)).toEqual(asStored.entities.map((e) => e.table));
       expect(next.operations.map((o) => o.id)).toEqual(asStored.operations.map((o) => o.id));
       // Provenance: the upgrade names the revision and compiler it came from.

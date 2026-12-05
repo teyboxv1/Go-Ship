@@ -7,6 +7,13 @@ import type {
 import type { AdapterEntry } from '../api/adapter-map';
 import type { ProbeInput } from '../check/probes';
 import type { BackendFile } from '../compile';
+import type { Rev } from '../migrate/types';
+
+/** Earlier recorded revisions of the stack (not blocked) and this revision's held operations. */
+export interface MigrationInput {
+  history: Rev[];
+  held: string[];
+}
 
 /** Packed runtime templates per stack (content/backend/runtime/<stack>.json). */
 export interface BackendAssets {
@@ -20,8 +27,16 @@ export interface BackendAssets {
  */
 export interface StackEmitter {
   id: Exclude<BackendTarget, 'builtin'>;
-  /** Generated files (migration, access, operations, tests). */
-  files(c: BackendContractContent, revision: number, assets?: BackendAssets): BackendFile[];
+  /**
+   * Generated files (migrations, access, operations, tests). `migration` is the recorded history
+   * of this stack (C1 checkpoint C: the ordered deltas start from it) and the held operations.
+   */
+  files(
+    c: BackendContractContent,
+    revision: number,
+    assets?: BackendAssets,
+    migration?: MigrationInput,
+  ): BackendFile[];
   /** The real call that replaces each mock frontend service function. */
   adapters(c: BackendContractContent): AdapterEntry[];
   /** Project facts for one backend phase, as Markdown list lines. */

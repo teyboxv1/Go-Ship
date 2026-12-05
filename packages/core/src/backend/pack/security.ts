@@ -1,14 +1,15 @@
 import type { BackendContractContent } from '@go-ship/schemas';
-import type { BackendFile } from '../compile';
-import { securityUpdateFiles, type SecurityUpdatePlan } from '../compile/security-update';
+import { securityUpdatePlan, type SecurityUpdatePlan } from '../compile/security-update';
+import { INSTALLED_PATH } from '../migrate/versions';
 import { securityUpdateOf } from '../upgrade';
 import { operationBlocks } from '../validate/holds';
 
 /*
  * The "Security update" notice (C0 release fix): when an earlier revision of this backend was
  * generated, the user may have deployed it, and a new pack does not change a live database. The
- * notice says what changed, what is held, which files remove the old access and how to apply
- * them safely. Go Ship never applies them.
+ * notice says what changed, what is held, and how to apply the migrations that remove the old
+ * access. Since C1 checkpoint C the removal is part of every Supabase delta and adoption (no
+ * separate security file). Go Ship never applies them.
  */
 
 type C = BackendContractContent;
@@ -49,28 +50,25 @@ function oldPolicyLines(previous: Previous, plan: SecurityUpdatePlan): string[] 
   return [...lines];
 }
 
+/** `files`: the pack's migration-path files (deltas, preflight, adoption), in order. */
 export function securityUpdateOfPack(
   c: C,
   previous: Previous,
-  revision: number,
-): { update: PackSecurityUpdate; files: BackendFile[] } | null {
-  const sql = securityUpdateFiles(c, previous, revision);
+  files: string[],
+): PackSecurityUpdate | null {
+  const plan = securityUpdatePlan(c, previous);
   const flag = securityUpdateOf(c);
-  const changes = [...(flag?.changes ?? []), ...(sql ? oldPolicyLines(previous, sql.plan) : [])];
+  const changes = [...(flag?.changes ?? []), ...(plan ? oldPolicyLines(previous, plan) : [])];
   const removes =
-    !!sql &&
-    (sql.plan.functions.length > 0 || sql.plan.helpers.length > 0 || sql.plan.dropped.length > 0);
+    !!plan && (plan.functions.length > 0 || plan.helpers.length > 0 || plan.dropped.length > 0);
   // Only when earlier revisions had access this one does not: otherwise there is nothing to do.
   if (!flag && !changes.length && !removes) return null;
   return {
-    update: {
-      fromRevisions: sql?.plan.fromRevisions ?? (flag ? [flag.fromRevision] : []),
-      changes: [...new Set(changes)],
-      removedFunctions: sql?.plan.functions ?? [],
-      held: operationBlocks(c).map((f) => f.subject),
-      files: sql?.files.map((f) => f.path) ?? [],
-    },
-    files: sql?.files ?? [],
+    fromRevisions: plan?.fromRevisions ?? (flag ? [flag.fromRevision] : []),
+    changes: [...new Set(changes)],
+    removedFunctions: plan?.functions ?? [],
+    held: operationBlocks(c).map((f) => f.subject),
+    files,
   };
 }
 
@@ -82,21 +80,27 @@ export function securitySection(
 ): string[] {
   if (!u) return [];
   const revs = u.fromRevisions.map((r) => `revision ${r}`).join(', ');
+  const preflight = u.files.find((f) => /^goship\/preflight\/r\d+\.sql$/.test(f));
+  const recovery = preflight?.replace('preflight', 'recovery').replace(/\.sql$/, '.md');
+  const common = [
+    `1. Back up the database${target === 'supabase' ? ' (Supabase dashboard → Database → Backups)' : ''}, or work on a copy.`,
+    `2. On **staging**, run \`${INSTALLED_PATH}\` (read-only): it says which Go Ship revision the database is at. If it has no Go Ship ledger yet (built before this Go Ship version), run \`goship/adopt/r<N>.sql\` once, for the oldest revision it shows with 0 missing and 0 different columns. The older separate security file (\`…_backend_contract_security.sql\`) is no longer needed; if you already ran it, nothing breaks.`,
+    `3. Run \`${preflight ?? 'the preflight file'}\` (read-only) and keep its output: every check must be 0${target === 'supabase' ? ', and it lists every rule and function that will be removed, with its full definition' : ''}.`,
+  ];
   const steps =
     target === 'supabase'
       ? [
-          `1. Back up the database (Supabase dashboard → Database → Backups), or run on a copy.`,
-          `2. On **staging**, run \`${u.files[1] ?? 'the preflight file'}\` (read-only) and keep its output: it lists every rule and function that will be removed, with its full definition.`,
-          `3. Apply the new migrations on staging (\`supabase db push\`): first the backend contract migration, then \`${u.files[0] ?? 'the security update'}\`.`,
-          `4. Run \`${u.files[2] ?? 'the verify file'}\`: it fails if any old access is still there.`,
+          ...common,
+          `4. Apply the migrations (\`supabase db push\`; add \`--include-all\` if you keep newer migrations of your own). Each one checks the Go Ship ledger, runs once, and fails if any old access is still there.`,
           `5. Run \`${testCommand}\`: every test must pass. Then try the app's main journeys as two different users.`,
           `6. Only then repeat steps 1–5 on production.`,
-          `If something breaks, restore the backup. Do not re-create the removed rules: they are the security problem.`,
+          `If something breaks, read \`${recovery ?? 'goship/recovery'}\`. Do not re-create the removed rules: they are the security problem.`,
         ]
       : [
-          `1. Replace the generated server runtime and \`contract.json\` with this pack's files (authorization lives there).`,
-          `2. Run \`${testCommand}\` on staging: every test must pass. Then try the app's main journeys as two different users.`,
-          `3. Only then deploy to production.`,
+          ...common,
+          `4. Apply the migrations, then replace the generated server runtime and \`contract.json\` with this pack's files (authorization lives there; the runtime refuses to serve until the database ledger is at this revision).`,
+          `5. Run \`${testCommand}\` on staging: every test must pass. Then try the app's main journeys as two different users.`,
+          `6. Only then deploy to production.`,
         ];
   return [
     '',

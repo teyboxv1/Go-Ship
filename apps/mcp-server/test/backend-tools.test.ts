@@ -46,7 +46,7 @@ describe('Phase 2 — backend MCP tools and downloads (B4)', () => {
     const paths = unzipForTests(zip.bytes).map((f) => f.path);
     expect(paths[0]).toBe('README.md');
     expect(paths.filter((p) => p.startsWith('backend-phases/'))[0]).toMatch(/^backend-phases\/01-/);
-    expect(paths).toContain('supabase/migrations/0001_backend_contract.sql');
+    expect(paths).toContain('supabase/migrations/20000101000011_goship_r1_baseline.sql');
 
     const after = unzipForTests((await downloadPrompts(ctx, { projectId: id })).bytes);
     expect(after).toEqual(before);

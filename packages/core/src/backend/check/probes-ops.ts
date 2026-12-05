@@ -1,6 +1,6 @@
 import type { BackendCheckItem } from '@go-ship/schemas';
 import { compileRpcs } from '../compile/rpc';
-import { files, item } from './item';
+import { files, GENERATED_SQL, item } from './item';
 import type { ProbeInput } from './probes';
 
 /** Operations phase: every TODO function was finished in a new migration; no SQL built from strings. */
@@ -10,7 +10,7 @@ export function operationProbes(i: ProbeInput): BackendCheckItem[] {
     .path.split('/')
     .pop()!;
   const own = files(i.snapshot, /(^|\/)supabase\/migrations\/[^/]+\.sql$/).filter(
-    (f) => !f.path.endsWith(generated) && !/Backend Contract revision \d+/.test(f.content),
+    (f) => !f.path.endsWith(generated) && !GENERATED_SQL.test(f.content),
   );
   const todo = compileRpcs(i.contract).filter((r) => !r.complete || /TODO/.test(r.sql));
   const missing = todo.filter(
@@ -23,7 +23,9 @@ export function operationProbes(i: ProbeInput): BackendCheckItem[] {
       ),
   );
   const stringSql = [
-    ...files(i.snapshot, /\.sql$/).filter((f) => /execute\s+[^;]*\|\|/i.test(f.content)),
+    ...files(i.snapshot, /\.sql$/).filter(
+      (f) => !GENERATED_SQL.test(f.content) && /execute\s+[^;]*\|\|/i.test(f.content),
+    ),
     ...files(i.snapshot, /\.(tsx?|jsx?)$/).filter((f) =>
       /\.(query|raw|execute|unsafe)\(\s*`[^`]*\b(select|insert|update|delete)\b[^`]*\$\{/i.test(
         f.content,
