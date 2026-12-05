@@ -1,4 +1,4 @@
-import { openDatabase, type Db } from './connection';
+import { openDatabase, openDatabaseReadOnly, type Db } from './connection';
 import { createAnswerRepo } from './repos/answer.repo';
 import { createBlueprintRepo } from './repos/blueprint.repo';
 import { createEventRepo } from './repos/event.repo';
@@ -18,7 +18,7 @@ import { createMessageRepo } from './repos/message.repo';
 import { createReferenceRepo } from './repos/reference.repo';
 import { createUserRepo } from './repos/user.repo';
 
-export { openDatabase, type Db };
+export { openDatabase, openDatabaseReadOnly, type Db };
 export type { ProjectRepo } from './repos/project.repo';
 export type { BlueprintRepo } from './repos/blueprint.repo';
 export type { AnswerRepo } from './repos/answer.repo';

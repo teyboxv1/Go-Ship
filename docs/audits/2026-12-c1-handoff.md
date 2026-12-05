@@ -67,3 +67,28 @@ No C0 change invalidates the C1 design. The rows above are corrections to file r
 ## Out of scope
 
 Grants or confirmation UI (C2), rule kinds or the rule compiler (C3), capability changes (C4), real-world runs (C5), and any deployment.
+
+## Progress
+
+Decisions D1 and D2 were approved on 2026-12-05. C1 runs as three checkpoints: A (Contract v2 and persistence), B (explicit semantics) and C (versioned migrations). C1 is complete only when all three pass CI.
+
+### Checkpoint A: Contract v2 and persistence
+
+- **Schemas:**
+  - `backend-contract-v2.schema.ts`: `FieldRef`, `EntityRef`, operation `effect`, `effectSource` (`declared`, `structural` or `legacy-inferred`), `target` and `preconditions` (always empty), optional `Invariant.kind`, `unresolved` decisions (closed by default), `upgradedFrom` and `draftRef`.
+  - `backend-stored-draft.schema.ts`: the stored draft, `ai`, `reconstructed` or `empty`. A reconstruction records `fromRevision`, the compiler and the parts it cannot give back.
+- **Upgrade chain:** `core/backend/versions`.
+  - `upgradeV1ToV2` is pure and makes no AI call. Owner paths and uniques become references that give the v1 text back exactly.
+  - Effects use structural evidence first, then the legacy name rule, marked `legacy-inferred` with a `judgment` finding.
+  - Anything that does not resolve becomes an unresolved decision; nothing is dropped silently.
+  - `readContractContent` and `readStoredContract` are the composed readers.
+- **Compiler still on v1 in A:** the compiler and the stored rows stay v1 until B switches the compiler to v2 natively. The reader is tested over every sample (Supabase and TypeScript) and the three real b5.4 contracts, and it was run read-only over the local databases (`scripts/contract-reader-pass.ts`).
+- **Database:** migration 14 adds `draft`, `ai_basis` and `contract_version`, nullable or defaulted. Rows stored before are never rewritten. The repo gains `latestWithDraft`, and `insert` takes the draft and AI basis.
+- **Basis split:** `services/backend-contract-basis.ts`.
+  - `aiBasis` covers spec, capabilities, guest checkout, tool backend, target and prompt.
+  - `compileBasis` is `aiBasis` plus compiler plus selection. It is the new `basis`, so the MCP SQL-check cache is keyed by it.
+  - The target stays in `aiBasis` because the prompt names it, so switching stacks still re-drafts, as it did before C1.
+  - The decision itself is `core/backend/versions/recompile-plan.ts`.
+- **Safeguard 1, prompt lineage** (`ai/src/prompt-lineage.ts`): the pre-C1 prompt hashes (LF and CRLF) are listed. A prompt change made only by Go Ship does not re-draft an unchanged project. A test fails until each new prompt version is listed.
+- **Semantics:** the upgrade gives every operation the effect the b5.5 compiler acted on. One sample operation is flagged for review: `assignReviewer` moves `Manuscript.status` but writes `Assignment`. Its stored effect stays `update`.
+- **Left for B:** the prompt asks for `effect`; the compiler emits v2 (FieldRefs throughout, `access/needs.ts`, routes and adapters use `effect`); the transport rule; T-EFFECT-1; the full T-COMPAT-1 on compiled SQL; the contract doc names the revision a reconstruction came from.

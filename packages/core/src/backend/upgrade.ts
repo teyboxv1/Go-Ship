@@ -18,16 +18,20 @@ export interface SecurityUpdate {
 export function upgradeContract(
   stored: BackendContractContent,
   revision: number,
+  /** C1: the contract recompiled from the stored AI draft (validated against `stored`). */
+  recompiled?: BackendContractContent,
 ): { content: BackendContractContent; securityUpdate: SecurityUpdate | null } {
-  const next = validateContract(
-    { ...stored, compilerVersion: CONTRACT_COMPILER_VERSION, validation: [] },
-    stored,
-  );
+  const next =
+    recompiled ??
+    validateContract(
+      { ...stored, compilerVersion: CONTRACT_COMPILER_VERSION, validation: [] },
+      stored,
+    );
   const upgraded = finding(
     11,
     'upgraded',
     'ok',
-    `Upgraded from revision ${revision} (compiler ${stored.compilerVersion}) to compiler ${CONTRACT_COMPILER_VERSION} without an AI call.`,
+    `Upgraded from revision ${revision} (compiler ${stored.compilerVersion}) to compiler ${CONTRACT_COMPILER_VERSION} without an AI call${recompiled ? ', from its stored draft' : ''}.`,
     `${revision}`,
   );
   const changes = securityChanges(stored, next);

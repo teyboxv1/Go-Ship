@@ -1,0 +1,96 @@
+import { z } from 'zod';
+import {
+  BackendContractContentSchema,
+  ContractEntitySchema,
+  InvariantSchema,
+  OperationSchema,
+  OwnerSchema,
+} from './backend-contract.schema';
+
+/*
+ * Backend Contract v2 (fix plan C1). Stored v1 rows are never rewritten: they are read with the
+ * v1 schema (`backend-contract.schema.ts`) and upgraded in memory (`core/backend/versions`).
+ * Typed references replace the `table.column → table` strings; every operation declares its
+ * effect and where that effect came from.
+ */
+
+/** A field of an entity, by name (`{ entity: 'Booking', field: 'customerId' }`). */
+export const FieldRefSchema = z.object({ entity: z.string().min(1), field: z.string().min(1) });
+export type FieldRef = z.infer<typeof FieldRefSchema>;
+
+export const EntityRefSchema = z.object({ entity: z.string().min(1) });
+export type EntityRef = z.infer<typeof EntityRefSchema>;
+
+export const OperationEffectSchema = z.enum(['read', 'create', 'update', 'delete', 'transition']);
+export type OperationEffect = z.infer<typeof OperationEffectSchema>;
+
+/**
+ * declared = the draft said so; structural = the contract's own structure shows it (a query, a
+ * state-machine move, nested writes); legacy-inferred = the old name rule guessed it (needs review).
+ */
+export const EffectSourceSchema = z.enum(['declared', 'structural', 'legacy-inferred']);
+export type EffectSource = z.infer<typeof EffectSourceSchema>;
+
+/**
+ * Owner path as references: the owner column of this entity, then (ownership through a parent)
+ * the parent's id. `[]` when the entity has no owner.
+ */
+export const OwnerV2Schema = z.object({
+  via: OwnerSchema.shape.via,
+  path: z.array(FieldRefSchema).default([]),
+});
+
+export const ContractEntityV2Schema = ContractEntitySchema.extend({
+  owner: OwnerV2Schema,
+  uniques: z.array(z.array(FieldRefSchema)).default([]),
+});
+export type ContractEntityV2 = z.infer<typeof ContractEntityV2Schema>;
+
+export const OperationV2Schema = OperationSchema.extend({
+  effect: OperationEffectSchema,
+  effectSource: EffectSourceSchema,
+  target: EntityRefSchema,
+  /** Conditions checked before the effect (C3). Always empty in v2. */
+  preconditions: z.array(z.never()).max(0).default([]),
+});
+export type OperationV2 = z.infer<typeof OperationV2Schema>;
+
+export const InvariantV2Schema = InvariantSchema.extend({
+  /** Rule kind (C3). Optional in v2. */
+  kind: z.string().optional(),
+});
+
+/** Something only a person can answer. Until answered it stays closed (no access, nothing guessed). */
+export const UnresolvedDecisionSchema = z.object({
+  id: z.string(),
+  subject: z.string(),
+  question: z.string(),
+  default: z.literal('closed'),
+});
+export type UnresolvedDecision = z.infer<typeof UnresolvedDecisionSchema>;
+
+/** The stored draft this contract was compiled from. */
+export const DraftRefSchema = z.object({
+  revision: z.number().int().min(1),
+  kind: z.enum(['ai', 'reconstructed', 'empty']),
+});
+
+export const BackendContractV2ContentSchema = BackendContractContentSchema.extend({
+  version: z.literal(2),
+  entities: z.array(ContractEntityV2Schema),
+  operations: z.array(OperationV2Schema),
+  invariants: z.array(InvariantV2Schema),
+  unresolved: z.array(UnresolvedDecisionSchema).default([]),
+  /** Set when this content was upgraded from an older stored version. */
+  upgradedFrom: z.object({ version: z.literal(1), compilerVersion: z.string() }).optional(),
+  draftRef: DraftRefSchema.nullable().default(null),
+});
+export type BackendContractV2Content = z.infer<typeof BackendContractV2ContentSchema>;
+
+export const BackendContractV2Schema = BackendContractV2ContentSchema.extend({
+  projectId: z.string(),
+  revision: z.number().int().min(1),
+  basis: z.string(),
+  createdAt: z.string(),
+});
+export type BackendContractV2 = z.infer<typeof BackendContractV2Schema>;

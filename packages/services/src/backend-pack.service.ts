@@ -6,7 +6,8 @@ import {
   zipFiles,
 } from '@go-ship/core';
 import type { ServiceContext } from './context';
-import { ensureBackendContract, PlanBackendInputSchema } from './backend-contract.service';
+import { ensureBackendContract } from './backend-contract.service';
+import { PlanBackendInputSchema } from './backend-plan.service';
 import type { DownloadFile } from './prompt-download.service';
 import { logged, parseInput, requireProject } from './shared';
 import { isTechnical } from './tech-context';

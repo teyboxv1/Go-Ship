@@ -6,6 +6,7 @@ import type { AiClient } from './types';
 
 export * from './types';
 export { promptHash } from './template';
+export { contractPromptHashes } from './prompt-lineage';
 export {
   createHostAiClient,
   HostAiRequest,

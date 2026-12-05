@@ -1,0 +1,25 @@
+import { promptHash } from './template';
+
+/*
+ * Earlier backend-contract prompt versions whose drafts stay valid inputs for the current
+ * compiler (fix plan C1, stable recompilation). A project drafted under one of these is not
+ * re-drafted (no AI call) just because Go Ship changed its own prompt. Each version is listed with
+ * the hash of its LF and its CRLF checkout (Windows), since the hash is of the file's bytes.
+ *
+ * When the prompt changes: add the new version's hashes here if old drafts stay valid; leave the
+ * old hashes out only when they must be re-drafted. The lineage test fails until you decide.
+ */
+const CONTRACT_PROMPT_LINEAGE: readonly string[] = [
+  // 4be9a8e (b5.5, C0): the prompt every contract stored before C1 was drafted with.
+  'd58fcd4ef35a',
+  'fa8cb165ca76',
+];
+
+/** The current backend-contract prompt hash first, then every compatible earlier one. */
+export function contractPromptHashes(): string[] {
+  return [...new Set([promptHash('backend-contract'), ...CONTRACT_PROMPT_LINEAGE])];
+}
+
+/** Is the current prompt itself in the lineage (so the next change keeps its drafts)? */
+export const currentPromptListed = () =>
+  CONTRACT_PROMPT_LINEAGE.includes(promptHash('backend-contract'));

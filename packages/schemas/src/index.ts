@@ -26,5 +26,7 @@ export * from './backend-validation.schema';
 export * from './backend-integrity.schema';
 export * from './backend-contract.schema';
 export * from './backend-draft.schema';
+export * from './backend-contract-v2.schema';
+export * from './backend-stored-draft.schema';
 export * from './backend-content.schema';
 export * from './backend-check.schema';
