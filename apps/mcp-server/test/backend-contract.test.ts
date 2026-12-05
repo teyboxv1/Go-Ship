@@ -1,4 +1,4 @@
-import { contractBlocked, heldOperations } from '@go-ship/core';
+import { contractBlocked, heldOperations, uniqueColumns } from '@go-ship/core';
 import { ensureBackendContract } from '@go-ship/services';
 import { describe, expect, it } from 'vitest';
 import { counted, planned } from './backend-helpers';
@@ -13,10 +13,15 @@ describe('Phase 2 — Backend Contract (service)', () => {
     expect(c.target).toBe('supabase');
     expect(c.revision).toBe(1);
     expect(c.invariants.map((v) => v.source)).toContain('R1');
-    expect(c.entities.find((e) => e.name === 'Appointment')!.uniques).toContainEqual([
+    const appointment = c.entities.find((e) => e.name === 'Appointment')!;
+    expect(c.version).toBe(2);
+    // C1: uniques are typed field references; as columns they are what b5.5 stored.
+    expect(appointment.uniques.map((g) => uniqueColumns(appointment, g))).toContainEqual([
       'barber_id',
       'starts_at',
     ]);
+    // The fake AI declares every effect (C1): none is inferred from a name.
+    expect(c.operations.filter((o) => o.effectSource === 'legacy-inferred')).toEqual([]);
     expect(n.draft).toBe(1);
     // All 12 validation passes ran, and nothing blocks the contract.
     expect(new Set(c.validation.map((f) => f.pass)).size).toBe(12);
