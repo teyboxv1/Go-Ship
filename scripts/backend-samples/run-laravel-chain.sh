@@ -84,9 +84,9 @@ expect "data kept after rollback" "select note from appointments" "ok"
 ') <(snapshot | tr '|' '
 ') >&2; exit 1; }
 echo "ok   rollback changed no policy, grant, RLS flag or function"
-# The r3 server code is still deployed on an r1 database: it serves nothing (503); a guest is still
-# turned away by authentication first (401); the held route stays absent (404).
-access "r3 code on the rolled-back r1 database refuses to serve" 503 401 404
+# The r3 server code is still deployed on an r1 database: it serves nothing, to anyone (503, the
+# revision guard answers before authentication); the held route stays absent (404).
+access "r3 code on the rolled-back r1 database refuses to serve" 503 503 404
 q "insert into barbers (name) values ('Sami')" > /dev/null
 echo "ok   r2 unique removed by rollback"
 if migrate > "$dir/r2-refused.log" 2>&1; then echo "FAIL r2 re-applied over duplicate names" >&2; exit 1; fi
