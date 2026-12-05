@@ -135,6 +135,34 @@ foreach ($contract['operations'] as $op) {
             });
         }
 
+        // Tenant isolation (C0): a user of another shop never reads or changes this shop's rows.
+        if (GoShip::directTenant($e) && in_array($op['kind'], ['list', 'update'], true)) {
+            it("another shop's user never sees or changes its rows", function () use ($op, $e) {
+                $mine = GoShip::shopUser($op, 'mine');
+                $other = GoShip::shopUser($op, 'other');
+                $row = GoShip::seed($op['entity'], $mine->id);
+                GoShip::join($mine->id, $row[$e['tenantColumn']]);
+                GoShip::join($other->id, GoShip::seed($op['entity'], $other->id)[$e['tenantColumn']]);
+                if ($op['kind'] === 'list') {
+                    $asOther = GoShip::call($this, 'GET', GoShip::path($op).'?limit=100', $other);
+                    expect(array_column($asOther->json('items') ?? [], 'id'))->not->toContain($row['id']);
+                    $asMine = GoShip::call($this, 'GET', GoShip::path($op).'?limit=100', $mine);
+                    expect(array_column($asMine->json('items') ?? [], 'id'))->toContain($row['id']);
+                } else {
+                    $body = [];
+                    foreach ($op['inputs'] as $input) {
+                        $col = GoShip::column($e, $input['column']);
+                        // Links keep the row's own values (its shop): only its shop may change it.
+                        $body[$input['key']] = $col['type'] === 'ref' ? $row[$col['column']] : GoShip::validValue($e, $col, 5);
+                    }
+                    $r = GoShip::call($this, 'POST', GoShip::path($op, (string) $row['id']), $other, $body);
+                    expect($r->status())->toBeIn([403, 404]);
+                    $ok = GoShip::call($this, 'POST', GoShip::path($op, (string) $row['id']), $mine, $body);
+                    expect($ok->status())->toBe(200, $ok->content());
+                }
+            });
+        }
+
         if ($op['kind'] === 'transition' && ! $staffOnly) {
             it('refuses moves by someone who may not make them', function () use ($op) {
                 $row = GoShip::seed($op['entity'], $this->a->id);
@@ -147,6 +175,10 @@ foreach ($contract['operations'] as $op) {
             it('lets staff make the move, and refuses others (403)', function () use ($op) {
                 $move = $op['transitions'][0];
                 $row = GoShip::seed($op['entity'], $this->a->id, [$move['field'] => $move['from']]);
+                // Shop rows: staff act within their own shop, so the staff user belongs to this one.
+                if (GoShip::directTenant(Contract::entity($op['entity']))) {
+                    GoShip::join($this->staff->id, $row[Contract::entity($op['entity'])['tenantColumn']]);
+                }
                 $path = GoShip::path($op, (string) $row['id']);
                 expect(GoShip::call($this, 'POST', $path, $this->a)->status())->toBe(403);
                 $ok = GoShip::call($this, 'POST', $path, $this->staff);
@@ -177,4 +209,14 @@ foreach ($contract['entities'] as $name => $e) {
             expect(GoShip::call($this, 'POST', GoShip::path($op), $this->b, $body)->status())->toBe(409);
         });
     }
+}
+
+// Held operations (C0): Go Ship did not generate them, so no route may serve them, even to a
+// user with every role. The list comes from goship/held-routes.json (generated with this suite).
+$heldFile = base_path('goship/held-routes.json');
+foreach (is_file($heldFile) ? json_decode((string) file_get_contents($heldFile), true) : [] as $h) {
+    it($h['id'].' is held: no route serves it (404)', function () use ($h) {
+        $r = GoShip::call($this, $h['method'], str_replace(':id', (string) Str::uuid(), $h['path']), $this->staff);
+        expect($r->status())->toBe(404);
+    });
 }

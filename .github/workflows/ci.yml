@@ -83,6 +83,16 @@ jobs:
             (cd "$dir" && npx vitest run) || exit 1
             echo "::endgroup::"
           done
+      # C0: with the shop (tenant) scope of a listing removed, the shop-isolation test must fail.
+      - name: Mutation check (marketplace-sellers, tenant scope leaking)
+        working-directory: .tmp-ts/marketplace-sellers
+        run: |
+          node -e "const f='server/contract.json',fs=require('fs'),c=JSON.parse(fs.readFileSync(f));c.entities.Listing.tenantSql+=' or true';fs.writeFileSync(f,JSON.stringify(c))"
+          if npx vitest run > mutation.log 2>&1; then
+            echo "The suite passed with a leaking tenant scope: the tests do not protect it." >&2
+            exit 1
+          fi
+          grep -q "another shop's user never sees or changes its rows" mutation.log
 
   # Phase 2, Laravel stack: each sample's generated backend is copied over a fresh Laravel 13 app
   # (PHP 8.4, Sanctum, Pest), migrated twice on Postgres 16, and its generated Pest suite runs.

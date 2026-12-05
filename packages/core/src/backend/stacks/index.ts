@@ -1,5 +1,6 @@
 import type { BackendTarget } from '@go-ship/schemas';
 import { withoutHeld } from '../validate/holds';
+import { heldRoutesFile } from './held-routes';
 import { laravelEmitter as laravel } from './laravel';
 import { supabaseEmitter as supabase } from './supabase';
 import { typescriptEmitter as typescript } from './typescript';
@@ -11,7 +12,11 @@ import type { StackEmitter } from './types';
  */
 const contained = (e: StackEmitter): StackEmitter => ({
   ...e,
-  files: (c, revision, assets) => e.files(withoutHeld(c), revision, assets),
+  // Own-server stacks also list the held routes, so their tests prove nothing serves them.
+  files: (c, revision, assets) => [
+    ...e.files(withoutHeld(c), revision, assets),
+    ...(e.id === 'supabase' ? [] : [heldRoutesFile(c)]),
+  ],
   adapters: (c) => e.adapters(withoutHeld(c)),
   phaseLines: (c, phase, n) => e.phaseLines(withoutHeld(c), phase, n),
   probes: (i) => e.probes({ ...i, contract: withoutHeld(i.contract) }),

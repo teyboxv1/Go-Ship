@@ -302,8 +302,22 @@ The AI may add critical items. It may not remove them.
 - **Transition RPCs** check the caller's scope first (`42501`, as RLS would), then the state (`P0001`). Update RPCs refuse out-of-scope rows with `42501`.
 - **Owner alias (task 4).** An ownership alias must be a column, a role or a table name (`Review: reviewer` with a Reviewer role); anything else is `unresolved-ref`. An existing `uuid` field of that name becomes the owner.
 - **MCP report.** Held operations are reported as operation-scoped failed findings in `contract.validation` (the existing channel) and as `pack.held`; `backend_plan` also returns `securityUpdate` after an upgrade without AI.
-- **SQL gate (task 7).** Not added to services: one PGlite run costs 0.4–0.6 GB RSS (`2026-12-c0-pglite-feasibility.md`). The gate runs in tests and CI only.
+- **SQL gate (task 7).** Superseded by the release fix below: the gate runs in the local MCP server only (a forked PGlite worker), never in the web app.
 - **Tests.** T-SEC-3's fixture names its payment operation `makePayment` (the legacy verb rule reads `pay…` as an update until C1). T-SEC-1's "private columns of SA" probe does not apply: marketplace stores have no staff-only columns. T-INV-0 uses a review rule R5 (`service` on `submitReview`, which writes owner rows): R2 on `decideManuscript` is not C0-critical by task 10's definition. T-META-1 does not rename tables whose names carry a `book` / `order` / `pay` word, because transport still depends on operation names until C1.
+
+**Release fixes (C0 remediation, 2026-12-05).** The C0 audit found four release blockers; they were fixed inside C0 as follows.
+
+- **Public reads need a public screen.** Rule (c) no longer treats "no PII word" as public. A catalog table gets an `all` read only when a **public** query shows it (directly or as a linked table). Otherwise the read is held with reason `shared-read`. Every publicly readable table and its fields is listed as a `public-read` judgment finding. The PII word list did not grow.
+- **rls rules need a tied filter.** Each rls invariant maps to its table and columns (`rules/visibility.ts`). An unfiltered `all` read of such a table is held (`visibilityHoldSentence`). The rule counts as enforced only when it names columns, every read is own, tenant or sliced on them, and at least one `all` read is sliced. `USING (true)` or a policy on another column never satisfies it. Build Check reports any other rls rule as `rule-unverified` (not_verified), so it never reads "all pass". Containment runs twice so that held operations do not count as enforcement.
+- **Delete grants.** `grant delete` is emitted only for tables that have a delete policy. Otherwise delete is revoked from `anon` and `authenticated`.
+- **Security update for databases built from earlier revisions** (`compile/security-update.ts`, `pack/security.ts`). When earlier Supabase revisions are recorded, the pack ships three files:
+  - `…_backend_contract_security.sql` drops only Go Ship-named policies and functions with Go Ship's signature that the current revision no longer emits. It revokes unused helpers. Foreign policies and overloads raise warnings and are never dropped.
+  - `goship/security/r<N>-preflight.sql` is read-only and records what will be removed, with full definitions.
+  - `goship/security/r<N>-verify.sql` fails if any removed access remains.
+
+  The first phase opens with a "Security update" section (backup, staging, preflight, apply, verify, tests, then production), and the web backend screen shows a matching card. Go Ship never applies any of it. Proven on the real b5.4 output of barber, practice and marketplace-sellers (`security-update.db.test.ts`).
+- **SQL gate in the MCP server only.** Services take an optional `sqlGate` port; `planBackend` returns `sqlValidation`. The local MCP server forks a PGlite worker (heap cap 1 GB, 20 s timeout, one at a time, cached per revision). The web app has no gate and reports `not_validated`.
+- **Generated TS and Laravel tests.** Two new tests. A shop-isolation test checks that another shop's user never lists or updates the shop's rows (and that the shop's own user can). A held-route test checks that no route serves a held operation, using `goship/held-routes.json`, which is generated with the suite. The seller sample now runs in the TS and Laravel CI jobs, and the TS job has a tenant-leak mutation check.
 
 ---
 
