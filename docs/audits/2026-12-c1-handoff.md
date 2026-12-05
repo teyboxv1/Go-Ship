@@ -14,14 +14,16 @@
    - `unresolved`, `upgradedFrom?`, `draftRef`.
 
    v1 rows are never rewritten. They are read with the v1 schema and upgraded in memory.
+
 2. **Stored draft.**
    - Migration **14** adds `draft`, `ai_basis` and `contract_version` to `backend_contracts`. The last migration today is 13, so the number is still free.
-   - The first recompile of a v1 contract stores a *reconstructed* input with `provenance.kind = "reconstructed"` and the list of lost categories. AI drafts carry `provenance.kind = "ai"`.
+   - The first recompile of a v1 contract stores a _reconstructed_ input with `provenance.kind = "reconstructed"` and the list of lost categories. AI drafts carry `provenance.kind = "ai"`.
 3. **Stable recompilation.** The basis splits in two:
    - `aiBasis`: spec, facts, prompt hash and tool backend;
    - `compileBasis`: `aiBasis` plus compiler, selection and confirmations.
 
    A new AI draft is made only when `aiBasis` changes.
+
 4. **Explicit effects.**
    - The draft declares `effect` (read, create, update, delete or transition).
    - For v1 operations, structural evidence comes first; the legacy verb rule is a fallback marked `effectSource: "legacy-inferred"`, with a `judgment` finding.
@@ -33,19 +35,19 @@
 
 ## What C0 changed that C1 must account for
 
-| Area | Fix plan assumed | Now (after C0) | C1 action |
-| --- | --- | --- | --- |
-| `core/backend/upgrade.ts` | New file, `upgradeContract(v1, draft?)` | Exists: `upgradeContract(stored, revision)` (same-version compiler upgrade, no AI) and `securityUpdateOf` | Extend this file. Add the version chain as `upgradeV1ToV2` and a composing reader, and keep the C0 function or rename it. Don't reuse its name for v1→v2. |
-| `CREATE` regex | `rpc.ts:17`, `routes.ts:4`, `adapter-map.ts:17` | `api/routes.ts:4`, `api/adapter-map.ts:17` and **`access/needs.ts:24`** (C0 containment derives the create/update need from it). `rpc.ts` no longer has it. | `effect` must feed `access/needs.ts` too. The containment, holds and policies results for the samples must stay identical, or appear as listed security changes. The acceptance grep `CREATE = /` covers all three sites. |
-| Owner-path parsing | 6 regex sites + `rls.ts:19` | One parse site, `resolve.ts:66` (C0 resolver). String comparisons `owner.path === \`${table}.id\`` remain in `compile/sql.ts`, `compile/pgtap*.ts`, `ownership.ts`, `stacks/typescript/schema-ts.ts`. `contract-doc.ts` prints the path. | Replace the resolver parse with `FieldRef`, and turn the string comparisons into FieldRef checks. Extend the acceptance grep to `owner.path ===`. |
-| Updating deployed databases | C1 introduces delta migrations | C0 already ships a **security update** for Supabase databases built from earlier revisions: `supabase/migrations/<rev>_backend_contract_security.sql`, plus `goship/security/r<N>-{preflight,verify}.sql`. It drops only Go Ship-named objects and reports foreign ones. | Pick one path (decision D1 below). The C1 delta for r≥2 should include the C0 cleanup so that one ordered set of files per revision exists. Keep the C0 file names readable for revisions made before C1. |
-| File naming | `…_goship_r<N>.sql`, `goship/rollback/r<N>.sql`, `goship/preflight/r<N>.sql` | C0 uses `goship/security/r<N>-*.sql` | Use one naming scheme (D1). |
-| Held operations | Not in the plan | C0 holds operations (`withoutHeld`). Own-server stacks ship `goship/held-routes.json`. | Deltas must treat an operation that becomes held, or stops being held, as a policy, RPC or route change. Its rollback restores the earlier state. |
-| Visibility rules | Not in the plan | `rules/visibility.ts` reads rls invariant locations (`Table(column)`) as strings | Move it to `FieldRef` when invariants get refs. `Invariant.kind` stays optional (C3). |
-| SQL check cache | `basis` | MCP `sqlGate` caches by `projectId:revision:basis` (`services/backend-sql-gate.ts`) | Key it by `compileBasis`. |
-| Compiler version | `b5.5` stays the v1 reader target | `CONTRACT_COMPILER_VERSION = 'b5.5'`. The real b5.4 outputs are in `core/backend/__fixtures__/b5.4/` | Bump it with v2. Reuse the b5.4 fixtures for T-COMPAT-1 (v1 → v2, 0 AI calls). |
-| T-META-1 | Excludes names with `book`, `order` and `pay` (transport depends on names) | Unchanged | Remove the exclusion once `effect` drives transport. |
-| CI | Delta tests on 3 stacks | The `postgres` job runs every `*.db.test.ts` on PG16 when `TEST_DATABASE_URL` is set (the `engine.db.test.ts` guard). The TS and Laravel jobs run 7 samples, including `marketplace-sellers`. | Write T-MIG-1 as a `*.db.test.ts` so it runs on PGlite and PG16 automatically. Add a delta step to each stack's sample script. |
+| Area                        | Fix plan assumed                                                             | Now (after C0)                                                                                                                                                                                                                                                           | C1 action                                                                                                                                                                                                                 |
+| --------------------------- | ---------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `core/backend/upgrade.ts`   | New file, `upgradeContract(v1, draft?)`                                      | Exists: `upgradeContract(stored, revision)` (same-version compiler upgrade, no AI) and `securityUpdateOf`                                                                                                                                                                | Extend this file. Add the version chain as `upgradeV1ToV2` and a composing reader, and keep the C0 function or rename it. Don't reuse its name for v1→v2.                                                                 |
+| `CREATE` regex              | `rpc.ts:17`, `routes.ts:4`, `adapter-map.ts:17`                              | `api/routes.ts:4`, `api/adapter-map.ts:17` and **`access/needs.ts:24`** (C0 containment derives the create/update need from it). `rpc.ts` no longer has it.                                                                                                              | `effect` must feed `access/needs.ts` too. The containment, holds and policies results for the samples must stay identical, or appear as listed security changes. The acceptance grep `CREATE = /` covers all three sites. |
+| Owner-path parsing          | 6 regex sites + `rls.ts:19`                                                  | One parse site, `resolve.ts:66` (C0 resolver). String comparisons `owner.path === \`${table}.id\``remain in`compile/sql.ts`, `compile/pgtap*.ts`, `ownership.ts`, `stacks/typescript/schema-ts.ts`. `contract-doc.ts` prints the path.                                   | Replace the resolver parse with `FieldRef`, and turn the string comparisons into FieldRef checks. Extend the acceptance grep to `owner.path ===`.                                                                         |
+| Updating deployed databases | C1 introduces delta migrations                                               | C0 already ships a **security update** for Supabase databases built from earlier revisions: `supabase/migrations/<rev>_backend_contract_security.sql`, plus `goship/security/r<N>-{preflight,verify}.sql`. It drops only Go Ship-named objects and reports foreign ones. | Pick one path (decision D1 below). The C1 delta for r≥2 should include the C0 cleanup so that one ordered set of files per revision exists. Keep the C0 file names readable for revisions made before C1.                 |
+| File naming                 | `…_goship_r<N>.sql`, `goship/rollback/r<N>.sql`, `goship/preflight/r<N>.sql` | C0 uses `goship/security/r<N>-*.sql`                                                                                                                                                                                                                                     | Use one naming scheme (D1).                                                                                                                                                                                               |
+| Held operations             | Not in the plan                                                              | C0 holds operations (`withoutHeld`). Own-server stacks ship `goship/held-routes.json`.                                                                                                                                                                                   | Deltas must treat an operation that becomes held, or stops being held, as a policy, RPC or route change. Its rollback restores the earlier state.                                                                         |
+| Visibility rules            | Not in the plan                                                              | `rules/visibility.ts` reads rls invariant locations (`Table(column)`) as strings                                                                                                                                                                                         | Move it to `FieldRef` when invariants get refs. `Invariant.kind` stays optional (C3).                                                                                                                                     |
+| SQL check cache             | `basis`                                                                      | MCP `sqlGate` caches by `projectId:revision:basis` (`services/backend-sql-gate.ts`)                                                                                                                                                                                      | Key it by `compileBasis`.                                                                                                                                                                                                 |
+| Compiler version            | `b5.5` stays the v1 reader target                                            | `CONTRACT_COMPILER_VERSION = 'b5.5'`. The real b5.4 outputs are in `core/backend/__fixtures__/b5.4/`                                                                                                                                                                     | Bump it with v2. Reuse the b5.4 fixtures for T-COMPAT-1 (v1 → v2, 0 AI calls).                                                                                                                                            |
+| T-META-1                    | Excludes names with `book`, `order` and `pay` (transport depends on names)   | Unchanged                                                                                                                                                                                                                                                                | Remove the exclusion once `effect` drives transport.                                                                                                                                                                      |
+| CI                          | Delta tests on 3 stacks                                                      | The `postgres` job runs every `*.db.test.ts` on PG16 when `TEST_DATABASE_URL` is set (the `engine.db.test.ts` guard). The TS and Laravel jobs run 7 samples, including `marketplace-sellers`.                                                                            | Write T-MIG-1 as a `*.db.test.ts` so it runs on PGlite and PG16 automatically. Add a delta step to each stack's sample script.                                                                                            |
 
 No C0 change invalidates the C1 design. The rows above are corrections to file references and to the order of work.
 
@@ -92,3 +94,47 @@ Decisions D1 and D2 were approved on 2026-12-05. C1 runs as three checkpoints: A
 - **Safeguard 1, prompt lineage** (`ai/src/prompt-lineage.ts`): the pre-C1 prompt hashes (LF and CRLF) are listed. A prompt change made only by Go Ship does not re-draft an unchanged project. A test fails until each new prompt version is listed.
 - **Semantics:** the upgrade gives every operation the effect the b5.5 compiler acted on. One sample operation is flagged for review: `assignReviewer` moves `Manuscript.status` but writes `Assignment`. Its stored effect stays `update`.
 - **Left for B:** the prompt asks for `effect`; the compiler emits v2 (FieldRefs throughout, `access/needs.ts`, routes and adapters use `effect`); the transport rule; T-EFFECT-1; the full T-COMPAT-1 on compiled SQL; the contract doc names the revision a reconstruction came from.
+
+## Checkpoint B (explicit semantics)
+
+- **Typed references throughout the compiler:**
+  - owner paths are `FieldRef[]` (`[owner field]` or `[link field, parent id]`), and uniques are `FieldRef[][]`;
+  - `core/backend/resolve.ts` turns them into columns for SQL (`ownsItself`, `uniqueColumns`, `uniqueOf`);
+  - v1 owner-path text is parsed only in `versions/field-refs.ts`, the compatibility boundary;
+  - the v1 schemas are named `…V1`, and the unversioned names are v2.
+- **Explicit effects:**
+  - `access/needs.ts`, `api/routes.ts`, `api/adapter-map.ts`, `api/openapi.ts`, `compile/rpc.ts` and `rules/critical.ts` act on `op.effect`;
+  - the guest-conflict check acts on what the operation writes;
+  - the only remaining create-verb rule is `versions/legacy-effect.ts`, used for drafts that declare no effect, and every operation it decides is marked `legacy-inferred` with a judgment finding;
+  - `delete` is new end to end: needs, RLS policy, table adapter, database function, and the TS and Laravel runtime handlers.
+- **Transport rule** (`core/backend/transport.ts`): deterministic, never by name. The money-name rule is removed.
+- **Effects pass** (`validate/effects.ts`, code `effect-unsupported`, operation-scoped hold). It holds:
+  - an effect that does not match the structure (kind, own state machine, nested rows, target);
+  - every secondary status move, until C2 decides who may make it.
+- **`assignReviewer` decision:**
+  - It creates an Assignment and moves `Manuscript.status` (submitted → in_review). This is declared in the review sample's state machine.
+  - b5.5 compiled it as an update of an existing Assignment, and its RPC never moved the manuscript. C0 held it.
+  - It is now declared `create`, with target Assignment. The secondary move is represented through the state machine, with no new effects algebra. `needs.ts` adds the update of Manuscript.
+  - It stays held (`effect-unsupported` and `unresolved-permission`), so no new grant is made.
+  - Regression tests: `assign-reviewer.test.ts` (all three stacks) and `effects.test.ts` (`submitReview`, same shape).
+- **AI step:**
+  - the prompt asks for `effect` ("never from its name");
+  - the call schema (`ContractDraftAiCallSchema`) requires it, and the fake declares it;
+  - stored drafts without effects stay valid;
+  - the prompt lineage lists the new hashes (LF and CRLF), so a project is not re-drafted because of this prompt change.
+- **Compiler `c1.b`:**
+  - existing projects recompile without AI: A rows from their stored draft, and b5.4 and b5.5 rows by re-validation through the v1 → v2 reader;
+  - the repo reads every row through `readStoredContract`, injected from core;
+  - rows are never rewritten.
+- **Activating v2 before checkpoint C, the risk and the guard:**
+  - A compiler upgrade turns a deployed revision into a new pack whose migration is a full schema. Without migration deltas (C), any structural change would be silent.
+  - Checkpoint B changes no structure for any sample, b5.4 row or A row (see the artifact diff).
+  - `upgrade.ts` now holds the whole upgrade (`upgrade-structure-held`, a failed finding that blocks the pack) if a compiler upgrade would change tables, columns, uniques, checks or exclusions. It names the changes.
+  - Function, policy and adapter changes are not structure: `create or replace` and the C0 security update cover them.
+- **Visible gap:** sign-up / sign-in and "my profile" operations are still recognised by name (`ownership.ts`: `AUTH_OP`, `MY_ACCOUNT`) to mark a user's own account table. That is identity, not an effect, so it is out of B's scope. T-META-1 leaves those names out and says so.
+- **Tests:**
+  - T-EFFECT-1: `effects.test.ts`, the workshop sample covering every shape.
+  - T-META-1 extension (`metamorphic.test.ts`): every operation renamed across the old verb rule, plus table renames into and out of book/order/pay words, on Supabase and TypeScript.
+  - T-COMPAT-1 extension: `mcp-server/test/backend-c1-compat.test.ts` (b5.4, b5.5 and A rows → v2, zero AI calls, rows untouched, provenance) and `structure-delta.test.ts` (the guard).
+- **Artifact diff:** `docs/audits/2026-12-c1-checkpoint-b-artifact-diff.md`.
+- **Left for C:** single ordered migration deltas (D1) and secure rollback or roll-forward (D2). The structure guard above must be replaced by real deltas.
