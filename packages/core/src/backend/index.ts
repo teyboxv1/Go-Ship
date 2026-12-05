@@ -13,6 +13,7 @@ export {
   contractBlocked,
   operationBlocks,
   heldOperations,
+  withoutHeld,
 } from './validate';
 export * from './compile';
 export { compileOpenApi } from './api/openapi';

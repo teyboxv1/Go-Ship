@@ -26,6 +26,7 @@ import { createHash } from 'node:crypto';
 import { z } from 'zod';
 import type { ServiceContext } from './context';
 import { logged, parseInput, requireProject } from './shared';
+import { validateSql } from './backend-sql-gate';
 import { isTechnical } from './tech-context';
 import { loadSpecContext } from './spec-context';
 
@@ -110,7 +111,10 @@ export async function ensureBackendContract(
   if (latest?.basis === basis) return latest;
   // Only the compiler changed (C0 task 8): re-validate the stored contract, no AI call.
   if (latest && latest.basis === hash({ ...inputs, compiler: latest.compilerVersion })) {
-    const { content } = upgradeContract(BackendContractContentSchema.parse(latest), latest.revision);
+    const { content } = upgradeContract(
+      BackendContractContentSchema.parse(latest),
+      latest.revision,
+    );
     return save(ctx, project.id, latest, basis, BackendContractContentSchema.parse(content));
   }
 
@@ -216,6 +220,8 @@ export function planBackend(ctx: ServiceContext, raw: unknown) {
         history: ctx.repos.backendContracts.history(input.projectId),
         // C0 task 9: set when this revision was upgraded without AI and access narrowed.
         ...(securityUpdateOf(contract) ? { securityUpdate: securityUpdateOf(contract) } : {}),
+        // C0 task 7: the migration and pgTAP run on a throwaway Postgres (local MCP only).
+        sqlValidation: await validateSql(ctx, contract),
       };
     },
   );
