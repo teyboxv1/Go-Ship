@@ -92,6 +92,8 @@ export interface Operation {
 }
 
 export interface RuntimeContract {
+  /** The contract revision; the database ledger (goship_revisions) must be at it. */
+  revision: number;
   roles: Record<string, RoleKind>;
   guestAllowed: boolean;
   entities: Record<string, Entity>;

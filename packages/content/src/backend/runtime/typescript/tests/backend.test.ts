@@ -119,6 +119,22 @@ function unfilled(op: Operation) {
   ];
 }
 
+describe('revision check', () => {
+  it('refuses to serve (503) when the database ledger is at another revision', async () => {
+    const other = await setup();
+    await other.db.execute(sql`update goship_revisions set revision = revision + 1000`);
+    for (const op of contract.operations.filter((o) => o.exposure !== 'internal')) {
+      const res = await call(
+        other.app,
+        op.method,
+        path(op, '00000000-0000-0000-0000-000000000000'),
+      );
+      expect(res.status).toBe(503);
+    }
+    await other.close();
+  }, 60_000);
+});
+
 for (const op of contract.operations.filter((o) => o.exposure !== 'internal')) {
   const e = contract.entities[op.entity]!;
   describe(op.id, () => {

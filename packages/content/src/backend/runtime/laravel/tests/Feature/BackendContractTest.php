@@ -2,6 +2,7 @@
 
 use App\GoShip\Contract;
 use App\GoShip\RuleRunner;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use Tests\Support\GoShip;
 
@@ -19,6 +20,18 @@ beforeEach(function () {
     foreach (GoShip::staffRoles() as $role) {
         GoShip::grantRole($this->staff->id, $role);
     }
+});
+
+it('refuses to serve (503) when the database ledger is at another revision', function () use ($contract) {
+    DB::table('goship_revisions')->update(['revision' => DB::raw('revision + 1000')]);
+    foreach ($contract['operations'] as $op) {
+        if ($op['exposure'] === 'internal') {
+            continue;
+        }
+        $r = GoShip::call($this, $op['method'], GoShip::path($op, (string) Str::uuid()));
+        expect($r->status())->toBe(503);
+    }
+    expect(true)->toBeTrue();
 });
 
 foreach ($contract['operations'] as $op) {
