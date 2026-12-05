@@ -1,3 +1,4 @@
+import { EmphasisText } from '@/components/ui/emphasis-text';
 import type { SecurityUpdateView } from '@/lib/api-client/backend';
 
 /** C0: an earlier revision had access this one does not — what changed and how to apply it. */
@@ -16,7 +17,7 @@ export function SecurityUpdateCard({
         <ul className="list-disc space-y-1 ps-5 text-sm text-amber-100/90">
           {items.map((x) => (
             <li key={x}>
-              <span dir="auto">{x}</span>
+              <EmphasisText text={x} />
             </li>
           ))}
         </ul>

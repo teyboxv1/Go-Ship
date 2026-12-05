@@ -1,3 +1,4 @@
+import { EmphasisText } from '@/components/ui/emphasis-text';
 import type { BackendContract } from '@go-ship/schemas';
 
 /** Failed checks (block the prompts), decisions for the user, and what Go Ship fixed itself. */
@@ -20,7 +21,9 @@ export function DecisionsCard({
           <p className="mb-1 text-sm font-medium text-red-400">{copy.mustFix}</p>
           <ul className="list-disc space-y-1 ps-5 text-sm text-red-300">
             {failed.map((f) => (
-              <li key={`${f.code}-${f.subject}-${f.message}`}>{f.message}</li>
+              <li key={`${f.code}-${f.subject}-${f.message}`}>
+                <EmphasisText text={f.message} />
+              </li>
             ))}
           </ul>
         </div>
@@ -33,7 +36,9 @@ export function DecisionsCard({
             </li>
           ))}
           {judgment.map((f) => (
-            <li key={`${f.code}-${f.subject}-${f.message}`}>{f.message}</li>
+            <li key={`${f.code}-${f.subject}-${f.message}`}>
+              <EmphasisText text={f.message} />
+            </li>
           ))}
         </ul>
       ) : (
@@ -46,7 +51,9 @@ export function DecisionsCard({
           </summary>
           <ul className="mt-2 list-disc space-y-1 ps-5">
             {fixed.map((f) => (
-              <li key={`${f.code}-${f.subject}-${f.message}`}>{f.message}</li>
+              <li key={`${f.code}-${f.subject}-${f.message}`}>
+                <EmphasisText text={f.message} />
+              </li>
             ))}
           </ul>
         </details>
