@@ -4,6 +4,7 @@ import { noExecute } from './helpers-sql';
 import { SUPABASE_IDENTITY, type Identity } from './identity';
 import { planIndexes } from './indexes';
 import { aggregateTriggers, caseInsensitiveIndexes, checkSql, exclusionSql } from './integrity-sql';
+import { ownerRef, ownsItself, uniqueColumns } from '../resolve';
 
 type C = Pick<BackendContractContent, 'entities' | 'queryPatterns'>;
 
@@ -22,7 +23,7 @@ const tableOf = (c: C, entity: string) => c.entities.find((e) => e.name === enti
  */
 function columnSql(c: C, e: ContractEntity, f: ContractField, id: Identity): string {
   if (f.column === 'id')
-    return e.owner.via === 'self' && e.owner.path === `${e.table}.id`
+    return e.owner.via === 'self' && ownsItself(e)
       ? `  id uuid primary key${id.uid ? ` default ${id.uid}` : ''} references ${id.users}(id) on delete cascade`
       : '  id uuid primary key default gen_random_uuid()';
   const notNull = f.nullable ? '' : ' not null';
@@ -53,7 +54,8 @@ function columnSql(c: C, e: ContractEntity, f: ContractField, id: Identity): str
   if (f.type === 'ref' && f.ref) {
     const t = tableOf(c, f.ref);
     // A link to the user's own account row that owns this row: filled with the user's id.
-    const owner = e.owner.via === 'self' && e.owner.path === `${e.table}.${f.column}`;
+    const own = ownerRef(e);
+    const owner = e.owner.via === 'self' && !own?.parent && own?.column === f.column;
     if (owner && id.uid) sql += ` default ${id.uid}`;
     if (t) sql += ` references public.${q(t)}(id) on delete ${f.onDelete ?? 'restrict'}`;
   } else if (f.type === 'uuid' && /auth user id/i.test(f.notes)) {
@@ -87,7 +89,7 @@ function table(c: C, e: ContractEntity, id: Identity): string {
   if (e.audit && !has('created_at')) cols.push('  created_at timestamptz not null default now()');
   if (e.audit && !has('updated_at')) cols.push('  updated_at timestamptz not null default now()');
   if (e.softDelete) cols.push('  deleted_at timestamptz');
-  for (const u of e.uniques)
+  for (const u of e.uniques.map((g) => uniqueColumns(e, g)))
     cols.push(`  constraint ${q(`${e.table}_${u.join('_')}_key`)} unique (${u.map(q).join(', ')})`);
   for (const chk of e.checks) cols.push(checkSql(e, chk));
   for (const x of e.exclusions) cols.push(exclusionSql(e, x));
@@ -126,8 +128,10 @@ export function schemaSql(c: C, identity: Identity = SUPABASE_IDENTITY): string 
     ...caseInsensitiveIndexes(c),
     ...aggregateTriggers(c, identity),
     ...(audited.length
-      ? [`${UPDATED_AT}
-${noExecute('public.set_updated_at()', identity.users === 'auth.users')}`]
+      ? [
+          `${UPDATED_AT}
+${noExecute('public.set_updated_at()', identity.users === 'auth.users')}`,
+        ]
       : []),
     ...audited.map(
       (e) =>

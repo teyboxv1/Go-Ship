@@ -1,5 +1,5 @@
 import type { BackendContractContent, ContractEntity } from '@go-ship/schemas';
-import { ownerColumn } from '../resolve';
+import { ownerColumn, uniqueColumns } from '../resolve';
 
 export interface PlannedIndex {
   name: string;
@@ -50,7 +50,10 @@ export function planIndexes(c: Pick<BackendContractContent, 'entities' | 'queryP
     };
     // Partial indexes only duplicate other partial indexes on the same slice.
     const peers = list.filter((i) => JSON.stringify(i.where) === JSON.stringify(where));
-    const taken = [...(where.length ? [] : [...e.uniques, ['id']]), ...peers.map((i) => i.columns)];
+    const taken = [
+      ...(where.length ? [] : [...e.uniques.map((g) => uniqueColumns(e, g)), ['id']]),
+      ...peers.map((i) => i.columns),
+    ];
     if (covered(taken, cols)) skipped.push(ix);
     else list.push(ix);
     byTable.set(e.table, list);

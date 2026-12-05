@@ -1,10 +1,10 @@
 import {
   BackendContractContentSchema,
   BackendContractSchema,
-  BackendContractV2ContentSchema,
-  BackendContractV2Schema,
-  type BackendContractV2,
-  type BackendContractV2Content,
+  BackendContractV1ContentSchema,
+  BackendContractV1Schema,
+  type BackendContract,
+  type BackendContractContent,
 } from '@go-ship/schemas';
 import { upgradeV1ToV2 } from './v1-to-v2';
 
@@ -18,19 +18,19 @@ const versionOf = (raw: unknown): unknown =>
   typeof raw === 'object' && raw !== null ? (raw as { version?: unknown }).version : undefined;
 
 /** Contract content of any stored version, as the current version. */
-export function readContractContent(raw: unknown): BackendContractV2Content {
+export function readContractContent(raw: unknown): BackendContractContent {
   const v = versionOf(raw);
-  if (v === 2) return BackendContractV2ContentSchema.parse(raw);
-  if (v === 1) return upgradeV1ToV2(BackendContractContentSchema.parse(raw));
+  if (v === 2) return BackendContractContentSchema.parse(raw);
+  if (v === 1) return upgradeV1ToV2(BackendContractV1ContentSchema.parse(raw));
   throw new Error(`Unknown Backend Contract version: ${String(v)}`);
 }
 
 /** A stored contract row (content + project, revision, basis) of any version, as the current version. */
-export function readStoredContract(raw: unknown): BackendContractV2 {
+export function readStoredContract(raw: unknown): BackendContract {
   const v = versionOf(raw);
-  if (v === 2) return BackendContractV2Schema.parse(raw);
+  if (v === 2) return BackendContractSchema.parse(raw);
   if (v !== 1) throw new Error(`Unknown Backend Contract version: ${String(v)}`);
-  const row = BackendContractSchema.parse(raw);
+  const row = BackendContractV1Schema.parse(raw);
   const { projectId, revision, basis, createdAt } = row;
   return { ...upgradeV1ToV2(row), projectId, revision, basis, createdAt };
 }

@@ -1,6 +1,7 @@
 import type { BackendContractContent, ContractEntity, ContractField } from '@go-ship/schemas';
 import { camel } from '../../names';
 import { tenantTable } from '../own-server-sql';
+import { ownsItself } from '../../resolve';
 
 /** JS name of a table's Drizzle object: `order_lines` → `orderLines`. */
 export const tableVar = (e: ContractEntity) => camel(e.table);
@@ -9,9 +10,7 @@ const str = (s: string) => JSON.stringify(s);
 function column(e: ContractEntity, f: ContractField): string {
   const n = str(f.column);
   if (f.column === 'id')
-    return e.owner.path === `${e.table}.id`
-      ? `uuid(${n}).primaryKey()`
-      : `uuid(${n}).primaryKey().defaultRandom()`;
+    return ownsItself(e) ? `uuid(${n}).primaryKey()` : `uuid(${n}).primaryKey().defaultRandom()`;
   if (f.derived?.kind === 'formula')
     return `${base(f, n)}.generatedAlwaysAs(sql.raw(${str(f.derived.expr ?? '0')}))`;
   if (f.derived) return `${base(f, n)}.notNull().default(0)`;

@@ -1,14 +1,14 @@
 import { z } from 'zod';
 import {
-  BackendContractContentSchema,
-  ContractEntitySchema,
-  InvariantSchema,
-  OperationSchema,
-  OwnerSchema,
+  BackendContractV1ContentSchema,
+  ContractEntityV1Schema,
+  InvariantV1Schema,
+  OperationV1Schema,
+  OwnerV1Schema,
 } from './backend-contract.schema';
 
 /*
- * Backend Contract v2 (fix plan C1). Stored v1 rows are never rewritten: they are read with the
+ * Backend Contract v2 (fix plan C1): the current contract. Every compiler stage reads these types. Stored v1 rows are never rewritten: they are read with the
  * v1 schema (`backend-contract.schema.ts`) and upgraded in memory (`core/backend/versions`).
  * Typed references replace the `table.column → table` strings; every operation declares its
  * effect and where that effect came from.
@@ -35,30 +35,31 @@ export type EffectSource = z.infer<typeof EffectSourceSchema>;
  * Owner path as references: the owner column of this entity, then (ownership through a parent)
  * the parent's id. `[]` when the entity has no owner.
  */
-export const OwnerV2Schema = z.object({
-  via: OwnerSchema.shape.via,
+export const OwnerSchema = z.object({
+  via: OwnerV1Schema.shape.via,
   path: z.array(FieldRefSchema).default([]),
 });
 
-export const ContractEntityV2Schema = ContractEntitySchema.extend({
-  owner: OwnerV2Schema,
+export const ContractEntitySchema = ContractEntityV1Schema.extend({
+  owner: OwnerSchema,
   uniques: z.array(z.array(FieldRefSchema)).default([]),
 });
-export type ContractEntityV2 = z.infer<typeof ContractEntityV2Schema>;
+export type ContractEntity = z.infer<typeof ContractEntitySchema>;
 
-export const OperationV2Schema = OperationSchema.extend({
+export const OperationSchema = OperationV1Schema.extend({
   effect: OperationEffectSchema,
   effectSource: EffectSourceSchema,
   target: EntityRefSchema,
   /** Conditions checked before the effect (C3). Always empty in v2. */
   preconditions: z.array(z.never()).max(0).default([]),
 });
-export type OperationV2 = z.infer<typeof OperationV2Schema>;
+export type Operation = z.infer<typeof OperationSchema>;
 
-export const InvariantV2Schema = InvariantSchema.extend({
+export const InvariantSchema = InvariantV1Schema.extend({
   /** Rule kind (C3). Optional in v2. */
   kind: z.string().optional(),
 });
+export type Invariant = z.infer<typeof InvariantSchema>;
 
 /** Something only a person can answer. Until answered it stays closed (no access, nothing guessed). */
 export const UnresolvedDecisionSchema = z.object({
@@ -75,22 +76,22 @@ export const DraftRefSchema = z.object({
   kind: z.enum(['ai', 'reconstructed', 'empty']),
 });
 
-export const BackendContractV2ContentSchema = BackendContractContentSchema.extend({
+export const BackendContractContentSchema = BackendContractV1ContentSchema.extend({
   version: z.literal(2),
-  entities: z.array(ContractEntityV2Schema),
-  operations: z.array(OperationV2Schema),
-  invariants: z.array(InvariantV2Schema),
+  entities: z.array(ContractEntitySchema),
+  operations: z.array(OperationSchema),
+  invariants: z.array(InvariantSchema),
   unresolved: z.array(UnresolvedDecisionSchema).default([]),
   /** Set when this content was upgraded from an older stored version. */
   upgradedFrom: z.object({ version: z.literal(1), compilerVersion: z.string() }).optional(),
   draftRef: DraftRefSchema.nullable().default(null),
 });
-export type BackendContractV2Content = z.infer<typeof BackendContractV2ContentSchema>;
+export type BackendContractContent = z.infer<typeof BackendContractContentSchema>;
 
-export const BackendContractV2Schema = BackendContractV2ContentSchema.extend({
+export const BackendContractSchema = BackendContractContentSchema.extend({
   projectId: z.string(),
   revision: z.number().int().min(1),
   basis: z.string(),
   createdAt: z.string(),
 });
-export type BackendContractV2 = z.infer<typeof BackendContractV2Schema>;
+export type BackendContract = z.infer<typeof BackendContractSchema>;

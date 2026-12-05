@@ -1,19 +1,22 @@
-import type { ContractEntity, FieldRef } from '@go-ship/schemas';
+import type { ContractEntityV1, FieldRef } from '@go-ship/schemas';
+
+/** What these helpers read of an entity (the same in v1 and v2). */
+type Ent = Pick<ContractEntityV1, 'name' | 'table' | 'fields'>;
 
 /*
- * v1 stored columns and owner paths as text (`payments.booking_id → bookings`); v2 stores typed
+ * The compatibility boundary: the only place v1 owner-path text is parsed (C1). v1 stored columns and owner paths as text (`payments.booking_id → bookings`); v2 stores typed
  * references. These convert between the two for the upgrader, and back for display and the
  * lossless round-trip check.
  */
 
 /** The field of `e` whose column is `column`, as a reference; null when no field has it. */
-export function columnRef(e: ContractEntity, column: string): FieldRef | null {
+export function columnRef(e: Ent, column: string): FieldRef | null {
   const f = e.fields.find((x) => x.column === column.trim());
   return f ? { entity: e.name, field: f.name } : null;
 }
 
 /** The column a reference names, or null when it does not resolve. */
-export function refColumn(entities: ContractEntity[], r: FieldRef): string | null {
+export function refColumn(entities: Ent[], r: FieldRef): string | null {
   const e = entities.find((x) => x.name === r.entity);
   return e?.fields.find((f) => f.name === r.field)?.column ?? null;
 }
@@ -22,7 +25,7 @@ export function refColumn(entities: ContractEntity[], r: FieldRef): string | nul
  * A v1 owner path as references: `[owner column]`, or `[link column, parent id]` for ownership
  * through a parent. `[]` for no path; null when a part does not resolve.
  */
-export function ownerPathRefs(entities: ContractEntity[], e: ContractEntity): FieldRef[] | null {
+export function ownerPathRefs(entities: Ent[], e: ContractEntityV1): FieldRef[] | null {
   const text = e.owner.path.trim();
   if (!text) return [];
   const [head, parentTable, ...rest] = text.split('→').map((s) => s.trim());
@@ -37,7 +40,7 @@ export function ownerPathRefs(entities: ContractEntity[], e: ContractEntity): Fi
 }
 
 /** The v1 text of an owner path (`payments.booking_id → bookings`); null when a ref does not resolve. */
-export function ownerPathText(entities: ContractEntity[], path: FieldRef[]): string | null {
+export function ownerPathText(entities: Ent[], path: FieldRef[]): string | null {
   if (!path.length) return '';
   const table = (r: FieldRef) => entities.find((x) => x.name === r.entity)?.table;
   const [own, parent] = path;
@@ -49,7 +52,7 @@ export function ownerPathText(entities: ContractEntity[], path: FieldRef[]): str
 }
 
 /** A v1 unique group (column names) as references; null when a column does not resolve. */
-export function uniqueRefs(e: ContractEntity, group: string[]): FieldRef[] | null {
+export function uniqueRefs(e: Ent, group: string[]): FieldRef[] | null {
   const refs = group.map((c) => columnRef(e, c));
   return refs.every((r): r is FieldRef => r !== null) ? refs : null;
 }

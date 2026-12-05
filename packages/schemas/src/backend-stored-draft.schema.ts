@@ -1,11 +1,16 @@
 import { z } from 'zod';
 import {
-  ContractEntitySchema,
-  InvariantSchema,
-  OperationSchema,
+  ContractEntityV1Schema,
+  InvariantV1Schema,
+  OperationV1Schema,
   QueryPatternSchema,
   StateMachineSchema,
 } from './backend-contract.schema';
+import {
+  ContractEntitySchema,
+  InvariantSchema,
+  OperationSchema,
+} from './backend-contract-v2.schema';
 import { ContractDraftAiOutputSchema } from './backend-draft.schema';
 
 /*
@@ -28,13 +33,23 @@ export const LostDraftPartSchema = z.enum([
 export type LostDraftPart = z.infer<typeof LostDraftPartSchema>;
 
 /** The deterministic parts of a stored contract, as compiled: everything recompiling needs. */
-export const ReconstructedInputSchema = z.object({
-  entities: z.array(ContractEntitySchema),
-  operations: z.array(OperationSchema),
-  invariants: z.array(InvariantSchema),
-  stateMachines: z.array(StateMachineSchema),
-  queryPatterns: z.array(QueryPatternSchema),
-});
+const parts = <E extends z.ZodTypeAny, O extends z.ZodTypeAny, I extends z.ZodTypeAny>(
+  e: E,
+  o: O,
+  i: I,
+) =>
+  z.object({
+    entities: z.array(e),
+    operations: z.array(o),
+    invariants: z.array(i),
+    stateMachines: z.array(StateMachineSchema),
+    queryPatterns: z.array(QueryPatternSchema),
+  });
+/** v2 parts (upgraded in memory before being kept); v1 parts only in rows of checkpoint A. */
+export const ReconstructedInputSchema = z.union([
+  parts(ContractEntitySchema, OperationSchema, InvariantSchema),
+  parts(ContractEntityV1Schema, OperationV1Schema, InvariantV1Schema),
+]);
 export type ReconstructedInput = z.infer<typeof ReconstructedInputSchema>;
 
 export const StoredContractDraftSchema = z.discriminatedUnion('kind', [

@@ -1,4 +1,4 @@
-import type { ContractEntity, ContractField } from '@go-ship/schemas';
+import type { ContractEntity, ContractField, FieldRef } from '@go-ship/schemas';
 import { findName, snake } from './names';
 
 /*
@@ -56,17 +56,35 @@ export function resolveEntity(entities: ContractEntity[], name: string) {
   );
 }
 
-/**
- * The owner path of a table, parsed in this one place (`bookings.customer_id`,
- * `payments.booking_id → bookings`): the owner column and, for ownership through a parent, the
- * parent table. Null when the table has no owner path.
+/*
+ * Owner paths and unique keys are typed references (C1): `[owner field]`, or `[link field,
+ * parent id]` for ownership through a parent. Nothing is parsed here; v1 text is converted once,
+ * at the version boundary (core/backend/versions).
  */
-export function ownerRef(e: ContractEntity): { column: string; parentTable?: string } | null {
-  if (!e.owner.path) return null;
-  const [head, parent] = e.owner.path.split('→').map((s) => s.trim());
-  const column = /\.(\w+)$/.exec(head ?? '')?.[1];
-  if (!column) return null;
-  return parent ? { column, parentTable: parent } : { column };
+
+/** The column a field of `e` is stored in; the field name itself when it is unknown (reported by the validator). */
+const columnOfField = (e: ContractEntity, field: string) =>
+  e.fields.find((f) => f.name === field)?.column ?? field;
+
+/** A reference to the field of `e` stored in `column`. */
+export const fieldRef = (e: ContractEntity, column: string): FieldRef => ({
+  entity: e.name,
+  field: e.fields.find((f) => f.column === column)?.name ?? column,
+});
+
+/** The owner path of `e` through `column` (and, for ownership through a parent, the parent's id). */
+export const ownerPath = (
+  e: ContractEntity,
+  column: string,
+  parent?: ContractEntity,
+): FieldRef[] => (parent ? [fieldRef(e, column), fieldRef(parent, 'id')] : [fieldRef(e, column)]);
+
+/** The owner column and, for ownership through a parent, the parent entity's name. */
+export function ownerRef(e: ContractEntity): { column: string; parent?: string } | null {
+  const [own, parent] = e.owner.path;
+  if (!own) return null;
+  const column = columnOfField(e, own.field);
+  return parent ? { column, parent: parent.entity } : { column };
 }
 
 /** The owner column of a row-owned or tenant-owned table (`customer_id`), or ''. */
@@ -74,9 +92,23 @@ export const ownerColumn = (e: ContractEntity) => ownerRef(e)?.column ?? '';
 
 /** The parent a `relation` owner path goes through, when it exists. */
 export function ownerParent(entities: ContractEntity[], e: ContractEntity) {
-  const t = ownerRef(e)?.parentTable;
-  return t ? entities.find((x) => x.table === t) : undefined;
+  const p = ownerRef(e)?.parent;
+  return p ? entities.find((x) => x.name === p) : undefined;
 }
+
+/** A table whose rows are the users themselves (owned through their own id). */
+export const ownsItself = (e: ContractEntity) => {
+  const r = ownerRef(e);
+  return !!r && !r.parent && r.column === 'id';
+};
+
+/** The columns of a unique key. */
+export const uniqueColumns = (e: ContractEntity, group: FieldRef[]) =>
+  group.map((r) => columnOfField(e, r.field));
+
+/** A unique key from resolved columns. */
+export const uniqueOf = (e: ContractEntity, columns: string[]) =>
+  columns.map((c) => fieldRef(e, c));
 
 /** `Table(col1, col2)` rule locations: the table and each column, resolved. */
 export function resolveLocation(entities: ContractEntity[], location: string) {

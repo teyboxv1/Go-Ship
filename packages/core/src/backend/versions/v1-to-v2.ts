@@ -1,10 +1,10 @@
 import type {
   BackendContractContent,
-  BackendContractV2Content,
+  BackendContractV1Content,
   ContractEntity,
-  ContractEntityV2,
+  ContractEntityV1,
   FieldRef,
-  OperationV2,
+  Operation,
   UnresolvedDecision,
   ValidationFinding,
 } from '@go-ship/schemas';
@@ -19,15 +19,15 @@ import { inferEffect } from './legacy-effect';
  * dropped silently: the original text is quoted in the decision.
  */
 
-type Draft = BackendContractV2Content['draftRef'];
+type Draft = BackendContractContent['draftRef'];
 
 interface Ctx {
-  entities: ContractEntity[];
+  entities: ContractEntityV1[];
   unresolved: UnresolvedDecision[];
   findings: ValidationFinding[];
 }
 
-function entityV2(x: Ctx, e: ContractEntity): ContractEntityV2 {
+function entityV2(x: Ctx, e: ContractEntityV1): ContractEntity {
   const path = ownerPathRefs(x.entities, e);
   if (!path)
     x.unresolved.push({
@@ -53,9 +53,9 @@ function entityV2(x: Ctx, e: ContractEntity): ContractEntityV2 {
 
 function operationV2(
   x: Ctx,
-  c: BackendContractContent,
-  op: BackendContractContent['operations'][number],
-): OperationV2 {
+  c: BackendContractV1Content,
+  op: BackendContractV1Content['operations'][number],
+): Operation {
   const r = inferEffect(c, op);
   if (r.source === 'legacy-inferred')
     x.findings.push(
@@ -100,9 +100,9 @@ function operationV2(
 }
 
 export function upgradeV1ToV2(
-  v1: BackendContractContent,
+  v1: BackendContractV1Content,
   draftRef: Draft = null,
-): BackendContractV2Content {
+): BackendContractContent {
   const x: Ctx = { entities: v1.entities, unresolved: [], findings: [] };
   const entities = v1.entities.map((e) => entityV2(x, e));
   const operations = v1.operations.map((op) => operationV2(x, v1, op));

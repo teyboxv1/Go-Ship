@@ -21,6 +21,11 @@ import {
 } from './backend-integrity.schema';
 import { ValidationFindingSchema } from './backend-validation.schema';
 
+/*
+ * Contract v1 (stored before C1) and the parts v2 shares. v1 rows are read with these schemas
+ * and upgraded in memory (core/backend/versions); new contracts are v2 (backend-contract-v2.schema.ts).
+ */
+
 /* Phase 2: the canonical Backend Contract — the single source for SQL, policies, tests, API and prompts. */
 
 export const ColumnTypeSchema = z.enum([
@@ -65,19 +70,19 @@ export const ContractFieldSchema = z.object({
 });
 export type ContractField = z.infer<typeof ContractFieldSchema>;
 
-export const OwnerSchema = z.object({
+export const OwnerV1Schema = z.object({
   /** self = the row has the owner column; relation = owned through a parent; tenant = belongs to a tenant. */
   via: z.enum(['self', 'relation', 'tenant', 'none']),
   /** e.g. `bookings.customer_id`, `payments.booking_id → bookings.customer_id`. */
   path: z.string().default(''),
 });
 
-export const ContractEntitySchema = z.object({
+export const ContractEntityV1Schema = z.object({
   name: z.string().min(1),
   table: z.string().min(1),
   kind: z.enum(['core', 'junction', 'lookup', 'event', 'internal']),
   description: z.string().default(''),
-  owner: OwnerSchema,
+  owner: OwnerV1Schema,
   fields: z.array(ContractFieldSchema).min(1),
   /** Column groups that must be unique together. */
   uniques: z.array(z.array(z.string())).default([]),
@@ -88,7 +93,7 @@ export const ContractEntitySchema = z.object({
   softDelete: z.boolean().default(false),
   audit: z.boolean().default(true),
 });
-export type ContractEntity = z.infer<typeof ContractEntitySchema>;
+export type ContractEntityV1 = z.infer<typeof ContractEntityV1Schema>;
 
 export const QueryPatternSchema = z.object({
   id: z.string(),
@@ -140,7 +145,7 @@ export const NestedInputSchema = z.object({
 });
 export type NestedInput = z.infer<typeof NestedInputSchema>;
 
-export const OperationSchema = z.object({
+export const OperationV1Schema = z.object({
   id: z.string(),
   /** Spec rule id, journey step or screen action this operation serves. */
   source: z.string(),
@@ -160,7 +165,7 @@ export const OperationSchema = z.object({
   transaction: z.object({ locks: z.array(z.string()), unique: z.array(z.string()) }).optional(),
   errors: z.array(z.string()),
 });
-export type Operation = z.infer<typeof OperationSchema>;
+export type OperationV1 = z.infer<typeof OperationV1Schema>;
 
 export const StateMachineSchema = z.object({
   entity: z.string(),
@@ -172,7 +177,7 @@ export const StateMachineSchema = z.object({
 });
 export type StateMachine = z.infer<typeof StateMachineSchema>;
 
-export const InvariantSchema = z.object({
+export const InvariantV1Schema = z.object({
   id: z.string().regex(/^INV-\d+$/),
   /** Spec rule id (R7) or Blueprint item id. */
   source: z.string(),
@@ -185,10 +190,10 @@ export const InvariantSchema = z.object({
   /** Added by Go Ship because no drafted invariant covered the rule — the user should review it. */
   needsReview: z.boolean().default(false),
 });
-export type Invariant = z.infer<typeof InvariantSchema>;
+export type InvariantV1 = z.infer<typeof InvariantV1Schema>;
 
 /** Content of a Backend Contract (what is compiled). */
-export const BackendContractContentSchema = z.object({
+export const BackendContractV1ContentSchema = z.object({
   version: z.literal(1),
   compilerVersion: z.string(),
   target: ContractTargetSchema,
@@ -197,7 +202,7 @@ export const BackendContractContentSchema = z.object({
   reasons: z.array(z.string()),
   blocked: z.array(BlockedCapabilitySchema),
   capabilities: CapabilityProfileSchema,
-  entities: z.array(ContractEntitySchema),
+  entities: z.array(ContractEntityV1Schema),
   queryPatterns: z.array(QueryPatternSchema),
   roles: z.array(ContractRoleSchema),
   auth: z.object({
@@ -206,9 +211,9 @@ export const BackendContractContentSchema = z.object({
     guestAllowed: z.boolean(),
   }),
   policies: z.array(PolicySchema),
-  operations: z.array(OperationSchema),
+  operations: z.array(OperationV1Schema),
   stateMachines: z.array(StateMachineSchema),
-  invariants: z.array(InvariantSchema),
+  invariants: z.array(InvariantV1Schema),
   integrations: z.array(IntegrationSchema),
   storage: z.array(StorageSchema),
   jobs: z.array(JobSchema),
@@ -222,14 +227,14 @@ export const BackendContractContentSchema = z.object({
   /** Results of the 12 deterministic validation passes (empty until validated). */
   validation: z.array(ValidationFindingSchema).default([]),
 });
-export type BackendContractContent = z.infer<typeof BackendContractContentSchema>;
+export type BackendContractV1Content = z.infer<typeof BackendContractV1ContentSchema>;
 
 /** Stored contract: one row per revision, so changes can be diffed (schema evolution). */
-export const BackendContractSchema = BackendContractContentSchema.extend({
+export const BackendContractV1Schema = BackendContractV1ContentSchema.extend({
   projectId: z.string(),
   revision: z.number().int().min(1),
   /** Hash of everything the contract is built from; a different basis = stale. */
   basis: z.string(),
   createdAt: z.string(),
 });
-export type BackendContract = z.infer<typeof BackendContractSchema>;
+export type BackendContractV1 = z.infer<typeof BackendContractV1Schema>;

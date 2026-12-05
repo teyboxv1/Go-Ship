@@ -6,6 +6,7 @@ import { hiddenRows, hiddenTests, inSlice } from './pgtap-slices';
 import { ANON } from '../access/needs';
 import { isAccountTable } from '../ownership';
 import { lit, orderTables, q } from './sql';
+import { ownsItself, uniqueColumns } from '../resolve';
 
 const upsert = (e: C['entities'][number]) => {
   const cols = e.fields.filter((f) => f.column !== 'id' && !f.derived).map((f) => q(f.column));
@@ -26,9 +27,7 @@ type C = BackendContractContent;
 export function compilePgTap(c: C): { sql: string; assertions: number } {
   const ordered = orderTables(c.entities);
   // A profile row's id is the user's id (user B owns every personal row).
-  const ids = new Map(
-    ordered.map((e, i) => [e.name, e.owner.path === `${e.table}.id` ? USER_B : rowId(i)]),
-  );
+  const ids = new Map(ordered.map((e, i) => [e.name, ownsItself(e) ? USER_B : rowId(i)]));
   const t: string[] = [];
   const setup = [
     `insert into auth.users (id, email) values (${lit(USER_A)}, 'a@test.local'), (${lit(USER_B)}, 'b@test.local') on conflict (id) do nothing;`,
@@ -51,10 +50,10 @@ export function compilePgTap(c: C): { sql: string; assertions: number } {
   }
 
   for (const e of ordered)
-    for (const u of e.uniques) {
+    for (const u of e.uniques.map((g) => uniqueColumns(e, g))) {
       const copy = new Map(ids);
       // A second profile row must belong to a real user (A), or its foreign key fails first.
-      const dupId = e.owner.path === `${e.table}.id` ? USER_A : rowId(ordered.indexOf(e), 2);
+      const dupId = ownsItself(e) ? USER_A : rowId(ordered.indexOf(e), 2);
       const dup = insert(e, dupId, copy);
       t.push(
         `select throws_ok(${lit(dup)}, '23505', null, ${lit(`${e.table}: (${u.join(', ')}) cannot be taken twice`)});`,

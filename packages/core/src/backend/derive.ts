@@ -56,7 +56,7 @@ export function deriveEntities(spec: BuildSpecContent): ContractEntity[] {
       table: tableName(e.name),
       kind: 'core',
       description: e.description,
-      owner: { via: 'none', path: '' },
+      owner: { via: 'none', path: [] },
       fields,
       uniques: [],
       checks: [],
@@ -134,9 +134,14 @@ function junction(a: string, b: string): ContractEntity {
     table: `${snake(x!)}_${tableName(y!)}`,
     kind: 'junction',
     description: `Links ${x} and ${y} (many-to-many)`,
-    owner: { via: 'none', path: '' },
+    owner: { via: 'none', path: [] },
     fields: [ID, ref(x!), ref(y!)],
-    uniques: [[`${snake(x!)}_id`, `${snake(y!)}_id`]],
+    uniques: [
+      [
+        { entity: `${x}${y}`, field: `${snake(x!)}Id` },
+        { entity: `${x}${y}`, field: `${snake(y!)}Id` },
+      ],
+    ],
     checks: [],
     exclusions: [],
     softDelete: false,
@@ -175,5 +180,3 @@ export function authFor(target: ContractTarget, guestAllowed: boolean) {
     guestAllowed,
   };
 }
-
-
