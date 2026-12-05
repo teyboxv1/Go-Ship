@@ -1,5 +1,4 @@
 import type { BackendContractContent, Invariant, Operation } from '@go-ship/schemas';
-import { writeAction } from '../access/needs';
 import { inputColumns } from '../compile/rpc-parts';
 import { ownerColumn } from '../resolve';
 
@@ -24,7 +23,7 @@ export function writesMoneyOrOwner(c: C, o: Operation): boolean {
   const e = c.entities.find((x) => x.name === o.entities[0]);
   if (!e) return false;
   if (inputColumns(e, o).some((i) => i.field.type === 'money')) return true;
-  return !!ownerColumn(e) && e.owner.via !== 'tenant' && writeAction(c, o) === 'create';
+  return !!ownerColumn(e) && e.owner.via !== 'tenant' && o.effect === 'create';
 }
 
 export function c0Critical(c: C, v: Invariant): boolean {

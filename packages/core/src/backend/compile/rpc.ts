@@ -4,11 +4,11 @@ import type {
   ContractField,
   Operation,
 } from '@go-ship/schemas';
-import { writeAction } from '../access/needs';
 import { heldOperations } from '../validate/holds';
 import { camel, snake } from '../names';
 import { executeGrants } from './helpers-sql';
 import { deny, guards, newRowCheck, rowGuard } from './rpc-guards';
+import { deleteBody } from './rpc-delete';
 import { nestedSql } from './rpc-nested';
 import { totalsRpc } from './rpc-totals';
 import { cast, hasDefault, inputColumns } from './rpc-parts';
@@ -25,13 +25,17 @@ export interface CompiledRpc {
   complete: boolean;
   /** Payload keys that map to columns of the main table. */
   inputs: { key: string; field: ContractField }[];
-  kind: 'insert' | 'transition' | 'update' | 'totals';
+  kind: 'insert' | 'transition' | 'update' | 'delete' | 'totals';
 }
 
 function body(c: C, op: Operation, e: ContractEntity) {
-  const machine = c.stateMachines.find(
-    (m) => m.entity === e.name && m.transitions.some((t) => t.operation === op.id),
-  );
+  // C1: the declared effect decides the body; a status move needs its own table's state machine.
+  const machine =
+    op.effect === 'transition'
+      ? c.stateMachines.find(
+          (m) => m.entity === e.name && m.transitions.some((t) => t.operation === op.id),
+        )
+      : undefined;
   const todos = c.invariants
     .filter((v) => v.location === op.id || v.location.startsWith(`${e.name}(`))
     .map((v) => `  -- ${v.id} (${v.source}, ${v.enforcement}): ${v.statement.replace(/\n/g, ' ')}`);
@@ -80,8 +84,10 @@ function body(c: C, op: Operation, e: ContractEntity) {
     };
   }
 
+  if (op.effect === 'delete') return deleteBody(c, e, op, locks, todos);
+
   const inputs = inputColumns(e, op);
-  if (writeAction(c, op) === 'update') {
+  if (op.effect !== 'create') {
     const sets = inputs.map((i) => `${q(i.field.column)} = ${cast(e, i.field, i.key)}`);
     return {
       kind: 'update' as const,
@@ -141,7 +147,13 @@ function body(c: C, op: Operation, e: ContractEntity) {
       `  insert into public.${q(e.table)} (${cols.map((x) => q(x.col)).join(', ')})`,
       `  values (${cols.map((x) => x.expr).join(', ')})`,
       `  returning to_jsonb(${q(e.table)}.*) into result;`,
-      ...newRowCheck(c, e, op.roles, 'create', !!owner && cols.find((x) => x.col === owner)?.expr === 'auth.uid()'),
+      ...newRowCheck(
+        c,
+        e,
+        op.roles,
+        'create',
+        !!owner && cols.find((x) => x.col === owner)?.expr === 'auth.uid()',
+      ),
       ...nested.after,
     ],
   };

@@ -6,13 +6,15 @@ import type {
   Invariant,
   Operation,
   SpecRule,
+  StateMachine,
 } from '@go-ship/schemas';
 import { parseConcurrency } from './draft-parse';
 import { addExclusion } from './integrity/apply';
 import { camel, findName, list, snake } from './names';
 import { nestedInputs, parseWrites } from './nested';
 import { AUTH_OP, isAccountTable } from './ownership';
-import { isMiss, resolveColumn } from './resolve';
+import { inferEffect } from './versions/legacy-effect';
+import { isMiss, resolveColumn, uniqueColumns, uniqueOf } from './resolve';
 
 const LIST_OP = /^(list|search|browse|find|get\w*s$|filter)/i;
 /** Totals and short fixed lists (analytics, live banners, featured) never need paging (gap 27). */
@@ -26,13 +28,18 @@ const small = (id: string) =>
     .split('_')
     .some((w) => SMALL_LIST.has(w));
 
-/** Operations from the draft: entities and roles resolved, transport and safety derived by code. */
+/**
+ * Operations from the draft: entities and roles resolved, the effect as the draft declared it.
+ * Transport and idempotency are set once the whole contract is known (`transport.ts`).
+ * A draft operation without an effect (drafts stored before C1 checkpoint B) gets structural
+ * evidence first, then the legacy name rule, marked `legacy-inferred` — never `declared`.
+ */
 export function buildOperations(
   draft: ContractDraftAiOutput['operations'],
   entities: ContractEntity[],
   roles: ContractRole[],
   target: ContractTarget,
-  moneyHigh: boolean,
+  stateMachines: StateMachine[],
 ): { operations: Operation[]; issues: string[] } {
   const issues: string[] = [];
   const entityNames = entities.map((e) => e.name);
@@ -69,30 +76,21 @@ export function buildOperations(
     for (const u of parsed?.unique ?? []) addUnique(entities, u);
     if (parsed?.overlap) addExclusion(entities, parsed.overlap, d.source.trim() || id);
     const transaction = parsed && { locks: parsed.locks, unique: parsed.unique };
-    const critical =
-      d.kind === 'command' &&
-      (!!transaction || (moneyHigh && /pay|checkout|order|book|refund/i.test(id)));
     const query = d.kind === 'query';
-    operations.push({
+    const op: Operation = {
       id,
       source: d.source.trim(),
       kind: d.kind,
       exposure: d.exposure,
-      transport:
-        target === 'typescript' || target === 'laravel'
-          ? 'http'
-          : d.exposure === 'internal'
-            ? 'edge'
-            : critical
-              ? 'rpc'
-              : 'table',
+      // Placeholder until `transportFor` (the whole contract is needed).
+      transport: target === 'typescript' || target === 'laravel' ? 'http' : 'table',
       entities: ents,
       roles: list(d.roles)
         .map((r) => findName(roleNames, r))
         .filter((r): r is string => !!r),
       input: query ? [] : writes.fields,
       nested: nested?.nested ?? [],
-      idempotent: query || critical,
+      idempotent: query,
       rateClass: AUTH_OP.test(id)
         ? 'auth'
         : query
@@ -112,7 +110,17 @@ export function buildOperations(
             '409 conflict',
             '429 too many requests',
           ],
-    });
+      effect: d.effect ?? 'read',
+      effectSource: 'declared',
+      target: { entity: ents[0]! },
+      preconditions: [],
+    };
+    if (!d.effect) {
+      const r = inferEffect({ stateMachines }, op);
+      op.effect = r.effect;
+      op.effectSource = r.source;
+    }
+    operations.push(op);
   }
   return { operations, issues };
 }
@@ -125,7 +133,8 @@ function addUnique(entities: ContractEntity[], u: string) {
   const cols = m[2]!.split(',').map((c) => resolveColumn(e, c));
   if (cols.some(isMiss)) return;
   const group = cols.map((c) => (isMiss(c) ? '' : c.column));
-  if (!e.uniques.some((g) => g.join() === group.join())) e.uniques.push(group);
+  if (!e.uniques.some((g) => uniqueColumns(e, g).join() === group.join()))
+    e.uniques.push(uniqueOf(e, group));
 }
 
 const VERIFY = {

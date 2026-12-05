@@ -30,7 +30,7 @@ export const barber: Sample = {
   ),
   draft: {
     operations: [
-      op('listBarbers', 'query', 'public', 'Barber', 'Customer'),
+      op('listBarbers', 'query', 'public', 'Barber', 'Customer', '', 'none', 'read'),
       op(
         'createAppointment',
         'command',
@@ -39,8 +39,18 @@ export const barber: Sample = {
         'Customer',
         'barber, startsAt, endsAt',
         'overlap:Appointment(barber,startsAt)',
+        'create',
       ),
-      op('confirmAppointment', 'command', 'authenticated', 'Appointment', 'Barber'),
+      op(
+        'confirmAppointment',
+        'command',
+        'authenticated',
+        'Appointment',
+        'Barber',
+        '',
+        'none',
+        'transition',
+      ),
     ],
     invariants: [
       {
@@ -96,7 +106,7 @@ export const travel: Sample = {
   ),
   draft: {
     operations: [
-      op('searchFlights', 'query', 'public', 'Flight', 'Guest, Traveler'),
+      op('searchFlights', 'query', 'public', 'Flight', 'Guest, Traveler', '', 'none', 'read'),
       op(
         'createBooking',
         'command',
@@ -105,8 +115,9 @@ export const travel: Sample = {
         'Guest, Traveler',
         'flight, email',
         'lock:Flight',
+        'create',
       ),
-      op('handlePaymentWebhook', 'command', 'internal', 'Booking', ''),
+      op('handlePaymentWebhook', 'command', 'internal', 'Booking', '', '', 'none', 'transition'),
     ],
     invariants: [
       {

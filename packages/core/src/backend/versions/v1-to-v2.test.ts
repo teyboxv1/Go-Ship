@@ -1,47 +1,42 @@
 import {
   BackendContractContentSchema,
-  BackendContractV2ContentSchema,
-  type BackendContractContent,
+  BackendContractV1ContentSchema,
+  type BackendContractV1Content,
 } from '@go-ship/schemas';
-import { readFileSync } from 'node:fs';
+import { readFileSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { writeAction } from '../access/needs';
-import { opKind } from '../api/routes';
-import { compileSample } from '../test-compile';
-import { SAMPLES } from '../test-fixtures';
-import { marketplaceSellers } from '../test-fixtures-seller';
-import { practice } from '../test-fixtures-tenantless';
-import { UNFAMILIAR } from '../test-fixtures-unfamiliar';
-import { directory, directoryPublic, liveListings } from '../test-fixtures-visibility';
 import { ownerPathText, refColumn } from './field-refs';
+import { inferEffect } from './legacy-effect';
 import { readContractContent, readStoredContract } from './read-contract';
 import { upgradeV1ToV2 } from './v1-to-v2';
 
-/* C1 checkpoint A: every sample and every real b5.4 contract reads as v2, losslessly, without AI. */
+/*
+ * C1: every real v1 contract — the b5.5 output of every sample on two stacks, and three b5.4
+ * contracts — reads as v2, losslessly, without AI.
+ */
 
-const FIX = join(__dirname, '..', '__fixtures__', 'b5.4');
-const b54 = (name: string) =>
-  BackendContractContentSchema.parse(
-    JSON.parse(readFileSync(join(FIX, `${name}.contract.json`), 'utf8')),
+const FIX = join(__dirname, '..', '__fixtures__');
+const v1Of = (path: string) =>
+  BackendContractV1ContentSchema.parse(JSON.parse(readFileSync(path, 'utf8')));
+const b54 = (name: string) => v1Of(join(FIX, 'b5.4', `${name}.contract.json`));
+
+/** What the b5.5 compiler did with a command: insert unless it moved its own status (name rule). */
+const LEGACY_CREATE = /^(create|add|place|book|make|submit|register|start|request|reserve)/i;
+const b55Action = (c: BackendContractV1Content, id: string) => {
+  const moves = c.stateMachines.some(
+    (m) =>
+      m.entity === c.operations.find((o) => o.id === id)!.entities[0] &&
+      m.transitions.some((t) => t.operation === id),
   );
+  return moves ? 'transition' : LEGACY_CREATE.test(id) ? 'create' : 'update';
+};
 
-const ALL = [
-  ...SAMPLES,
-  marketplaceSellers,
-  practice,
-  ...UNFAMILIAR,
-  directory,
-  directoryPublic,
-  liveListings,
-];
-const CASES: [string, BackendContractContent][] = [
-  ...ALL.map((s): [string, BackendContractContent] => [s.name, compileSample(s)]),
-  ...ALL.map((s): [string, BackendContractContent] => [
-    `${s.name} (typescript)`,
-    compileSample(s, 'typescript'),
-  ]),
-  ...['barber', 'marketplace-sellers', 'practice'].map((n): [string, BackendContractContent] => [
+const CASES: [string, BackendContractV1Content][] = [
+  ...readdirSync(join(FIX, 'b5.5'))
+    .filter((f) => f.endsWith('.contract.json'))
+    .map((f): [string, BackendContractV1Content] => [`b5.5 ${f}`, v1Of(join(FIX, 'b5.5', f))]),
+  ...['barber', 'marketplace-sellers', 'practice'].map((n): [string, BackendContractV1Content] => [
     `b5.4 ${n}`,
     b54(n),
   ]),
@@ -52,7 +47,7 @@ describe.each(CASES)('v1 → v2: %s', (_name, v1) => {
   const v2 = upgradeV1ToV2(v1);
 
   it('is a valid v2 contract, marked as upgraded, and leaves the v1 input untouched', () => {
-    expect(BackendContractV2ContentSchema.parse(v2)).toEqual(v2);
+    expect(BackendContractContentSchema.parse(v2)).toEqual(v2);
     expect(v2.upgradedFrom).toEqual({ version: 1, compilerVersion: v1.compilerVersion });
     expect(v1).toEqual(before);
   });
@@ -68,7 +63,7 @@ describe.each(CASES)('v1 → v2: %s', (_name, v1) => {
   });
 
   it('keeps everything else as it was', () => {
-    const strip = (c: BackendContractContent) => ({
+    const strip = (c: BackendContractV1Content) => ({
       ...Object.fromEntries(
         Object.entries(c).filter(([k]) => !['unresolved', 'upgradedFrom', 'draftRef'].includes(k)),
       ),
@@ -77,7 +72,7 @@ describe.each(CASES)('v1 → v2: %s', (_name, v1) => {
       entities: c.entities.map((e) => ({ ...e, owner: e.owner.via, uniques: [] })),
       operations: c.operations.map((o) => o.id),
     });
-    expect(strip(v2 as unknown as BackendContractContent)).toEqual(strip(v1));
+    expect(strip(v2 as unknown as BackendContractV1Content)).toEqual(strip(v1));
     expect(v2.validation.slice(0, v1.validation.length)).toEqual(v1.validation);
     for (const [i, op] of v2.operations.entries()) {
       const { effect, effectSource, target, preconditions, ...rest } = op;
@@ -91,22 +86,26 @@ describe.each(CASES)('v1 → v2: %s', (_name, v1) => {
 
   it('gives each operation the effect the b5.5 compiler acted on, and says how it knows', () => {
     for (const op of v2.operations) {
-      const v1op = v1.operations.find((o) => o.id === op.id)!;
-      const legacy = op.kind === 'query' ? 'read' : writeAction(v1, v1op);
-      const route = opKind(v1, v1op);
-      if (op.kind === 'query')
+      if (op.kind === 'query') {
         expect(op).toMatchObject({ effect: 'read', effectSource: 'structural' });
-      else if (op.effect === 'transition') expect(route).toBe('transition');
-      else if (op.effectSource === 'structural')
-        expect(op.effect).toBe('create'); // nested writes
+        continue;
+      }
+      const legacy = b55Action(v1, op.id);
+      if (op.effectSource === 'structural' && op.effect !== legacy)
+        expect(op.effect).toBe('create'); // nested writes: structure wins, and it is reported
       else expect(op.effect).toBe(legacy);
-      // A guessed effect is never silent.
+      expect(op.effect).toBe(
+        inferEffect(
+          v1,
+          v1.operations.find((o) => o.id === op.id)!,
+        ).effect,
+      );
       const flagged = v2.validation.some(
         (f) =>
           f.code === 'effect-legacy-inferred' && f.subject === op.id && f.status === 'judgment',
       );
       expect(flagged).toBe(op.effectSource === 'legacy-inferred');
-      if (op.kind === 'command' && op.effect !== 'transition' && op.effect !== legacy)
+      if (op.effect !== legacy)
         expect(
           v2.validation.some((f) => f.code === 'effect-differs-from-legacy' && f.subject === op.id),
         ).toBe(true);

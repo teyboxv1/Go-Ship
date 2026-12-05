@@ -1,7 +1,8 @@
-import { BackendContractContentSchema, type StoredContractDraft } from '@go-ship/schemas';
+import type { StoredContractDraft } from '@go-ship/schemas';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
+import { readContractContent } from './read-contract';
 import { planRecompile, type CurrentBasis, type StoredBasis } from './recompile-plan';
 import { LOST_BEFORE_C1, reconstructDraft, withSelection } from './reconstruct';
 
@@ -94,8 +95,9 @@ describe('planRecompile', () => {
   });
 });
 
+/** A real b5.4 contract, read as v2 (the v1 → v2 reader). */
 const stored = () =>
-  BackendContractContentSchema.parse(
+  readContractContent(
     JSON.parse(
       readFileSync(join(__dirname, '..', '__fixtures__', 'b5.4', 'barber.contract.json'), 'utf8'),
     ),

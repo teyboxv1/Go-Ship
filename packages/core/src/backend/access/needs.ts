@@ -20,15 +20,14 @@ export interface Need {
   optional: boolean;
 }
 
-/** Legacy verb rule (until C1 adds `effect`): it picks create vs update, never the scope. */
-const CREATE = /^(create|add|place|book|make|submit|register|start|request|reserve)/i;
-
-/** Does a command add its main row (insert) or change an existing one (update or status move)? */
-export function writeAction(c: Pick<C, 'stateMachines'>, op: Operation): 'create' | 'update' {
-  const moves = c.stateMachines.some((m) =>
-    m.transitions.some((t) => t.operation === op.id && m.entity === op.entities[0]),
-  );
-  return !moves && CREATE.test(op.id) ? 'create' : 'update';
+/**
+ * The row action of a command on its target, from its declared effect (C1): insert, update (a
+ * status move is an update of the moved row) or delete. Never from the operation's name.
+ */
+export function writeAction(op: Operation): Exclude<Policy['action'], 'read'> {
+  if (op.effect === 'create') return 'create';
+  if (op.effect === 'delete') return 'delete';
+  return 'update';
 }
 
 /** Tables a query's rows show besides its own: what they link to, and junction partners. */
@@ -64,8 +63,12 @@ export function operationNeeds(c: C): Need[] {
         for (const shown of shownBy(c, name)) if (!direct.has(shown)) add(shown, 'read', true);
       continue;
     }
-    add(op.entities[0]!, writeAction(c, op));
+    add(op.target.entity, writeAction(op));
     for (const n of op.nested) add(n.entity, 'create');
+    // A status move on another table (assignReviewer moves Manuscript.status): an update there.
+    for (const m of c.stateMachines)
+      if (m.entity !== op.target.entity && m.transitions.some((t) => t.operation === op.id))
+        add(m.entity, 'update');
   }
   return out;
 }

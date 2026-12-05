@@ -14,7 +14,6 @@ export interface AdapterEntry {
 }
 
 const kebab = (s: string) => snake(s).replace(/_/g, '-');
-const CREATE = /^(create|add|place|book|make|submit|register|start|request|reserve)/i;
 
 function supabaseCall(c: BackendContractContent, op: Operation): string {
   const e = c.entities.find((x) => x.name === op.entities[0])!;
@@ -26,9 +25,10 @@ function supabaseCall(c: BackendContractContent, op: Operation): string {
     return `supabase.functions.invoke('${snake(op.id)}', { body: ${payload} })`;
   if (op.kind === 'query')
     return `supabase.from('${e.table}').select('*')${op.pagination === 'cursor' ? '.range(from, from + pageSize - 1)' : ''}`;
-  return CREATE.test(op.id)
-    ? `supabase.from('${e.table}').insert(${payload}).select().single()`
-    : `supabase.from('${e.table}').update(${payload}).eq('id', id).select().single()`;
+  if (op.effect === 'create')
+    return `supabase.from('${e.table}').insert(${payload}).select().single()`;
+  if (op.effect === 'delete') return `supabase.from('${e.table}').delete().eq('id', id)`;
+  return `supabase.from('${e.table}').update(${payload}).eq('id', id).select().single()`;
 }
 
 function httpCall(c: BackendContractContent, op: Operation): string {

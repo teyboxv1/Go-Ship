@@ -26,11 +26,11 @@ const directorySpec = spec(
 
 const directoryDraft = {
   operations: [
-    op('browseItems', 'query', 'public', 'Item', 'Member'),
-    op('listResidents', 'query', 'authenticated', 'Resident', 'Member'),
-    op('residentStats', 'query', 'authenticated', 'Resident', 'Member'),
-    op('createPost', 'command', 'authenticated', 'Post', 'Member', 'body'),
-    op('listMyPosts', 'query', 'authenticated', 'Post', 'Member'),
+    op('browseItems', 'query', 'public', 'Item', 'Member', '', 'none', 'read'),
+    op('listResidents', 'query', 'authenticated', 'Resident', 'Member', '', 'none', 'read'),
+    op('residentStats', 'query', 'authenticated', 'Resident', 'Member', '', 'none', 'read'),
+    op('createPost', 'command', 'authenticated', 'Post', 'Member', 'body', 'none', 'create'),
+    op('listMyPosts', 'query', 'authenticated', 'Post', 'Member', '', 'none', 'read'),
   ],
   invariants: [
     {
@@ -68,7 +68,7 @@ export const directoryPublic: Sample = {
     ...directoryDraft,
     operations: [
       ...directoryDraft.operations,
-      op('browseResidents', 'query', 'public', 'Resident', 'Member'),
+      op('browseResidents', 'query', 'public', 'Resident', 'Member', '', 'none', 'read'),
     ],
   },
 };

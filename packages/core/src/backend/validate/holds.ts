@@ -3,7 +3,13 @@ import type { BackendContractContent, ValidationFinding } from '@go-ship/schemas
 /* Operation-scoped blocking (C0 task 5b): a held operation does not block the whole contract. */
 
 /** Failed findings that hold one operation, not the whole contract (C0 task 5b). */
-const OPERATION_SCOPED = new Set(['unresolved-permission', 'unresolved-scope', 'invariant-unenforced']);
+const OPERATION_SCOPED = new Set([
+  'unresolved-permission',
+  'unresolved-scope',
+  'invariant-unenforced',
+  // C1: an effect that does not match the structure, or a secondary write not generated yet.
+  'effect-unsupported',
+]);
 
 const operationScoped = (c: BackendContractContent, f: ValidationFinding) =>
   f.status === 'failed' &&

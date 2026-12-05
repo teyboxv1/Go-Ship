@@ -2,6 +2,7 @@ import type { BackendContractContent, ValidationFinding } from '@go-ship/schemas
 import { massAssignment, objectAccess } from './access';
 import { containment } from './containment';
 import { concurrency, money, stateMachines } from './domain';
+import { effects } from './effects';
 import type { Pass } from './finding';
 import { enforceable, guestConflicts, refsResolve, traceable } from './refs';
 import { normalization } from './normal';
@@ -20,6 +21,7 @@ const PASSES: Pass[] = [
   containment,
   objectAccess,
   stateMachines,
+  effects,
   concurrency,
   indexes,
 ];

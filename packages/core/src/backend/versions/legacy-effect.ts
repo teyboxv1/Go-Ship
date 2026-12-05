@@ -1,9 +1,4 @@
-import type {
-  BackendContractContent,
-  EffectSource,
-  Operation,
-  OperationEffect,
-} from '@go-ship/schemas';
+import type { EffectSource, OperationEffect, OperationV1, StateMachine } from '@go-ship/schemas';
 
 /*
  * The effect of a v1 operation (fix plan C1). Structural evidence first: a query reads, a move in
@@ -15,7 +10,8 @@ import type {
 /** The b5.5 name rule, kept only to read v1 contracts. New drafts declare their effect. */
 const LEGACY_CREATE = /^(create|add|place|book|make|submit|register|start|request|reserve)/i;
 
-type C = Pick<BackendContractContent, 'stateMachines'>;
+type C = { stateMachines: StateMachine[] };
+type Op = Pick<OperationV1, 'id' | 'kind' | 'entities' | 'nested'>;
 
 export interface InferredEffect {
   effect: OperationEffect;
@@ -25,7 +21,7 @@ export interface InferredEffect {
 }
 
 /** What b5.5 derived its access needs from: insert unless it moves its own table's status. */
-function legacyEffect(c: C, op: Operation): OperationEffect {
+function legacyEffect(c: C, op: Op): OperationEffect {
   if (op.kind === 'query') return 'read';
   const moves = c.stateMachines.some((m) =>
     m.transitions.some((t) => t.operation === op.id && m.entity === op.entities[0]),
@@ -34,7 +30,7 @@ function legacyEffect(c: C, op: Operation): OperationEffect {
   return LEGACY_CREATE.test(op.id) ? 'create' : 'update';
 }
 
-export function inferEffect(c: C, op: Operation): InferredEffect {
+export function inferEffect(c: C, op: Op): InferredEffect {
   const legacy = legacyEffect(c, op);
   if (op.kind === 'query') return { effect: 'read', source: 'structural', legacy };
   if (legacy === 'transition') return { effect: 'transition', source: 'structural', legacy };
