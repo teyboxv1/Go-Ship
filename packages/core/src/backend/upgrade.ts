@@ -1,5 +1,6 @@
 import type { BackendContractContent } from '@go-ship/schemas';
 import { CONTRACT_COMPILER_VERSION } from './contract';
+import { structureDelta } from './structure-delta';
 import { validateContract } from './validate';
 import { finding } from './validate/finding';
 import { securityChanges } from './validate/security-changes';
@@ -40,11 +41,42 @@ export function upgradeContract(
   const held = changes
     .filter((x) => !next.validation.some((f) => f.message === `Security change: ${x}`))
     .map((x) => finding(11, 'security-change', 'judgment', `Security change: ${x}`));
-  const content = { ...next, validation: [...next.validation, ...held, upgraded] };
+  const content = {
+    ...next,
+    validation: [...next.validation, ...held, ...structureHold(stored, next, revision), upgraded],
+  };
   return {
     content,
     securityUpdate: changes.length ? { fromRevision: revision, changes } : null,
   };
+}
+
+/** Shown in a held upgrade (and its test): the structure changes a deployed database would need. */
+export const UPGRADE_STRUCTURE_HOLD = 'upgrade-structure-held';
+
+/**
+ * C1 checkpoint B guard: a compiler upgrade must not change the database structure of a revision
+ * the user may have deployed until checkpoint C generates the migration from it. If it would, the
+ * whole upgrade is held (a failed finding blocks the pack) instead of shipping a full migration
+ * that silently disagrees with the deployed database.
+ */
+function structureHold(
+  stored: BackendContractContent,
+  next: BackendContractContent,
+  revision: number,
+) {
+  if (stored.compilerVersion === next.compilerVersion) return [];
+  const delta = structureDelta(stored, next);
+  if (!delta.length) return [];
+  return [
+    finding(
+      11,
+      UPGRADE_STRUCTURE_HOLD,
+      'failed',
+      `Held: upgrading revision ${revision} to compiler ${next.compilerVersion} would change the database structure (${delta.slice(0, 5).join('; ')}${delta.length > 5 ? `; +${delta.length - 5} more` : ''}). Go Ship does not yet generate the migration from a deployed revision, so this upgrade is not generated.`,
+      `${revision}`,
+    ),
+  ];
 }
 
 /** The security-update flag of an upgraded revision, from its own findings; null otherwise. */
