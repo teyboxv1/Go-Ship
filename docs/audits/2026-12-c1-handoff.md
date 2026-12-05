@@ -1,7 +1,7 @@
 # C1 handoff: Contract v2, stored draft, stable recompilation, effects, migration versioning
 
 - **Date:** 2026-12-05
-- **Branch:** `c1-contract-v2`, from the accepted C0 code (`3acb792`, which includes `6d1c99e`, the CI-validated state). C0 is in review as PR #3. If review changes C0, rebase this branch.
+- **Branch:** `c1-contract-v2`, from the accepted C0 code (`3acb792`, which includes `6d1c99e`, the CI-validated state). C0 was merged to `main` as PR #3 (`ca9d891`), so the branch has the same code as `main`.
 - **Scope:** `2026-12-fix-plan.md` §C1, unchanged. C2–C5 are out of scope: no grants, no confirmation UI, no rule kinds.
 
 ## What C1 delivers
