@@ -22,7 +22,8 @@ export function TablesCard({ contract, copy }: { contract: BackendContract; copy
             </span>
             {e.uniques.length > 0 && (
               <span dir="ltr" className="break-all text-ink-faint">
-                {copy.unique}: {e.uniques.map((u) => `(${u.join(', ')})`).join(' ')}
+                {copy.unique}:{' '}
+                {e.uniques.map((u) => `(${u.map((r) => r.field).join(', ')})`).join(' ')}
               </span>
             )}
           </li>

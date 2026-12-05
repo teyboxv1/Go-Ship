@@ -1,5 +1,4 @@
 import {
-  BackendContractSchema,
   StoredContractDraftSchema,
   type BackendContract,
   type StoredContractDraft,
@@ -21,8 +20,14 @@ interface Row {
 const draftOf = (r: Row) =>
   r.draft === null ? null : StoredContractDraftSchema.parse(JSON.parse(r.draft));
 
+/**
+ * Reads a stored row of any contract version as the current version (C1: core's composed reader,
+ * injected because this package does not depend on core). Stored JSON is never rewritten.
+ */
+export type ReadStoredContract = (raw: unknown) => BackendContract;
+
 /** Backend Contract revisions per project; the newest is the current one. Never updated in place. */
-export const createBackendContractRepo = (db: Db) => {
+export const createBackendContractRepo = (db: Db, read: ReadStoredContract) => {
   /** The newest revision with its stored draft and AI basis. */
   const latestWithDraft = (
     projectId: string,
@@ -34,7 +39,7 @@ export const createBackendContractRepo = (db: Db) => {
       .get(projectId) as Row | undefined;
     if (!r) return null;
     return {
-      contract: BackendContractSchema.parse(JSON.parse(r.json)),
+      contract: read(JSON.parse(r.json)),
       draft: draftOf(r),
       aiBasis: r.ai_basis,
     };
@@ -61,7 +66,7 @@ export const createBackendContractRepo = (db: Db) => {
           'SELECT json FROM backend_contracts WHERE project_id = ? AND revision < ? ORDER BY revision ASC',
         )
         .all(projectId, revision) as { json: string }[];
-      return rows.map((r) => BackendContractSchema.parse(JSON.parse(r.json)));
+      return rows.map((r) => read(JSON.parse(r.json)));
     },
     /** A new revision. Without `meta` it is stored like a row from before C1 (no draft, no AI basis). */
     insert(c: BackendContract, meta: ContractRowMeta = { draft: null, aiBasis: null }): void {

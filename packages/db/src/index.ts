@@ -10,7 +10,7 @@ import { createTechRepo } from './repos/tech.repo';
 import { createFollowUpRepo } from './repos/follow-up.repo';
 import { createBuildCheckRepo } from './repos/build-check.repo';
 import { createBuildSpecRepo } from './repos/build-spec.repo';
-import { createBackendContractRepo } from './repos/backend-contract.repo';
+import { createBackendContractRepo, type ReadStoredContract } from './repos/backend-contract.repo';
 import { createBackendCheckRepo } from './repos/backend-check.repo';
 import { createDesignRepo } from './repos/design.repo';
 import { createPhaseMarkRepo } from './repos/phase-mark.repo';
@@ -27,7 +27,13 @@ export type { EventRepo } from './repos/event.repo';
 export { toPublicAttachment, type StoredAttachment } from './repos/attachment.repo';
 export { StoredQuestionSchema, type StoredQuestion } from './repos/grill-question.repo';
 
-export function createRepos(db: Db) {
+/** What the repos need from outside the db package. */
+export interface RepoOptions {
+  /** Reads a stored Backend Contract row of any version as the current version (core). */
+  readContract: ReadStoredContract;
+}
+
+export function createRepos(db: Db, opts: RepoOptions) {
   return {
     projects: createProjectRepo(db),
     blueprints: createBlueprintRepo(db),
@@ -43,7 +49,7 @@ export function createRepos(db: Db) {
     followUps: createFollowUpRepo(db),
     buildChecks: createBuildCheckRepo(db),
     buildSpecs: createBuildSpecRepo(db),
-    backendContracts: createBackendContractRepo(db),
+    backendContracts: createBackendContractRepo(db, opts.readContract),
     backendChecks: createBackendCheckRepo(db),
     designs: createDesignRepo(db),
     phaseMarks: createPhaseMarkRepo(db),
