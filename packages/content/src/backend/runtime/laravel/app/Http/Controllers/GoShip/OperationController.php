@@ -28,6 +28,7 @@ final class OperationController
                     201,
                 ),
                 'transition' => response()->json($show($engine->transition($op, $id, $request->json()->all()))),
+                'delete' => response()->json($show($engine->delete($op, $id, $request->validated()))),
                 default => response()->json($show($engine->update($op, $id, $request->validated()))),
             };
         } catch (QueryException $e) {

@@ -63,7 +63,7 @@ export interface ListQuery {
 
 export interface Operation {
   id: string;
-  kind: 'list' | 'create' | 'transition' | 'update';
+  kind: 'list' | 'create' | 'transition' | 'update' | 'delete';
   method: 'GET' | 'POST';
   path: string;
   entity: string;

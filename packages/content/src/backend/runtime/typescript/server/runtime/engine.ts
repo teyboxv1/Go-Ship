@@ -2,7 +2,7 @@ import { Hono, type Context } from 'hono';
 import type { Rule } from '../rules/types';
 import type { Db } from './db';
 import { HttpError, toResponse } from './errors';
-import { create, transition, update, type Ctx } from './handlers';
+import { create, remove, transition, update, type Ctx } from './handlers';
 import { list } from './list';
 import { visible } from './visible';
 import { hasOperationRole } from './policy';
@@ -51,6 +51,8 @@ export function operationsRouter(c: RuntimeContract, db: Db, rules: Record<strin
           return ctx.json(show(await create(x, body, ctx.req.header('idempotency-key'))), 201);
         if (op.kind === 'transition')
           return ctx.json(show(await transition(x, ctx.req.param('id') ?? '', body)));
+        if (op.kind === 'delete')
+          return ctx.json(show(await remove(x, ctx.req.param('id') ?? '', body)));
         return ctx.json(show(await update(x, ctx.req.param('id') ?? '', body)));
       } catch (err) {
         const r = toResponse(err);
