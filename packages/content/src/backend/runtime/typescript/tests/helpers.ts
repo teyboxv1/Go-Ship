@@ -10,7 +10,7 @@ import { contract, createApp } from '../server/app';
 import { ident, rows, type Db, type Row } from '../server/runtime/db';
 import type { Column, Entity } from '../server/runtime/types';
 
-const ORIGIN = 'http://localhost:3000';
+export const ORIGIN = 'http://localhost:3000';
 const MIGRATIONS = join(import.meta.dirname, '..', 'server', 'db', 'migrations');
 
 /**
