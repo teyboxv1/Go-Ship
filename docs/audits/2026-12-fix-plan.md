@@ -2,7 +2,7 @@
 
 - **Date:** 2026-12-04
 - **Based on:** commit `4be9a8e`, `docs/audits/2026-12-audit.md`, and the approved design direction
-- **Status:** for review. No code has been changed.
+- **Status:** C0 **Complete — CI validated** (2026-12-05, commit `6d1c99e`, branch `c0-containment`; see §C0 "C0 closure"). C1 is next. C2–C5 not started.
 - **Checked against the repo:** 2026-12-04. Every §0 citation was confirmed. Corrections from that check are folded in: the owner-path parse sites, the unfamiliar fixtures (not in the repo), the `auth` grep gate scope, the `query-column` severity change, and file paths.
 - **Review round 2:** 2026-12-04. C0 containment no longer trusts role names or levels at all (§C0 task 5); write RPCs are a second cross-tenant path and are closed in C0; the status model separates generator evidence from application evidence (§1.2); field-level security (§C2), SECURITY DEFINER hardening (§C2), historical recovery (§C1), blocking stack incompatibility (§C4), a PGlite feasibility gate (§C0 task 7) and revised C2/C3 estimates are added.
 
@@ -318,6 +318,35 @@ The AI may add critical items. It may not remove them.
   The first phase opens with a "Security update" section (backup, staging, preflight, apply, verify, tests, then production), and the web backend screen shows a matching card. Go Ship never applies any of it. Proven on the real b5.4 output of barber, practice and marketplace-sellers (`security-update.db.test.ts`).
 - **SQL gate in the MCP server only.** Services take an optional `sqlGate` port; `planBackend` returns `sqlValidation`. The local MCP server forks a PGlite worker (heap cap 1 GB, 20 s timeout, one at a time, cached per revision). The web app has no gate and reports `not_validated`.
 - **Generated TS and Laravel tests.** Two new tests. A shop-isolation test checks that another shop's user never lists or updates the shop's rows (and that the shop's own user can). A held-route test checks that no route serves a held operation, using `goship/held-routes.json`, which is generated with the suite. The seller sample now runs in the TS and Laravel CI jobs, and the TS job has a tenant-leak mutation check.
+
+**C0 closure (2026-12-05).** Accepted as **Complete — CI validated** at commit `6d1c99e`.
+
+- **Final CI run:** [47504994505](https://github.com/teyboxv1/Go-Ship/actions/runs/47504994505). All 4 jobs passed, with 0 failed and 0 skipped tests.
+
+  | Job | What ran |
+  | --- | --- |
+  | `check` | Typecheck, lint, 498 unit tests (79 files), web build |
+  | `postgres` | pgTAP on 6 samples (146 assertions), plus every `*.db.test.ts` (58 tests) on Postgres 16.16; `engine.db.test.ts` fails the job if they fall back to PGlite |
+  | `typescript` | Generated suites for 7 samples on Postgres 16 (52 passed), plus a tenant-leak mutation check |
+  | `laravel` | Generated Pest suites for 7 samples (52 passed), plus owner-scope and tenant-leak mutation checks |
+
+  Earlier runs: 47500032369 (Laravel failed: `base_path()` called during test collection, fixed in `f2fa6cc`), then 47500211056 and 47504738512, both green.
+- **Original defects → regression tests.**
+
+  | Defect | Regression tests |
+  | --- | --- |
+  | P0-A cross-tenant writes | T-SEC-1 (`security.db.test.ts`), generated shop-isolation tests (TS, Laravel) |
+  | P0-A′ write RPCs | T-SEC-1 RPC probes, T-SEC-4 (`sql-helpers.db.test.ts`) |
+  | Tenantless private rows | T-SEC-3 (`security-tenantless.db.test.ts`) |
+  | P0-B rules shown as done | T-INV-0 (`check/c0-rules.test.ts`); rls rules need a tied filter (`visibility.db.test.ts`) |
+  | P0-C invalid contracts | T-REF-1; unfamiliar fixtures (`unfamiliar.db.test.ts`) |
+  | Sensitive public reads | `visibility.db.test.ts` (directory fixture) |
+  | Databases built from earlier revisions | `security-update.db.test.ts` (real b5.4 output of barber, practice and marketplace-sellers), `apps/mcp-server/test/backend-upgrade.test.ts` |
+  | Held operations | Generated held-route tests (TS, Laravel) |
+
+  Mutation tests reintroduce the access defects (cross-tenant, cross-owner, RPC guard, unfiltered read, leaking shop or owner scope) and fail.
+- **Not C0 security checks:** the coffee and travel create tests are `todo` in both stacks. They wait for the user to finish a business-rule file (`server/rules`, `app/GoShip/Rules`) and assert no access rule, so C0 does not depend on them.
+- **Scope of this evidence:** it verifies Go Ship's **generator** on the tested scenarios: the sample and fixture apps, the three stacks, Postgres 16 and the b5.4 upgrade path. It does **not** verify the security of any deployed application. A user's app is only as safe as the files they actually applied, the security update they ran on their own databases, and the rules they finished. Go Ship never changes a production database.
 
 ---
 
