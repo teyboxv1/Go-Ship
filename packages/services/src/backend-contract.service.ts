@@ -12,7 +12,7 @@ import {
 } from '@go-ship/core';
 import {
   BackendContractContentSchema,
-  ContractDraftAiOutputSchema,
+  ContractDraftAiCallSchema,
   type BackendContract,
   type BackendContractContent,
   type ContractDraftAiOutput,
@@ -115,14 +115,14 @@ export async function ensureBackendContract(
       revision: next,
       reason: 'No backend needed.',
     });
-  const draft = ContractDraftAiOutputSchema.parse(await ctx.ai.contractDraft(facts));
+  const draft = ContractDraftAiCallSchema.parse(await ctx.ai.contractDraft(facts));
   let content = build(draft);
   let used = draft;
   // A draft that fails a check gets ONE repair try with the failed checks, before the user ever
   // sees "blocked" (the S4 dead end: unknown columns in a query → no phases).
   const failed = contractBlocked(content);
   if (failed.length) {
-    const repaired = ContractDraftAiOutputSchema.parse(
+    const repaired = ContractDraftAiCallSchema.parse(
       await ctx.ai.contractDraft({
         ...facts,
         repair: { failed: failed.map((f) => f.message), previous: JSON.stringify(draft, null, 2) },

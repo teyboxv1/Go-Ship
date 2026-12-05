@@ -29,6 +29,7 @@ Guest checkout / booking without an account: {{guest}}
 
 1. `operations`: the backend operations the journeys and screen actions need — NOT one per table. A read the screens do is a `query`; anything that changes data is a `command`.
    - `name`: camelCase verb + noun (`searchFlights`, `createBooking`, `cancelBooking`).
+   - `effect`: what it does to its main (first) table — `read` (a query), `create` (adds a row, with any bracketed rows), `update` (changes fields of an existing row), `delete` (removes a row) or `transition` (moves the row's status along its state machine). Declare it from what the operation does, never from its name: `assignReviewer` that adds an Assignment row is `create`; `approveRefund` that moves Refund.status is `transition`. If it also moves the status of another table, still give the effect on its main table and list that move in `stateMachines`.
    - `source`: the rule id it enforces (R3) or the screen action / journey step it serves.
    - `exposure`: `public` (anyone, signed in or not), `authenticated` (signed-in users) or `internal` (only the server: webhooks, jobs, admin automations — never called from the browser).
    - `entities`: tables it reads or writes, main one first. `roles`: who may call it.

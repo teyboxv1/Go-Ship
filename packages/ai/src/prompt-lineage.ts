@@ -13,6 +13,11 @@ const CONTRACT_PROMPT_LINEAGE: readonly string[] = [
   // 4be9a8e (b5.5, C0): the prompt every contract stored before C1 was drafted with.
   'd58fcd4ef35a',
   'fa8cb165ca76',
+  // C1 checkpoint B: operations declare their effect. Drafts from the prompt above stay valid —
+  // their operations compile with an effect inferred from structure or, failing that, from the
+  // old name rule, marked `legacy-inferred` for review (no re-draft, no AI call).
+  '97aa2e2d9dbb',
+  '9b54c89cfecc',
 ];
 
 /** The current backend-contract prompt hash first, then every compatible earlier one. */
