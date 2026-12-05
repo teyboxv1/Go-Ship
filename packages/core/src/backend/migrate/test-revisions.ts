@@ -44,8 +44,9 @@ const review = (c: C): ContractEntity => {
   };
 };
 
-const r2: C = (() => {
-  let c = mapEntity(r1, 'Appointment', (e) => ({
+/** r1 → r2 → r3 of any barber contract (any stack): the same changes every migration test uses. */
+export function revisionsOf(r1: C): [C, C, C] {
+  let r2 = mapEntity(r1, 'Appointment', (e) => ({
     ...e,
     fields: [
       ...e.fields.map((f) =>
@@ -54,17 +55,19 @@ const r2: C = (() => {
       text('note', 'note', true),
     ],
   }));
-  c = mapEntity(c, 'Barber', (e) => ({
+  r2 = mapEntity(r2, 'Barber', (e) => ({
     ...e,
     fields: e.fields.map((f) => (f.column === 'name' ? { ...f, unique: true } : f)),
   }));
-  return { ...c, entities: [...c.entities, review(c)] };
-})();
+  r2 = { ...r2, entities: [...r2.entities, review(r2)] };
+  const r3 = mapEntity(r2, 'Appointment', (e) => ({
+    ...e,
+    fields: e.fields.map((f) => (f.column === 'note' ? { ...f, nullable: false } : f)),
+  }));
+  return [r1, r2, r3];
+}
 
-const r3: C = mapEntity(r2, 'Appointment', (e) => ({
-  ...e,
-  fields: e.fields.map((f) => (f.column === 'note' ? { ...f, nullable: false } : f)),
-}));
+const [, r2, r3] = revisionsOf(r1);
 
 export const REVS = { r1, r2, r3 };
 const rev = (revision: number, contract: C): Rev => ({ revision, contract, held: [] });
