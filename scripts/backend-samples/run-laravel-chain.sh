@@ -19,12 +19,29 @@ expect() { # expect <label> <sql> <value>
 }
 migrate() { (cd "$dir" && php artisan migrate --force --no-interaction); }
 ledger="select string_agg(revision || ' ' || kind, ', ' order by revision) from public.goship_revisions"
+snapshot() { psql -v ON_ERROR_STOP=1 -At -F ' :: ' -f "$out/security-snapshot.sql"; }
+# One request through the app's HTTP kernel (no server): prints the status code.
+http() { (cd "$dir" && php goship-probe.php "$1" "$2"); }
+access() { # access <label> <expected list-barbers> <expected guest create> <expected held route>
+  local got
+  got="$(http GET /api/v1/list-barbers) $(http POST /api/v1/create-appointment) $(http POST /api/v1/confirm-appointment/00000000-0000-4000-8000-000000000999)"
+  if [ "$got" != "$2 $3 $4" ]; then echo "FAIL $1: expected '$2 $3 $4', got '$got'" >&2; exit 1; fi
+  echo "ok   $1 (list $2, guest create $3, held route $4)"
+}
 
 rm -rf "$dir"
 cp -a "$skeleton" "$dir"
 psql -v ON_ERROR_STOP=1 -q -c 'drop schema public cascade; create schema public;'
 
 cp -a "$out/r1/." "$dir/"
+cat > "$dir/goship-probe.php" <<'PHP'
+<?php
+require __DIR__.'/vendor/autoload.php';
+$app = require __DIR__.'/bootstrap/app.php';
+$kernel = $app->make(Illuminate\Contracts\Http\Kernel::class);
+$request = Illuminate\Http\Request::create($argv[2], $argv[1], [], [], [], ['HTTP_ACCEPT' => 'application/json', 'CONTENT_TYPE' => 'application/json'], '{}');
+echo $kernel->handle($request)->getStatusCode();
+PHP
 migrate
 expect "r1 installed by its baseline" "$ledger" "1 baseline"
 cust="$(q "insert into users (id, name, email, password) values (gen_random_uuid(), 'C', 'c@example.test', 'x') returning id" | head -1)"
@@ -54,11 +71,22 @@ cust="$(q "insert into users (id, name, email, password) values (gen_random_uuid
 q "insert into barbers (id, name) values ('00000000-0000-4000-8000-000000000100', 'Sami')" > /dev/null
 q "insert into appointments (barber_id, starts_at, ends_at, customer_id, status, note) values ('00000000-0000-4000-8000-000000000100', now(), now() + interval '30 min', '$cust', 'pending', 'ok')" > /dev/null
 
+expect "nothing granted to PUBLIC at r3" "select count(*) from information_schema.role_table_grants where table_schema = 'public' and grantee = 'PUBLIC'" "0"
+before="$(snapshot)"
+access "access at r3" 200 401 404
+
 # Laravel rolls back newest first: r3 baseline (no-op), r3 delta, r2 baseline (no-op), r2 delta.
 (cd "$dir" && php artisan migrate:rollback --step=4 --force --no-interaction)
 expect "rolled back to r1 through down()" "$ledger" "1 baseline"
 expect "data column kept after rollback" "select count(*) from information_schema.columns where table_name = 'appointments' and column_name = 'note'" "1"
 expect "data kept after rollback" "select note from appointments" "ok"
+[ "$(snapshot)" = "$before" ] || { echo "FAIL access in the database changed by rollback" >&2; diff <(echo "$before" | tr '|' '
+') <(snapshot | tr '|' '
+') >&2; exit 1; }
+echo "ok   rollback changed no policy, grant, RLS flag or function"
+# The r3 server code is still deployed on an r1 database: it serves nothing (503); a guest is still
+# turned away by authentication first (401); the held route stays absent (404).
+access "r3 code on the rolled-back r1 database refuses to serve" 503 401 404
 q "insert into barbers (name) values ('Sami')" > /dev/null
 echo "ok   r2 unique removed by rollback"
 if migrate > "$dir/r2-refused.log" 2>&1; then echo "FAIL r2 re-applied over duplicate names" >&2; exit 1; fi
@@ -66,3 +94,6 @@ expect "roll forward refused while names are duplicated" "$ledger" "1 baseline"
 q "delete from barbers where id <> '00000000-0000-4000-8000-000000000100'" > /dev/null
 migrate
 expect "rolled forward again" "$ledger" "1 baseline, 2 delta, 3 delta"
+[ "$(snapshot)" = "$before" ] || { echo "FAIL access in the database changed by roll forward" >&2; exit 1; }
+echo "ok   roll forward changed no policy, grant, RLS flag or function"
+access "access after roll forward" 200 401 404

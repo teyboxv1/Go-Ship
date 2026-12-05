@@ -15,7 +15,10 @@ import {
   laravelEmitter,
   validateContract,
 } from '../../packages/core/src';
-import { revisionsOf } from '../../packages/core/src/backend/migrate/test-revisions';
+import {
+  revisionsOf,
+  SECURITY_SNAPSHOT_SQL,
+} from '../../packages/core/src/backend/migrate/test-revisions';
 import { barber } from '../../packages/core/src/backend/test-fixtures';
 
 const out = process.argv[2] ?? '.tmp-laravel-chain';
@@ -42,3 +45,5 @@ revs.forEach((contract, i) => {
   }
   console.log(`barber r${i + 1}: written to ${dir}`);
 });
+// The access snapshot the chain script compares before and after recovery (same as the DB tests).
+writeFileSync(join(out, 'security-snapshot.sql'), `${SECURITY_SNAPSHOT_SQL};\n`);

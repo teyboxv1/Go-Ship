@@ -131,3 +131,35 @@ export const checks = (results: { rows: Record<string, unknown>[] }[]) =>
       .filter((r) => 'check' in r)
       .map((r) => [r.check, Number(r.found)]),
   );
+
+/**
+ * Everything in the database that decides access (tests and the CI chain script): policies, RLS
+ * flags, table grants to roles other than the owner, functions with their security mode and ACL.
+ * One row; recovery must leave it identical. `public_grants` must stay 0.
+ */
+export const SECURITY_SNAPSHOT_SQL = `select
+  (select count(*) from information_schema.role_table_grants
+    where table_schema = 'public' and grantee = 'PUBLIC') as public_grants,
+  coalesce((select string_agg(x, ' | ' order by x) from (
+    select 'policy ' || tablename || '.' || policyname || ' ' || cmd || ' ' || roles::text || ' '
+           || coalesce(qual, '') || ' ' || coalesce(with_check, '') as x
+      from pg_policies where schemaname = 'public'
+    union all
+    select 'rls ' || c.relname || ' ' || c.relrowsecurity::text
+      from pg_class c join pg_namespace n on n.oid = c.relnamespace
+     where n.nspname = 'public' and c.relkind = 'r'
+    union all
+    select 'grant ' || g.table_name || ' ' || g.grantee || ' ' || g.privilege_type
+      from information_schema.role_table_grants g
+      join pg_tables t on t.schemaname = g.table_schema and t.tablename = g.table_name
+     where g.table_schema = 'public' and g.grantee <> t.tableowner
+    union all
+    select 'fn ' || p.oid::regprocedure::text || ' definer=' || p.prosecdef::text || ' acl='
+           || coalesce(p.proacl::text, 'default')
+      from pg_proc p join pg_namespace n on n.oid = p.pronamespace
+     where n.nspname = 'public'
+  ) s), '') as access`;
+
+export const securitySnapshot = async (db: Db) =>
+  (await db.query<{ public_grants: string | number; access: string }>(SECURITY_SNAPSHOT_SQL))
+    .rows[0]!;

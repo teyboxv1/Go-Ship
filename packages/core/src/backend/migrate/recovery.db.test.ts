@@ -52,6 +52,7 @@ describe(`rollback, D2 (${testEngine()})`, () => {
     await db.exec(`delete from public.barbers where name = 'Sami' and id <> '${uid(100)}'`);
     await push(db, 2); // re-apply after rollback
     expect(await ledger(db)).toEqual(['1 baseline', '2 delta']);
+    expect(await security(db)).toEqual(before); // roll forward restores nothing looser either
     await db.close();
   }, 120_000);
 

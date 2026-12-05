@@ -5,7 +5,7 @@ import { freshDb, testEngine, type Db } from '../compile/test-db';
 import { typescriptSql } from '../stacks/typescript/migration';
 import { laravelSql } from '../stacks/laravel/migrations';
 import { emitterFor } from '../stacks';
-import { APPT, BARBER_ID, CUST, ledger, REVS } from './test-revisions';
+import { APPT, BARBER_ID, CUST, ledger, REVS, securitySnapshot } from './test-revisions';
 import type { Rev } from './types';
 
 /*
@@ -111,6 +111,8 @@ for (const stack of ['typescript', 'laravel'] as const)
       for (const n of N) await deploy(db, stack, n); // every pack again: nothing changes
       expect(await ledger(db)).toEqual(['1 baseline', '2 delta', '3 delta']);
 
+      const atR3 = await securitySnapshot(db);
+      expect(Number(atR3.public_grants)).toBe(0);
       await expect(db.exec(downFile(stack, packOf(stack, 3), 2))).rejects.toThrow(
         /runs only at r2/,
       );
@@ -120,6 +122,14 @@ for (const stack of ['typescript', 'laravel'] as const)
       await db.exec(`insert into public.barbers (name) values ('Sami')`); // unique removed
       const row = await db.query(`select note from public.appointments where id = '${APPT}'`);
       expect(row.rows).toEqual([{ note: 'ok' }]); // data column and data kept
+      expect(await securitySnapshot(db)).toEqual(atR3); // recovery changed no access
+
+      await expect(deploy(db, stack, 3)).rejects.toThrow('repeated (name)'); // guard: names
+      expect(await ledger(db)).toEqual(['1 baseline']);
+      await db.exec(`delete from public.barbers where id <> '${BARBER_ID}'`);
+      await deploy(db, stack, 3); // roll forward
+      expect(await ledger(db)).toEqual(['1 baseline', '2 delta', '3 delta']);
+      expect(await securitySnapshot(db)).toEqual(atR3);
       await db.close();
     }, 120_000);
 
