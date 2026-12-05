@@ -292,6 +292,19 @@ The AI may add critical items. It may not remove them.
 
 **Exclusions:** no grant schema, no confirmation UI (held operations wait for C2), no rule compiler, no Build Check changes beyond the C0 wording and `rule-unverified` items, no capability changes, no field-level grants.
 
+**Implementation notes (C0 as built, 2026-12-05).** Where the code showed the text above to be wrong or underspecified, C0 did the following; the text above is kept for the record.
+
+- **Role checks (`has_role`).** "A role without an account table" does not work: 5 of the 6 samples have no account table for their user role, so every user role would need a `user_roles` row. Rule used: a role needs `has_role` when it holds **no `own` policy** (it never acts on its own rows). Roles with an own scope are open to every signed-in user; their row scope bounds them. Neither rule reads the role name.
+- **Rule (c), shared reads.** A table with staff-only columns may still get the catalog read: staff-only columns are hidden from every app role by column grants in C0. A table on a tenant path (the tenant table itself, or a table that reaches it) gets `all` read **only for a public query** (the app shows those rows to visitors anyway); a signed-in-only query reads its own tenant's rows. Without this, the facility fixture gave every technician every site's equipment.
+- **Optional reads.** Tables a query's rows link to (a listing's store) are granted when they resolve and never hold the operation.
+- **`unscoped-all`** lives in the containment pass (pass 4): it fires for any non-read `all`, and for an `all` read on a table that is not a catalog under rule (c).
+- **"Operations that call or nest a blocked one".** Nested writes belong to their operation (held with it). The contract has no operation-calls-operation data before C1, so nothing else is omitted.
+- **Transition RPCs** check the caller's scope first (`42501`, as RLS would), then the state (`P0001`). Update RPCs refuse out-of-scope rows with `42501`.
+- **Owner alias (task 4).** An ownership alias must be a column, a role or a table name (`Review: reviewer` with a Reviewer role); anything else is `unresolved-ref`. An existing `uuid` field of that name becomes the owner.
+- **MCP report.** Held operations are reported as operation-scoped failed findings in `contract.validation` (the existing channel) and as `pack.held`; `backend_plan` also returns `securityUpdate` after an upgrade without AI.
+- **SQL gate (task 7).** Not added to services: one PGlite run costs 0.4–0.6 GB RSS (`2026-12-c0-pglite-feasibility.md`). The gate runs in tests and CI only.
+- **Tests.** T-SEC-3's fixture names its payment operation `makePayment` (the legacy verb rule reads `pay…` as an update until C1). T-SEC-1's "private columns of SA" probe does not apply: marketplace stores have no staff-only columns. T-INV-0 uses a review rule R5 (`service` on `submitReview`, which writes owner rows): R2 on `decideManuscript` is not C0-critical by task 10's definition. T-META-1 does not rename tables whose names carry a `book` / `order` / `pay` word, because transport still depends on operation names until C1.
+
 ---
 
 ## C1: Contract v2, draft persistence, stable recompilation, operation effects
