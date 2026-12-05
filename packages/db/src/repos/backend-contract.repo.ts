@@ -19,6 +19,18 @@ export const createBackendContractRepo = (db: Db) => ({
       )
       .all(projectId) as { revision: number; basis: string; createdAt: string }[];
   },
+  /**
+   * Every revision before `revision`, oldest first: the record of what Go Ship generated earlier
+   * (the security update drops only objects these revisions named).
+   */
+  before(projectId: string, revision: number): BackendContract[] {
+    const rows = db
+      .prepare(
+        'SELECT json FROM backend_contracts WHERE project_id = ? AND revision < ? ORDER BY revision ASC',
+      )
+      .all(projectId, revision) as { json: string }[];
+    return rows.map((r) => BackendContractSchema.parse(JSON.parse(r.json)));
+  },
   insert(c: BackendContract): void {
     db.prepare(
       'INSERT INTO backend_contracts (project_id, revision, basis, json, created_at) VALUES (?, ?, ?, ?, ?)',

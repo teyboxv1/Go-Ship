@@ -1,5 +1,6 @@
 import type { BuildSpecContent, ColumnCheck, ContractEntity } from '@go-ship/schemas';
 import type { Overlap } from '../draft-parse';
+import { isMiss, resolveColumn, resolveEntity, unresolvedIssue } from '../resolve';
 import { parseCheck, parseDerived } from './parse';
 
 const addCheck = (e: ContractEntity, c: ColumnCheck) => {
@@ -20,6 +21,7 @@ const INACTIVE = /cancel|reject|declin|refund|expire|no_?show|void|fail/i;
  * Cancelled-like statuses do not block the slot.
  */
 export function addExclusion(entities: ContractEntity[], o: Overlap, source: string) {
+  // `o` comes from parseConcurrency, whose names went through the resolver already.
   const e = entities.find((x) => x.name === o.entity)!;
   let end = o.end;
   if (!end) {
@@ -84,13 +86,19 @@ const RANGE_NOTE = /(-?\d+(?:\.\d+)?)\s*(?:–|-|to|\.\.)\s*(-?\d+(?:\.\d+)?)/i;
 const LENGTH_NOTE = /max(?:imum)?\s*(\d+)\s*(?:chars?|characters)/i;
 
 /** Limits the spec already states in field notes ("1–10", "max 280 chars") become checks too. */
-export function checksFromNotes(entities: ContractEntity[], spec: BuildSpecContent) {
+export function checksFromNotes(entities: ContractEntity[], spec: BuildSpecContent): string[] {
+  const issues: string[] = [];
   for (const se of spec.entities) {
-    const e = entities.find((x) => x.name === se.name);
+    const e = resolveEntity(entities, se.name);
     if (!e) continue;
     for (const sf of se.fields) {
-      const f = e.fields.find((x) => x.name === sf.name);
-      if (!f || !sf.notes) continue;
+      if (!sf.notes || !(LENGTH_NOTE.test(sf.notes) || RANGE_NOTE.test(sf.notes))) continue;
+      const r = resolveColumn(e, sf.name);
+      if (isMiss(r) || !r.field) {
+        issues.push(unresolvedIssue(`limit in the notes of ${se.name}.${sf.name}`, isMiss(r) ? r : null, e.name));
+        continue;
+      }
+      const f = r.field;
       const len = LENGTH_NOTE.exec(sf.notes);
       const range = RANGE_NOTE.exec(sf.notes);
       if (len && f.type === 'text')
@@ -107,6 +115,7 @@ export function checksFromNotes(entities: ContractEntity[], spec: BuildSpecConte
       }
     }
   }
+  return issues;
 }
 
 const TEXT_LIMIT: [RegExp, number][] = [

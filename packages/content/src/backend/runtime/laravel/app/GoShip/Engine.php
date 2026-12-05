@@ -165,7 +165,6 @@ final class Engine
      */
     public function transition(array $op, string $id, array $input): array
     {
-        $e = Contract::entity($op['entity']);
         $moves = $op['transitions'];
         $to = $moves[0]['to'];
         $field = $moves[0]['field'];
@@ -175,20 +174,13 @@ final class Engine
                 $froms[] = $m['from'];
             }
         }
-        $guards = [];
-        $bindings = [];
-        foreach (array_unique(array_column($moves, 'by')) as $by) {
-            if (Access::isStaff($by) && $this->viewer->has($by)) {
-                $guards[] = 'true';
-            } elseif (Contract::role($by) === 'user' && $e['ownSql']) {
-                [$sql, $values] = Access::withUser($e['ownSql'], $this->viewer->id);
-                $guards[] = '('.$sql.')';
-                array_push($bindings, ...$values);
-            }
-        }
-        if (! $guards) {
+        // The roles allowed to make this move, each within its own update scope (never a whole table).
+        $allowed = Access::scope($op['entity'], 'update', $this->viewer, array_values(array_unique(array_column($moves, 'by'))));
+        if ($allowed === null) {
             throw new HttpError(403, 'not_allowed', 'Not allowed.');
         }
+        $guards = [$allowed[0]];
+        $bindings = $allowed[1];
         $class = $this->model($op);
 
         return DB::transaction(function () use ($op, $id, $input, $field, $to, $froms, $guards, $bindings, $class): array {

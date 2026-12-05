@@ -63,7 +63,16 @@ export async function call(
     ...(opts.body !== undefined ? { body: JSON.stringify(opts.body) } : {}),
   });
   const text = await res.text();
-  return { status: res.status, body: (text ? JSON.parse(text) : null) as Row & { items?: Row[] } };
+  return { status: res.status, body: parseBody(text) as Row & { items?: Row[] } };
+}
+
+/** JSON bodies as objects; a plain-text answer (an unknown route's "404 Not Found") as null. */
+function parseBody(text: string): unknown {
+  try {
+    return text ? JSON.parse(text) : null;
+  } catch {
+    return null;
+  }
 }
 
 /** Signs a user up and returns their id and session cookie. */

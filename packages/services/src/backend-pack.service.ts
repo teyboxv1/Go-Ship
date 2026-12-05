@@ -41,6 +41,7 @@ export function generateBackendPack(ctx: ServiceContext, raw: unknown) {
         revision: contract.revision,
         language: project.language,
         technical: isTechnical(ctx, project),
+        previous: ctx.repos.backendContracts.before(project.id, contract.revision),
       });
       return {
         target: contract.target,
@@ -103,6 +104,7 @@ export function latestBackendPack(ctx: ServiceContext, raw: unknown) {
       revision: contract.revision,
       language: project.language,
       technical: isTechnical(ctx, project),
+      previous: ctx.repos.backendContracts.before(project.id, contract.revision),
     }),
   };
 }

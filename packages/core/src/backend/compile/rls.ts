@@ -1,12 +1,15 @@
 import type { BackendContractContent, ContractEntity, Policy } from '@go-ship/schemas';
+import { grantedRole, pgRoleOf } from '../access/roles';
+import { ANON } from '../access/needs';
+import { tenantEntity, tenantPath } from '../access/tenant-path';
+import { ownerColumn, ownerParent } from '../resolve';
+import { HAS_ROLE, tenantSql } from './helpers-sql';
 import { lit, q } from './sql';
 
 type C = BackendContractContent;
 type PgRole = 'anon' | 'authenticated';
 
-/** The owner column of a row-owned table (`bookings.customer_id` → `customer_id`). */
-export const ownerColumn = (e: ContractEntity) =>
-  /\.(\w+)$/.exec(e.owner.path.split('→')[0]!.trim())?.[1] ?? '';
+export { ownerColumn };
 
 /**
  * SQL that is true when the signed-in user owns the row. Ownership through parents nests one
@@ -16,34 +19,60 @@ export function ownExpr(c: C, e: ContractEntity, depth = 0, row = q(e.table)): s
   if (e.owner.via === 'self') return `${row}.${q(ownerColumn(e))} = auth.uid()`;
   if (e.owner.via !== 'relation' || depth > 2) return 'false';
   const fk = ownerColumn(e);
-  const parentTable = e.owner.path.split('→')[1]?.trim();
-  const parent = c.entities.find((x) => x.table === parentTable);
+  const parent = ownerParent(c.entities, e);
   if (!parent || !fk) return 'false';
   const alias = `p${depth + 1}`;
   return `exists (select 1 from public.${q(parent.table)} ${alias} where ${alias}.id = ${row}.${q(fk)} and ${ownExpr(c, parent, depth + 1, alias)})`;
 }
 
-const tenantExpr = (e: ContractEntity) => `public.is_member(${q(ownerColumn(e))})`;
+/**
+ * SQL that is true when the signed-in user is a member of the row's tenant (C0 task 6): the
+ * tenant row itself, a tenant column, or the unique link chain to the tenant (Offer → Listing →
+ * Store), one `exists` per hop. `false` when there is no single path (never a guess).
+ */
+export function tenantPathExpr(
+  c: Pick<C, 'entities'>,
+  e: ContractEntity,
+  row = q(e.table),
+  member = (id: string) => `public.is_member(${id})`,
+): string {
+  const path = tenantPath(c, e);
+  if (path.kind === 'self') return member(`${row}.id`);
+  if (path.kind !== 'path') return 'false';
+  const [first, ...rest] = path.hops;
+  if (!rest.length) return member(`${row}.${q(first!.column)}`);
+  const joins: string[] = [];
+  let prev = `${row}.${q(first!.column)}`;
+  rest.forEach((h, i) => {
+    const alias = `t${i + 1}`;
+    const table = c.entities.find((x) => x.name === h.from)!.table;
+    joins.push(`public.${q(table)} ${alias}`);
+    joins.push(`${alias}.id = ${prev}`);
+    prev = `${alias}.${q(h.column)}`;
+  });
+  const tables = joins.filter((_, i) => i % 2 === 0).join(', ');
+  const conds = joins.filter((_, i) => i % 2 === 1);
+  return `exists (select 1 from ${tables} where ${[...conds, member(prev)].join(' and ')})`;
+}
 
 /** `is_published = true` slices of a policy, as SQL on this table's columns. */
 const sliceExpr = (p: Policy) =>
   (p.where ?? []).map((w) => `${q(w.column)} = ${lit(w.value)}`).join(' and ');
 
-function condition(c: C, e: ContractEntity, p: Policy): string {
+/** A policy's row condition, as SQL on `row` (the table itself in RLS). */
+export function condition(c: C, e: ContractEntity, p: Policy, row = q(e.table)): string {
   if (p.condition === 'all') return sliceExpr(p) || 'true';
-  if (p.condition === 'own') return ownExpr(c, e);
-  if (p.condition === 'tenant') return tenantExpr(e);
+  if (p.condition === 'own') return ownExpr(c, e, 0, row);
+  if (p.condition === 'tenant') return tenantPathExpr(c, e, row);
   return 'false';
 }
 
-const pgRole = (c: C, role: string): PgRole | null => {
-  const r = c.roles.find((x) => x.name === role);
-  return !r ? null : r.auth === 'anonymous' ? 'anon' : 'authenticated';
-};
-const guard = (c: C, role: string) => {
-  const r = c.roles.find((x) => x.name === role);
-  return r && (r.auth === 'staff' || r.auth === 'admin') ? `public.has_role(${lit(role)})` : '';
-};
+const pgRole = (c: C, role: string): PgRole | null =>
+  role === ANON || c.roles.some((x) => x.name === role) ? pgRoleOf(role) : null;
+
+/** The role check for a policy: only for roles users must be granted (never the only guard). */
+export const guard = (c: C, role: string) =>
+  grantedRole(c, role) ? `public.has_role(${lit(role)})` : '';
 
 /** Columns a signed-in user may write directly: never the id, the owner or server-only fields. */
 export const writableColumns = (e: ContractEntity) =>
@@ -58,7 +87,8 @@ export const writableColumns = (e: ContractEntity) =>
 
 /**
  * Reading: the whole row, or — when some columns are staff-only (cost price, margin) — only the
- * other columns, so the browser API never returns them; staff read those through a function.
+ * other columns, so the browser API never returns them. Until C2 field grants, no app role reads
+ * them directly (C0: a role name never reveals a column).
  */
 function readGrants(e: ContractEntity): string[] {
   const hidden = e.fields.some((f) => f.staffOnly);
@@ -78,13 +108,18 @@ function readGrants(e: ContractEntity): string[] {
  * Table grants for the Supabase API roles. Writes are granted per column, so status, totals and
  * owners change only through Go Ship's database functions (mass assignment blocked in the DB).
  */
-function grantsFor(e: ContractEntity): string {
+function grantsFor(c: C, e: ContractEntity): string {
   const cols = writableColumns(e).map(q).join(', ');
+  // Delete only where a policy allows it: a stale delete policy from an older revision then has
+  // no grant to work with (C0 release fix, existing databases).
+  const deletes = c.policies.some((p) => p.entity === e.name && p.action === 'delete');
   return [
     `alter table public.${q(e.table)} enable row level security;`,
     ...readGrants(e),
     `revoke insert, update on public.${q(e.table)} from authenticated;`,
-    `grant delete on public.${q(e.table)} to authenticated;`,
+    deletes
+      ? `grant delete on public.${q(e.table)} to authenticated;`
+      : `revoke delete on public.${q(e.table)} from anon, authenticated;`,
     ...(cols
       ? [`grant insert (${cols}), update (${cols}) on public.${q(e.table)} to authenticated;`]
       : []),
@@ -125,75 +160,30 @@ function policiesFor(c: C, e: ContractEntity): string[] {
   });
 }
 
-/** Junction tables follow their parents: readable when every parent is public; staff manage them. */
+/** Junction tables follow their parents: readable when every parent is a catalog; never written (C0). */
 function junctionPolicies(c: C, e: ContractEntity): string[] {
   const parents = e.fields
     .filter((f) => f.type === 'ref')
     .map((f) => c.entities.find((x) => x.name === f.ref));
-  const out: string[] = [];
-  if (parents.every((p) => p && p.owner.via === 'none'))
-    out.push(
-      `drop policy if exists ${q(`${e.table}_read`)} on public.${q(e.table)};\ncreate policy ${q(`${e.table}_read`)} on public.${q(e.table)}\n  for select to anon, authenticated using (true);`,
-    );
-  const staff = c.roles
-    .filter((r) => r.auth === 'staff' || r.auth === 'admin')
-    .map((r) => `public.has_role(${lit(r.name)})`);
-  if (staff.length)
-    out.push(
-      `drop policy if exists ${q(`${e.table}_manage`)} on public.${q(e.table)};\ncreate policy ${q(`${e.table}_manage`)} on public.${q(e.table)}\n  for all to authenticated using (${staff.join(' or ')}) with check (${staff.join(' or ')});`,
-    );
-  return out;
+  if (!parents.every((p) => p && p.owner.via === 'none')) return [];
+  return [
+    `drop policy if exists ${q(`${e.table}_read`)} on public.${q(e.table)};\ncreate policy ${q(`${e.table}_read`)} on public.${q(e.table)}\n  for select to anon, authenticated using (true);`,
+  ];
 }
-
-const HAS_ROLE = `create table if not exists public.user_roles (
-  user_id uuid not null references auth.users(id) on delete cascade,
-  role text not null,
-  primary key (user_id, role)
-);
-alter table public.user_roles enable row level security;
-drop policy if exists "user_roles_read_own" on public.user_roles;
-create policy "user_roles_read_own" on public.user_roles
-  for select to authenticated using (user_id = auth.uid());
-grant select on public.user_roles to authenticated;
-
--- Roles are granted by an admin or the service role, never by the user themselves.
-create or replace function public.has_role(r text) returns boolean
-language sql stable security definer set search_path = public as $$
-  select exists (select 1 from public.user_roles where user_id = auth.uid() and role = r)
-$$;`;
-
-const tenantSql = (tenantTable: string) => `create table if not exists public.tenant_members (
-  tenant_id uuid not null references public.${q(tenantTable)}(id) on delete cascade,
-  user_id uuid not null references auth.users(id) on delete cascade,
-  primary key (tenant_id, user_id)
-);
-alter table public.tenant_members enable row level security;
-drop policy if exists "tenant_members_read_own" on public.tenant_members;
-create policy "tenant_members_read_own" on public.tenant_members
-  for select to authenticated using (user_id = auth.uid());
-grant select on public.tenant_members to authenticated;
-
-create or replace function public.is_member(t uuid) returns boolean
-language sql stable security definer set search_path = public as $$
-  select exists (select 1 from public.tenant_members where tenant_id = t and user_id = auth.uid())
-$$;`;
 
 /**
  * Access part of the migration: deny by default (RLS on every table), table grants for the two
  * Supabase API roles, role and tenant helpers, then one policy per table/action/role.
  */
 export function accessSql(c: C): string {
-  const staff = c.roles.some((r) => r.auth === 'staff' || r.auth === 'admin');
-  const tenantOwned = c.entities.find((e) => e.owner.via === 'tenant');
-  const tenantTable = tenantOwned?.fields.find((f) => f.column === ownerColumn(tenantOwned))?.ref;
-  const tenant = tenantTable && c.entities.find((e) => e.name === tenantTable)?.table;
+  const tenant = tenantEntity(c)?.table;
   return [
     '-- Access: row-level security on every table, deny by default.',
     'grant usage on schema public to anon, authenticated;',
-    ...(staff || tenant ? [HAS_ROLE] : []),
+    ...(c.roles.length || tenant ? [HAS_ROLE] : []),
     ...(tenant ? [tenantSql(tenant)] : []),
     ...c.entities.flatMap((e) => [
-      grantsFor(e),
+      grantsFor(c, e),
       ...(e.kind === 'junction' ? junctionPolicies(c, e) : policiesFor(c, e)),
     ]),
   ].join('\n\n');

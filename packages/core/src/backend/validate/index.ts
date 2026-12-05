@@ -1,10 +1,12 @@
 import type { BackendContractContent, ValidationFinding } from '@go-ship/schemas';
 import { massAssignment, objectAccess } from './access';
+import { containment } from './containment';
 import { concurrency, money, stateMachines } from './domain';
 import type { Pass } from './finding';
 import { enforceable, guestConflicts, refsResolve, traceable } from './refs';
 import { normalization } from './normal';
 import { indexes, migrationSafety } from './schema-checks';
+import { narrowedFindings } from './security-changes';
 
 /** Fixing passes run first so the checks see the fixed contract. */
 const PASSES: Pass[] = [
@@ -15,6 +17,7 @@ const PASSES: Pass[] = [
   refsResolve,
   traceable,
   enforceable,
+  containment,
   objectAccess,
   stateMachines,
   concurrency,
@@ -37,10 +40,9 @@ export function validateContract(
     if (r.contract) c = r.contract;
     findings.push(...r.findings);
   }
-  findings.push(...migrationSafety(previous, c));
+  findings.push(...migrationSafety(previous, c), ...narrowedFindings(previous, c));
   return { ...c, validation: findings.sort((a, b) => a.pass - b.pass) };
 }
 
-/** Gate G1: no failed pass. Judgment items are shown to the user but do not block. */
-export const contractBlocked = (c: BackendContractContent) =>
-  c.validation.filter((f) => f.status === 'failed');
+export { contractBlocked, heldOperations, operationBlocks, withoutHeld } from './holds';
+export { securityChanges } from './security-changes';

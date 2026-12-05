@@ -1,5 +1,6 @@
 import type { BackendContractContent, ContractEntity, ContractField } from '@go-ship/schemas';
 import { accountTriggers } from './account-sql';
+import { noExecute } from './helpers-sql';
 import { SUPABASE_IDENTITY, type Identity } from './identity';
 import { planIndexes } from './indexes';
 import { aggregateTriggers, caseInsensitiveIndexes, checkSql, exclusionSql } from './integrity-sql';
@@ -123,8 +124,11 @@ export function schemaSql(c: C, identity: Identity = SUPABASE_IDENTITY): string 
         `create index if not exists ${q(i.name)} on public.${q(i.table)} (${i.columns.map(q).join(', ')})${i.where.length ? ` where ${i.where.map((w) => `${q(w.column)} = ${lit(w.value)}`).join(' and ')}` : ''}; -- ${i.reason}`,
     ),
     ...caseInsensitiveIndexes(c),
-    ...aggregateTriggers(c),
-    ...(audited.length ? [UPDATED_AT] : []),
+    ...aggregateTriggers(c, identity),
+    ...(audited.length
+      ? [`${UPDATED_AT}
+${noExecute('public.set_updated_at()', identity.users === 'auth.users')}`]
+      : []),
     ...audited.map(
       (e) =>
         `drop trigger if exists ${q(`${e.table}_updated_at`)} on public.${q(e.table)};\ncreate trigger ${q(`${e.table}_updated_at`)} before update on public.${q(e.table)}\n  for each row execute function public.set_updated_at();`,

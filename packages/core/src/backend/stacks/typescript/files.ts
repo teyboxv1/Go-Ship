@@ -1,5 +1,6 @@
 import type { BackendContractContent, ContractEntity } from '@go-ship/schemas';
 import { camel, snake } from '../../names';
+import { ownerColumn } from '../../resolve';
 import { listRule, writeRule } from './rule-templates';
 import { runtimeContract } from './runtime-contract';
 
@@ -20,7 +21,7 @@ export const TS_DEPENDENCIES = {
 
 /** Required columns a create cannot fill from its inputs: a business rule must set them. */
 export function unfilled(c: BackendContractContent, e: ContractEntity, inputs: string[]) {
-  const owner = /\.(\w+)$/.exec(e.owner.path.split('→')[0]!.trim())?.[1];
+  const owner = ownerColumn(e) || undefined;
   return e.fields.filter(
     (f) =>
       !f.nullable &&

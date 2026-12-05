@@ -1,5 +1,6 @@
 import type { ValidationFinding } from '@go-ship/schemas';
 import { camel } from '../names';
+import { ownerColumn } from '../resolve';
 import { OWNED_NAME, clone, finding, okIfEmpty, type Pass } from './finding';
 
 /**
@@ -29,7 +30,7 @@ export const objectAccess: Pass = (c) => {
       );
   // The owner column holds the signed-in user's id: anything but a uuid breaks every own-row check.
   for (const e of c.entities.filter((x) => x.owner.via === 'self' || x.owner.via === 'tenant')) {
-    const col = /\.(\w+)$/.exec(e.owner.path.split('→')[0]!.trim())?.[1];
+    const col = ownerColumn(e);
     const f = e.fields.find((x) => x.column === col);
     if (f && f.type !== 'uuid' && f.type !== 'ref')
       out.push(
@@ -42,12 +43,11 @@ export const objectAccess: Pass = (c) => {
         ),
       );
   }
-  // Personal data (emails, phones, names) read by every user or guest is a leak, not a catalog.
+  // Personal data (emails, phones, names) readable by every caller of a role is a leak.
   for (const p of c.policies.filter((x) => x.action === 'read' && x.condition === 'all')) {
-    const role = c.roles.find((r) => r.name === p.role);
     const e = c.entities.find((x) => x.name === p.entity);
     const pii = e?.fields.filter((f) => f.pii).map((f) => f.name) ?? [];
-    if (role && (role.auth === 'user' || role.auth === 'anonymous') && pii.length)
+    if (pii.length)
       out.push(
         finding(
           4,
@@ -93,10 +93,7 @@ export const massAssignment: Pass = (c) => {
     const main = c.entities.find((e) => e.name === o.entities[0]);
     // Only a direct owner column (the user's id) is server-set. A link to a parent the row is
     // owned through (a review's visit) is chosen by the caller; access rules check it is theirs.
-    const ownerCol =
-      main?.owner.via === 'self'
-        ? /\.(\w+)$/.exec(main.owner.path.split('→')[0]!.trim())?.[1]
-        : undefined;
+    const ownerCol = main?.owner.via === 'self' ? ownerColumn(main) : undefined;
     const server = (name: string) => {
       const f = fields.find((x) => x.name === name || camel(x.column) === name);
       return name === 'id' || (f && (f.serverOnly || f.column === ownerCol));

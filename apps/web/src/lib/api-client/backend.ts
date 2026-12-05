@@ -25,7 +25,19 @@ export interface BackendPackView {
   phases: { id: string; title: string; summary: string; markdown: string }[];
   files: { path: string; content: string }[];
   blocked: ValidationFinding[];
+  /** Actions Go Ship held back (C0): not built, each with its plain explanation. */
+  held: ValidationFinding[];
   apiProblems: string[];
+  /** Earlier revisions had access this one does not: a deployed app needs the update (C0). */
+  securityUpdate?: SecurityUpdateView | null;
+}
+
+export interface SecurityUpdateView {
+  fromRevisions: number[];
+  changes: string[];
+  removedFunctions: string[];
+  held: string[];
+  files: string[];
 }
 
 export interface BackendView {

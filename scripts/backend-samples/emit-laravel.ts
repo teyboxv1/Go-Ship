@@ -13,7 +13,11 @@ import {
   laravelEmitter,
   validateContract,
 } from '../../packages/core/src';
-import { SAMPLES } from '../../packages/core/src/backend/test-fixtures';
+import { SAMPLES as BASE } from '../../packages/core/src/backend/test-fixtures';
+import { marketplaceSellers } from '../../packages/core/src/backend/test-fixtures-seller';
+
+// The seller sample adds tenant-owned operations (shop isolation) and a held operation.
+const SAMPLES = [...BASE, marketplaceSellers];
 
 const out = process.argv[2] ?? '.tmp-laravel';
 const only = process.argv[3];

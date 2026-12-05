@@ -1,5 +1,6 @@
 import type { BackendContractContent, ContractEntity } from '@go-ship/schemas';
-import { ownExpr, ownerColumn } from '../../compile/rls';
+import { grantedRole } from '../../access/roles';
+import { ownExpr, ownerColumn, tenantPathExpr } from '../../compile/rls';
 import { inputColumns } from '../../compile/rpc-parts';
 import { opRoute } from '../../api/routes';
 import { camel } from '../../names';
@@ -13,10 +14,16 @@ const ownSql = (c: BackendContractContent, e: ContractEntity) =>
     ? ownExpr(c, e).replace(/auth\.uid\(\)/g, USER)
     : null;
 
-const tenantSql = (e: ContractEntity) =>
-  e.owner.via === 'tenant'
-    ? `"${e.table}"."${ownerColumn(e)}" in (select tenant_id from tenant_members where user_id = ${USER})`
-    : null;
+/** The same tenant path as the RLS policies (C0 task 6), with the viewer bound as `{{user}}`. */
+const tenantSql = (c: BackendContractContent, e: ContractEntity) => {
+  const sql = tenantPathExpr(
+    c,
+    e,
+    `"${e.table}"`,
+    (id) => `${id} in (select tenant_id from tenant_members where user_id = ${USER})`,
+  );
+  return sql === 'false' ? null : sql;
+};
 
 /**
  * The per-app data the generated TypeScript runtime reads (`server/contract.json`): tables with
@@ -25,7 +32,10 @@ const tenantSql = (e: ContractEntity) =>
  */
 export function runtimeContract(c: BackendContractContent) {
   return {
-    roles: Object.fromEntries(c.roles.map((r) => [r.name, r.auth])),
+    // `granted` roles must be in user_roles; `signed-in` roles act on their own rows (C0).
+    roles: Object.fromEntries(
+      c.roles.map((r) => [r.name, grantedRole(c, r.name) ? 'granted' : 'signed-in'] as const),
+    ),
     guestAllowed: c.auth.guestAllowed,
     entities: Object.fromEntries(
       c.entities.map((e) => [
@@ -36,7 +46,7 @@ export function runtimeContract(c: BackendContractContent) {
           ownerColumn: e.owner.via === 'self' ? ownerColumn(e) : null,
           tenantColumn: e.owner.via === 'tenant' ? ownerColumn(e) : null,
           ownSql: ownSql(c, e),
-          tenantSql: tenantSql(e),
+          tenantSql: tenantSql(c, e),
           audit: e.audit,
           columns: e.fields.map((f) => ({
             name: camel(f.column),

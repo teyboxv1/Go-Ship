@@ -1,10 +1,21 @@
 import type { ContractEntity, ContractField } from '@go-ship/schemas';
 import { parseOwnership } from './draft-parse';
 import { camel, findName, snake } from './names';
+import { isMiss, resolveColumn, unresolvedIssue } from './resolve';
 
-/** Sets each entity's owner from the draft; adds the owner column when the spec lacked one. */
-export function applyOwnership(entities: ContractEntity[], lines: string[]): string[] {
+/**
+ * Sets each entity's owner from the draft; adds the owner column only when the spec lacked one
+ * (an existing `approver uuid` field is reused, never duplicated as `approver_id`). The owner
+ * alias must be a column, a role or a table: anything else is an unresolved reference.
+ */
+export function applyOwnership(
+  entities: ContractEntity[],
+  lines: string[],
+  roles: string[],
+): string[] {
   const { items, issues } = parseOwnership(lines, entities);
+  const known = (name: string) =>
+    !!findName(roles, name) || !!findName(entities.map((x) => x.name), name);
   for (const o of items) {
     const e = entities.find((x) => x.name === o.entity)!;
     if (o.via === 'relation') {
@@ -18,7 +29,9 @@ export function applyOwnership(entities: ContractEntity[], lines: string[]): str
       );
       const fk = parent && e.fields.find((f) => f.type === 'ref' && f.ref === parent.name);
       if (!parent || !fk) {
-        issues.push(`${e.name} is owned via "${o.target}", but it has no link to that table.`);
+        issues.push(
+          unresolvedIssue(`${e.name} is owned via "${o.target}", but it has no link to that table`, null),
+        );
         continue;
       }
       e.owner = { via: 'relation', path: `${e.table}.${fk.column} → ${parent.table}` };
@@ -56,6 +69,21 @@ export function applyOwnership(entities: ContractEntity[], lines: string[]): str
         e.owner = { via: 'relation', path: `${e.table}.${fk.column} → ${parent.table}` };
         continue;
       }
+      // The spec already has the owner as a user id (`approver uuid`): that field is the owner.
+      const hit = resolveColumn(e, target);
+      if (!isMiss(hit) && hit.field?.type === 'uuid') {
+        Object.assign(hit.field, { serverOnly: true, nullable: true });
+        e.owner = { via: 'self', path: `${e.table}.${hit.column}` };
+        continue;
+      }
+      if (isMiss(hit) && !known(target)) {
+        issues.push(unresolvedIssue(`ownership "${e.name}: ${o.target}"`, hit, e.name));
+        continue;
+      }
+    }
+    if (o.via === 'tenant' && !findName(entities.map((x) => x.name), o.target)) {
+      issues.push(unresolvedIssue(`ownership "${e.name}: tenant ${o.target}" names no table`, null));
+      continue;
     }
     const column =
       o.via === 'tenant' ? `${snake(target)}_id` : snake(target).replace(/_id$/, '') + '_id';

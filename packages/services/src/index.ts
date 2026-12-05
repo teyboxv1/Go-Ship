@@ -1,4 +1,4 @@
-export { forUser, type ServiceContext } from './context';
+export { forUser, type ServiceContext, type SqlGate, type SqlGateResult } from './context';
 export { createServiceContext, type CreateContextOptions } from './container';
 export * from './project.service';
 export * from './blueprint.service';

@@ -330,6 +330,21 @@ for user repos). MVP = Supabase target.
 | B6  | Frontend integration & samples  | Connect-frontend phase; travel, perfume store, barber, marketplace end to end             | Next    |
 | B7  | Benchmark & optimization        | Extra cases, token and iteration metrics, cross-agent runs, optional tools, sandbox       |         |
 
+## Phase 2 remediation (C0–C5)
+
+Plan: `docs/audits/2026-12-fix-plan.md` (from the 2026-12 audit). Status here; details there.
+
+| #   | Milestone                          | Status                                                              |
+| --- | ---------------------------------- | ------------------------------------------------------------------- |
+| C0  | Critical containment               | ✅ Complete — CI validated (2026-12-05, `6d1c99e`, run 47504994505) |
+| C1  | Contract v2, stored draft, effects | Next (branch `c1-contract-v2`)                                      |
+| C2  | Explicit permission semantics      |                                                                     |
+| C3  | Rule enforcement and verification  |                                                                     |
+| C4  | Capability-driven generation       |                                                                     |
+| C5  | Real-world validation              |                                                                     |
+
+C0 evidence covers the generator on its tested samples, not the security of any deployed app.
+
 ## Backend stacks — Go Ship picks Supabase, TypeScript or Laravel
 
 Decision record: `docs/adr/003-backend-stacks.md`. Non-technical users never choose a framework:

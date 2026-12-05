@@ -1,4 +1,5 @@
 import type { BackendContractContent } from '@go-ship/schemas';
+import { tenantEntity } from '../access/tenant-path';
 
 /**
  * SQL every own server (TypeScript, Laravel) adds after the shared Postgres core: roles (granted by
@@ -28,9 +29,5 @@ export const tenantMembersSql = (
 );`;
 
 /** The tenant table (a shop, a store) when some rows belong to a tenant. */
-export function tenantTable(c: BackendContractContent): string | undefined {
-  const owned = c.entities.find((e) => e.owner.via === 'tenant');
-  const col = owned && /\.(\w+)$/.exec(owned.owner.path)?.[1];
-  const ref = owned?.fields.find((f) => f.column === col)?.ref;
-  return ref ? c.entities.find((e) => e.name === ref)?.table : undefined;
-}
+export const tenantTable = (c: BackendContractContent): string | undefined =>
+  tenantEntity(c)?.table;

@@ -1,0 +1,665 @@
+{
+  "version": 1,
+  "compilerVersion": "b5.4",
+  "target": "supabase",
+  "reasons": [],
+  "blocked": [],
+  "capabilities": {
+    "identity": {
+      "level": "high",
+      "evidence": [
+        "role Barber",
+        "role Customer"
+      ]
+    },
+    "ownership": {
+      "level": "low",
+      "evidence": [
+        "signed-in users own their records"
+      ]
+    },
+    "money": {
+      "level": "none",
+      "evidence": []
+    },
+    "concurrency": {
+      "level": "high",
+      "evidence": [
+        "summary",
+        "coreFeatures: Book an appointment slot with a barber",
+        "coreFeatures: Sign in to book; reminders by SMS",
+        "rule R1"
+      ]
+    },
+    "integrations": {
+      "level": "low",
+      "evidence": [
+        "notifications",
+        "calendar"
+      ]
+    },
+    "files": {
+      "level": "none",
+      "evidence": []
+    },
+    "jobs": {
+      "level": "high",
+      "evidence": [
+        "summary",
+        "coreFeatures: Sign in to book; reminders by SMS",
+        "rule R2"
+      ]
+    },
+    "realtime": {
+      "level": "none",
+      "evidence": []
+    },
+    "personalData": {
+      "level": "low",
+      "evidence": [
+        "names, emails and phone numbers of users"
+      ]
+    },
+    "scale": {
+      "level": "none",
+      "evidence": []
+    },
+    "ops": {
+      "level": "none",
+      "evidence": []
+    }
+  },
+  "entities": [
+    {
+      "name": "Barber",
+      "table": "barbers",
+      "kind": "core",
+      "description": "Barber",
+      "owner": {
+        "via": "none",
+        "path": ""
+      },
+      "fields": [
+        {
+          "name": "id",
+          "column": "id",
+          "type": "uuid",
+          "nullable": false,
+          "unique": true,
+          "pii": false,
+          "serverOnly": true,
+          "staffOnly": false,
+          "notes": "Primary key"
+        },
+        {
+          "name": "name",
+          "column": "name",
+          "nullable": false,
+          "unique": false,
+          "pii": false,
+          "serverOnly": false,
+          "staffOnly": false,
+          "notes": "",
+          "type": "text"
+        }
+      ],
+      "uniques": [],
+      "checks": [
+        {
+          "kind": "length",
+          "column": "name",
+          "max": 200,
+          "source": "default"
+        }
+      ],
+      "exclusions": [],
+      "softDelete": false,
+      "audit": true
+    },
+    {
+      "name": "Appointment",
+      "table": "appointments",
+      "kind": "core",
+      "description": "Appointment",
+      "owner": {
+        "via": "self",
+        "path": "appointments.customer_id"
+      },
+      "fields": [
+        {
+          "name": "id",
+          "column": "id",
+          "type": "uuid",
+          "nullable": false,
+          "unique": true,
+          "pii": false,
+          "serverOnly": true,
+          "staffOnly": false,
+          "notes": "Primary key"
+        },
+        {
+          "name": "barber",
+          "column": "barber_id",
+          "nullable": false,
+          "unique": false,
+          "pii": false,
+          "serverOnly": false,
+          "staffOnly": false,
+          "notes": "",
+          "type": "ref",
+          "ref": "Barber",
+          "onDelete": "restrict"
+        },
+        {
+          "name": "startsAt",
+          "column": "starts_at",
+          "nullable": false,
+          "unique": false,
+          "pii": false,
+          "serverOnly": false,
+          "staffOnly": false,
+          "notes": "",
+          "type": "timestamptz"
+        },
+        {
+          "name": "status",
+          "column": "status",
+          "nullable": false,
+          "unique": false,
+          "pii": false,
+          "serverOnly": true,
+          "staffOnly": false,
+          "notes": "",
+          "type": "enum",
+          "enumValues": [
+            "pending",
+            "confirmed",
+            "cancelled"
+          ]
+        },
+        {
+          "name": "customerId",
+          "column": "customer_id",
+          "type": "uuid",
+          "nullable": true,
+          "unique": false,
+          "pii": false,
+          "serverOnly": true,
+          "staffOnly": false,
+          "notes": "Signed-in user who owns the row (auth user id); empty for guest rows"
+        },
+        {
+          "name": "endsAt",
+          "column": "ends_at",
+          "type": "timestamptz",
+          "nullable": false,
+          "unique": false,
+          "pii": false,
+          "serverOnly": false,
+          "staffOnly": false,
+          "caseInsensitive": false,
+          "notes": "End of the booked time"
+        }
+      ],
+      "uniques": [],
+      "checks": [
+        {
+          "kind": "compare",
+          "column": "starts_at",
+          "op": "<",
+          "other": "ends_at",
+          "source": "createAppointment"
+        }
+      ],
+      "exclusions": [
+        {
+          "resource": "barber_id",
+          "start": "starts_at",
+          "end": "ends_at",
+          "statusColumn": "status",
+          "ignoreStatuses": [
+            "cancelled"
+          ],
+          "source": "createAppointment"
+        }
+      ],
+      "softDelete": false,
+      "audit": true
+    }
+  ],
+  "queryPatterns": [
+    {
+      "id": "Q1",
+      "entity": "Appointment",
+      "filter": [
+        "barber_id",
+        "starts_at"
+      ],
+      "where": [],
+      "sort": [
+        "starts_at"
+      ],
+      "by": "listAppointments"
+    }
+  ],
+  "roles": [
+    {
+      "name": "Customer",
+      "from": "Customer",
+      "auth": "user"
+    },
+    {
+      "name": "Barber",
+      "from": "Barber",
+      "auth": "staff"
+    },
+    {
+      "name": "Visitor",
+      "from": "",
+      "auth": "anonymous"
+    }
+  ],
+  "auth": {
+    "provider": "Supabase Auth",
+    "session": "cookie",
+    "guestAllowed": false
+  },
+  "policies": [
+    {
+      "entity": "Barber",
+      "action": "read",
+      "role": "Customer",
+      "condition": "all",
+      "where": []
+    },
+    {
+      "entity": "Barber",
+      "action": "read",
+      "role": "Barber",
+      "condition": "all",
+      "where": []
+    },
+    {
+      "entity": "Barber",
+      "action": "create",
+      "role": "Barber",
+      "condition": "all",
+      "where": []
+    },
+    {
+      "entity": "Barber",
+      "action": "update",
+      "role": "Barber",
+      "condition": "all",
+      "where": []
+    },
+    {
+      "entity": "Barber",
+      "action": "delete",
+      "role": "Barber",
+      "condition": "all",
+      "where": []
+    },
+    {
+      "entity": "Barber",
+      "action": "read",
+      "role": "Visitor",
+      "condition": "all",
+      "where": []
+    },
+    {
+      "entity": "Appointment",
+      "action": "read",
+      "role": "Customer",
+      "condition": "own",
+      "where": []
+    },
+    {
+      "entity": "Appointment",
+      "action": "create",
+      "role": "Customer",
+      "condition": "own",
+      "where": []
+    },
+    {
+      "entity": "Appointment",
+      "action": "update",
+      "role": "Customer",
+      "condition": "own",
+      "where": []
+    },
+    {
+      "entity": "Appointment",
+      "action": "read",
+      "role": "Barber",
+      "condition": "all",
+      "where": []
+    },
+    {
+      "entity": "Appointment",
+      "action": "create",
+      "role": "Barber",
+      "condition": "all",
+      "where": []
+    },
+    {
+      "entity": "Appointment",
+      "action": "update",
+      "role": "Barber",
+      "condition": "all",
+      "where": []
+    },
+    {
+      "entity": "Appointment",
+      "action": "delete",
+      "role": "Barber",
+      "condition": "all",
+      "where": []
+    }
+  ],
+  "operations": [
+    {
+      "id": "listBarbers",
+      "source": "listBarbers",
+      "kind": "query",
+      "exposure": "public",
+      "transport": "table",
+      "entities": [
+        "Barber"
+      ],
+      "roles": [
+        "Customer"
+      ],
+      "input": [],
+      "nested": [],
+      "idempotent": true,
+      "rateClass": "default",
+      "pagination": "cursor",
+      "errors": [
+        "400 invalid filter",
+        "401 not signed in",
+        "403 not allowed"
+      ]
+    },
+    {
+      "id": "createAppointment",
+      "source": "createAppointment",
+      "kind": "command",
+      "exposure": "authenticated",
+      "transport": "rpc",
+      "entities": [
+        "Appointment",
+        "Barber"
+      ],
+      "roles": [
+        "Customer"
+      ],
+      "input": [
+        "barber",
+        "startsAt",
+        "endsAt"
+      ],
+      "nested": [],
+      "idempotent": true,
+      "rateClass": "write",
+      "pagination": "none",
+      "transaction": {
+        "locks": [],
+        "unique": []
+      },
+      "errors": [
+        "400 invalid input",
+        "401 not signed in",
+        "403 not allowed",
+        "404 not found",
+        "409 conflict",
+        "429 too many requests"
+      ]
+    },
+    {
+      "id": "confirmAppointment",
+      "source": "confirmAppointment",
+      "kind": "command",
+      "exposure": "authenticated",
+      "transport": "rpc",
+      "entities": [
+        "Appointment"
+      ],
+      "roles": [
+        "Barber"
+      ],
+      "input": [],
+      "nested": [],
+      "idempotent": false,
+      "rateClass": "write",
+      "pagination": "none",
+      "errors": [
+        "400 invalid input",
+        "401 not signed in",
+        "403 not allowed",
+        "404 not found",
+        "409 conflict",
+        "429 too many requests"
+      ]
+    }
+  ],
+  "stateMachines": [
+    {
+      "entity": "Appointment",
+      "field": "status",
+      "states": [
+        "pending",
+        "confirmed",
+        "cancelled"
+      ],
+      "transitions": [
+        {
+          "from": "pending",
+          "to": "confirmed",
+          "by": "Barber",
+          "operation": "confirmAppointment"
+        },
+        {
+          "from": "pending",
+          "to": "cancelled",
+          "by": "Customer",
+          "operation": "cancelAppointment"
+        }
+      ]
+    }
+  ],
+  "invariants": [
+    {
+      "id": "INV-1",
+      "source": "R1",
+      "statement": "One booking per slot",
+      "enforcement": "constraint",
+      "location": "Appointment(barber,startsAt)",
+      "verification": "pgtap",
+      "testId": "T-INV-1",
+      "status": "planned",
+      "needsReview": false
+    },
+    {
+      "id": "INV-2",
+      "source": "R2",
+      "statement": "Reminders — when the user acts, then SMS 2h before",
+      "enforcement": "service",
+      "location": "",
+      "verification": "unit",
+      "testId": "T-INV-2",
+      "status": "planned",
+      "needsReview": true
+    }
+  ],
+  "integrations": [
+    {
+      "name": "Email / notifications",
+      "purpose": "Confirmations and reminders",
+      "failure": "queue"
+    }
+  ],
+  "storage": [],
+  "jobs": [
+    {
+      "name": "send-notification",
+      "trigger": "after a command commits",
+      "idempotencyKey": "event id",
+      "retries": 5,
+      "deadLetter": true
+    }
+  ],
+  "retention": [],
+  "environment": {
+    "vars": [
+      {
+        "name": "SUPABASE_URL",
+        "scope": "client"
+      },
+      {
+        "name": "SUPABASE_ANON_KEY",
+        "scope": "client"
+      },
+      {
+        "name": "SUPABASE_SERVICE_ROLE_KEY",
+        "scope": "server"
+      }
+    ],
+    "backups": {
+      "rpo": "24 hours",
+      "rto": "24 hours"
+    }
+  },
+  "trace": [
+    {
+      "kind": "invariant",
+      "id": "INV-1",
+      "source": "R1"
+    },
+    {
+      "kind": "invariant",
+      "id": "INV-2",
+      "source": "R2"
+    },
+    {
+      "kind": "test",
+      "id": "T-INV-1",
+      "source": "INV-1"
+    },
+    {
+      "kind": "test",
+      "id": "T-INV-2",
+      "source": "INV-2"
+    },
+    {
+      "kind": "operation",
+      "id": "listBarbers",
+      "source": "listBarbers"
+    },
+    {
+      "kind": "operation",
+      "id": "createAppointment",
+      "source": "createAppointment"
+    },
+    {
+      "kind": "operation",
+      "id": "confirmAppointment",
+      "source": "confirmAppointment"
+    }
+  ],
+  "issues": [],
+  "validation": [
+    {
+      "pass": 1,
+      "code": "refs",
+      "status": "ok",
+      "message": "Every link, policy, state field and query points at an existing table or column.",
+      "subject": ""
+    },
+    {
+      "pass": 2,
+      "code": "invariant-review",
+      "status": "judgment",
+      "message": "Rule R2 had no drafted enforcement; Go Ship planned it as server logic — confirm or change it.",
+      "subject": "INV-2"
+    },
+    {
+      "pass": 3,
+      "code": "enforce",
+      "status": "ok",
+      "message": "The supabase backend can enforce every invariant.",
+      "subject": ""
+    },
+    {
+      "pass": 4,
+      "code": "access",
+      "status": "ok",
+      "message": "Every operation names its roles and every personal record has an owner.",
+      "subject": ""
+    },
+    {
+      "pass": 5,
+      "code": "inputs",
+      "status": "ok",
+      "message": "Operations accept only fields a caller may set.",
+      "subject": ""
+    },
+    {
+      "pass": 6,
+      "code": "no-operation",
+      "status": "judgment",
+      "message": "Appointment.status: move pending → cancelled needs operation cancelAppointment, which does not exist.",
+      "subject": "Appointment"
+    },
+    {
+      "pass": 7,
+      "code": "concurrency",
+      "status": "ok",
+      "message": "Bookings or stock are guarded by a unique constraint or a row lock.",
+      "subject": ""
+    },
+    {
+      "pass": 8,
+      "code": "money",
+      "status": "ok",
+      "message": "Money is stored as integers and computed on the server.",
+      "subject": ""
+    },
+    {
+      "pass": 9,
+      "code": "normal",
+      "status": "ok",
+      "message": "No repeating groups or copied attributes found (3NF is the goal; this is a heuristic check).",
+      "subject": ""
+    },
+    {
+      "pass": 10,
+      "code": "duplicate-index",
+      "status": "ok",
+      "message": "appointments(customer_id) is already covered by another index or unique group.",
+      "subject": "appointments"
+    },
+    {
+      "pass": 10,
+      "code": "indexes",
+      "status": "ok",
+      "message": "2 indexes planned from query patterns, links and owners.",
+      "subject": ""
+    },
+    {
+      "pass": 11,
+      "code": "first",
+      "status": "ok",
+      "message": "First revision — nothing to migrate from.",
+      "subject": ""
+    },
+    {
+      "pass": 12,
+      "code": "guest",
+      "status": "ok",
+      "message": "Checkout access matches the guest-checkout decision.",
+      "subject": ""
+    }
+  ],
+  "currency": null
+}

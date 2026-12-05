@@ -12,6 +12,7 @@ import { addExclusion } from './integrity/apply';
 import { camel, findName, list, snake } from './names';
 import { nestedInputs, parseWrites } from './nested';
 import { AUTH_OP, isAccountTable } from './ownership';
+import { isMiss, resolveColumn } from './resolve';
 
 const LIST_OP = /^(list|search|browse|find|get\w*s$|filter)/i;
 /** Totals and short fixed lists (analytics, live banners, featured) never need paging (gap 27). */
@@ -64,6 +65,7 @@ export function buildOperations(
     const nested = d.kind === 'command' ? nestedInputs(id, writes.groups, main, entities) : null;
     if (nested) issues.push(...nested.issues);
     const parsed = parseConcurrency(d.concurrency, entities);
+    if (parsed?.issue) issues.push(parsed.issue);
     for (const u of parsed?.unique ?? []) addUnique(entities, u);
     if (parsed?.overlap) addExclusion(entities, parsed.overlap, d.source.trim() || id);
     const transaction = parsed && { locks: parsed.locks, unique: parsed.unique };
@@ -115,13 +117,15 @@ export function buildOperations(
   return { operations, issues };
 }
 
-/** `bookings(room_id,date)` → a unique group on that table. */
+/** `bookings(room_id,date)` → a unique group on that table (columns already resolved). */
 function addUnique(entities: ContractEntity[], u: string) {
   const m = /^(\w+)\(([^)]*)\)$/.exec(u);
   const e = m && entities.find((x) => x.table === m[1]);
   if (!e) return;
-  const cols = m[2]!.split(',');
-  if (!e.uniques.some((g) => g.join() === cols.join())) e.uniques.push(cols);
+  const cols = m[2]!.split(',').map((c) => resolveColumn(e, c));
+  if (cols.some(isMiss)) return;
+  const group = cols.map((c) => (isMiss(c) ? '' : c.column));
+  if (!e.uniques.some((g) => g.join() === group.join())) e.uniques.push(group);
 }
 
 const VERIFY = {
