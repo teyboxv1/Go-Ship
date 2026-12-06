@@ -14,7 +14,8 @@ import { heldOperations } from './validate';
  * T-META-1, C0 stage (fix plan §6): renaming roles and tables — including swaps across the old
  * staff / admin / guest word lists — must not change who may do what. Strict equality, after
  * mapping the names, of: policies, held operations, RLS SQL, database-function guards and grants
- * (the Postgres role per operation), and the runtime-contract roles and policies.
+ * (the Postgres role per operation), the runtime-contract roles and policies, and (C2-A) the
+ * grant proposals.
  *
  * C1 checkpoint B (below): operation renames across the old create-verb list (`createBooking` →
  * `frobCreateBooking`, `confirmBooking` → `makeConfirmBooking`) and table renames into and out of
@@ -76,6 +77,8 @@ function authz(c: BackendContractContent) {
       .map((r) => r.sql)
       .sort(),
     runtime: JSON.stringify({ roles: rt.roles, policies: rt.policies }),
+    // C2-A: grant proposals (id aside: it hashes the names) follow the renames and nothing else.
+    grants: c.grants.map((g) => JSON.stringify({ ...g, id: '' })).sort(),
   };
 }
 
@@ -91,6 +94,8 @@ describe('T-META-1 (C0): renames never change authorization', () => {
       expected.policies.sort();
       expected.held.sort();
       expected.rpcs.sort();
+      expected.grants.sort();
+      expect(after.grants).toEqual(expected.grants);
       expect(after.policies).toEqual(expected.policies);
       expect(after.held).toEqual(expected.held);
       expect(after.rls).toBe(expected.rls);
