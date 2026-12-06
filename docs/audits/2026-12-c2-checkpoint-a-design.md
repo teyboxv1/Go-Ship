@@ -63,6 +63,8 @@ Grant {
 
 ## 6. Open design issues (for C2-B onwards)
 
+C2-B resolves issues 1–6 and leaves 7 open: see `2026-12-c2-checkpoint-b-validation.md` §8.
+
 1. **Draft `member` scope through `via`.** The end of the link chain is taken as the tenant table. Nothing yet checks that it is the app's tenant entity, or that a membership table exists for it. Owner: C2-B `grant-path`.
 2. **`memberRole`.** Policy grants with a member scope leave the membership role open (`*`). C0 policies do not record one. C2-B must decide whether an open member role is acceptable for critical actions.
 3. **Overlapping proposals.** A draft grant and a policy grant with the same meaning share an id and are kept once. Near-overlaps with different meanings are both kept and not reconciled: for example, the draft is narrower than the policy, or a different principal covers the same rows. C2-B `grant-widen` compares them.
