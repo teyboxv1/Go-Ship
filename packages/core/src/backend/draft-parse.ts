@@ -1,5 +1,6 @@
 import type { ContractEntity, QueryPattern, StateMachine } from '@go-ship/schemas';
 import { camel, findName, list, snake } from './names';
+import { isMiss, resolveColumn, unresolvedIssue } from './resolve';
 
 /* Parses the one-line facts the AI drafts. A line that cannot be used becomes an issue, never a guess. */
 
@@ -9,8 +10,11 @@ export interface Parsed<T> {
 }
 
 const names = (es: ContractEntity[]) => es.map((e) => e.name);
-const fieldOf = (e: ContractEntity | undefined, f: string) =>
-  e?.fields.find((x) => x.name.toLowerCase() === f.toLowerCase() || x.column === snake(f));
+/** A field of `e` through the shared resolver (C0 task 2), or undefined. */
+const fieldOf = (e: ContractEntity | undefined, f: string) => {
+  const r = e && resolveColumn(e, f);
+  return r && !isMiss(r) ? r.field : undefined;
+};
 
 /** `Booking: customer` · `Payment: via Booking` · `Product: tenant Store` */
 export function parseOwnership(lines: string[], entities: ContractEntity[]) {
@@ -72,10 +76,15 @@ export function parseQueryPattern(
     const hit = m[2]!.split(';').find((p) => p.trim().toLowerCase().startsWith(key));
     return hit ? list(hit.trim().slice(key.length)) : [];
   };
+  const issues: string[] = [];
+  // Unknown columns are dropped and reported (never guessed): a failed check until fixed.
   const cols = (xs: string[]) =>
-    xs
-      .map((x) => x.replace(/\s+(asc|desc)$/i, '').trim())
-      .map((f) => fieldOf(e, f)?.column ?? snake(f));
+    xs.flatMap((x) => {
+      const r = resolveColumn(e!, x);
+      if (!isMiss(r)) return [r.column];
+      issues.push(unresolvedIssue(`query pattern "${line.trim()}"`, r, e!.name));
+      return [];
+    });
   // `status=live` is a fixed slice of the table (partial index), not a user-chosen filter.
   const filters = part('filter');
   const fixed = filters
@@ -97,15 +106,12 @@ export function parseQueryPattern(
         entity: entityName,
         ...aggregate,
         filter: cols(filters.filter((x) => !x.includes('='))),
-        where: fixed.map((w) => ({
-          column: fieldOf(e, w[1]!)?.column ?? snake(w[1]!),
-          value: snake(w[2]!),
-        })),
+        where: fixed.flatMap((w) => cols([w[1]!]).map((column) => ({ column, value: snake(w[2]!) }))),
         sort: cols(part('sort')),
         by: camel(part('by')[0] ?? ''),
       },
     ],
-    issues: [],
+    issues,
   };
 }
 
@@ -121,19 +127,21 @@ export interface Overlap {
 export function parseConcurrency(
   s: string,
   entities: ContractEntity[],
-): { locks: string[]; unique: string[]; overlap?: Overlap } | undefined {
+): { locks: string[]; unique: string[]; overlap?: Overlap; issue?: string } | undefined {
   const over = /^overlap:\s*([^(]+)\(([^)]*)\)/i.exec(s.trim());
   if (over) {
     const e = entities.find((x) => x.name === findName(names(entities), over[1]!));
     const [res, start, end] = list(over[2]!);
-    const r = e && res ? fieldOf(e, res) : undefined;
-    const st = e && start ? fieldOf(e, start) : undefined;
-    if (!e || !r || !st) return undefined;
-    const en = end ? fieldOf(e, end) : undefined;
+    if (!e || !res || !start) return { locks: [], unique: [], issue: unresolvedIssue(s.trim(), null) };
+    const [r, st, en] = [res, start, end].map((x) => (x ? resolveColumn(e, x) : null));
+    const miss = [r, st, en].find((x) => x && isMiss(x));
+    if (miss && isMiss(miss))
+      return { locks: [], unique: [], issue: unresolvedIssue(s.trim(), miss, e.name) };
+    const col = (x: typeof r) => (x && !isMiss(x) ? x.column : null);
     return {
       locks: [],
       unique: [],
-      overlap: { entity: e.name, resource: r.column, start: st.column, end: en?.column ?? null },
+      overlap: { entity: e.name, resource: col(r)!, start: col(st)!, end: col(en ?? null) },
     };
   }
   const lock = /^lock:\s*(.+)$/i.exec(s.trim());
@@ -145,9 +153,11 @@ export function parseConcurrency(
   if (uniq) {
     const name = findName(names(entities), uniq[1]!);
     const e = entities.find((x) => x.name === name);
-    if (!e) return undefined;
-    const cols = list(uniq[2]!).map((f) => fieldOf(e, f)?.column ?? snake(f));
-    return { locks: [], unique: [`${e.table}(${cols.join(',')})`] };
+    if (!e) return { locks: [], unique: [], issue: unresolvedIssue(s.trim(), null) };
+    const hits = list(uniq[2]!).map((f) => resolveColumn(e, f));
+    const miss = hits.find(isMiss);
+    if (miss) return { locks: [], unique: [], issue: unresolvedIssue(s.trim(), miss, e.name) };
+    return { locks: [], unique: [`${e.table}(${hits.map((h) => (isMiss(h) ? '' : h.column)).join(',')})`] };
   }
   return undefined;
 }

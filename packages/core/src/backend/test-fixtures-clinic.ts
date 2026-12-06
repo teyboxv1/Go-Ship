@@ -31,8 +31,8 @@ export const clinic: Sample = {
   ),
   draft: {
     operations: [
-      op('listClinics', 'query', 'public', 'Clinic', 'Patient'),
-      op('listMyVisits', 'query', 'authenticated', 'Visit', 'Patient'),
+      op('listClinics', 'query', 'public', 'Clinic', 'Patient', '', 'none', 'read'),
+      op('listMyVisits', 'query', 'authenticated', 'Visit', 'Patient', '', 'none', 'read'),
       op(
         'bookVisit',
         'command',
@@ -41,9 +41,19 @@ export const clinic: Sample = {
         'Patient',
         'clinic, startsAt, endsAt, reason',
         'overlap:Visit(clinic,startsAt,endsAt)',
+        'create',
       ),
-      op('changeVisitReason', 'command', 'authenticated', 'Visit', 'Patient', 'reason'),
-      op('finishVisit', 'command', 'authenticated', 'Visit', 'Doctor'),
+      op(
+        'changeVisitReason',
+        'command',
+        'authenticated',
+        'Visit',
+        'Patient',
+        'reason',
+        'none',
+        'update',
+      ),
+      op('finishVisit', 'command', 'authenticated', 'Visit', 'Doctor', '', 'none', 'transition'),
       op(
         'addReview',
         'command',
@@ -51,6 +61,8 @@ export const clinic: Sample = {
         'Review, Visit',
         'Patient',
         'visit, stars, comment',
+        'none',
+        'create',
       ),
     ],
     invariants: [

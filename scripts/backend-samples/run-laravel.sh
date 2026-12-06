@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
 # Runs each sample's generated Laravel backend on real Postgres: copies it over a fresh copy of the
 # Laravel skeleton, migrates twice (and re-applies the contract SQL: it must be safe to run twice),
-# then runs its Pest suite. Finally a mutation check: with the clinic Visit owner scope removed,
-# "a user never sees another user's rows" must fail.
+# then runs its Pest suite. Finally two mutation checks: with the clinic Visit owner scope removed,
+# "a user never sees another user's rows" must fail; with a leaking listing tenant scope, the shop test must fail.
 # Usage: bash scripts/backend-samples/run-laravel.sh <skeleton> <generated-out>
 # Needs PHP 8.4 (Pest 5.3), Composer and the DB_* / PG* environment variables of a Postgres test database.
 set -euo pipefail
@@ -45,4 +45,18 @@ fi
 failed="$(cd "$work/clinic" && php -r 'foreach (simplexml_load_file("mutation.xml")->xpath("//testcase[failure or error]") as $t) echo $t["name"], PHP_EOL;')"
 echo "$failed"
 grep -q "a user never sees another user's rows" <<< "$failed"
+echo "::endgroup::"
+
+echo "::group::mutation check (marketplace-sellers, tenant scope leaking)"
+prepare marketplace-sellers
+contract="$work/marketplace-sellers/app/GoShip/contract.json"
+node -e "const f=process.argv[1],fs=require('fs'),c=JSON.parse(fs.readFileSync(f));c.entities.Listing.tenantSql+=' or true';fs.writeFileSync(f,JSON.stringify(c))" "$contract"
+grep -q "or true" "$contract"
+if (cd "$work/marketplace-sellers" && ./vendor/bin/pest --log-junit mutation.xml > mutation.log 2>&1); then
+  echo "The suite passed with a leaking tenant scope: the tests do not protect it." >&2
+  exit 1
+fi
+failed="$(cd "$work/marketplace-sellers" && php -r 'foreach (simplexml_load_file("mutation.xml")->xpath("//testcase[failure or error]") as $t) echo $t["name"], PHP_EOL;')"
+echo "$failed"
+grep -q "another shop's user never sees or changes its rows" <<< "$failed"
 echo "::endgroup::"

@@ -1,5 +1,12 @@
 import type { ValidationFinding } from '@go-ship/schemas';
-import { CHECKOUT_OP, clone, finding, okIfEmpty, type Pass } from './finding';
+import { writesMoneyOrOwner } from '../rules/critical';
+import { clone, finding, okIfEmpty, type Pass } from './finding';
+import {
+  compileFindings,
+  locationFindings,
+  queryFindings,
+  tableColumnFindings,
+} from './refs-columns';
 
 /** Pass 1 — every name points at something that exists. */
 export const refsResolve: Pass = (c) => {
@@ -36,22 +43,12 @@ export const refsResolve: Pass = (c) => {
         ),
       );
   }
-  for (const q of c.queryPatterns) {
-    const e = c.entities.find((x) => x.name === q.entity);
-    const missing = [...q.filter, ...q.sort].filter(
-      (col) => col !== 'created_at' && !e?.fields.some((f) => f.column === col),
-    );
-    if (missing.length)
-      out.push(
-        finding(
-          1,
-          'query-column',
-          'judgment',
-          `Query ${q.id} on ${q.entity} uses unknown columns: ${missing.join(', ')}.`,
-          q.entity,
-        ),
-      );
-  }
+  out.push(
+    ...queryFindings(c),
+    ...tableColumnFindings(c),
+    ...locationFindings(c),
+    ...compileFindings(c),
+  );
   for (const v of c.invariants)
     if (
       v.location &&
@@ -149,7 +146,9 @@ export const enforceable: Pass = (c) => {
 export const guestConflicts: Pass = (c) => {
   const out: ValidationFinding[] = [];
   const fixed = clone(c);
-  for (const o of fixed.operations.filter((x) => x.kind === 'command' && CHECKOUT_OP.test(x.id))) {
+  // C1: a checkout is what it does — a write of money or of rows that belong to the caller —
+  // never what it is called.
+  for (const o of fixed.operations.filter((x) => writesMoneyOrOwner(c, x))) {
     if (!c.auth.guestAllowed && o.exposure === 'public') {
       o.exposure = 'authenticated';
       out.push(

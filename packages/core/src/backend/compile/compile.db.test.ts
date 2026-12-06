@@ -88,7 +88,7 @@ describe('compiled backend on real Postgres (PGlite)', () => {
     await db.close();
   }, 60_000);
 
-  it('barber: booking functions block double booking, replay by key, and check roles', async () => {
+  it('barber: booking functions block double booking and replay by key; held moves are absent', async () => {
     const { migration } = filesOf(barber);
     expect(
       compileRpcs(contractOf(barber)).find((r) => r.name === 'create_appointment')?.complete,
@@ -121,11 +121,10 @@ describe('compiled backend on real Postgres (PGlite)', () => {
     );
     await db.exec('rollback').catch(() => undefined);
 
+    // C0: a Barber confirming any customer's appointment is held until C2 (no role-name access).
     const move = `select public.confirm_appointment('{"id": "${booked.id}"}'::jsonb)`;
-    await expect(as(USER_A, move)).rejects.toThrow(/Only Barber can do this/);
+    await expect(as(barberUser, move)).rejects.toThrow(/confirm_appointment.*does not exist/);
     await db.exec('rollback').catch(() => undefined);
-    const ok = await as(barberUser, `${move} as r`);
-    expect((ok.at(-2)!.rows[0] as { r: { status: string } }).r.status).toBe('confirmed');
     await db.close();
   }, 60_000);
 });

@@ -22,6 +22,26 @@ export function createApp(opts: {
   const auth: Auth = createAuth(opts.db, opts);
   const app = new Hono<Env>();
   app.on(['GET', 'POST'], '/api/auth/*', (c) => auth.handler(c.req.raw));
+  // The database must be at this contract's revision (its Go Ship ledger): never serve one revision's
+  // rules over another revision's tables. Checked until it matches once, then remembered.
+  let ready = false;
+  app.use('/api/v1/*', async (c, next) => {
+    if (!ready) {
+      const at = await rows(opts.db, sql`select max(revision) as r from goship_revisions`).catch(
+        () => [],
+      );
+      ready = Number(at[0]?.r) === contract.revision;
+      if (!ready)
+        return c.json(
+          {
+            error: 'schema_mismatch',
+            message: `The database is not at revision ${contract.revision} of this backend. Apply the migrations, or deploy the server code of the database's revision.`,
+          },
+          503,
+        );
+    }
+    await next();
+  });
   app.use('/api/v1/*', async (c, next) => {
     const session = await auth.api.getSession({ headers: c.req.raw.headers });
     const id = session?.user.id ?? null;

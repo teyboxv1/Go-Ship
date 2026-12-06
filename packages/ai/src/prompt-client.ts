@@ -1,6 +1,6 @@
 import {
   BuildSpecAiOutputSchema,
-  ContractDraftAiOutputSchema,
+  ContractDraftAiCallSchema,
   ExtractionSchema,
   StructureProposalSchema,
 } from '@go-ship/schemas';
@@ -179,7 +179,7 @@ export function createPromptClient(
       ),
     buildSpec: (i: BuildSpecInput) => ask('build-spec', buildSpecVars(i), BuildSpecAiOutputSchema),
     contractDraft: (i: ContractDraftInput) =>
-      ask('backend-contract', contractDraftVars(i), ContractDraftAiOutputSchema),
+      ask('backend-contract', contractDraftVars(i), ContractDraftAiCallSchema),
     reviewBuild: (i: ReviewBuildInput) =>
       ask(
         'review-build',

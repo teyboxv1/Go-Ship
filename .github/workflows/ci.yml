@@ -49,6 +49,13 @@ jobs:
         run: npx tsx scripts/backend-samples/emit.ts backend-samples-out
       - name: Apply migrations and run pgTAP on real Postgres
         run: bash scripts/backend-samples/run.sh backend-samples-out
+      # C0: the security, visibility, tenantless, unfamiliar and b5.4 upgrade tests, on Postgres 16
+      # (one fresh database per test). engine.db.test.ts fails if they fell back to PGlite.
+      - name: C0 database tests (security, upgrade) on Postgres 16
+        env:
+          TEST_DATABASE_URL: postgres://postgres:postgres@localhost:5432/goship_test
+          GO_SHIP_REQUIRE_PG: '16'
+        run: npx vitest run --reporter=verbose .db.test.ts
 
   # Phase 2, TypeScript stack: each sample's generated Hono + Drizzle + Better Auth server runs its
   # own generated test suite against Postgres 16 (the same suites run on PGlite in `pnpm test`).
@@ -83,6 +90,16 @@ jobs:
             (cd "$dir" && npx vitest run) || exit 1
             echo "::endgroup::"
           done
+      # C0: with the shop (tenant) scope of a listing removed, the shop-isolation test must fail.
+      - name: Mutation check (marketplace-sellers, tenant scope leaking)
+        working-directory: .tmp-ts/marketplace-sellers
+        run: |
+          node -e "const f='server/contract.json',fs=require('fs'),c=JSON.parse(fs.readFileSync(f));c.entities.Listing.tenantSql+=' or true';fs.writeFileSync(f,JSON.stringify(c))"
+          if npx vitest run > mutation.log 2>&1; then
+            echo "The suite passed with a leaking tenant scope: the tests do not protect it." >&2
+            exit 1
+          fi
+          grep -q "another shop's user never sees or changes its rows" mutation.log
 
   # Phase 2, Laravel stack: each sample's generated backend is copied over a fresh Laravel 13 app
   # (PHP 8.4, Sanctum, Pest), migrated twice on Postgres 16, and its generated Pest suite runs.
@@ -143,3 +160,9 @@ jobs:
         run: npx tsx scripts/backend-samples/emit-laravel.ts .tmp-laravel/out
       - name: Migrate twice and run each Pest suite on Postgres 16, then the mutation check
         run: bash scripts/backend-samples/run-laravel.sh .tmp-laravel/skeleton .tmp-laravel/out
+      # C1 checkpoint C: one database through barber r1 -> r2 -> r3 by `artisan migrate`, with data,
+      # then the r3 Pest suite, then `migrate:rollback` through the generated down() methods.
+      - name: Laravel migration chain (r1 -> r2 -> r3, rollback, roll forward) on Postgres 16
+        run: |
+          npx tsx scripts/backend-samples/emit-laravel-chain.ts .tmp-laravel/chain
+          bash scripts/backend-samples/run-laravel-chain.sh .tmp-laravel/skeleton .tmp-laravel/chain

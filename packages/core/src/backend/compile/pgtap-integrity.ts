@@ -1,6 +1,7 @@
 import type { BackendContractContent, ColumnCheck, ContractEntity } from '@go-ship/schemas';
 import { copyRow, rowId, USER_A } from './pgtap-fixtures';
 import { lit, q } from './sql';
+import { ownsItself } from '../resolve';
 
 type C = BackendContractContent;
 
@@ -62,7 +63,7 @@ export function integrityTests(
       }
     }
     for (const f of e.fields.filter((x) => x.caseInsensitive)) {
-      const newId = e.owner.path === `${e.table}.id` ? USER_A : rowId(ordered.indexOf(e), 4);
+      const newId = ownsItself(e) ? USER_A : rowId(ordered.indexOf(e), 4);
       const dup = copyRow(e, id, newId, { [f.column]: `upper(${q(f.column)})` });
       t.push(
         `select throws_ok(${lit(dup)}, '23505', null, ${lit(`${e.table}.${f.column} is unique ignoring case`)});`,

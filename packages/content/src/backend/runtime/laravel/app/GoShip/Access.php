@@ -10,29 +10,41 @@ use Illuminate\Database\Eloquent\Builder;
  */
 final class Access
 {
-    public static function isStaff(string $role): bool
+    /** The signed-out caller of public lists (Go Ship's `anon` policies). */
+    public const ANON = 'anon';
+
+    /** A role the viewer must be granted in user_roles (it does not act on its own rows). */
+    public static function isGranted(string $role): bool
     {
-        return in_array(Contract::role($role), ['staff', 'admin'], true);
+        return Contract::role($role) === 'granted';
     }
 
-    /** Guests get guest roles; users get user roles plus the staff roles an admin granted. */
+    /**
+     * Guests get only the `anon` policies; a signed-in viewer gets the roles that act on their
+     * own rows plus the roles an admin granted them. Never decided by a role's name.
+     */
     public static function applies(string $role, Viewer $viewer): bool
     {
-        $auth = Contract::role($role);
         if ($viewer->id === null) {
-            return $auth === 'anonymous';
+            return $role === self::ANON;
+        }
+        if ($role === self::ANON || Contract::role($role) === null) {
+            return false;
         }
 
-        return $auth === 'user' || (self::isStaff($role) && $viewer->has($role));
+        return ! self::isGranted($role) || $viewer->has($role);
     }
 
     /**
      * The rows the viewer may touch for an action, as SQL + bindings: `true` for everyone's rows,
      * the owner or tenant condition, or null when nothing is allowed.
      *
+     * `$only` limits it to some roles' policies (the roles allowed to make a status move).
+     *
+     * @param  list<string>|null  $only
      * @return array{0: string, 1: list<mixed>}|null
      */
-    public static function scope(string $entity, string $action, Viewer $viewer): ?array
+    public static function scope(string $entity, string $action, Viewer $viewer, ?array $only = null): ?array
     {
         $e = Contract::get()['entities'][$entity] ?? null;
         if ($e === null) {
@@ -42,6 +54,9 @@ final class Access
         $bindings = [];
         foreach (Contract::get()['policies'] as $p) {
             if ($p['entity'] !== $entity || $p['action'] !== $action || ! self::applies($p['role'], $viewer)) {
+                continue;
+            }
+            if ($only !== null && ! in_array($p['role'], $only, true)) {
                 continue;
             }
             if ($p['condition'] === 'all' && empty($p['where'])) {
@@ -142,14 +157,14 @@ final class Access
     }
 
     /**
-     * A staff-only operation needs one of its roles.
+     * An operation whose roles must all be granted needs one of them.
      *
      * @param  list<string>  $roles
      */
     public static function hasOperationRole(array $roles, Viewer $viewer): bool
     {
         foreach ($roles as $r) {
-            if (! self::isStaff($r)) {
+            if (! self::isGranted($r)) {
                 return true;
             }
         }

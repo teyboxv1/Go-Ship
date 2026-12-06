@@ -21,6 +21,12 @@ class OperationRequest extends FormRequest
         return Contract::operation((string) ($this->route()?->defaults['operation'] ?? ''));
     }
 
+    /** Before sign-in and validation: the database must be at this contract's revision. */
+    protected function prepareForValidation(): void
+    {
+        Contract::ensureDatabaseRevision();
+    }
+
     public function viewer(): Viewer
     {
         return $this->viewerCache ??= Viewer::from($this->user('sanctum'));

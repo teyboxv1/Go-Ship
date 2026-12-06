@@ -4,8 +4,11 @@ import type {
   ContractField,
   Operation,
 } from '@go-ship/schemas';
+import { heldOperations } from '../validate/holds';
 import { camel, snake } from '../names';
-import { deny, guards, rowGuard } from './rpc-guards';
+import { executeGrants } from './helpers-sql';
+import { deny, guards, newRowCheck, rowGuard } from './rpc-guards';
+import { deleteBody } from './rpc-delete';
 import { nestedSql } from './rpc-nested';
 import { totalsRpc } from './rpc-totals';
 import { cast, hasDefault, inputColumns } from './rpc-parts';
@@ -13,8 +16,6 @@ import { ownerColumn } from './rls';
 import { lit, q } from './sql';
 
 type C = BackendContractContent;
-
-const CREATE = /^(create|add|place|book|make|submit|register|start|request|reserve)/i;
 
 export interface CompiledRpc {
   name: string;
@@ -24,13 +25,17 @@ export interface CompiledRpc {
   complete: boolean;
   /** Payload keys that map to columns of the main table. */
   inputs: { key: string; field: ContractField }[];
-  kind: 'insert' | 'transition' | 'update' | 'totals';
+  kind: 'insert' | 'transition' | 'update' | 'delete' | 'totals';
 }
 
 function body(c: C, op: Operation, e: ContractEntity) {
-  const machine = c.stateMachines.find(
-    (m) => m.entity === e.name && m.transitions.some((t) => t.operation === op.id),
-  );
+  // C1: the declared effect decides the body; a status move needs its own table's state machine.
+  const machine =
+    op.effect === 'transition'
+      ? c.stateMachines.find(
+          (m) => m.entity === e.name && m.transitions.some((t) => t.operation === op.id),
+        )
+      : undefined;
   const todos = c.invariants
     .filter((v) => v.location === op.id || v.location.startsWith(`${e.name}(`))
     .map((v) => `  -- ${v.id} (${v.source}, ${v.enforcement}): ${v.statement.replace(/\n/g, ' ')}`);
@@ -54,27 +59,35 @@ function body(c: C, op: Operation, e: ContractEntity) {
     const moves = machine.transitions.filter((t) => t.operation === op.id);
     const to = moves[0]!.to;
     const same = moves.filter((t) => t.to === to);
+    const by = [...new Set(same.map((t) => t.by))];
     return {
       kind: 'transition' as const,
       complete: true,
       inputs: [],
       lines: [
         ...locks,
+        // Out of scope first (42501, as RLS would refuse it), then the state check (P0001).
+        `  if not exists (select 1 from public.${q(e.table)} where id = (payload->>'id')::uuid and (${rowGuard(c, e, by, 'update')})) then`,
+        ...deny(`Not found or not yours`),
+        `  end if;`,
         `  update public.${q(e.table)} set ${q(machine.field)} = ${lit(to)}`,
         `   where id = (payload->>'id')::uuid`,
         `     and ${q(machine.field)} in (${same.map((t) => lit(t.from)).join(', ')})`,
-        `     and (${rowGuard(c, e, [...new Set(same.map((t) => t.by))])})`,
+        `     and (${rowGuard(c, e, by, 'update')})`,
         `   returning to_jsonb(${q(e.table)}.*) into result;`,
         `  if result is null then`,
-        ...deny(`Not allowed: this ${e.name} cannot move to ${to} now, or not by you`, 'P0001'),
+        ...deny(`Not allowed: this ${e.name} cannot move to ${to} now`, 'P0001'),
         `  end if;`,
+        ...newRowCheck(c, e, by, 'update', true),
         ...todos,
       ],
     };
   }
 
+  if (op.effect === 'delete') return deleteBody(c, e, op, locks, todos);
+
   const inputs = inputColumns(e, op);
-  if (!CREATE.test(op.id)) {
+  if (op.effect !== 'create') {
     const sets = inputs.map((i) => `${q(i.field.column)} = ${cast(e, i.field, i.key)}`);
     return {
       kind: 'update' as const,
@@ -82,9 +95,17 @@ function body(c: C, op: Operation, e: ContractEntity) {
       inputs,
       lines: [
         ...locks,
-        sets.length
-          ? `  update public.${q(e.table)} set ${sets.join(', ')}\n   where id = (payload->>'id')::uuid and (${rowGuard(c, e, op.roles)})\n   returning to_jsonb(${q(e.table)}.*) into result;\n  if result is null then\n${deny(`Not found or not yours`, 'P0002').join('\n')}\n  end if;`
-          : `  -- TODO: what does ${op.id} change? No input maps to a column.`,
+        ...(sets.length
+          ? [
+              `  update public.${q(e.table)} set ${sets.join(', ')}`,
+              `   where id = (payload->>'id')::uuid and (${rowGuard(c, e, op.roles, 'update')})`,
+              `   returning to_jsonb(${q(e.table)}.*) into result;`,
+              `  if result is null then`,
+              ...deny(`Not found or not yours`),
+              `  end if;`,
+              ...newRowCheck(c, e, op.roles, 'update', true),
+            ]
+          : [`  -- TODO: what does ${op.id} change? No input maps to a column.`]),
         ...todos,
       ],
     };
@@ -126,6 +147,13 @@ function body(c: C, op: Operation, e: ContractEntity) {
       `  insert into public.${q(e.table)} (${cols.map((x) => q(x.col)).join(', ')})`,
       `  values (${cols.map((x) => x.expr).join(', ')})`,
       `  returning to_jsonb(${q(e.table)}.*) into result;`,
+      ...newRowCheck(
+        c,
+        e,
+        op.roles,
+        'create',
+        !!owner && cols.find((x) => x.col === owner)?.expr === 'auth.uid()',
+      ),
       ...nested.after,
     ],
   };
@@ -138,8 +166,9 @@ function body(c: C, op: Operation, e: ContractEntity) {
  * so every function checks who the caller is itself. TODO lines name the invariant to finish.
  */
 export function compileRpcs(c: C): CompiledRpc[] {
+  const held = heldOperations(c);
   return c.operations
-    .filter((o) => o.transport === 'rpc')
+    .filter((o) => o.transport === 'rpc' && !held.has(o.id))
     .flatMap((op): CompiledRpc[] => {
       const e = c.entities.find((x) => x.name === op.entities[0]);
       if (!e) return [];
@@ -168,11 +197,11 @@ export function compileRpcs(c: C): CompiledRpc[] {
             `  end if;`,
           ]
         : [];
-      const roles = op.exposure === 'public' ? 'anon, authenticated' : 'authenticated';
+      const roles = op.exposure === 'public' ? ['anon', 'authenticated'] : ['authenticated'];
       const sql = [
         `-- ${op.id}: ${op.source}`,
         `create or replace function public.${q(name)}(payload jsonb, idempotency_key text default null)`,
-        `returns jsonb language plpgsql security definer set search_path = public as $$`,
+        `returns jsonb language plpgsql security definer set search_path = '' as $$`,
         `declare result jsonb;${('declare' in b ? (b.declare ?? []) : []).map((d) => ` ${d}`).join('')}`,
         `begin`,
         ...guards(c, op),
@@ -181,8 +210,7 @@ export function compileRpcs(c: C): CompiledRpc[] {
         ...save,
         `  return result;`,
         `end $$;`,
-        `revoke all on function public.${q(name)}(jsonb, text) from public;`,
-        `grant execute on function public.${q(name)}(jsonb, text) to ${roles};`,
+        executeGrants(`public.${q(name)}(jsonb, text)`, roles),
       ].join('\n');
       return [
         { name, operation: op.id, sql, complete: b.complete, inputs: b.inputs, kind: b.kind },

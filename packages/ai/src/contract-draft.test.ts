@@ -1,4 +1,4 @@
-import { ContractDraftAiOutputSchema } from '@go-ship/schemas';
+import { ContractDraftAiCallSchema, ContractDraftAiOutputSchema } from '@go-ship/schemas';
 import { describe, expect, it } from 'vitest';
 import { z } from 'zod';
 import { contractDraftVars } from './contract-draft-vars';
@@ -26,7 +26,7 @@ const input: ContractDraftInput = {
 
 describe('backend contract AI step', () => {
   it('keeps the draft schema small enough for structured outputs', () => {
-    const json = JSON.stringify(z.toJSONSchema(ContractDraftAiOutputSchema));
+    const json = JSON.stringify(z.toJSONSchema(ContractDraftAiCallSchema));
     const typed = json.match(/"type":"(string|number|array|object)"/g) ?? [];
     // build-spec (59) was accepted by the real API; stay well below it.
     expect(typed.length).toBeLessThanOrEqual(40);
@@ -38,12 +38,36 @@ describe('backend contract AI step', () => {
     expect(text).toContain('sign-in required');
   });
 
+  it('asks every operation for its effect (C1), in the prompt and the call schema', () => {
+    const text = fillTemplate(loadPrompt('backend-contract'), contractDraftVars(input));
+    expect(text).toContain('`effect`');
+    expect(text).toContain('never from its name');
+    const op = fakeContractDraft(input).operations[0]!;
+    const noEffect = { ...op, effect: undefined };
+    expect(
+      ContractDraftAiCallSchema.safeParse({ ...fakeContractDraft(input), operations: [noEffect] })
+        .success,
+    ).toBe(false);
+    // Drafts stored before C1 checkpoint B (no effects) still parse as stored drafts.
+    expect(
+      ContractDraftAiOutputSchema.safeParse({ ...fakeContractDraft(input), operations: [noEffect] })
+        .success,
+    ).toBe(true);
+  });
+
   it('hashes the template for cache keys', () => {
     expect(promptHash('backend-contract')).toMatch(/^[0-9a-f]{12}$/);
   });
 
   it('fake draft is valid and covers each rule, state field and owned table', () => {
-    const d = ContractDraftAiOutputSchema.parse(fakeContractDraft(input));
+    const d = ContractDraftAiCallSchema.parse(fakeContractDraft(input));
+    expect(d.operations.map((o) => o.effect)).toEqual([
+      'read',
+      'create',
+      'read',
+      'create',
+      'transition',
+    ]);
     expect(d.invariants.map((x) => x.rule)).toEqual(['R1']);
     expect(d.stateMachines[0]).toMatch(/^Appointment\.status: pending>confirmed by Barber/);
     expect(d.ownership).toEqual(['Appointment: customer']);

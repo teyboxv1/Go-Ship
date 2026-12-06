@@ -48,7 +48,7 @@ export const perfume: Sample = {
   ),
   draft: {
     operations: [
-      op('browsePerfumes', 'query', 'public', 'Perfume', 'Shopper'),
+      op('browsePerfumes', 'query', 'public', 'Perfume', 'Shopper', '', 'none', 'read'),
       op(
         'registerWithEmail',
         'command',
@@ -56,9 +56,11 @@ export const perfume: Sample = {
         'Customer',
         'Shopper',
         'fullName, email, password',
+        'none',
+        'create',
       ),
-      op('getMyProfile', 'query', 'authenticated', 'Customer', 'Shopper'),
-      op('getSalesTotals', 'query', 'authenticated', 'Order', 'Admin'),
+      op('getMyProfile', 'query', 'authenticated', 'Customer', 'Shopper', '', 'none', 'read'),
+      op('getSalesTotals', 'query', 'authenticated', 'Order', 'Admin', '', 'none', 'read'),
       op(
         'placeOrder',
         'command',
@@ -67,8 +69,9 @@ export const perfume: Sample = {
         'Shopper',
         'items (perfume, quantity), address (city, street)',
         'lock:Perfume',
+        'create',
       ),
-      op('createGhost', 'command', 'authenticated', 'Unicorn', 'Shopper'),
+      op('createGhost', 'command', 'authenticated', 'Unicorn', 'Shopper', '', 'none', 'create'),
     ],
     invariants: [
       {
@@ -113,8 +116,17 @@ export const marketplace: Sample = {
   ),
   draft: {
     operations: [
-      op('browseListings', 'query', 'public', 'Listing', 'Buyer'),
-      op('makeOffer', 'command', 'authenticated', 'Offer, Listing', 'Buyer', 'listing, amount'),
+      op('browseListings', 'query', 'public', 'Listing', 'Buyer', '', 'none', 'read'),
+      op(
+        'makeOffer',
+        'command',
+        'authenticated',
+        'Offer, Listing',
+        'Buyer',
+        'listing, amount',
+        'none',
+        'create',
+      ),
     ],
     invariants: [
       {
@@ -169,7 +181,7 @@ export const coffee: Sample = {
   ),
   draft: {
     operations: [
-      op('listMenu', 'query', 'public', 'MenuItem', 'Customer'),
+      op('listMenu', 'query', 'public', 'MenuItem', 'Customer', '', 'none', 'read'),
       op(
         'placeOrder',
         'command',
@@ -178,6 +190,7 @@ export const coffee: Sample = {
         'Customer',
         'customer',
         'none',
+        'create',
       ),
     ],
     invariants: [

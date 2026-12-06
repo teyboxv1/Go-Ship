@@ -22,8 +22,8 @@ final class GoShip
     public static function staffRoles(): array
     {
         $out = [];
-        foreach (Contract::get()['roles'] as $name => $auth) {
-            if ($auth === 'staff' || $auth === 'admin') {
+        foreach (Contract::get()['roles'] as $name => $kind) {
+            if ($kind === 'granted') {
                 $out[] = (string) $name;
             }
         }
@@ -44,6 +44,37 @@ final class GoShip
         }
 
         return ! array_diff($op['roles'], self::staffRoles());
+    }
+
+    /**
+     * Tenant rows whose shop is a column of their own table (the membership is one row).
+     *
+     * @param  array<string, mixed>  $e
+     */
+    public static function directTenant(array $e): bool
+    {
+        return ! empty($e['tenantColumn']) && is_string($e['tenantSql'] ?? null)
+            && str_starts_with($e['tenantSql'], '"'.$e['table'].'"."'.$e['tenantColumn'].'" in (select tenant_id');
+    }
+
+    public static function join(string $userId, mixed $tenantId): void
+    {
+        DB::table('tenant_members')->insertOrIgnore(['tenant_id' => (string) $tenantId, 'user_id' => $userId]);
+    }
+
+    /**
+     * A fresh user with every role the operation names (each shop test has its own two users).
+     *
+     * @param  array<string, mixed>  $op
+     */
+    public static function shopUser(array $op, string $tag): User
+    {
+        $user = self::user($tag.'-'.strtolower($op['id']).'@example.test');
+        foreach (array_intersect($op['roles'], self::staffRoles()) as $role) {
+            self::grantRole($user->id, $role);
+        }
+
+        return $user;
     }
 
     /** @param array<string, mixed> $op */

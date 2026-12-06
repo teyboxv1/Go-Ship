@@ -8,7 +8,14 @@ export {
 } from './contract';
 export { draftContext } from './draft-context';
 export { tableName, snake, camel } from './names';
-export { validateContract, contractBlocked } from './validate';
+export { uniqueColumns } from './resolve';
+export {
+  validateContract,
+  contractBlocked,
+  operationBlocks,
+  heldOperations,
+  withoutHeld,
+} from './validate';
 export * from './compile';
 export { compileOpenApi } from './api/openapi';
 export { checkOpenApi } from './api/openapi-check';
@@ -25,3 +32,8 @@ export {
 } from './stacks';
 export { OWN_SERVER_IDENTITY, SUPABASE_IDENTITY, type Identity } from './compile/identity';
 export { runBackendCheck, parseTestOutput, type BackendCheckInput } from './check/run';
+export { upgradeContract, securityUpdateOf, type SecurityUpdate } from './upgrade';
+export { MIGRATION_UNSUPPORTED, migrationFindings, stackHistory } from './stacks/migration';
+export * from './migrate';
+export { structureDelta, structureOf } from './structure-delta';
+export * from './versions';

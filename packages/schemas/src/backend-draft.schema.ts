@@ -24,6 +24,11 @@ export const ContractDraftAiOutputSchema = z.object({
       writes: z.string(),
       /** `none`, `lock:Entity`, `unique:Entity(field,field)` or `overlap:Entity(resource,start,end)`. */
       concurrency: z.string(),
+      /**
+       * C1: what it does to its main (first) entity. Required from the AI (the call schema below);
+       * absent only in drafts stored before C1 checkpoint B, which Go Ship never re-labels as declared.
+       */
+      effect: z.enum(['read', 'create', 'update', 'delete', 'transition']).optional(),
     }),
   ),
   invariants: z.array(
@@ -48,3 +53,13 @@ export const ContractDraftAiOutputSchema = z.object({
   derived: z.array(z.string()),
 });
 export type ContractDraftAiOutput = z.infer<typeof ContractDraftAiOutputSchema>;
+
+/** What the AI must return (C1): every operation declares its effect. */
+export const ContractDraftAiCallSchema = ContractDraftAiOutputSchema.extend({
+  operations: z.array(
+    ContractDraftAiOutputSchema.shape.operations.element.extend({
+      effect: z.enum(['read', 'create', 'update', 'delete', 'transition']),
+    }),
+  ),
+});
+export type ContractDraftAiCall = z.infer<typeof ContractDraftAiCallSchema>;

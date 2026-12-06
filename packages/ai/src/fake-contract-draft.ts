@@ -1,4 +1,4 @@
-import type { ContractDraftAiOutput } from '@go-ship/schemas';
+import type { ContractDraftAiCall } from '@go-ship/schemas';
 import type { ContractDraftInput } from './types';
 
 const OWNED = /book|order|reserv|appointment|trip|cart|review/i;
@@ -28,7 +28,7 @@ function tables(lines: string[]): Table[] {
 }
 
 /** Deterministic stand-in for tests: one list query and one create per table, one invariant per rule. */
-export function fakeContractDraft(i: ContractDraftInput): ContractDraftAiOutput {
+export function fakeContractDraft(i: ContractDraftInput): ContractDraftAiCall {
   const ts = tables(i.entities);
   const roles = i.roles.map((r) => r.replace(/\s*\(.*$/, ''));
   const admin =
@@ -47,11 +47,12 @@ export function fakeContractDraft(i: ContractDraftInput): ContractDraftAiOutput 
         .filter((f) => !/^(status|total|price|createdAt)$/i.test(f.name))
         .map((f) => f.name)
         .join(', ');
-      const ops: ContractDraftAiOutput['operations'] = [
+      const ops: ContractDraftAiCall['operations'] = [
         {
           name: `list${t.name}s`,
           source: `Browse ${t.name}`,
           kind: 'query',
+          effect: 'read',
           exposure: owned ? 'authenticated' : 'public',
           entities: t.name,
           roles: roles.join(', '),
@@ -62,6 +63,7 @@ export function fakeContractDraft(i: ContractDraftInput): ContractDraftAiOutput 
           name: create(t),
           source: `Create ${t.name}`,
           kind: 'command',
+          effect: 'create',
           exposure: owned && i.guestAllowed ? 'public' : 'authenticated',
           entities: [t.name, ref?.ref].filter(Boolean).join(', '),
           roles: owned ? user : admin,
@@ -75,6 +77,7 @@ export function fakeContractDraft(i: ContractDraftInput): ContractDraftAiOutput 
           name: `update${t.name}Status`,
           source: `Change ${t.name} status`,
           kind: 'command',
+          effect: 'transition',
           exposure: 'authenticated',
           entities: t.name,
           roles: admin,

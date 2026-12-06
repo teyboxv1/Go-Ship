@@ -3,8 +3,9 @@
 namespace App\GoShip;
 
 /**
- * What a response may show: staff-only columns (cost price, margin, internal notes) leave the
- * server only for viewers who hold a staff role — list items, a written row and its lines.
+ * What a response may show: staff-only columns (cost price, margin, internal notes) never leave
+ * the server through an app operation — list items, a written row and its lines. A role's name
+ * never reveals them; field grants (Go Ship C2) will.
  */
 final class Visible
 {
@@ -15,11 +16,6 @@ final class Visible
      */
     public static function strip(array $op, Viewer $viewer, array $body): array
     {
-        foreach (Contract::get()['roles'] as $role => $auth) {
-            if (in_array($auth, ['staff', 'admin'], true) && $viewer->has($role)) {
-                return $body;
-            }
-        }
         if (array_key_exists('items', $body) && is_array($body['items'])) {
             $body['items'] = array_map(fn (array $r): array => self::one($op, $r), $body['items']);
 

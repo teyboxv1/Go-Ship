@@ -1,0 +1,1129 @@
+{
+  "version": 1,
+  "compilerVersion": "b5.4",
+  "target": "supabase",
+  "reasons": [],
+  "blocked": [],
+  "capabilities": {
+    "identity": {
+      "level": "high",
+      "evidence": [
+        "role Manager",
+        "role Customer",
+        "role Practitioner"
+      ]
+    },
+    "ownership": {
+      "level": "low",
+      "evidence": [
+        "signed-in users own their records"
+      ]
+    },
+    "money": {
+      "level": "high",
+      "evidence": [
+        "summary",
+        "coreFeatures: Book a service and pay online with a card",
+        "entity Payment"
+      ]
+    },
+    "concurrency": {
+      "level": "high",
+      "evidence": [
+        "summary",
+        "coreFeatures: Book a service and pay online with a card",
+        "rule R1",
+        "entity Booking",
+        "entity Payment"
+      ]
+    },
+    "integrations": {
+      "level": "high",
+      "evidence": [
+        "payments"
+      ]
+    },
+    "files": {
+      "level": "none",
+      "evidence": []
+    },
+    "jobs": {
+      "level": "none",
+      "evidence": []
+    },
+    "realtime": {
+      "level": "none",
+      "evidence": []
+    },
+    "personalData": {
+      "level": "high",
+      "evidence": [
+        "summary",
+        "coreFeatures: Keep private medical notes",
+        "entity MedicalNote"
+      ]
+    },
+    "scale": {
+      "level": "none",
+      "evidence": []
+    },
+    "ops": {
+      "level": "none",
+      "evidence": []
+    }
+  },
+  "entities": [
+    {
+      "name": "Service",
+      "table": "services",
+      "kind": "core",
+      "description": "Service",
+      "owner": {
+        "via": "none",
+        "path": ""
+      },
+      "fields": [
+        {
+          "name": "id",
+          "column": "id",
+          "type": "uuid",
+          "nullable": false,
+          "unique": true,
+          "pii": false,
+          "serverOnly": true,
+          "staffOnly": false,
+          "notes": "Primary key"
+        },
+        {
+          "name": "name",
+          "column": "name",
+          "nullable": false,
+          "unique": false,
+          "pii": false,
+          "serverOnly": false,
+          "staffOnly": false,
+          "notes": "",
+          "type": "text"
+        }
+      ],
+      "uniques": [],
+      "checks": [
+        {
+          "kind": "length",
+          "column": "name",
+          "max": 200,
+          "source": "default"
+        }
+      ],
+      "exclusions": [],
+      "softDelete": false,
+      "audit": true
+    },
+    {
+      "name": "Booking",
+      "table": "bookings",
+      "kind": "core",
+      "description": "Booking",
+      "owner": {
+        "via": "self",
+        "path": "bookings.customer_id"
+      },
+      "fields": [
+        {
+          "name": "id",
+          "column": "id",
+          "type": "uuid",
+          "nullable": false,
+          "unique": true,
+          "pii": false,
+          "serverOnly": true,
+          "staffOnly": false,
+          "notes": "Primary key"
+        },
+        {
+          "name": "service",
+          "column": "service_id",
+          "nullable": false,
+          "unique": false,
+          "pii": false,
+          "serverOnly": false,
+          "staffOnly": false,
+          "notes": "",
+          "type": "ref",
+          "ref": "Service",
+          "onDelete": "restrict"
+        },
+        {
+          "name": "startsAt",
+          "column": "starts_at",
+          "nullable": false,
+          "unique": false,
+          "pii": false,
+          "serverOnly": false,
+          "staffOnly": false,
+          "notes": "",
+          "type": "timestamptz"
+        },
+        {
+          "name": "customerId",
+          "column": "customer_id",
+          "type": "uuid",
+          "nullable": true,
+          "unique": false,
+          "pii": false,
+          "serverOnly": true,
+          "staffOnly": false,
+          "notes": "Signed-in user who owns the row (auth user id); empty for guest rows"
+        }
+      ],
+      "uniques": [
+        [
+          "service_id",
+          "starts_at"
+        ]
+      ],
+      "checks": [],
+      "exclusions": [],
+      "softDelete": false,
+      "audit": true
+    },
+    {
+      "name": "Payment",
+      "table": "payments",
+      "kind": "core",
+      "description": "Payment",
+      "owner": {
+        "via": "relation",
+        "path": "payments.booking_id → bookings"
+      },
+      "fields": [
+        {
+          "name": "id",
+          "column": "id",
+          "type": "uuid",
+          "nullable": false,
+          "unique": true,
+          "pii": false,
+          "serverOnly": true,
+          "staffOnly": false,
+          "notes": "Primary key"
+        },
+        {
+          "name": "booking",
+          "column": "booking_id",
+          "nullable": false,
+          "unique": false,
+          "pii": false,
+          "serverOnly": false,
+          "staffOnly": false,
+          "notes": "",
+          "type": "ref",
+          "ref": "Booking",
+          "onDelete": "restrict"
+        },
+        {
+          "name": "amount",
+          "column": "amount",
+          "nullable": false,
+          "unique": false,
+          "pii": false,
+          "serverOnly": false,
+          "staffOnly": false,
+          "notes": "",
+          "type": "money"
+        }
+      ],
+      "uniques": [],
+      "checks": [],
+      "exclusions": [],
+      "softDelete": false,
+      "audit": true
+    },
+    {
+      "name": "MedicalNote",
+      "table": "medical_notes",
+      "kind": "core",
+      "description": "MedicalNote",
+      "owner": {
+        "via": "self",
+        "path": "medical_notes.customer_id"
+      },
+      "fields": [
+        {
+          "name": "id",
+          "column": "id",
+          "type": "uuid",
+          "nullable": false,
+          "unique": true,
+          "pii": false,
+          "serverOnly": true,
+          "staffOnly": false,
+          "notes": "Primary key"
+        },
+        {
+          "name": "notes",
+          "column": "notes",
+          "nullable": true,
+          "unique": false,
+          "pii": false,
+          "serverOnly": false,
+          "staffOnly": false,
+          "notes": "",
+          "type": "text"
+        },
+        {
+          "name": "contactPhone",
+          "column": "contact_phone",
+          "nullable": false,
+          "unique": false,
+          "pii": true,
+          "serverOnly": false,
+          "staffOnly": false,
+          "notes": "",
+          "type": "text"
+        },
+        {
+          "name": "customerId",
+          "column": "customer_id",
+          "type": "uuid",
+          "nullable": true,
+          "unique": false,
+          "pii": false,
+          "serverOnly": true,
+          "staffOnly": false,
+          "notes": "Signed-in user who owns the row (auth user id); empty for guest rows"
+        }
+      ],
+      "uniques": [],
+      "checks": [
+        {
+          "kind": "length",
+          "column": "notes",
+          "max": 5000,
+          "source": "default"
+        },
+        {
+          "kind": "length",
+          "column": "contact_phone",
+          "max": 32,
+          "source": "default"
+        }
+      ],
+      "exclusions": [],
+      "softDelete": false,
+      "audit": true
+    }
+  ],
+  "queryPatterns": [
+    {
+      "id": "Q1",
+      "entity": "Booking",
+      "filter": [
+        "starts_at"
+      ],
+      "where": [],
+      "sort": [
+        "starts_at"
+      ],
+      "by": "listMyBookings"
+    }
+  ],
+  "roles": [
+    {
+      "name": "Customer",
+      "from": "Customer",
+      "auth": "user"
+    },
+    {
+      "name": "Practitioner",
+      "from": "Practitioner",
+      "auth": "user"
+    },
+    {
+      "name": "Manager",
+      "from": "Manager",
+      "auth": "staff"
+    },
+    {
+      "name": "Visitor",
+      "from": "",
+      "auth": "anonymous"
+    }
+  ],
+  "auth": {
+    "provider": "Supabase Auth",
+    "session": "cookie",
+    "guestAllowed": false
+  },
+  "policies": [
+    {
+      "entity": "Service",
+      "action": "read",
+      "role": "Customer",
+      "condition": "all",
+      "where": []
+    },
+    {
+      "entity": "Service",
+      "action": "read",
+      "role": "Practitioner",
+      "condition": "all",
+      "where": []
+    },
+    {
+      "entity": "Service",
+      "action": "read",
+      "role": "Manager",
+      "condition": "all",
+      "where": []
+    },
+    {
+      "entity": "Service",
+      "action": "create",
+      "role": "Manager",
+      "condition": "all",
+      "where": []
+    },
+    {
+      "entity": "Service",
+      "action": "update",
+      "role": "Manager",
+      "condition": "all",
+      "where": []
+    },
+    {
+      "entity": "Service",
+      "action": "delete",
+      "role": "Manager",
+      "condition": "all",
+      "where": []
+    },
+    {
+      "entity": "Service",
+      "action": "read",
+      "role": "Visitor",
+      "condition": "all",
+      "where": []
+    },
+    {
+      "entity": "Booking",
+      "action": "read",
+      "role": "Customer",
+      "condition": "own",
+      "where": []
+    },
+    {
+      "entity": "Booking",
+      "action": "create",
+      "role": "Customer",
+      "condition": "own",
+      "where": []
+    },
+    {
+      "entity": "Booking",
+      "action": "update",
+      "role": "Customer",
+      "condition": "own",
+      "where": []
+    },
+    {
+      "entity": "Booking",
+      "action": "read",
+      "role": "Practitioner",
+      "condition": "own",
+      "where": []
+    },
+    {
+      "entity": "Booking",
+      "action": "create",
+      "role": "Practitioner",
+      "condition": "own",
+      "where": []
+    },
+    {
+      "entity": "Booking",
+      "action": "update",
+      "role": "Practitioner",
+      "condition": "own",
+      "where": []
+    },
+    {
+      "entity": "Booking",
+      "action": "read",
+      "role": "Manager",
+      "condition": "all",
+      "where": []
+    },
+    {
+      "entity": "Booking",
+      "action": "create",
+      "role": "Manager",
+      "condition": "all",
+      "where": []
+    },
+    {
+      "entity": "Booking",
+      "action": "update",
+      "role": "Manager",
+      "condition": "all",
+      "where": []
+    },
+    {
+      "entity": "Booking",
+      "action": "delete",
+      "role": "Manager",
+      "condition": "all",
+      "where": []
+    },
+    {
+      "entity": "Payment",
+      "action": "read",
+      "role": "Customer",
+      "condition": "own",
+      "where": []
+    },
+    {
+      "entity": "Payment",
+      "action": "create",
+      "role": "Customer",
+      "condition": "own",
+      "where": []
+    },
+    {
+      "entity": "Payment",
+      "action": "update",
+      "role": "Customer",
+      "condition": "own",
+      "where": []
+    },
+    {
+      "entity": "Payment",
+      "action": "read",
+      "role": "Practitioner",
+      "condition": "own",
+      "where": []
+    },
+    {
+      "entity": "Payment",
+      "action": "create",
+      "role": "Practitioner",
+      "condition": "own",
+      "where": []
+    },
+    {
+      "entity": "Payment",
+      "action": "update",
+      "role": "Practitioner",
+      "condition": "own",
+      "where": []
+    },
+    {
+      "entity": "Payment",
+      "action": "read",
+      "role": "Manager",
+      "condition": "all",
+      "where": []
+    },
+    {
+      "entity": "Payment",
+      "action": "create",
+      "role": "Manager",
+      "condition": "all",
+      "where": []
+    },
+    {
+      "entity": "Payment",
+      "action": "update",
+      "role": "Manager",
+      "condition": "all",
+      "where": []
+    },
+    {
+      "entity": "Payment",
+      "action": "delete",
+      "role": "Manager",
+      "condition": "all",
+      "where": []
+    },
+    {
+      "entity": "MedicalNote",
+      "action": "read",
+      "role": "Customer",
+      "condition": "own",
+      "where": []
+    },
+    {
+      "entity": "MedicalNote",
+      "action": "create",
+      "role": "Customer",
+      "condition": "own",
+      "where": []
+    },
+    {
+      "entity": "MedicalNote",
+      "action": "update",
+      "role": "Customer",
+      "condition": "own",
+      "where": []
+    },
+    {
+      "entity": "MedicalNote",
+      "action": "read",
+      "role": "Practitioner",
+      "condition": "own",
+      "where": []
+    },
+    {
+      "entity": "MedicalNote",
+      "action": "create",
+      "role": "Practitioner",
+      "condition": "own",
+      "where": []
+    },
+    {
+      "entity": "MedicalNote",
+      "action": "update",
+      "role": "Practitioner",
+      "condition": "own",
+      "where": []
+    },
+    {
+      "entity": "MedicalNote",
+      "action": "read",
+      "role": "Manager",
+      "condition": "all",
+      "where": []
+    },
+    {
+      "entity": "MedicalNote",
+      "action": "create",
+      "role": "Manager",
+      "condition": "all",
+      "where": []
+    },
+    {
+      "entity": "MedicalNote",
+      "action": "update",
+      "role": "Manager",
+      "condition": "all",
+      "where": []
+    },
+    {
+      "entity": "MedicalNote",
+      "action": "delete",
+      "role": "Manager",
+      "condition": "all",
+      "where": []
+    }
+  ],
+  "operations": [
+    {
+      "id": "listServices",
+      "source": "listServices",
+      "kind": "query",
+      "exposure": "public",
+      "transport": "table",
+      "entities": [
+        "Service"
+      ],
+      "roles": [
+        "Customer"
+      ],
+      "input": [],
+      "nested": [],
+      "idempotent": true,
+      "rateClass": "default",
+      "pagination": "cursor",
+      "errors": [
+        "400 invalid filter",
+        "401 not signed in",
+        "403 not allowed"
+      ]
+    },
+    {
+      "id": "createBooking",
+      "source": "createBooking",
+      "kind": "command",
+      "exposure": "authenticated",
+      "transport": "rpc",
+      "entities": [
+        "Booking"
+      ],
+      "roles": [
+        "Customer"
+      ],
+      "input": [
+        "service",
+        "startsAt"
+      ],
+      "nested": [],
+      "idempotent": true,
+      "rateClass": "write",
+      "pagination": "none",
+      "transaction": {
+        "locks": [],
+        "unique": [
+          "bookings(service_id,starts_at)"
+        ]
+      },
+      "errors": [
+        "400 invalid input",
+        "401 not signed in",
+        "403 not allowed",
+        "404 not found",
+        "409 conflict",
+        "429 too many requests"
+      ]
+    },
+    {
+      "id": "listMyBookings",
+      "source": "listMyBookings",
+      "kind": "query",
+      "exposure": "authenticated",
+      "transport": "table",
+      "entities": [
+        "Booking"
+      ],
+      "roles": [
+        "Customer"
+      ],
+      "input": [],
+      "nested": [],
+      "idempotent": true,
+      "rateClass": "default",
+      "pagination": "cursor",
+      "errors": [
+        "400 invalid filter",
+        "401 not signed in",
+        "403 not allowed"
+      ]
+    },
+    {
+      "id": "makePayment",
+      "source": "makePayment",
+      "kind": "command",
+      "exposure": "authenticated",
+      "transport": "rpc",
+      "entities": [
+        "Payment",
+        "Booking"
+      ],
+      "roles": [
+        "Customer"
+      ],
+      "input": [
+        "booking",
+        "amount"
+      ],
+      "nested": [],
+      "idempotent": true,
+      "rateClass": "write",
+      "pagination": "none",
+      "errors": [
+        "400 invalid input",
+        "401 not signed in",
+        "403 not allowed",
+        "404 not found",
+        "409 conflict",
+        "429 too many requests"
+      ]
+    },
+    {
+      "id": "listMyPayments",
+      "source": "listMyPayments",
+      "kind": "query",
+      "exposure": "authenticated",
+      "transport": "table",
+      "entities": [
+        "Payment"
+      ],
+      "roles": [
+        "Customer"
+      ],
+      "input": [],
+      "nested": [],
+      "idempotent": true,
+      "rateClass": "default",
+      "pagination": "cursor",
+      "errors": [
+        "400 invalid filter",
+        "401 not signed in",
+        "403 not allowed"
+      ]
+    },
+    {
+      "id": "addNote",
+      "source": "addNote",
+      "kind": "command",
+      "exposure": "authenticated",
+      "transport": "table",
+      "entities": [
+        "MedicalNote"
+      ],
+      "roles": [
+        "Customer"
+      ],
+      "input": [
+        "notes",
+        "contactPhone"
+      ],
+      "nested": [],
+      "idempotent": false,
+      "rateClass": "write",
+      "pagination": "none",
+      "errors": [
+        "400 invalid input",
+        "401 not signed in",
+        "403 not allowed",
+        "404 not found",
+        "409 conflict",
+        "429 too many requests"
+      ]
+    },
+    {
+      "id": "listMyNotes",
+      "source": "listMyNotes",
+      "kind": "query",
+      "exposure": "authenticated",
+      "transport": "table",
+      "entities": [
+        "MedicalNote"
+      ],
+      "roles": [
+        "Customer"
+      ],
+      "input": [],
+      "nested": [],
+      "idempotent": true,
+      "rateClass": "default",
+      "pagination": "cursor",
+      "errors": [
+        "400 invalid filter",
+        "401 not signed in",
+        "403 not allowed"
+      ]
+    },
+    {
+      "id": "listAllBookings",
+      "source": "listAllBookings",
+      "kind": "query",
+      "exposure": "authenticated",
+      "transport": "table",
+      "entities": [
+        "Booking"
+      ],
+      "roles": [
+        "Practitioner"
+      ],
+      "input": [],
+      "nested": [],
+      "idempotent": true,
+      "rateClass": "default",
+      "pagination": "cursor",
+      "errors": [
+        "400 invalid filter",
+        "401 not signed in",
+        "403 not allowed"
+      ]
+    },
+    {
+      "id": "readNotes",
+      "source": "readNotes",
+      "kind": "query",
+      "exposure": "authenticated",
+      "transport": "table",
+      "entities": [
+        "MedicalNote"
+      ],
+      "roles": [
+        "Practitioner"
+      ],
+      "input": [],
+      "nested": [],
+      "idempotent": true,
+      "rateClass": "default",
+      "pagination": "none",
+      "errors": [
+        "400 invalid filter",
+        "401 not signed in",
+        "403 not allowed"
+      ]
+    },
+    {
+      "id": "editService",
+      "source": "editService",
+      "kind": "command",
+      "exposure": "authenticated",
+      "transport": "table",
+      "entities": [
+        "Service"
+      ],
+      "roles": [
+        "Manager"
+      ],
+      "input": [
+        "name"
+      ],
+      "nested": [],
+      "idempotent": false,
+      "rateClass": "write",
+      "pagination": "none",
+      "errors": [
+        "400 invalid input",
+        "401 not signed in",
+        "403 not allowed",
+        "404 not found",
+        "409 conflict",
+        "429 too many requests"
+      ]
+    }
+  ],
+  "stateMachines": [],
+  "invariants": [
+    {
+      "id": "INV-1",
+      "source": "R1",
+      "statement": "Own rows only",
+      "enforcement": "rls",
+      "location": "Booking, Payment, MedicalNote",
+      "verification": "pgtap",
+      "testId": "T-INV-1",
+      "status": "planned",
+      "needsReview": false
+    }
+  ],
+  "integrations": [
+    {
+      "name": "Payments",
+      "purpose": "Charge and refund; the server computes the amount, never the browser",
+      "failure": "fail",
+      "webhook": {
+        "signed": true,
+        "replayWindowSeconds": 300
+      }
+    }
+  ],
+  "storage": [],
+  "jobs": [
+    {
+      "name": "process-payment-event",
+      "trigger": "payment provider webhook",
+      "idempotencyKey": "provider event id",
+      "retries": 5,
+      "deadLetter": true
+    }
+  ],
+  "retention": [
+    {
+      "entity": "MedicalNote",
+      "keep": "while the account is active, then as long as tax or booking law requires",
+      "deletion": "anonymize"
+    }
+  ],
+  "environment": {
+    "vars": [
+      {
+        "name": "SUPABASE_URL",
+        "scope": "client"
+      },
+      {
+        "name": "SUPABASE_ANON_KEY",
+        "scope": "client"
+      },
+      {
+        "name": "SUPABASE_SERVICE_ROLE_KEY",
+        "scope": "server"
+      },
+      {
+        "name": "PAYMENT_SECRET_KEY",
+        "scope": "server"
+      },
+      {
+        "name": "PAYMENT_WEBHOOK_SECRET",
+        "scope": "server"
+      }
+    ],
+    "backups": {
+      "rpo": "24 hours",
+      "rto": "24 hours"
+    }
+  },
+  "trace": [
+    {
+      "kind": "invariant",
+      "id": "INV-1",
+      "source": "R1"
+    },
+    {
+      "kind": "test",
+      "id": "T-INV-1",
+      "source": "INV-1"
+    },
+    {
+      "kind": "operation",
+      "id": "listServices",
+      "source": "listServices"
+    },
+    {
+      "kind": "operation",
+      "id": "createBooking",
+      "source": "createBooking"
+    },
+    {
+      "kind": "operation",
+      "id": "listMyBookings",
+      "source": "listMyBookings"
+    },
+    {
+      "kind": "operation",
+      "id": "makePayment",
+      "source": "makePayment"
+    },
+    {
+      "kind": "operation",
+      "id": "listMyPayments",
+      "source": "listMyPayments"
+    },
+    {
+      "kind": "operation",
+      "id": "addNote",
+      "source": "addNote"
+    },
+    {
+      "kind": "operation",
+      "id": "listMyNotes",
+      "source": "listMyNotes"
+    },
+    {
+      "kind": "operation",
+      "id": "listAllBookings",
+      "source": "listAllBookings"
+    },
+    {
+      "kind": "operation",
+      "id": "readNotes",
+      "source": "readNotes"
+    },
+    {
+      "kind": "operation",
+      "id": "editService",
+      "source": "editService"
+    }
+  ],
+  "issues": [],
+  "validation": [
+    {
+      "pass": 1,
+      "code": "refs",
+      "status": "ok",
+      "message": "Every link, policy, state field and query points at an existing table or column.",
+      "subject": ""
+    },
+    {
+      "pass": 2,
+      "code": "trace",
+      "status": "ok",
+      "message": "Every rule is traced to an invariant and every operation to its source.",
+      "subject": ""
+    },
+    {
+      "pass": 3,
+      "code": "enforce",
+      "status": "ok",
+      "message": "The supabase backend can enforce every invariant.",
+      "subject": ""
+    },
+    {
+      "pass": 4,
+      "code": "access",
+      "status": "ok",
+      "message": "Every operation names its roles and every personal record has an owner.",
+      "subject": ""
+    },
+    {
+      "pass": 5,
+      "code": "inputs",
+      "status": "ok",
+      "message": "Operations accept only fields a caller may set.",
+      "subject": ""
+    },
+    {
+      "pass": 6,
+      "code": "states",
+      "status": "ok",
+      "message": "Every status flow is complete and reachable.",
+      "subject": ""
+    },
+    {
+      "pass": 7,
+      "code": "start-only",
+      "status": "judgment",
+      "message": "Booking only blocks bookings with the same start time; overlapping times (10:00–10:30 and 10:15) still both go through. Use an overlap rule (start + end) instead.",
+      "subject": "Booking"
+    },
+    {
+      "pass": 7,
+      "code": "concurrency",
+      "status": "ok",
+      "message": "Bookings or stock are guarded by a unique constraint or a row lock.",
+      "subject": ""
+    },
+    {
+      "pass": 8,
+      "code": "currency",
+      "status": "judgment",
+      "message": "Which currency are prices in? Nothing in the spec says (SAR, USD, …); every amount is stored in its smallest unit.",
+      "subject": ""
+    },
+    {
+      "pass": 9,
+      "code": "normal",
+      "status": "ok",
+      "message": "No repeating groups or copied attributes found (3NF is the goal; this is a heuristic check).",
+      "subject": ""
+    },
+    {
+      "pass": 10,
+      "code": "duplicate-index",
+      "status": "ok",
+      "message": "bookings(service_id) is already covered by another index or unique group.",
+      "subject": "bookings"
+    },
+    {
+      "pass": 10,
+      "code": "duplicate-index",
+      "status": "ok",
+      "message": "bookings(customer_id) is already covered by another index or unique group.",
+      "subject": "bookings"
+    },
+    {
+      "pass": 10,
+      "code": "duplicate-index",
+      "status": "ok",
+      "message": "payments(booking_id) is already covered by another index or unique group.",
+      "subject": "payments"
+    },
+    {
+      "pass": 10,
+      "code": "indexes",
+      "status": "ok",
+      "message": "3 indexes planned from query patterns, links and owners.",
+      "subject": ""
+    },
+    {
+      "pass": 11,
+      "code": "first",
+      "status": "ok",
+      "message": "First revision — nothing to migrate from.",
+      "subject": ""
+    },
+    {
+      "pass": 12,
+      "code": "guest",
+      "status": "ok",
+      "message": "Checkout access matches the guest-checkout decision.",
+      "subject": ""
+    }
+  ],
+  "currency": null
+}
