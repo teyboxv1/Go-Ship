@@ -60,7 +60,7 @@ describe('T-COMPAT-1 (C1 checkpoint B): stored contracts → v2, no AI', () => {
     ['b5.4', 'b5.4/barber.contract.json', 'b5.4'],
     ['b5.5 (C0)', 'b5.5/barber.supabase.contract.json', 'b5.5'],
   ] as const)
-    it(`${label} row → v2: zero AI calls, labelled effects, structure unchanged, row untouched`, async () => {
+    it(`${label} row → current: zero AI calls, labelled effects, structure unchanged, row untouched`, async () => {
       const s = await setup();
       const { raw, revision } = await storeV1(s, file, compiler);
       const asStored = readStoredContract(raw);
@@ -69,7 +69,12 @@ describe('T-COMPAT-1 (C1 checkpoint B): stored contracts → v2, no AI', () => {
 
       const next: BackendContract = s.ctx.repos.backendContracts.latest(s.id)!;
       expect(next.revision).toBe(revision + 1);
-      expect(next.version).toBe(2);
+      expect(next.version).toBe(3);
+      // C2-A: the upgrade proposes grants for the policies; it never confirms one.
+      expect(next.grants.length).toBeGreaterThan(0);
+      expect(next.grants.every((g) => g.status !== 'confirmed' && g.confirmation === null)).toBe(
+        true,
+      );
       expect(next.compilerVersion).toBe(CONTRACT_COMPILER_VERSION);
       expect(plan.contract.revision).toBe(revision + 1);
       // Every effect is labelled: nothing undeclared passes as declared.

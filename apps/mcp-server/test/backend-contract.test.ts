@@ -14,7 +14,7 @@ describe('Phase 2 — Backend Contract (service)', () => {
     expect(c.revision).toBe(1);
     expect(c.invariants.map((v) => v.source)).toContain('R1');
     const appointment = c.entities.find((e) => e.name === 'Appointment')!;
-    expect(c.version).toBe(2);
+    expect(c.version).toBe(3);
     // C1: uniques are typed field references; as columns they are what b5.5 stored.
     expect(appointment.uniques.map((g) => uniqueColumns(appointment, g))).toContainEqual([
       'barber_id',
@@ -32,6 +32,28 @@ describe('Phase 2 — Backend Contract (service)', () => {
       'listAppointments',
       'updateAppointmentStatus',
     ]);
+  });
+
+  it('C2-A: turns the fake AI draft permissions into proposals that no one has confirmed', async () => {
+    const n = { spec: 0, draft: 0 };
+    const { call, ctx } = await connectTestClient(counted(n));
+    const c = await ensureBackendContract(ctx, await planned(call));
+    const drafted = c.grants.filter((g) => g.source.kind === 'draft');
+    expect(drafted.length).toBeGreaterThan(0);
+    for (const g of c.grants) {
+      expect(g.confirmation).toBeNull();
+      expect(['proposed', 'unresolved']).toContain(g.status);
+    }
+    // "anyone" is the signed-out caller; every other line names an exact role of this app.
+    expect(drafted.some((g) => g.principal.kind === 'anonymous' && g.status === 'proposed')).toBe(
+      true,
+    );
+    const roles = new Set(c.roles.map((r) => r.name));
+    for (const g of drafted)
+      if (g.principal.kind === 'role') expect(roles.has(g.principal.role)).toBe(true);
+    // The policies still decide: each one has its own proposal next to the draft's.
+    expect(c.grants.some((g) => g.source.kind === 'policy')).toBe(true);
+    expect(n.draft).toBe(1);
   });
 
   it('is cached until an input changes, then adds a new revision', async () => {
