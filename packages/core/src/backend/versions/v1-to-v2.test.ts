@@ -1,6 +1,6 @@
 import {
-  BackendContractContentSchema,
   BackendContractV1ContentSchema,
+  BackendContractV2ContentSchema,
   type BackendContractV1Content,
 } from '@go-ship/schemas';
 import { readFileSync, readdirSync } from 'node:fs';
@@ -10,6 +10,7 @@ import { ownerPathText, refColumn } from './field-refs';
 import { inferEffect } from './legacy-effect';
 import { readContractContent, readStoredContract } from './read-contract';
 import { upgradeV1ToV2 } from './v1-to-v2';
+import { upgradeV2ToV3 } from './v2-to-v3';
 
 /*
  * C1: every real v1 contract — the b5.5 output of every sample on two stacks, and three b5.4
@@ -47,7 +48,7 @@ describe.each(CASES)('v1 → v2: %s', (_name, v1) => {
   const v2 = upgradeV1ToV2(v1);
 
   it('is a valid v2 contract, marked as upgraded, and leaves the v1 input untouched', () => {
-    expect(BackendContractContentSchema.parse(v2)).toEqual(v2);
+    expect(BackendContractV2ContentSchema.parse(v2)).toEqual(v2);
     expect(v2.upgradedFrom).toEqual({ version: 1, compilerVersion: v1.compilerVersion });
     expect(v1).toEqual(before);
   });
@@ -112,9 +113,9 @@ describe.each(CASES)('v1 → v2: %s', (_name, v1) => {
     }
   });
 
-  it('reads the same through the composed reader, and v2 reads as itself', () => {
-    expect(readContractContent(v1)).toEqual(v2);
-    expect(readContractContent(v2)).toEqual(v2);
+  it('reads the same through the composed reader (v1 → v2 → v3), and v2 the same way', () => {
+    expect(readContractContent(v1)).toEqual(upgradeV2ToV3(v2));
+    expect(readContractContent(v2)).toEqual(upgradeV2ToV3(v2));
   });
 });
 
@@ -180,7 +181,8 @@ describe('v1 → v2: what does not resolve', () => {
   it('keeps the stored row fields when reading a stored v1 row', () => {
     const row = { ...b54('barber'), projectId: 'p', revision: 3, basis: 'b', createdAt: 'now' };
     expect(readStoredContract(row)).toMatchObject({
-      version: 2,
+      version: 3,
+      upgradedFrom: { version: 1 },
       projectId: 'p',
       revision: 3,
       basis: 'b',

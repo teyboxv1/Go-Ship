@@ -1,3 +1,4 @@
+import { refreshGrants } from '../grants/refresh';
 import type { BackendContractContent, ValidationFinding } from '@go-ship/schemas';
 import { massAssignment, objectAccess } from './access';
 import { containment } from './containment';
@@ -43,7 +44,12 @@ export function validateContract(
     findings.push(...r.findings);
   }
   findings.push(...migrationSafety(previous, c), ...narrowedFindings(previous, c));
-  return { ...c, validation: findings.sort((a, b) => a.pass - b.pass) };
+  // C2-A: grant proposals follow the final policies (data only; the policies still decide access).
+  return {
+    ...c,
+    grants: refreshGrants(c),
+    validation: findings.sort((a, b) => a.pass - b.pass),
+  };
 }
 
 export { contractBlocked, heldOperations, operationBlocks, withoutHeld } from './holds';

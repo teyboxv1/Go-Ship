@@ -36,7 +36,7 @@ export const ledgerSql = (stack: MigrationStack) =>
   ].join('\n');
 
 /** FNV-1a (32 bit) with a seed: pure and deterministic (core has no crypto). */
-function fnv(text: string, seed: number): string {
+export function fnv(text: string, seed: number): string {
   let h = seed >>> 0;
   for (let i = 0; i < text.length; i++) {
     h ^= text.charCodeAt(i);

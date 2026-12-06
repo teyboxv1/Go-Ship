@@ -9,6 +9,13 @@ import type { BackendTarget } from '@go-ship/schemas';
 
 export type MigrationStack = Exclude<BackendTarget, 'builtin'>;
 
+/**
+ * The contract model the generated files follow, recorded in the ledger. Contract v3 (C2) adds
+ * grants, but until C2-C compiles them the files are those of the v2 model, so packs stay
+ * byte-identical; this becomes 3 when grants decide access.
+ */
+export const COMPILED_CONTRACT_MODEL = 2;
+
 /** The format of the files below (stamped in every header). */
 export const MIGRATION_FORMAT = 'c1.c';
 

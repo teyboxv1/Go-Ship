@@ -26,6 +26,7 @@ import {
   defaultTextLimits,
   detectCurrency,
 } from './integrity/apply';
+import { grantsFromDraft } from './grants/from-draft';
 import { ownerPath } from './resolve';
 import { needsIdempotency, transportFor } from './transport';
 
@@ -100,8 +101,11 @@ export function compileContract(i: CompileInput): BackendContractContent {
   }
   const integrations = deriveIntegrations(i.caps);
 
+  // C2-A: the draft's permission lines become grant proposals (data only; policies decide access).
+  const permitted = grantsFromDraft({ entities, roles, stateMachines }, i.draft.permissions ?? []);
+  issues.push(...permitted.issues);
   return {
-    version: 2,
+    version: 3,
     compilerVersion: CONTRACT_COMPILER_VERSION,
     target: i.selection.target,
     ...(i.selection.variant ? { variant: i.selection.variant } : {}),
@@ -135,6 +139,7 @@ export function compileContract(i: CompileInput): BackendContractContent {
     validation: [],
     unresolved: [],
     draftRef: null,
+    grants: permitted.grants,
     currency: hasMoney ? detectCurrency(i.spec) : null,
   };
 }
