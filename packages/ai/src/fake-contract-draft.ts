@@ -109,5 +109,23 @@ export function fakeContractDraft(i: ContractDraftInput): ContractDraftAiCall {
     ownership: ts.filter((t) => OWNED.test(t.name)).map((t) => `${t.name}: customer`),
     checks: [],
     derived: [],
+    // C2: proposals only (Go Ship resolves them; a person confirms them later).
+    permissions: ts.flatMap((t) => {
+      const owned = OWNED.test(t.name);
+      const line = (role: string, actions: string, scope: 'all' | 'own') => ({
+        role,
+        entity: t.name,
+        actions,
+        scope,
+        via: '',
+        fields: '',
+        where: '',
+        reason: `${role} ${actions} ${t.name} rows.`,
+        critical: owned,
+      });
+      return owned
+        ? [line(user, 'read,create', 'own')]
+        : [line('anyone', 'read', 'all'), line(admin, 'create', 'all')];
+    }),
   };
 }

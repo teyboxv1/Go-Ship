@@ -18,6 +18,10 @@ const CONTRACT_PROMPT_LINEAGE: readonly string[] = [
   // old name rule, marked `legacy-inferred` for review (no re-draft, no AI call).
   '97aa2e2d9dbb',
   '9b54c89cfecc',
+  // C2 checkpoint A: the draft also proposes permissions. Drafts from the prompts above stay
+  // valid — they propose none, and their grants are proposed from the contract's own policies.
+  '4708cb96a6a5',
+  'ef205334a063',
 ];
 
 /** The current backend-contract prompt hash first, then every compatible earlier one. */
