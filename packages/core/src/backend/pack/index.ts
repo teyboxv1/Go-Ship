@@ -9,6 +9,7 @@ import { checkOpenApi } from '../api/openapi-check';
 import { compileOpenApi } from '../api/openapi';
 import type { BackendFile } from '../compile';
 import { emitterFor } from '../stacks';
+import { migrationFindings, stackHistory } from '../stacks/migration';
 import { contractBlocked, operationBlocks, withoutHeld } from '../validate';
 import { backendPhases, type BackendPhase } from './backend-phases';
 import { contractDoc } from './contract-doc';
@@ -52,12 +53,17 @@ export function buildBackendPack(input: {
   language?: Language;
   /** The user reads technical detail (Tech Grill level): they may change the stack. */
   technical?: boolean;
-  /** Earlier recorded revisions of this backend (the security update removes what they named). */
+  /**
+   * Earlier recorded revisions of this backend: the ordered migration deltas start from them
+   * (C1 checkpoint C), and the removal of access they named is part of each delta.
+   */
   previous?: Array<BackendContractContent & { revision?: number }>;
 }): BackendPack {
   const { contract: c, content, tool, projectName, revision } = input;
   const stack = stackInfo(c, content.stackRules, input.language ?? 'en', tool, input.technical);
-  const blocked = contractBlocked(c);
+  const history = stackHistory(c, input.previous ?? []);
+  // A change Go Ship cannot migrate from the latest deployed-able revision blocks the pack.
+  const blocked = [...contractBlocked(c), ...migrationFindings(c, revision, history)];
   const held = operationBlocks(c);
   const doc: BackendFile = { path: DOC, content: contractDoc(c, content, projectName, revision) };
   const emitter = emitterFor(c.target);
@@ -73,8 +79,13 @@ export function buildBackendPack(input: {
     };
 
   const built = withoutHeld(c);
-  const security = securityUpdateOfPack(c, input.previous ?? [], revision);
-  const sql = [...emitter.files(built, revision, content.runtime), ...(security?.files ?? [])];
+  // The emitter leaves held operations out of this revision and of every earlier one.
+  const sql = emitter.files(c, revision, content.runtime, { history, held: [] });
+  const security = securityUpdateOfPack(
+    c,
+    input.previous ?? [],
+    sql.map((f) => f.path).filter((p) => /^goship\/(preflight|adopt)\/|_goship_r\d+\.sql$/.test(p)),
+  );
   const api = compileOpenApi(built, projectName, revision);
   const files: BackendFile[] = [
     ...sql,
@@ -84,7 +95,9 @@ export function buildBackendPack(input: {
       (s) => renderSkill(s, DOC),
     ),
   ];
-  const migration = sql.find((f) => f.path.includes('/migrations/'))?.path ?? '';
+  const migrations = sql.filter((f) => f.path.includes('/migrations/'));
+  const migration =
+    (migrations.find((f) => /_baseline\./.test(f.path)) ?? migrations[0])?.path ?? '';
   const tests =
     sql.find(
       (f) =>
@@ -101,10 +114,7 @@ export function buildBackendPack(input: {
     { migration, tests, doc: DOC, openapi: OPENAPI },
     emitter.testCount(built),
     (id, n) => emitter.phaseLines(built, id, n),
-    [
-      ...securitySection(security?.update ?? null, c.target, emitter.testCommand),
-      ...heldSection(c),
-    ],
+    [...securitySection(security, c.target, emitter.testCommand), ...heldSection(c)],
   );
   return {
     stack,
@@ -113,7 +123,7 @@ export function buildBackendPack(input: {
     blocked,
     held,
     apiProblems: checkOpenApi(api, built),
-    securityUpdate: security?.update ?? null,
+    securityUpdate: security,
   };
 }
 

@@ -10,6 +10,7 @@ import {
   techCopy,
   toolProfiles,
 } from '@go-ship/content';
+import { readStoredContract } from '@go-ship/core';
 import { createRepos, openDatabase } from '@go-ship/db';
 import { createFileStorage, fetchUrl, scanProject, type UrlFetchResult } from '@go-ship/ingest';
 import { randomUUID } from 'node:crypto';
@@ -27,7 +28,7 @@ export interface CreateContextOptions {
 export function createServiceContext(opts: CreateContextOptions = {}): ServiceContext {
   const db = openDatabase(opts.dbPath ?? process.env.GO_SHIP_DB_PATH ?? './go-ship.db');
   return {
-    repos: createRepos(db),
+    repos: createRepos(db, { readContract: readStoredContract }),
     ai: opts.ai ?? createAiClientFromEnv(),
     ids: { next: (prefix) => `${prefix}_${randomUUID().replace(/-/g, '').slice(0, 16)}` },
     now: opts.now ?? (() => new Date().toISOString()),

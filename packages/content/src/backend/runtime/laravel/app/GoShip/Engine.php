@@ -228,6 +228,33 @@ final class Engine
     }
 
     /**
+     * Delete a row the viewer may delete (C1: only for an operation whose declared effect is delete).
+     *
+     * @param  array<string, mixed>  $op
+     * @param  array<string, mixed>  $input
+     * @return array<string, mixed>
+     */
+    public function delete(array $op, string $id, array $input): array
+    {
+        if (Access::scope($op['entity'], 'delete', $this->viewer) === null) {
+            throw new HttpError(403, 'not_allowed', 'You cannot delete this.');
+        }
+        $class = $this->model($op);
+
+        return DB::transaction(function () use ($op, $id, $input, $class): array {
+            RuleRunner::run($op['id'], new RuleContext($this->viewer, $input, [], $id, $op));
+            $model = $class::query()->whereKey($id)->visibleTo($this->viewer, 'delete')->lockForUpdate()->first();
+            if ($model === null) {
+                throw new HttpError(404, 'not_found', 'Not found, or not yours.');
+            }
+            $row = $model->toArray();
+            $model->delete();
+
+            return $row;
+        });
+    }
+
+    /**
      * Inputs go through `fill()` (only the model's $fillable columns); values the server set
      * (owner, snapshots, rule results) go through `forceFill()`.
      *

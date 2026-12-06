@@ -36,7 +36,7 @@ describe('phase 1 — bugs that broke generated apps', () => {
     expect(field(c, 'Address', 'customer_id')).toMatchObject({ type: 'ref', ref: 'Customer' });
     expect(c.entities.find((e) => e.name === 'Address')!.owner).toEqual({
       via: 'self',
-      path: 'addresses.customer_id',
+      path: [{ entity: 'Address', field: 'customerId' }],
     });
     expect(c.validation.map((v) => v.code)).not.toContain('owner-type');
   });

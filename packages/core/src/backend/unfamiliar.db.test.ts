@@ -1,3 +1,5 @@
+import { ownerPathText } from './versions/field-refs';
+import { uniqueColumns } from './resolve';
 import { describe, expect, it } from 'vitest';
 import { freshDb, sqlOf, tap } from './compile/test-db';
 import { compileSample } from './test-compile';
@@ -15,27 +17,44 @@ const codes = (c: ReturnType<typeof compileSample>) => contractBlocked(c).map((f
 describe('unfamiliar fixtures — audited defects are caught', () => {
   it('review: a key naming the owner alias resolves; a raw alias key would fail validation', () => {
     const c = compileSample(review);
-    expect(c.entities.find((e) => e.name === 'Review')!.uniques).toContainEqual([
+    const rev = c.entities.find((e) => e.name === 'Review')!;
+    expect(rev.uniques.map((g) => uniqueColumns(rev, g))).toContainEqual([
       'manuscript_id',
       'reviewer_id',
     ]);
     // The audited output: the key kept the raw alias (`reviewer`), and Postgres refused it.
     const broken = structuredClone(c);
-    broken.entities.find((e) => e.name === 'Review')!.uniques = [['manuscript_id', 'reviewer']];
+    // v2: a key is typed references; a raw alias is a field Review does not have.
+    broken.entities.find((e) => e.name === 'Review')!.uniques = [
+      [
+        { entity: 'Review', field: 'manuscript' },
+        { entity: 'Review', field: 'reviewerAlias' },
+      ],
+    ];
     expect(codes(validateContract({ ...broken, validation: [] }))).toContain('unresolved-ref');
   });
 
   it('huddle: `participant` resolves to the owner column; the raw key would fail validation', () => {
     const c = compileSample(huddle);
-    expect(c.entities.find((e) => e.name === 'Presence')!.uniques).toContainEqual([
+    const pres = c.entities.find((e) => e.name === 'Presence')!;
+    expect(pres.uniques.map((g) => uniqueColumns(pres, g))).toContainEqual([
       'session_id',
       'participant_id',
     ]);
     const broken = structuredClone(c);
-    broken.entities.find((e) => e.name === 'Presence')!.uniques = [['session_id', 'participant']];
+    broken.entities.find((e) => e.name === 'Presence')!.uniques = [
+      [
+        { entity: 'Presence', field: 'session' },
+        { entity: 'Presence', field: 'participantAlias' },
+      ],
+    ];
     expect(codes(validateContract({ ...broken, validation: [] }))).toContain('unresolved-ref');
     // R3 (only present participants read signals) has no policy at all now: it cannot read as done.
-    expect(contractBlocked(c).map((f) => f.message).join(' ')).toMatch(/INV-3 \(R3\)/);
+    expect(
+      contractBlocked(c)
+        .map((f) => f.message)
+        .join(' '),
+    ).toMatch(/INV-3 \(R3\)/);
   });
 
   it('workflow: the existing `approver uuid` is the owner (no approver_id); R4 without a unique blocks', () => {
@@ -44,14 +63,23 @@ describe('unfamiliar fixtures — audited defects are caught', () => {
     expect(approval.fields.filter((f) => /^approver/.test(f.column)).map((f) => f.column)).toEqual([
       'approver',
     ]);
-    expect(approval.owner).toEqual({ via: 'self', path: 'approvals.approver' });
-    expect(contractBlocked(c).map((f) => f.message).join(' ')).toMatch(/INV-4 \(R4\)/);
+    expect(approval.owner.via).toBe('self');
+    expect(ownerPathText(c.entities, approval.owner.path)).toBe('approvals.approver');
+    expect(
+      contractBlocked(c)
+        .map((f) => f.message)
+        .join(' '),
+    ).toMatch(/INV-4 \(R4\)/);
   });
 
   it('grove: R1 "one active pledge per sapling" with no artifact blocks the contract', () => {
     const c = compileSample(grove);
     expect(codes(c)).toContain('invariant-unenforced');
-    expect(contractBlocked(c).map((f) => f.message).join(' ')).toMatch(/INV-1 \(R1\).*Pledge\(sapling\)/);
+    expect(
+      contractBlocked(c)
+        .map((f) => f.message)
+        .join(' '),
+    ).toMatch(/INV-1 \(R1\).*Pledge\(sapling\)/);
   });
 
   it('no fixture grants `all` on owned or tenant rows, and every hold names its operation', () => {

@@ -1,5 +1,5 @@
 import type { BackendContractContent, ContractEntity, Invariant } from '@go-ship/schemas';
-import { isMiss, resolveEntity, resolveLocation } from '../resolve';
+import { isMiss, resolveEntity, resolveLocation, uniqueColumns } from '../resolve';
 import { locationOps } from './critical';
 
 /*
@@ -16,7 +16,7 @@ const sameSet = (a: string[], b: string[]) =>
 
 /** A constraint on exactly these columns (Go Ship's default text limits do not count). */
 function constrains(e: ContractEntity, cols: string[]): boolean {
-  if (e.uniques.some((g) => sameSet(g, cols))) return true;
+  if (e.uniques.some((g) => sameSet(uniqueColumns(e, g), cols))) return true;
   if (e.fields.some((f) => f.unique && sameSet([f.column], cols))) return true;
   if (
     e.checks.some(

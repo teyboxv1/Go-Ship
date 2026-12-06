@@ -8,12 +8,12 @@ import { phaseLines } from '../pack/phase-lines';
 import type { StackEmitter } from './types';
 
 /**
- * Supabase: one SQL migration (shared Postgres core + row-level security, column grants and
+ * Supabase: versioned SQL migrations (shared Postgres core + row-level security, column grants and
  * guarded database functions), pgTAP tests, `supabase-js` calls from the frontend.
  */
 export const supabaseEmitter: StackEmitter = {
   id: 'supabase',
-  files: (c, revision) => compileBackendFiles(c, revision),
+  files: (c, revision, _assets, m) => compileBackendFiles(c, revision, m?.history, m?.held),
   adapters: (c) => adapterMap(c),
   phaseLines: (c, phase, testCount) => phaseLines(c, phase, testCount),
   probes: (i) => [

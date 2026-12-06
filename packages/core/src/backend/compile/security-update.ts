@@ -1,23 +1,16 @@
 import type { BackendContractContent } from '@go-ship/schemas';
 import { snake } from '../names';
 import { tenantEntity } from '../access/tenant-path';
-import type { BackendFile } from '.';
 import { accessSql } from './rls';
 import { compileRpcs } from './rpc';
 import { lit } from './sql';
 
 /*
- * Security update for databases built from an earlier revision (C0 release fix). The migration
- * re-creates what the current revision has, but never removes what it no longer has: a deployed
- * b5.4 database keeps `confirm_appointment` and `stores_delete_authenticated`. This file removes
- * exactly the objects Go Ship's recorded revisions named and the current one does not emit:
- * - policies with Go Ship's names (`<table>_<action>_<role>`, `<table>_read`, `<table>_manage`)
- *   on tables a recorded revision created;
- * - `security definer` functions of recorded `rpc` operations, with Go Ship's signature
- *   (`payload jsonb, idempotency_key text`);
- * - execute rights on role / tenant helpers the current revision no longer uses.
- * Anything else on those tables (a policy with another name, another overload) is not Go Ship's:
- * it is reported, never dropped. Go Ship never applies this file; the user does, after staging.
+ * Removal of access earlier revisions had (C0 release fix; since C1 checkpoint C part of every
+ * Supabase delta and adoption). It drops exactly what Go Ship's recorded revisions named and the
+ * current one does not emit: Go Ship-named policies on their tables, `security definer` functions
+ * of recorded `rpc` operations with Go Ship's signature (`payload jsonb, idempotency_key text`),
+ * and execute rights on unused helpers. Anything else is reported, never dropped.
  */
 
 type C = BackendContractContent;
@@ -122,18 +115,20 @@ const foreignPolicies = (p: SecurityUpdatePlan) =>
       and pol.tablename in (${p.tables.map(lit).join(', ')})
       and pol.policyname not in (${p.tables.flatMap(legacyNames).map(lit).join(', ')})`;
 
-function updateSql(p: SecurityUpdatePlan, revision: number): string {
+/**
+ * The removal block (C0 release fix), run by every Supabase migration delta and adoption after the
+ * revision's own access SQL: drops only objects Go Ship named; anything else is reported.
+ */
+export function securityDropSql(p: SecurityUpdatePlan): string {
   const revoke = (sig: string) =>
-    `  if to_regprocedure(${lit(sig)}) is not null then\n    execute 'revoke all on function ${sig} from public, anon, authenticated';\n  end if;`;
+    `  if to_regprocedure(${lit(sig)}) is not null then
+    execute 'revoke all on function ${sig} from public, anon, authenticated';
+  end if;`;
   const closeTable = (t: string) =>
-    `  if to_regclass(${lit(`public.${t}`)}) is not null then\n    execute format('revoke insert, update, delete on public.%I from anon, authenticated', ${lit(t)});\n  end if;`;
-  return `-- Go Ship security update for revision ${revision}: removes access that earlier revisions
--- (${p.fromRevisions.map((r) => `r${r}`).join(', ')}) generated and this revision no longer has.
--- Run AFTER this revision's backend_contract migration, on staging first (see the pack's
--- "Security update" section). Go Ship never applies it to your database.
--- It drops only objects Go Ship named; anything else is reported as a warning, never dropped.
-
-do $$
+    `  if to_regclass(${lit(`public.${t}`)}) is not null then
+    execute format('revoke insert, update, delete on public.%I from anon, authenticated', ${lit(t)});
+  end if;`;
+  return `do $$
 declare r record;
 begin
   -- 1. Policies earlier revisions created that this revision does not (old staff and delete rules).
@@ -177,12 +172,9 @@ end $$;
 `;
 }
 
-function preflightSql(p: SecurityUpdatePlan, revision: number): string {
-  return `-- Go Ship security update r${revision}: PREFLIGHT (read-only). Run on staging and production
--- BEFORE the update and keep the output: it is the record of what will be removed (with the full
--- definitions, for recovery) and of what Go Ship will leave for you to review.
-
--- A. Policies the update will drop.
+/** Read-only queries: what the removal block will drop (with definitions) and what it keeps. */
+export function removedObjectsSql(p: SecurityUpdatePlan): string {
+  return `-- A. Policies the update will drop.
 ${policyRows(p)};
 
 -- B. Functions the update will drop (only rows with args = '${RPC_ARGS}'), with definitions.
@@ -200,42 +192,13 @@ ${foreignPolicies(p)};
 `;
 }
 
-function verifySql(p: SecurityUpdatePlan, revision: number): string {
-  return `-- Go Ship security update r${revision}: VERIFY (read-only). Run AFTER the update; it fails
--- if any access the update removes is still there.
-do $$
-declare n int;
-begin
-  select count(*) into n from (${policyRows(p).replace(/\n/g, ' ')}) x;
+/** Plpgsql (in a block declaring `n int`): fails if any access the removal drops is still there. */
+export function securityVerifySql(p: SecurityUpdatePlan): string {
+  return `  select count(*) into n from (${policyRows(p).replace(/\n/g, ' ')}) x;
   if n > 0 then raise exception 'Go Ship security update: % old policies are still present', n; end if;
   select count(*) into n from pg_proc p join pg_namespace s on s.oid = p.pronamespace
    where s.nspname = 'public'
      and p.proname in (${p.functions.length ? p.functions.map(lit).join(', ') : 'null'})
      and pg_get_function_identity_arguments(p.oid) = ${lit(RPC_ARGS)};
-  if n > 0 then raise exception 'Go Ship security update: % old functions are still present', n; end if;
-  raise notice 'Go Ship security update r${revision}: verified';
-end $$;
-`;
-}
-
-/** The update, its preflight and its check — or nothing when no earlier Supabase revision exists. */
-export function securityUpdateFiles(
-  current: C,
-  previous: Array<C & { revision?: number }>,
-  revision: number,
-): { plan: SecurityUpdatePlan; files: BackendFile[] } | null {
-  const plan = securityUpdatePlan(current, previous);
-  if (!plan) return null;
-  const pad = String(revision).padStart(4, '0');
-  return {
-    plan,
-    files: [
-      {
-        path: `supabase/migrations/${pad}_backend_contract_security.sql`,
-        content: updateSql(plan, revision),
-      },
-      { path: `goship/security/r${revision}-preflight.sql`, content: preflightSql(plan, revision) },
-      { path: `goship/security/r${revision}-verify.sql`, content: verifySql(plan, revision) },
-    ],
-  };
+  if n > 0 then raise exception 'Go Ship security update: % old functions are still present', n; end if;`;
 }

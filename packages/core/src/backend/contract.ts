@@ -26,9 +26,11 @@ import {
   defaultTextLimits,
   detectCurrency,
 } from './integrity/apply';
+import { ownerPath } from './resolve';
+import { needsIdempotency, transportFor } from './transport';
 
 /** Bump when compiled output changes for the same inputs (part of the cache basis). */
-export const CONTRACT_COMPILER_VERSION = 'b5.5';
+export const CONTRACT_COMPILER_VERSION = 'c1.b';
 
 export interface CompileInput {
   spec: BuildSpecContent;
@@ -63,51 +65,43 @@ export function compileContract(i: CompileInput): BackendContractContent {
   for (const e of entities.filter((x) => x.owner.via === 'none')) {
     const fk = e.fields.find((f) => f.type === 'ref' && /^Parent row/.test(f.notes));
     const parent = fk && entities.find((p) => p.name === fk.ref && p.owner.via !== 'none');
-    if (parent && fk)
-      e.owner = { via: 'relation', path: `${e.table}.${fk.column} → ${parent.table}` };
+    if (parent && fk) e.owner = { via: 'relation', path: ownerPath(e, fk.column, parent) };
   }
-  const ops = buildOperations(
-    i.draft.operations,
-    entities,
-    roles,
-    i.selection.target,
-    i.caps.money.level === 'high',
-  );
   const stateMachines = collect(
     i.draft.stateMachines,
     (l) => parseStateMachine(l, entities),
     issues,
   );
   stateMachines.push(...missingStateMachines(entities, stateMachines));
+  const ops = buildOperations(
+    i.draft.operations,
+    entities,
+    roles,
+    i.selection.target,
+    stateMachines,
+  );
   // Rules the database enforces itself: checks, calculated columns, limits from the notes, text caps.
   issues.push(...applyDraftRules(entities, i.draft.checks ?? [], i.draft.derived ?? []));
   issues.push(...checksFromNotes(entities, i.spec));
   defaultTextLimits(entities);
   const hasMoney = entities.some((e) => e.fields.some((f) => f.type === 'money'));
-  // A status move writes a server-only column, which users cannot write directly: on Supabase it
-  // must run as a database function that checks who may make that move.
-  const moves = new Set(stateMachines.flatMap((m) => m.transitions.map((t) => t.operation)));
-  for (const o of ops.operations)
-    if (i.selection.target === 'supabase' && o.transport === 'table' && moves.has(o.id))
-      o.transport = 'rpc';
   const queryPatterns = collect(
     i.draft.queryPatterns,
     (l, n) => parseQueryPattern(l, entities, n + 1),
     issues,
   );
-  // Totals cannot be read straight from a table on Supabase: they run as a database function.
-  for (const o of ops.operations)
-    if (
-      i.selection.target === 'supabase' &&
-      o.kind === 'query' &&
-      queryPatterns.some((p) => p.by === o.id && p.aggregate)
-    )
-      o.transport = 'rpc';
   const invariants = buildInvariants(i.draft.invariants, i.spec.rules);
+  // C1: transport from the operation's effect and structure, never its name (transport.ts).
+  const moneyHigh = i.caps.money.level === 'high';
+  const whole = { entities, stateMachines, invariants, queryPatterns };
+  for (const o of ops.operations) {
+    o.transport = transportFor(whole, o, i.selection.target, moneyHigh);
+    o.idempotent = needsIdempotency(whole, o, moneyHigh);
+  }
   const integrations = deriveIntegrations(i.caps);
 
   return {
-    version: 1,
+    version: 2,
     compilerVersion: CONTRACT_COMPILER_VERSION,
     target: i.selection.target,
     ...(i.selection.variant ? { variant: i.selection.variant } : {}),
@@ -139,6 +133,8 @@ export function compileContract(i: CompileInput): BackendContractContent {
     ],
     issues: [...issues, ...ops.issues],
     validation: [],
+    unresolved: [],
+    draftRef: null,
     currency: hasMoney ? detectCurrency(i.spec) : null,
   };
 }

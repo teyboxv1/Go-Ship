@@ -24,6 +24,7 @@ export * from './build-check.service';
 export { aiProviderFromEnv, AI_NOT_CONFIGURED_MESSAGE } from '@go-ship/ai';
 export { ensureBuildSpec } from './build-spec.service';
 export * from './backend-contract.service';
+export * from './backend-plan.service';
 export * from './backend-pack.service';
 export * from './backend-check.service';
 export * from './backend-stack.service';

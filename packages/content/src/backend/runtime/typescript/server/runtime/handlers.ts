@@ -135,3 +135,28 @@ export async function update(x: Ctx, id: string, body: unknown) {
     return updated[0];
   });
 }
+
+/** Delete a row the viewer may delete (C1: only for an operation whose declared effect is delete). */
+export async function remove(x: Ctx, id: string, body: unknown) {
+  const input = inputSchema(x.c, x.e, x.op).parse(body) as Record<string, unknown>;
+  const where = scope(x.c, x.op.entity, 'delete', x.viewer);
+  if (!where) throw new HttpError(403, 'not_allowed', 'You cannot delete this.');
+  return x.db.transaction(async (tx) => {
+    await x.rules[x.op.id]?.({
+      tx,
+      viewer: x.viewer,
+      input,
+      values: {},
+      nested: {},
+      where: [],
+      id,
+      operation: x.op,
+    });
+    const deleted = await rows(
+      tx,
+      sql`delete from ${ident(x.e.table)} where id = ${id}::uuid and (${where}) returning *`,
+    );
+    if (!deleted[0]) throw new HttpError(404, 'not_found', 'Not found, or not yours.');
+    return deleted[0];
+  });
+}

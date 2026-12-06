@@ -128,7 +128,7 @@ export function serverReadme(variant: 'next' | 'hono'): string {
     '```',
     '',
     '## Database',
-    'Apply `server/db/migrations/*.sql` to your Postgres (in order). They are safe to run twice.',
+    'Apply `server/db/migrations/*.sql` to your Postgres in name order, each in one transaction (`psql -1 -f`). Each file checks the Go Ship ledger (`goship_revisions`): it runs once, does nothing when already applied, and stops if a revision is missing. A database built before this Go Ship version: run `goship/preflight/installed.sql`, then the matching `goship/adopt/r<N>.sql`. The server refuses to serve (503) until the database is at its `contract.json` revision.',
     '',
     '## Run',
     variant === 'next'

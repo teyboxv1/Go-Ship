@@ -8,8 +8,10 @@ import { SAMPLES } from '../test-fixtures';
 import { validateContract } from '../validate';
 
 /*
- * Guard for the stack refactor (ADR 003, S1): the Supabase files for the five samples must stay
- * byte for byte what they were before the emitter interface existed.
+ * Guard for the stack refactor (ADR 003, S1): the Supabase files for the samples must stay byte
+ * for byte what they were. Updated once by C1 checkpoint C (versioned migrations): the SQL inside
+ * the r1 baseline was verified byte-identical to the former 0001_backend_contract.sql body; only
+ * its file name, the ledger wrapper and the adopt / installed files are new (see the artifact diff).
  */
 
 describe('Supabase output is unchanged by the stack refactor', () => {

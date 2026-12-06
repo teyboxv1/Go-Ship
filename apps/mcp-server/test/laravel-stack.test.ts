@@ -55,12 +55,16 @@ describe('generated Laravel backend', () => {
       for (const [, cls] of registry.matchAll(/=> (\w+)::class/g))
         expect(at(`app/GoShip/Rules/${cls}.php`)).toContain('public const DONE = false;');
 
-      const sql = at('database/migrations/sql/0001_backend_contract.sql');
+      const sql = at('database/migrations/sql/2000_01_01_000011_goship_r1_baseline.sql');
       expect(sql).toContain('public.users(id)');
       expect(sql).not.toMatch(/auth\.(uid|users)/);
-      expect(
-        at('database/migrations/0001_01_01_000100_go_ship_backend_contract_0001.php'),
-      ).toContain('DB::unprepared');
+      expect(at('database/migrations/2000_01_01_000011_goship_r1_baseline.php')).toContain(
+        'use Illuminate\\Database\\Migrations\\Migration;',
+      );
+      expect(at('database/migrations/2000_01_01_000011_goship_r1_baseline.php')).toContain(
+        "DB::unprepared((string) file_get_contents(__DIR__.'/sql/2000_01_01_000011_goship_r1_baseline.sql'));",
+      );
+      expect(sql).toContain('insert into public.goship_revisions');
       expect(at('tests/Feature/BackendContractTest.php')).toContain(
         "a user never sees another user's rows",
       );
@@ -79,7 +83,7 @@ describe('generated Laravel backend', () => {
     const text = pack.phases.map((p) => p.markdown).join('\n');
     expect(text).toContain('./vendor/bin/pest');
     expect(text).toContain("fetch('/sanctum/csrf-cookie'");
-    expect(text).toContain('database/migrations/sql/0001_backend_contract.sql');
+    expect(text).toContain('database/migrations/sql/2000_01_01_000011_goship_r1_baseline.sql');
     expect(pack.files.some((f) => f.content.includes('app/GoShip/Rules/'))).toBe(true);
     const adapters = laravelEmitter.adapters(c);
     expect(adapters.filter((a) => a.call.includes("method: 'POST'"))).not.toHaveLength(0);

@@ -48,15 +48,23 @@ function responses(op: Operation, entity: string, list: boolean): Json {
   return out;
 }
 
+/** PostgREST method of a direct table write, from the declared effect (C1), never the name. */
+const TABLE_METHOD: Record<Operation['effect'], string> = {
+  read: 'get',
+  create: 'post',
+  update: 'patch',
+  transition: 'patch',
+  delete: 'delete',
+};
+
 /** Path and method per transport. Supabase: PostgREST tables and RPCs, Edge Functions; own API: REST. */
 function route(c: C, op: Operation, e: ContractEntity) {
-  const create = /^(create|add|place|book|make|submit|register|start|request|reserve)/i.test(op.id);
   if (op.transport === 'rpc') return { path: `/rest/v1/rpc/${snake(op.id)}`, method: 'post' };
   if (op.transport === 'edge') return { path: `/functions/v1/${snake(op.id)}`, method: 'post' };
   if (op.transport === 'table')
     return op.kind === 'query'
       ? { path: `/rest/v1/${e.table}`, method: 'get' }
-      : { path: `/rest/v1/${e.table}`, method: create ? 'post' : 'patch' };
+      : { path: `/rest/v1/${e.table}`, method: TABLE_METHOD[op.effect] };
   // Own servers (TypeScript, Laravel): one route per operation, shared with the runtimes.
   const r = opRoute(c, op);
   return { path: r.openapi, method: r.method.toLowerCase() };

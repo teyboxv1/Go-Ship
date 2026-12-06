@@ -8,6 +8,7 @@ export {
 } from './contract';
 export { draftContext } from './draft-context';
 export { tableName, snake, camel } from './names';
+export { uniqueColumns } from './resolve';
 export {
   validateContract,
   contractBlocked,
@@ -32,3 +33,7 @@ export {
 export { OWN_SERVER_IDENTITY, SUPABASE_IDENTITY, type Identity } from './compile/identity';
 export { runBackendCheck, parseTestOutput, type BackendCheckInput } from './check/run';
 export { upgradeContract, securityUpdateOf, type SecurityUpdate } from './upgrade';
+export { MIGRATION_UNSUPPORTED, migrationFindings, stackHistory } from './stacks/migration';
+export * from './migrate';
+export { structureDelta, structureOf } from './structure-delta';
+export * from './versions';

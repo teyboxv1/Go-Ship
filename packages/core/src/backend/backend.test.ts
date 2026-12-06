@@ -1,3 +1,5 @@
+import { ownerPathText } from './versions/field-refs';
+import { uniqueColumns } from './resolve';
 import type { ToolProfile } from '@go-ship/schemas';
 import { describe, expect, it } from 'vitest';
 import { allowsGuestCheckout } from '../prompt/conflicts';
@@ -121,7 +123,8 @@ describe('compileContract', () => {
   it('adds the owner column and owner-only policies', () => {
     const c = compile(barber);
     const appt = c.entities.find((e) => e.name === 'Appointment')!;
-    expect(appt.owner).toEqual({ via: 'self', path: 'appointments.customer_id' });
+    expect(appt.owner.via).toBe('self');
+    expect(ownerPathText(c.entities, appt.owner.path)).toBe('appointments.customer_id');
     expect(appt.fields.find((x) => x.column === 'customer_id')).toMatchObject({ serverOnly: true });
     expect(c.policies).toContainEqual({
       entity: 'Appointment',
@@ -135,7 +138,7 @@ describe('compileContract', () => {
   it('builds a junction table for many-to-many lists', () => {
     const j = compile(perfume).entities.find((e) => e.kind === 'junction')!;
     expect(j.table).toBe('perfume_tags');
-    expect(j.uniques).toEqual([['perfume_id', 'tag_id']]);
+    expect(j.uniques.map((g) => uniqueColumns(j, g))).toEqual([['perfume_id', 'tag_id']]);
   });
 
   it('owns child rows through the parent and reports unknown tables', () => {
@@ -167,13 +170,15 @@ describe('compileContract', () => {
     );
     const c = compile(s);
     expect(c.entities.find((e) => e.name === 'Listing')!.owner.via).toBe('tenant');
-    expect(c.policies.filter((p) => p.role === 'Seller')).toEqual([{
-      entity: 'Listing',
-      action: 'update',
-      role: 'Seller',
-      condition: 'tenant',
-      where: [],
-    }]);
+    expect(c.policies.filter((p) => p.role === 'Seller')).toEqual([
+      {
+        entity: 'Listing',
+        action: 'update',
+        role: 'Seller',
+        condition: 'tenant',
+        where: [],
+      },
+    ]);
     expect(c.stateMachines[0]!.transitions.map((t) => t.to)).toEqual(['live', 'sold']);
   });
 

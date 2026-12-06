@@ -2,6 +2,9 @@
 
 namespace App\GoShip;
 
+use Illuminate\Database\QueryException;
+use Illuminate\Support\Facades\DB;
+
 /**
  * The per-app Backend Contract the runtime reads (app/GoShip/contract.json, written by Go Ship):
  * tables with typed columns and rules, who owns each row (as SQL), policies per role, operations
@@ -21,6 +24,23 @@ final class Contract
             512,
             JSON_THROW_ON_ERROR,
         );
+    }
+
+    /**
+     * The database must be at this contract's revision (its Go Ship ledger, goship_revisions):
+     * never serve one revision's rules over another revision's tables (503 otherwise).
+     */
+    public static function ensureDatabaseRevision(): void
+    {
+        $want = (int) (self::get()['revision'] ?? 0);
+        try {
+            $at = (int) DB::table('goship_revisions')->max('revision');
+        } catch (QueryException) {
+            $at = 0;
+        }
+        if ($at !== $want) {
+            throw new HttpError(503, 'schema_mismatch', "The database is not at revision {$want} of this backend. Apply the migrations, or deploy the server code of the database's revision.");
+        }
     }
 
     /** @return array<string, mixed> */

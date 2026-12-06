@@ -118,4 +118,9 @@ export const MIGRATIONS: string[] = [
      id TEXT PRIMARY KEY, project_id TEXT NOT NULL REFERENCES projects(id), phase INTEGER NOT NULL,
      passed INTEGER NOT NULL, json TEXT NOT NULL, created_at TEXT NOT NULL
    );`,
+  // 14 — C1: the draft each contract revision was compiled from, its AI basis, and the version of
+  // its JSON. Nullable/defaulted only: rows stored before stay as they are (read as v1, no draft).
+  `ALTER TABLE backend_contracts ADD COLUMN draft TEXT;
+   ALTER TABLE backend_contracts ADD COLUMN ai_basis TEXT;
+   ALTER TABLE backend_contracts ADD COLUMN contract_version INTEGER NOT NULL DEFAULT 1;`,
 ];

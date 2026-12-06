@@ -17,5 +17,5 @@ describe('database test engine', () => {
       expect(testEngine()).toBe('postgres');
       expect(v.startsWith(required)).toBe(true);
     } else expect(Number(v)).toBeGreaterThan(0);
-  });
+  }, 60_000);
 });

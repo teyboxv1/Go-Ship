@@ -18,3 +18,7 @@ export function openDatabase(path: string): Db {
   });
   return db;
 }
+
+/** Opens an existing database read-only, without migrating it (diagnostics over a user's data). */
+export const openDatabaseReadOnly = (path: string): Db =>
+  new DatabaseSync(path, { readOnly: true });

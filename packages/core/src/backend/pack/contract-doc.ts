@@ -2,6 +2,8 @@ import { heldSection } from './held';
 import type { BackendContent, BackendContractContent } from '@go-ship/schemas';
 import { adapterMap } from '../api/adapter-map';
 import { planIndexes } from '../compile/indexes';
+import { uniqueColumns } from '../resolve';
+import { ownerPathText } from '../versions/field-refs';
 import { controlLine, selectControls } from './controls';
 import { rulesDoc } from './rules-doc';
 
@@ -81,8 +83,10 @@ export function contractDoc(
       c.entities.map((e) => [
         e.table,
         e.kind,
-        e.owner.via === 'none' ? 'public' : `${e.owner.via}: ${e.owner.path}`,
-        e.uniques.map((u) => `(${u.join(', ')})`).join(' '),
+        e.owner.via === 'none'
+          ? 'public'
+          : `${e.owner.via}: ${ownerPathText(c.entities, e.owner.path) ?? '(unresolved)'}`,
+        e.uniques.map((u) => `(${uniqueColumns(e, u).join(', ')})`).join(' '),
       ]),
     ),
     '',

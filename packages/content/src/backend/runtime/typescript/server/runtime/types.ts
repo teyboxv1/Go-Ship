@@ -63,7 +63,7 @@ export interface ListQuery {
 
 export interface Operation {
   id: string;
-  kind: 'list' | 'create' | 'transition' | 'update';
+  kind: 'list' | 'create' | 'transition' | 'update' | 'delete';
   method: 'GET' | 'POST';
   path: string;
   entity: string;
@@ -92,6 +92,8 @@ export interface Operation {
 }
 
 export interface RuntimeContract {
+  /** The contract revision; the database ledger (goship_revisions) must be at it. */
+  revision: number;
   roles: Record<string, RoleKind>;
   guestAllowed: boolean;
   entities: Record<string, Entity>;

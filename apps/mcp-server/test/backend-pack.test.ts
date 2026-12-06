@@ -43,7 +43,9 @@ describe('Phase 2 — backend pack (B3)', () => {
       const paths = pack.files.map((f) => f.path);
       expect(paths).toEqual(
         expect.arrayContaining([
-          'supabase/migrations/0001_backend_contract.sql',
+          'supabase/migrations/20000101000011_goship_r1_baseline.sql',
+          'goship/preflight/installed.sql',
+          'goship/adopt/r1.sql',
           'supabase/tests/backend_contract.test.sql',
           'docs/backend-contract.md',
           'docs/openapi.json',

@@ -1,4 +1,4 @@
-import type { ContractEntity, ValidationFinding } from '@go-ship/schemas';
+import type { ContractEntity, FieldRef, ValidationFinding } from '@go-ship/schemas';
 import {
   columnsOf,
   isMiss,
@@ -7,6 +7,7 @@ import {
   resolveColumn,
   resolveLocation,
   UNRESOLVED,
+  uniqueColumns,
 } from '../resolve';
 import { finding, type Contract } from './finding';
 
@@ -19,8 +20,7 @@ import { finding, type Contract } from './finding';
 const fail = (message: string, subject: string) =>
   finding(1, 'unresolved-ref', 'failed', message, subject);
 
-const exact = (e: ContractEntity, col: string | undefined) =>
-  !col || columnsOf(e).includes(col);
+const exact = (e: ContractEntity, col: string | undefined) => !col || columnsOf(e).includes(col);
 
 const missing = (e: ContractEntity, what: string, cols: (string | undefined)[]) => {
   const bad = cols.filter((c): c is string => !!c && !exact(e, c));
@@ -37,7 +37,10 @@ const missing = (e: ContractEntity, what: string, cols: (string | undefined)[]) 
 /** Uniques, checks, exclusions and the owner path of each table. */
 export function tableColumnFindings(c: Contract): ValidationFinding[] {
   return c.entities.flatMap((e) => [
-    ...e.uniques.flatMap((g) => missing(e, `unique (${g.join(', ')})`, g)),
+    ...e.uniques.flatMap((g) => [
+      ...foreignRefs(e, g, 'unique key'),
+      ...missing(e, `unique (${uniqueColumns(e, g).join(', ')})`, uniqueColumns(e, g)),
+    ]),
     ...e.checks.flatMap((k) => missing(e, `check on ${k.column}`, [k.column, k.other])),
     ...e.exclusions.flatMap((x) =>
       missing(e, `no-overlap rule on ${x.resource}`, [x.resource, x.start, x.end, x.statusColumn]),
@@ -46,13 +49,39 @@ export function tableColumnFindings(c: Contract): ValidationFinding[] {
   ]);
 }
 
+/** References in a key of `e` that name another table (a key can only use its own columns). */
+const foreignRefs = (e: ContractEntity, refs: FieldRef[], what: string) =>
+  refs
+    .filter((r) => r.entity !== e.name)
+    .map((r) =>
+      fail(`${e.name}: ${what} names ${r.entity}.${r.field}, not a ${e.name} field.`, e.name),
+    );
+
+/** The owner path: an owner field of this table, then (through a parent) the parent its link points at. */
 function ownerFindings(c: Contract, e: ContractEntity): ValidationFinding[] {
   if (e.owner.via === 'none') return [];
-  const ref = ownerRef(e);
-  if (!ref) return [fail(`${e.name}: owner path "${e.owner.path}" is not understood.`, e.name)];
-  const out = missing(e, 'the owner path', [ref.column]);
-  if (ref.parentTable && !ownerParent(c.entities, e))
-    out.push(fail(`${e.name}: owner path goes through unknown table "${ref.parentTable}".`, e.name));
+  const [own, parent, ...extra] = e.owner.path;
+  if (!own) return [fail(`${e.name}: owned (${e.owner.via}) but has no owner path.`, e.name)];
+  const ref = ownerRef(e)!;
+  const out = [
+    ...foreignRefs(e, [own], 'owner path'),
+    ...missing(e, 'the owner path', [ref.column]),
+  ];
+  if (extra.length)
+    out.push(
+      fail(`${e.name}: owner path has more than one parent; Go Ship follows one link.`, e.name),
+    );
+  if (!parent) return out;
+  const link = e.fields.find((f) => f.name === own.field);
+  if (!ownerParent(c.entities, e))
+    out.push(fail(`${e.name}: owner path goes through unknown table "${parent.entity}".`, e.name));
+  else if (link && link.ref !== parent.entity)
+    out.push(
+      fail(
+        `${e.name}: owner link ${own.field} points at ${link.ref ?? 'nothing'}, not ${parent.entity}.`,
+        e.name,
+      ),
+    );
   return out;
 }
 

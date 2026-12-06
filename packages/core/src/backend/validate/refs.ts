@@ -1,5 +1,6 @@
 import type { ValidationFinding } from '@go-ship/schemas';
-import { CHECKOUT_OP, clone, finding, okIfEmpty, type Pass } from './finding';
+import { writesMoneyOrOwner } from '../rules/critical';
+import { clone, finding, okIfEmpty, type Pass } from './finding';
 import {
   compileFindings,
   locationFindings,
@@ -145,7 +146,9 @@ export const enforceable: Pass = (c) => {
 export const guestConflicts: Pass = (c) => {
   const out: ValidationFinding[] = [];
   const fixed = clone(c);
-  for (const o of fixed.operations.filter((x) => x.kind === 'command' && CHECKOUT_OP.test(x.id))) {
+  // C1: a checkout is what it does — a write of money or of rows that belong to the caller —
+  // never what it is called.
+  for (const o of fixed.operations.filter((x) => writesMoneyOrOwner(c, x))) {
     if (!c.auth.guestAllowed && o.exposure === 'public') {
       o.exposure = 'authenticated';
       out.push(

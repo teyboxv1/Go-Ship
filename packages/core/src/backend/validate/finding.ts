@@ -21,4 +21,3 @@ export const okIfEmpty = (pass: number, code: string, message: string, fs: Valid
 export const clone = (c: Contract): Contract => structuredClone(c);
 
 export const OWNED_NAME = /book|order|reserv|appointment|payment|offer|trip|cart|invoice|review/i;
-export const CHECKOUT_OP = /checkout|book|order|reserv|purchase|appointment/i;

@@ -87,12 +87,16 @@ describe('Backend Contract upgrade without AI (C0)', () => {
     const r = old.revision + 1;
     expect(paths).toEqual(
       expect.arrayContaining([
-        expect.stringMatching(/_backend_contract_security\.sql$/),
-        `goship/security/r${r}-preflight.sql`,
-        `goship/security/r${r}-verify.sql`,
+        `supabase/migrations/200001010000${r}0_goship_r${r}.sql`,
+        `goship/preflight/r${r}.sql`,
+        'goship/preflight/installed.sql',
+        `goship/adopt/r${old.revision}.sql`,
       ]),
     );
-    const sql = pack.files.find((f: { path: string }) => f.path.endsWith('_security.sql')).content;
+    expect(paths.some((p: string) => /_backend_contract_security\.sql$/.test(p))).toBe(false);
+    const sql = pack.files.find((f: { path: string }) =>
+      f.path.endsWith(`_goship_r${r}.sql`),
+    ).content;
     expect(sql).toContain("'appointments_delete_authenticated'");
     expect(pack.securityUpdate.changes).toEqual(
       expect.arrayContaining([expect.stringMatching(/Barber could delete Appointment rows/)]),

@@ -160,3 +160,9 @@ jobs:
         run: npx tsx scripts/backend-samples/emit-laravel.ts .tmp-laravel/out
       - name: Migrate twice and run each Pest suite on Postgres 16, then the mutation check
         run: bash scripts/backend-samples/run-laravel.sh .tmp-laravel/skeleton .tmp-laravel/out
+      # C1 checkpoint C: one database through barber r1 -> r2 -> r3 by `artisan migrate`, with data,
+      # then the r3 Pest suite, then `migrate:rollback` through the generated down() methods.
+      - name: Laravel migration chain (r1 -> r2 -> r3, rollback, roll forward) on Postgres 16
+        run: |
+          npx tsx scripts/backend-samples/emit-laravel-chain.ts .tmp-laravel/chain
+          bash scripts/backend-samples/run-laravel-chain.sh .tmp-laravel/skeleton .tmp-laravel/chain

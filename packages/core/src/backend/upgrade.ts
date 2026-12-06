@@ -18,16 +18,20 @@ export interface SecurityUpdate {
 export function upgradeContract(
   stored: BackendContractContent,
   revision: number,
+  /** C1: the contract recompiled from the stored AI draft (validated against `stored`). */
+  recompiled?: BackendContractContent,
 ): { content: BackendContractContent; securityUpdate: SecurityUpdate | null } {
-  const next = validateContract(
-    { ...stored, compilerVersion: CONTRACT_COMPILER_VERSION, validation: [] },
-    stored,
-  );
+  const next =
+    recompiled ??
+    validateContract(
+      { ...stored, compilerVersion: CONTRACT_COMPILER_VERSION, validation: [] },
+      stored,
+    );
   const upgraded = finding(
     11,
     'upgraded',
     'ok',
-    `Upgraded from revision ${revision} (compiler ${stored.compilerVersion}) to compiler ${CONTRACT_COMPILER_VERSION} without an AI call.`,
+    `Upgraded from revision ${revision} (compiler ${stored.compilerVersion}) to compiler ${CONTRACT_COMPILER_VERSION} without an AI call${recompiled ? ', from its stored draft' : ''}.`,
     `${revision}`,
   );
   const changes = securityChanges(stored, next);
@@ -36,7 +40,10 @@ export function upgradeContract(
   const held = changes
     .filter((x) => !next.validation.some((f) => f.message === `Security change: ${x}`))
     .map((x) => finding(11, 'security-change', 'judgment', `Security change: ${x}`));
-  const content = { ...next, validation: [...next.validation, ...held, upgraded] };
+  const content = {
+    ...next,
+    validation: [...next.validation, ...held, upgraded],
+  };
   return {
     content,
     securityUpdate: changes.length ? { fromRevision: revision, changes } : null,

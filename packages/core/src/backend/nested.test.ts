@@ -1,3 +1,4 @@
+import { ownerPathText } from './versions/field-refs';
 import type { BackendContractContent } from '@go-ship/schemas';
 import { describe, expect, it } from 'vitest';
 import { allowsGuestCheckout } from '../prompt/conflicts';
@@ -55,7 +56,8 @@ describe('nested create inputs', () => {
       },
     ]);
     const items = c.entities.find((e) => e.name === 'OrderItem')!;
-    expect(items.owner).toEqual({ via: 'relation', path: 'order_items.order_id → orders' });
+    expect(items.owner.via).toBe('relation');
+    expect(ownerPathText(c.entities, items.owner.path)).toBe('order_items.order_id → orders');
     // The text column that held the lines is replaced by the child table.
     expect(c.entities.find((e) => e.name === 'Order')!.fields.map((f) => f.name)).not.toContain(
       'items',
@@ -85,7 +87,8 @@ describe('customer data stays private', () => {
     const c = compiled();
     const customer = c.entities.find((e) => e.name === 'Customer')!;
     expect(customer.fields.map((f) => f.name)).not.toContain('password');
-    expect(customer.owner).toEqual({ via: 'self', path: 'customers.id' });
+    expect(customer.owner.via).toBe('self');
+    expect(ownerPathText(c.entities, customer.owner.path)).toBe('customers.id');
     expect(c.operations.map((o) => o.id)).not.toContain('registerWithEmail');
   });
 

@@ -1,4 +1,5 @@
 import type { ValidationFinding } from '@go-ship/schemas';
+import { uniqueColumns } from '../resolve';
 import { clone, finding, okIfEmpty, type Pass } from './finding';
 
 /** Pass 6 — status flows are complete: known states, reachable, each move has an operation. */
@@ -74,12 +75,14 @@ export const concurrency: Pass = (c) => {
   const startOnly = c.entities.filter(
     (e) =>
       !e.exclusions.length &&
-      e.uniques.some(
-        (u) =>
-          u.length === 2 &&
-          e.fields.some((f) => f.column === u[1] && f.type === 'timestamptz') &&
-          e.fields.some((f) => f.column === u[0] && f.type === 'ref'),
-      ),
+      e.uniques
+        .map((g) => uniqueColumns(e, g))
+        .some(
+          (u) =>
+            u.length === 2 &&
+            e.fields.some((f) => f.column === u[1] && f.type === 'timestamptz') &&
+            e.fields.some((f) => f.column === u[0] && f.type === 'ref'),
+        ),
   );
   const overlap = startOnly.map((e) =>
     finding(
