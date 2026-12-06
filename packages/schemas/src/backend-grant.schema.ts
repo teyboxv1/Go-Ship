@@ -66,13 +66,15 @@ export const GrantFieldsSchema = z.discriminatedUnion('kind', [
 export type GrantFields = z.infer<typeof GrantFieldsSchema>;
 
 /**
- * Where a grant came from. draft = proposed by the AI draft (`ref` = `d<draft revision>:<index>`);
- * policy = the C0/C1 containment policy of the same contract, with the compiler that derived it;
+ * Where a grant came from. draft = proposed by the AI draft (`ref` = `permissions[<index>]`);
+ * policy = a C0/C1 containment policy of the same contract, with the compiler that derived it;
+ * containment = access C0 held (it could not scope it): a suggestion that is always unresolved;
  * decision = an explicit authorization decision (`ref` = its id).
  */
 export const GrantSourceSchema = z.discriminatedUnion('kind', [
   z.object({ kind: z.literal('draft'), ref: z.string() }),
   z.object({ kind: z.literal('policy'), ref: z.string(), compilerVersion: z.string() }),
+  z.object({ kind: z.literal('containment'), ref: z.string(), compilerVersion: z.string() }),
   z.object({ kind: z.literal('decision'), ref: z.string() }),
 ]);
 export type GrantSource = z.infer<typeof GrantSourceSchema>;
@@ -87,6 +89,11 @@ export type GrantStatus = z.infer<typeof GrantStatusSchema>;
 export const GrantConfirmationSchema = z.object({
   revision: z.number().int().min(1),
   semantics: z.string().min(1),
+  /**
+   * Hash of the contract structure the grant relies on (its tables' fields, types and links, the
+   * tenant table, the roles it names): a confirmation carries forward only while it is unchanged.
+   */
+  context: z.string().min(1),
   /** The project editor who confirmed (checked by the service, C2-E). */
   by: z.string().min(1),
   at: z.string().min(1),
