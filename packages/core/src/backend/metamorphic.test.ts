@@ -8,6 +8,7 @@ import { runtimeContract } from './stacks/typescript/runtime-contract';
 import { compileSample } from './test-compile';
 import { SAMPLES, type Sample } from './test-fixtures';
 import { UNFAMILIAR } from './test-fixtures-unfamiliar';
+import { grantReport } from './grants';
 import { heldOperations } from './validate';
 
 /*
@@ -15,7 +16,7 @@ import { heldOperations } from './validate';
  * staff / admin / guest word lists — must not change who may do what. Strict equality, after
  * mapping the names, of: policies, held operations, RLS SQL, database-function guards and grants
  * (the Postgres role per operation), the runtime-contract roles and policies, and (C2-A) the
- * grant proposals.
+ * grant proposals, and (C2-B) the whole grant report: findings, per-grant axes, operation preview.
  *
  * C1 checkpoint B (below): operation renames across the old create-verb list (`createBooking` →
  * `frobCreateBooking`, `confirmBooking` → `makeConfirmBooking`) and table renames into and out of
@@ -79,7 +80,15 @@ function authz(c: BackendContractContent) {
     runtime: JSON.stringify({ roles: rt.roles, policies: rt.policies }),
     // C2-A: grant proposals (id aside: it hashes the names) follow the renames and nothing else.
     grants: c.grants.map((g) => JSON.stringify({ ...g, id: '' })).sort(),
+    // C2-B: the whole grant report (findings, axes, operation preview), ids by grant position.
+    report: withPositions(c, JSON.stringify(grantReport(c))),
   };
+}
+
+/** Grant ids hash names, so a rename changes them: compare by the grant's position instead. */
+function withPositions(c: BackendContractContent, text: string): string {
+  const at = new Map(c.grants.map((g, i) => [g.id, `G#${i}`]));
+  return text.replace(/G-[0-9a-f]{8}/g, (id) => at.get(id) ?? id);
 }
 
 describe('T-META-1 (C0): renames never change authorization', () => {
@@ -96,6 +105,7 @@ describe('T-META-1 (C0): renames never change authorization', () => {
       expected.rpcs.sort();
       expected.grants.sort();
       expect(after.grants).toEqual(expected.grants);
+      expect(after.report).toBe(expected.report);
       expect(after.policies).toEqual(expected.policies);
       expect(after.held).toEqual(expected.held);
       expect(after.rls).toBe(expected.rls);

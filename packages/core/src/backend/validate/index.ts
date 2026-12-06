@@ -44,10 +44,11 @@ export function validateContract(
     findings.push(...r.findings);
   }
   findings.push(...migrationSafety(previous, c), ...narrowedFindings(previous, c));
-  // C2-A: grant proposals follow the final policies (data only; the policies still decide access).
+  // C2-A/B: grant proposals follow the final policies and holds, and confirmations carry forward
+  // only where they still hold exactly (data only: the policies still decide access until C2-C).
   return {
     ...c,
-    grants: refreshGrants(c),
+    grants: refreshGrants(c, previous),
     validation: findings.sort((a, b) => a.pass - b.pass),
   };
 }

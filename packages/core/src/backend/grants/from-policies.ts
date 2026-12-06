@@ -3,6 +3,7 @@ import type {
   ContractEntity,
   FieldRef,
   Grant,
+  GrantFields,
   GrantScope,
   Policy,
   Principal,
@@ -10,6 +11,8 @@ import type {
 import { ANON } from '../access/needs';
 import { tenantEntity, tenantPath } from '../access/tenant-path';
 import { conditionsFromWhere } from './conditions';
+import { fieldRef, readableFields } from './fields';
+import { operationRequirements } from './requirements';
 import { grantId, hasUnsupported } from './semantics';
 
 /*
@@ -21,16 +24,47 @@ import { grantId, hasUnsupported } from './semantics';
 
 type C = Pick<
   BackendContractContent,
-  'entities' | 'roles' | 'policies' | 'stateMachines' | 'compilerVersion'
+  'entities' | 'roles' | 'policies' | 'stateMachines' | 'compilerVersion' | 'operations'
 >;
 
 /** Compilers before the C0 containment (b0 … b5.4): their policies trusted role names. */
 export const PRE_C0 = /^b(?:[0-4]\.\d+|5\.[0-4])$/;
 
-/** The principal a policy names: the signed-out caller, or an application role by its exact name. */
+/**
+ * The principal a policy names: the signed-out caller, or an application role by its exact name.
+ * An app role literally named like the signed-out token is ambiguous: neither is assumed.
+ */
 function principalOf(c: C, role: string): Principal | null {
-  if (role === ANON) return { kind: 'anonymous' };
-  return c.roles.some((r) => r.name === role) ? { kind: 'role', role } : null;
+  const isRole = c.roles.some((r) => r.name === role);
+  if (role === ANON) return isRole ? null : { kind: 'anonymous' };
+  return isRole ? { kind: 'role', role } : null;
+}
+
+const samePrincipal = (a: Principal, b: Principal) =>
+  a.kind === b.kind && (a.kind !== 'role' || (b.kind === 'role' && a.role === b.role));
+
+/**
+ * The fields a policy really allows today, listed (C2-B: never "all-allowed" from a historical
+ * policy). Reads: the columns the table API returns (every field but staff-only ones). Writes:
+ * the fields the role's operations write on that table with that action.
+ */
+function policyFields(c: C, e: ContractEntity, p: Policy): GrantFields {
+  if (p.action === 'read')
+    return { kind: 'list', fields: readableFields(e).map((f) => fieldRef(e, f)) };
+  const caller: Principal =
+    p.role === ANON ? { kind: 'anonymous' } : { kind: 'role', role: p.role };
+  const written = new Set(
+    c.operations
+      .flatMap((op) => operationRequirements(c, op))
+      .filter(
+        (r) => r.entity === e.name && r.action === p.action && samePrincipal(r.caller, caller),
+      )
+      .flatMap((r) => r.fields.map((f) => f.field)),
+  );
+  return {
+    kind: 'list',
+    fields: e.fields.filter((f) => written.has(f.name)).map((f) => fieldRef(e, f)),
+  };
 }
 
 const fieldOfColumn = (e: ContractEntity | undefined, column: string): FieldRef | null => {
@@ -73,7 +107,12 @@ export function grantFromPolicy(c: C, p: Policy): Grant {
   const e = c.entities.find((x) => x.name === p.entity);
   const reasons: string[] = [];
   const principal = principalOf(c, p.role);
-  if (!principal) reasons.push(`${p.role} is not a role of this app.`);
+  if (!principal)
+    reasons.push(
+      p.role === ANON
+        ? `${p.role} names both the signed-out caller and an app role; Go Ship assumes neither.`
+        : `${p.role} is not a role of this app.`,
+    );
   if (!e) reasons.push(`${p.entity} is not a table of this app.`);
   if (PRE_C0.test(c.compilerVersion))
     reasons.push(
@@ -87,7 +126,7 @@ export function grantFromPolicy(c: C, p: Policy): Grant {
     action: p.action,
     scope: scoped.scope,
     where: e ? conditionsFromWhere(e, p.where, c.stateMachines) : [],
-    fields: { kind: 'all-allowed' as const },
+    fields: e ? policyFields(c, e, p) : ({ kind: 'list', fields: [] } as GrantFields),
     preconditions: [],
   };
   if (hasUnsupported(meaning)) reasons.push('A fixed slice of rows could not be typed.');

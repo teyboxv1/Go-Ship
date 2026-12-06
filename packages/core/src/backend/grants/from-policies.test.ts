@@ -47,6 +47,7 @@ describe.each(SAMPLES.map((s, i) => [i, s] as const))('policy grants: sample %i'
       ...c,
       roles: c.roles.map((r) => ({ ...r, name: name(r.name) })),
       policies: c.policies.map((p) => ({ ...p, role: name(p.role) })),
+      operations: c.operations.map((o) => ({ ...o, roles: o.roles.map(name) })),
     };
     const forward = (g: Grant): Grant =>
       g.principal.kind === 'role'

@@ -19,7 +19,14 @@ const confirmAll = (gs: Grant[]): Grant[] =>
     ...g,
     status: 'confirmed',
     unresolvedReasons: [],
-    confirmation: { revision: 1, semantics: grantSemantics(g), by: 'e', at: 't', choice: 'yes' },
+    confirmation: {
+      revision: 1,
+      semantics: grantSemantics(g),
+      context: 'ctx',
+      by: 'e',
+      at: 't',
+      choice: 'yes',
+    },
   }));
 
 function wideOpen(c: BackendContractContent): Grant[] {
@@ -45,6 +52,7 @@ function wideOpen(c: BackendContractContent): Grant[] {
         confirmation: {
           revision: 1,
           semantics: grantSemantics(g),
+          context: 'ctx',
           by: 'e',
           at: 't',
           choice: 'yes',

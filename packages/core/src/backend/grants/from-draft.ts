@@ -29,12 +29,21 @@ interface Ctx {
 
 const ACTIONS: readonly GrantAction[] = ['read', 'create', 'update', 'delete'];
 
+const TOKENS = ['anyone', 'signed-in'];
+
+/** An exact role name, whatever it says; a token that is also a role's name is ambiguous (null). */
 function principalOf(x: Ctx, role: string): Principal | null {
   const r = role.trim();
-  if (r === 'anyone') return { kind: 'anonymous' };
-  if (r === 'signed-in') return { kind: 'signed-in' };
-  return x.roles.some((y) => y.name === r) ? { kind: 'role', role: r } : null;
+  const isRole = x.roles.some((y) => y.name === r);
+  if (TOKENS.includes(r))
+    return isRole ? null : r === 'anyone' ? { kind: 'anonymous' } : { kind: 'signed-in' };
+  return isRole ? { kind: 'role', role: r } : null;
 }
+
+const principalReason = (x: Ctx, role: string) =>
+  TOKENS.includes(role.trim()) && x.roles.some((y) => y.name === role.trim())
+    ? `"${role.trim()}" is both a role of this app and the word for ${role.trim() === 'anyone' ? 'everyone' : 'every signed-in user'}; Go Ship assumes neither.`
+    : `${role} is not a role of this app (use an exact role name, signed-in or anyone).`;
 
 const fieldOf = (e: ContractEntity, name: string) =>
   e.fields.find((f) => f.name === name || f.column === name);
@@ -145,9 +154,7 @@ export function grantsFromDraft(
         preconditions: [],
       };
       const reasons = [
-        ...(principal
-          ? []
-          : [`${p.role} is not a role of this app (use an exact role name, signed-in or anyone).`]),
+        ...(principal ? [] : [principalReason(x, p.role)]),
         ...(scoped.reason ? [scoped.reason] : []),
         ...(fields.reason ? [fields.reason] : []),
         ...(hasUnsupported(meaning) ? [`The condition "${p.where}" could not be typed.`] : []),

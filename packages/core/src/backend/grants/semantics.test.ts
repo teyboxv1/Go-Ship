@@ -22,6 +22,7 @@ const confirm = (g: Grant): Grant => ({
   confirmation: {
     revision: 1,
     semantics: grantSemantics(g),
+    context: 'ctx',
     by: 'editor-1',
     at: 't',
     choice: 'yes',
