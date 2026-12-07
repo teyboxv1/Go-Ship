@@ -56,5 +56,6 @@ export function compileBackendFiles(
 
 export { compileRpcs, type CompiledRpc } from './rpc';
 export { compilePgTap, USER_A, USER_B } from './pgtap';
+export { compileSecurityTap, SECURITY_TESTS_PATH, type RenderedCase, type SecurityTap } from './pgtap-security';
 export { planIndexes, type PlannedIndex } from './indexes';
 export { POSTGRES_TEST_SHIM, PGTAP_SHIM } from './test-shims';

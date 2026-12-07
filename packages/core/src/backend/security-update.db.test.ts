@@ -4,7 +4,9 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { asUser, freshDb, uid, type Db } from './compile/test-db';
+import { SECURITY_TESTS_PATH } from './compile/pgtap-security';
 import { buildBackendPack } from './pack';
+import { SECURITY_MANIFEST_PATH } from './security/manifest';
 import { upgradeContract } from './upgrade';
 import { readContractContent } from './versions';
 
@@ -348,6 +350,10 @@ describe('security update: when nothing was generated before', () => {
       projectName: 'New',
       revision: 1,
     });
-    expect(pack.files.some((f) => f.path.includes('security'))).toBe(false);
+    // The generated security tests and manifest (C2-D) ship with every pack; no update does.
+    const generated = new Set([SECURITY_TESTS_PATH, SECURITY_MANIFEST_PATH]);
+    expect(pack.files.some((f) => f.path.includes('security') && !generated.has(f.path))).toBe(
+      false,
+    );
   });
 });

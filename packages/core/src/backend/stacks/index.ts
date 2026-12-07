@@ -1,4 +1,7 @@
 import type { BackendTarget } from '@go-ship/schemas';
+import { compileSecurityTap, SECURITY_TESTS_PATH } from '../compile/pgtap-security';
+import { CONTRACT_COMPILER_VERSION } from '../contract';
+import { SECURITY_MANIFEST_PATH, securityManifest } from '../security/manifest';
 import { heldOperations, withoutHeld } from '../validate/holds';
 import { heldRoutesFile } from './held-routes';
 import { laravelEmitter as laravel } from './laravel';
@@ -19,7 +22,17 @@ const contained = (e: StackEmitter): StackEmitter => ({
       history: (m?.history ?? []).map((h) => ({ ...h, contract: withoutHeld(h.contract) })),
       held: [...heldOperations(c)],
     }),
-    ...(e.id === 'supabase' ? [] : [heldRoutesFile(c)]),
+    // C2-D: the generated security tests need the whole contract (its grants and held operations).
+    ...(e.id === 'supabase'
+      ? c.target === 'supabase'
+        ? [{ path: SECURITY_TESTS_PATH, content: compileSecurityTap(c).sql }]
+        : []
+      : [heldRoutesFile(c)]),
+    {
+      path: SECURITY_MANIFEST_PATH,
+      content: `${JSON.stringify(securityManifest(c, e.id, revision, CONTRACT_COMPILER_VERSION), null, 2)}
+`,
+    },
   ],
   adapters: (c) => e.adapters(withoutHeld(c)),
   phaseLines: (c, phase, n) => e.phaseLines(withoutHeld(c), phase, n),

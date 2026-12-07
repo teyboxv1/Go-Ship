@@ -1,5 +1,5 @@
 import type { BackendContractContent } from '@go-ship/schemas';
-import { asUser, insert, rowId, USER_A, USER_B } from './pgtap-fixtures';
+import { asUser, insert, rowId, upsert, USER_A, USER_B } from './pgtap-fixtures';
 import { integrityTests } from './pgtap-integrity';
 import { compileRpcs } from './rpc';
 import { hiddenRows, hiddenTests, inSlice } from './pgtap-slices';
@@ -8,13 +8,6 @@ import { grantedRole } from '../access/roles';
 import { isAccountTable } from '../ownership';
 import { lit, orderTables, q } from './sql';
 import { ownsItself, uniqueColumns } from '../resolve';
-
-const upsert = (e: C['entities'][number]) => {
-  const cols = e.fields.filter((f) => f.column !== 'id' && !f.derived).map((f) => q(f.column));
-  return cols.length
-    ? ` on conflict (id) do update set ${cols.map((x) => `${x} = excluded.${x}`).join(', ')}`
-    : ' on conflict (id) do nothing';
-};
 
 export { USER_A, USER_B };
 
