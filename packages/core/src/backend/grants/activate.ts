@@ -27,6 +27,52 @@ type C = BackendContractContent;
 const PERMISSION_HOLDS = new Set(['unresolved-permission', 'unresolved-scope']);
 const ANY_REVISION = Number.MAX_SAFE_INTEGER;
 
+/*
+ * Activation history (C2-C correction). An operation confirmed grants decided once never goes back
+ * to C0/C1 containment, which may be wider (any signed-in user instead of a granted role): without
+ * confirmed grants it is held until a person confirms grants for it again.
+ *
+ * The history comes from the stored revisions (server-written rows, never updated in place); one
+ * contract's own `grantActivated` can only add to it. A revision is evidence through its
+ * `grant-enforced` / `grant-revoked` findings, its `grantActivated` and its grant policies; one
+ * with grant policies but no operation named is inconsistent, so every operation on those tables
+ * counts (fail closed). The union only grows.
+ */
+const EVIDENCE = new Set(['grant-enforced', 'grant-revoked']);
+
+/** Operations one revision shows were decided by confirmed grants. */
+export function revisionActivated(c: C): Set<string> {
+  const named = new Set([
+    ...(c.grantActivated ?? []),
+    ...c.validation.filter((f) => EVIDENCE.has(f.code)).map((f) => f.subject),
+  ]);
+  const granted = new Set(c.policies.filter((p) => p.grant !== undefined).map((p) => p.entity));
+  if (granted.size && !named.size)
+    for (const o of c.operations)
+      if (granted.has(o.target.entity) || o.entities.some((e) => granted.has(e))) named.add(o.id);
+  return named;
+}
+
+/** Every operation the revisions show was decided by confirmed grants (monotonic union). */
+export const activationHistory = (revisions: C[]) =>
+  new Set(revisions.flatMap((r) => [...revisionActivated(r)]));
+
+const revokedFinding = (op: string): ValidationFinding => ({
+  pass: 4,
+  code: 'grant-revoked',
+  status: 'failed',
+  message: `${op} was decided by confirmed grants in an earlier revision and no confirmed grant decides it now. It stays held (never back to the earlier containment) until a person confirms grants for it again.`,
+  subject: op,
+});
+
+const unfitFinding = (op: string): ValidationFinding => ({
+  pass: 4,
+  code: 'grant-fields-unenforced',
+  status: 'failed',
+  message: `${op}'s confirmed grants allow different fields on a table that every signed-in user reaches the same way (one column grant), so a narrower grant would be widened. It stays held until its grants agree or it goes through a function that checks them.`,
+  subject: op,
+});
+
 /** Grants this operation's requirements rest on, when all of them are confirmed and trusted. */
 function grantsFor(o: OperationPreview, trusted: Map<string, Grant>): Grant[] | null {
   if (o.underGrants !== 'executable' || !o.requirements.length) return null;
@@ -62,7 +108,9 @@ const okFinding = (op: string, grants: Grant[]): ValidationFinding => ({
   subject: op,
 });
 
-export function activateGrants(c: C): C {
+/** `earlier`: the stored revisions before this one (oldest first), the source of the history. */
+export function activateGrants(c: C, earlier: C[] = []): C {
+  const history = activationHistory([...earlier, c]);
   const report = grantReport(c);
   const confirmed = new Set(
     report.grants.filter((a) => a.status === 'confirmed' && a.enforceable).map((a) => a.id),
@@ -72,36 +120,49 @@ export function activateGrants(c: C): C {
       .filter((g) => confirmed.has(g.id) && trustworthy(g, ANY_REVISION))
       .map((g) => [g.id, g]),
   );
-  if (!trusted.size) return c;
   let active = new Map<string, Grant[]>();
-  for (const o of report.operations) {
+  for (const o of trusted.size ? report.operations : []) {
     const used = grantsFor(o, trusted);
     if (used) active.set(o.operation, used);
   }
   const held = heldOperations(c);
   const visibility = visibilityRules(c);
+  // Confirmed grants whose fields cannot be enforced safely: held, never left to containment.
+  const unfit = new Set<string>();
   // Field rules are checked on the whole result; an operation that breaks one is dropped, again.
   for (;;) {
-    if (!active.size) return c;
-    const base = containAccess(c, { visibility, exclude: new Set([...held, ...active.keys()]) });
+    // Decided by grants before, not now: held, never back to containment (revocation narrows).
+    const revoked = c.operations
+      .map((o) => o.id)
+      .filter((id) => history.has(id) && !active.has(id) && !held.has(id));
+    const unsafe = [...unfit].filter((id) => !history.has(id));
+    // Nothing to decide (the history, if any, is kept: those operations are held for other reasons).
+    if (!active.size && !revoked.length && !unsafe.length)
+      return history.size ? { ...c, grantActivated: [...history].sort() } : c;
+    const exclude = new Set([...held, ...active.keys(), ...revoked, ...unsafe]);
+    const base = containAccess(c, { visibility, exclude });
     const granted = policiesOf(c, [...active.values()].flat());
     const policies = [...base.policies, ...granted];
     const reads = readConflicts(c, policies);
     const ops = c.operations.filter((o) => active.has(o.id));
-    const writes = directWriteConflicts(c, policies, ops);
+    const writes = directWriteConflicts(c, policies, ops, (id) => active.get(id) ?? []);
     const drop = ops.filter(
       (o) =>
         writes.has(o.id) ||
         active.get(o.id)!.some((g) => g.action === 'read' && reads.has(g.entity)),
     );
     if (drop.length) {
-      active = new Map([...active].filter(([id]) => !drop.some((o) => o.id === id)));
+      for (const o of drop) unfit.add(o.id);
+      active = new Map([...active].filter(([id]) => !unfit.has(id)));
       continue;
     }
     const validation = [
       ...c.validation.filter((f) => !(active.has(f.subject) && PERMISSION_HOLDS.has(f.code))),
       ...[...active].map(([op, grants]) => okFinding(op, grants)),
+      ...revoked.map(revokedFinding),
+      ...unsafe.map(unfitFinding),
     ].sort((a, b) => a.pass - b.pass);
-    return { ...c, policies, validation };
+    const grantActivated = [...new Set([...history, ...active.keys()])].sort();
+    return { ...c, policies, validation, grantActivated };
   }
 }

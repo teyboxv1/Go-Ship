@@ -9,6 +9,10 @@ const OPERATION_SCOPED = new Set([
   'invariant-unenforced',
   // C1: an effect that does not match the structure, or a secondary write not generated yet.
   'effect-unsupported',
+  // C2-C: decided by confirmed grants before, and no longer (never back to containment).
+  'grant-revoked',
+  // C2-C: confirmed grants whose fields one column grant cannot keep apart (never containment).
+  'grant-fields-unenforced',
 ]);
 
 const operationScoped = (c: BackendContractContent, f: ValidationFinding) =>

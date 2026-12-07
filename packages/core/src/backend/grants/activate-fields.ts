@@ -1,4 +1,10 @@
-import type { BackendContractContent, ContractEntity, Operation, Policy } from '@go-ship/schemas';
+import type {
+  BackendContractContent,
+  ContractEntity,
+  Grant,
+  Operation,
+  Policy,
+} from '@go-ship/schemas';
 import { writableColumns, writeColumns } from '../compile/grant-columns';
 
 /*
@@ -25,18 +31,36 @@ export function readConflicts(c: C, policies: Policy[]): Set<string> {
   return out;
 }
 
-/** Direct-table write operations whose table accepts columns outside one of its grants' fields. */
-export function directWriteConflicts(c: C, policies: Policy[], ops: Operation[]): Set<string> {
+/** Operations (any transport) whose grants write a table that accepts columns outside them. */
+export function directWriteConflicts(
+  c: C,
+  policies: Policy[],
+  ops: Operation[],
+  grantsOf: (op: string) => Pick<Grant, 'entity' | 'action'>[],
+): Set<string> {
+  const tables = writeConflicts(c, policies);
+  return new Set(
+    ops
+      .filter((o) => grantsOf(o.id).some((g) => tables.has(`${g.entity}:${g.action}`)))
+      .map((o) => o.id),
+  );
+}
+
+/**
+ * (table, action) pairs whose direct writes accept a column outside one of their grants' fields.
+ * Every transport: a database function's grant policies are also row policies of its table, and
+ * the column grant is pooled for every signed-in user, so this is checked per table, not per
+ * operation (status moves and the nested rows of a function count too).
+ */
+export function writeConflicts(c: C, policies: Policy[]): Set<string> {
   const out = new Set<string>();
   if (c.target !== 'supabase') return out;
-  for (const op of ops.filter((o) => o.transport === 'table' && o.effect !== 'read')) {
-    const e = c.entities.find((x) => x.name === op.target.entity);
-    if (!e || (op.effect !== 'create' && op.effect !== 'update')) continue;
-    const action = op.effect;
-    const open = writeColumns({ policies }, e, action);
-    const grants = policies.filter((p) => p.entity === e.name && p.action === action && p.grant);
-    if (grants.some((p) => open.some((col) => !(p.fields ?? writableColumns(e)).includes(col))))
-      out.add(op.id);
-  }
+  for (const e of c.entities)
+    for (const action of ['create', 'update'] as const) {
+      const grants = policies.filter((p) => p.entity === e.name && p.action === action && p.grant);
+      const open = writeColumns({ policies }, e, action);
+      if (grants.some((p) => open.some((col) => !(p.fields ?? writableColumns(e)).includes(col))))
+        out.add(`${e.name}:${action}`);
+    }
   return out;
 }

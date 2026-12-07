@@ -46,12 +46,23 @@ describe('nothing activates by itself', () => {
   });
 
   it('a confirmation without a named person, or for another meaning, activates nothing', () => {
-    const c = active(barberGrants);
+    // A contract never activated before: tampered confirmations leave it at C0.
+    const c = { ...active(barberGrants), grantActivated: undefined };
+    const base = compileSample(barberGrants.sample);
     const tamper = (f: (g: Grant) => Grant) =>
-      validateContract({ ...c, grants: c.grants.map((g) => (g.confirmation ? f(g) : g)) });
+      validateContract({ ...base, grants: c.grants.map((g) => (g.confirmation ? f(g) : g)) });
     const nobody = tamper((g) => ({ ...g, confirmation: { ...g.confirmation!, by: ' ' } }));
     expect(fromGrants(nobody)).toEqual([]);
     expect([...heldOperations(nobody)]).toEqual(['confirmAppointment']);
+    // Once activated (the stored revision), the same tampering holds them all instead (C2-C).
+    const after = validateContract({ ...base, grants: nobody.grants }, null, [
+      active(barberGrants),
+    ]);
+    expect([...heldOperations(after)].sort()).toEqual([
+      'confirmAppointment',
+      'createAppointment',
+      'listBarbers',
+    ]);
     const other = tamper((g) => ({
       ...g,
       confirmation: { ...g.confirmation!, semantics: grantSemantics({ ...g, action: 'delete' }) },

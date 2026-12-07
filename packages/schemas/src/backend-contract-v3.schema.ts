@@ -11,6 +11,12 @@ import { GrantSchema } from './backend-grant.schema';
 export const BackendContractContentSchema = BackendContractV2ContentSchema.extend({
   version: z.literal(3),
   grants: z.array(GrantSchema).default([]),
+  /**
+   * C2-C: operations confirmed grants have decided in this revision or an earlier one. Absent on
+   * projects that never activated grants. Once listed, an operation is never decided by C0/C1
+   * containment again: without confirmed grants it is held (revocation never widens access).
+   */
+  grantActivated: z.array(z.string()).optional(),
   /** Set when this content was upgraded from an older stored version. */
   upgradedFrom: z
     .object({ version: z.union([z.literal(1), z.literal(2)]), compilerVersion: z.string() })

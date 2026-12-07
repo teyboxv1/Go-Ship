@@ -36,6 +36,8 @@ const PASSES: Pass[] = [
 export function validateContract(
   contract: BackendContractContent,
   previous: BackendContractContent | null = null,
+  /** C2-C: every stored revision of the project (oldest first): the grant-activation history. */
+  stored: BackendContractContent[] = [],
 ): BackendContractContent {
   let c = contract;
   const findings: ValidationFinding[] = [];
@@ -47,12 +49,16 @@ export function validateContract(
   findings.push(...migrationSafety(previous, c), ...narrowedFindings(previous, c));
   // C2-A/B: grant proposals follow the final policies and holds, and confirmations carry forward
   // only where they still hold exactly. C2-C: an operation whose every grant is confirmed and
-  // enforceable is decided by those grants; every other one keeps its C0/C1 containment.
-  return activateGrants({
-    ...c,
-    grants: refreshGrants(c, previous),
-    validation: findings.sort((a, b) => a.pass - b.pass),
-  });
+  // enforceable is decided by those grants; every other one keeps its C0/C1 containment, except
+  // one grants decided in a stored revision before: it stays held, never back to containment.
+  return activateGrants(
+    {
+      ...c,
+      grants: refreshGrants(c, previous),
+      validation: findings.sort((a, b) => a.pass - b.pass),
+    },
+    previous ? [...stored, previous] : stored,
+  );
 }
 
 export { contractBlocked, heldOperations, operationBlocks, withoutHeld } from './holds';

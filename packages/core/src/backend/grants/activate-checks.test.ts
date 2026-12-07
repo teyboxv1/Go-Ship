@@ -2,11 +2,16 @@ import type { BackendContractContent, Policy } from '@go-ship/schemas';
 import { describe, expect, it } from 'vitest';
 import { compileRpcs } from '../compile';
 import { compileSample } from '../test-compile';
-import { barberGrants, marketplaceGrants, withConfirmedGrants } from '../test-fixtures-grants';
+import {
+  barberGrants,
+  marketplaceGrants,
+  perfumeGrants,
+  withConfirmedGrants,
+} from '../test-fixtures-grants';
 import { perfume } from '../test-fixtures';
 import { activateGrants } from './activate';
 import { confirmed, grant } from './test-grants';
-import { directWriteConflicts, readConflicts } from './activate-fields';
+import { directWriteConflicts, readConflicts, writeConflicts } from './activate-fields';
 
 /*
  * C2-C defences each test reaches on its own (targeted mutations K7, K10, K11, K12): a stale
@@ -81,13 +86,29 @@ describe('field rules', () => {
       (o) => o.transport === 'table' && o.effect === 'create' && o.target.entity === 'Offer',
     );
     expect(ops.length).toBeGreaterThan(0);
-    expect([...directWriteConflicts(c, c.policies, ops)]).toEqual([]);
+    const offerCreate = () => [{ entity: 'Offer', action: 'create' as const }];
+    expect([...directWriteConflicts(c, c.policies, ops, offerCreate)]).toEqual([]);
     const grant = c.policies.find((x) => x.entity === 'Offer' && x.action === 'create' && x.grant)!;
     // A C0 policy (no grant, no fields) on the same writes, for another role.
     const wider: Policy = { ...grant, role: 'Seller' };
     delete wider.grant;
     delete wider.fields;
-    const conflicts = directWriteConflicts(c, [...c.policies, wider], ops);
+    const conflicts = directWriteConflicts(c, [...c.policies, wider], ops, offerCreate);
     expect(conflicts.has(ops[0]!.id)).toBe(true);
+  });
+
+  it('an operation served by a function is checked too: pooled column grants never widen', () => {
+    const c = withConfirmedGrants(perfumeGrants, compileSample(perfumeGrants.sample));
+    expect([...writeConflicts(c, c.policies)]).toEqual([]);
+    const address = c.policies.find((x) => x.entity === 'Address' && x.grant)!;
+    // A second role granted only the city: the column grant (pooled) would let it write the street.
+    const cityOnly: Policy = { ...address, role: 'Courier', grant: 'g-city', fields: ['city'] };
+    expect([...writeConflicts(c, [...c.policies, cityOnly])]).toEqual(['Address:create']);
+    const placeOrder = c.operations.filter((o) => o.id === 'placeOrder');
+    expect(placeOrder[0]!.transport).toBe('rpc');
+    const held = directWriteConflicts(c, [...c.policies, cityOnly], placeOrder, () => [
+      { entity: 'Address', action: 'create' },
+    ]);
+    expect([...held]).toEqual(['placeOrder']);
   });
 });

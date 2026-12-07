@@ -17,9 +17,11 @@ export type MigrationStack = Exclude<BackendTarget, 'builtin'>;
 export const COMPILED_CONTRACT_MODEL = 2;
 export const GRANT_CONTRACT_MODEL = 3;
 
-/** The model a revision's files follow: 3 once a confirmed grant compiles to a policy. */
-export const compiledModel = (c: Pick<BackendContractContent, 'policies'>) =>
-  c.policies.some((p) => p.grant !== undefined) ? GRANT_CONTRACT_MODEL : COMPILED_CONTRACT_MODEL;
+/** The model a revision's files follow: 3 once confirmed grants decide (or decided) access. */
+export const compiledModel = (c: Pick<BackendContractContent, 'policies' | 'grantActivated'>) =>
+  c.grantActivated?.length || c.policies.some((p) => p.grant !== undefined)
+    ? GRANT_CONTRACT_MODEL
+    : COMPILED_CONTRACT_MODEL;
 
 /** The format of the files below (stamped in every header). */
 export const MIGRATION_FORMAT = 'c1.c';

@@ -20,12 +20,15 @@ export function upgradeContract(
   revision: number,
   /** C1: the contract recompiled from the stored AI draft (validated against `stored`). */
   recompiled?: BackendContractContent,
+  /** C2-C: the project's stored revisions before `stored` (grant-activation history). */
+  earlier: BackendContractContent[] = [],
 ): { content: BackendContractContent; securityUpdate: SecurityUpdate | null } {
   const next =
     recompiled ??
     validateContract(
       { ...stored, compilerVersion: CONTRACT_COMPILER_VERSION, validation: [] },
       stored,
+      earlier,
     );
   const upgraded = finding(
     11,
