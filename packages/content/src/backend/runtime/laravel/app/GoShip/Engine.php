@@ -343,9 +343,17 @@ final class Engine
                 }
             }
             foreach ($e['columns'] as $link) {
-                if ($parent && $from && $link['ref'] === $source && array_key_exists($link['column'], $values)) {
-                    $values[$col['column']] = DB::table($parent['table'])
-                        ->where('id', $values[$link['column']])->value($from['column']);
+                if ($parent && $from && $link['ref'] === $source && ($values[$link['column']] ?? null) !== null) {
+                    // Copied only from a row the caller may read (never an unpublished product's price).
+                    $readable = Access::scope($source, 'read', $this->viewer);
+                    $row = $readable === null ? null : DB::table($parent['table'])
+                        ->where('id', $values[$link['column']])
+                        ->whereRaw('('.$readable[0].')', $readable[1])
+                        ->first([$from['column']]);
+                    if ($row === null) {
+                        throw new HttpError(404, 'not_found', 'No '.$source.' you may see.');
+                    }
+                    $values[$col['column']] = $row->{$from['column']};
                     break;
                 }
             }

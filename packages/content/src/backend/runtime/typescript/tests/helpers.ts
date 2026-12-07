@@ -125,6 +125,32 @@ export function validValue(e: Entity, col: Column, n = 0): unknown {
   }
 }
 
+/** A contract value (`'true'`) as the column's type. */
+const typed = (e: Entity, column: string, v: unknown) => {
+  const type = e.columns.find((c) => c.column === column)?.type;
+  if (type === 'bool') return v === true || v === 'true';
+  return type === 'int' || type === 'money' || type === 'numeric' ? Number(v) : v;
+};
+
+/**
+ * Column values that put a new row in the slice signed-in users read (`published = true`), so
+ * a create may copy from it; `{}` when they read whole rows or their own. `hidden` gives a row
+ * outside that slice instead (only for a slice of one yes/no column), or null.
+ */
+export function readSlice(entity: string, hidden = false): Row | null {
+  const e = contract.entities[entity]!;
+  const reads = contract.policies.filter(
+    (p) => p.entity === entity && p.action === 'read' && p.role !== 'anon',
+  );
+  const where = reads[0]?.where ?? [];
+  if (!reads.length || reads.some((p) => p.condition !== 'all' || !p.where?.length))
+    return hidden ? null : {};
+  if (!hidden) return Object.fromEntries(where.map((w) => [w.column, typed(e, w.column, w.value)]));
+  const flag = where.length === 1 ? where[0]! : null;
+  const bool = flag && e.columns.find((c) => c.column === flag.column)?.type === 'bool';
+  return flag && bool ? { [flag.column]: !typed(e, flag.column, flag.value) } : null;
+}
+
 let counter = 0;
 
 /** Inserts a valid row (parents first), owned by `owner` when the table has owners. */

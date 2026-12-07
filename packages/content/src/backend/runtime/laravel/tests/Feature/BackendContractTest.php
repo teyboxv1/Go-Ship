@@ -81,6 +81,24 @@ foreach ($contract['operations'] as $op) {
                 });
             }
 
+            $hidden = GoShip::hiddenSnapshot($op);
+            if ($hidden !== null && ! ($missing && in_array($op['id'], RuleRunner::pending(), true))) {
+                it('copies '.$hidden['source'].' values only from rows the caller may see', function () use ($op, $staffOnly, $hidden) {
+                    $user = $staffOnly ? $this->staff : $this->a;
+                    $body = GoShip::payload($op, $user->id);
+                    $row = GoShip::seed($hidden['source'], $user->id, $hidden['outside']);
+                    if ($hidden['list'] === null) {
+                        $body[$hidden['key']] = $row['id'];
+                    } elseif (array_is_list($body[$hidden['list']])) {
+                        $body[$hidden['list']][0][$hidden['key']] = $row['id'];
+                    } else {
+                        $body[$hidden['list']][$hidden['key']] = $row['id'];
+                    }
+                    $r = GoShip::call($this, 'POST', GoShip::path($op), $user, $body);
+                    expect($r->status())->toBeIn([403, 404], $r->content());
+                });
+            }
+
             $serverOnly = null;
             foreach ($e['columns'] as $c) {
                 if ($serverOnly === null && $c['serverOnly'] && $c['column'] !== 'id'

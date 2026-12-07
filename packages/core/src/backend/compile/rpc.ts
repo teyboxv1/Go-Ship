@@ -10,6 +10,7 @@ import { executeGrants } from './helpers-sql';
 import { deny, guards, moveGuard, newRowCheck, rowGuard } from './rpc-guards';
 import { deleteBody } from './rpc-delete';
 import { nestedSql } from './rpc-nested';
+import { snapshotSql } from './rpc-snapshots';
 import { totalsRpc } from './rpc-totals';
 import { cast, hasDefault, inputColumns } from './rpc-parts';
 import { ownerColumn } from './rls';
@@ -118,18 +119,15 @@ function body(c: C, op: Operation, e: ContractEntity) {
     ...inputs.map((i) => ({ col: i.field.column, expr: cast(e, i.field, i.key) })),
   ];
   if (owner && !cols.some((x) => x.col === owner)) cols.push({ col: owner, expr: 'auth.uid()' });
-  // Snapshots (price or name at the time of sale) are copied from the linked row, never sent.
-  for (const f of e.fields.filter((x) => x.snapshotOf && !cols.some((c) => c.col === x.column))) {
-    const [source, sourceField] = f.snapshotOf!.split('.');
-    const parent = c.entities.find((x) => x.name === source);
-    const from = parent?.fields.find((x) => x.name === sourceField);
-    const link = inputs.find((i) => i.field.type === 'ref' && i.field.ref === source);
-    if (parent && from && link)
-      cols.push({
-        col: f.column,
-        expr: `(select p.${q(from.column)} from public.${q(parent.table)} p where p.id = ${cast(e, link.field, link.key)})`,
-      });
-  }
+  // Snapshots (price or name at the time of sale): copied from a linked row the caller may read.
+  const snapshots = snapshotSql(
+    c,
+    op,
+    e,
+    inputs,
+    cols.map((x) => x.col),
+  );
+  cols.push(...snapshots.cols);
   const missing = e.fields.filter(
     (f) => !hasDefault(e, f) && !cols.some((x) => x.col === f.column),
   );
@@ -144,6 +142,7 @@ function body(c: C, op: Operation, e: ContractEntity) {
       ...locks,
       ...todos,
       ...nested.before,
+      ...snapshots.checks,
       `  insert into public.${q(e.table)} (${cols.map((x) => q(x.col)).join(', ')})`,
       `  values (${cols.map((x) => x.expr).join(', ')})`,
       `  returning to_jsonb(${q(e.table)}.*) into result;`,

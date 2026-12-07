@@ -184,7 +184,7 @@ final class GoShip
         foreach ($inputs as $input) {
             $col = self::column($e, $input['column']);
             if ($col['type'] === 'ref' && $col['ref']) {
-                $parent = self::seed($col['ref'], $userId);
+                $parent = self::seed($col['ref'], $userId, self::readSlice($col['ref']) ?? []);
                 if ($col['column'] === $e['tenantColumn']) {
                     DB::table('tenant_members')->insertOrIgnore(['tenant_id' => $parent['id'], 'user_id' => $userId]);
                 }
@@ -246,6 +246,88 @@ final class GoShip
             default => str_contains($col['column'], 'email')
                 ? 'u'.$n.'@example.test'
                 : substr($col['field'].' '.$n, 0, 30),
+        };
+    }
+
+    /**
+     * Column values that put a new row in the slice signed-in users read (`published = true`), so
+     * a create may copy from it; [] when they read whole rows or their own. `$hidden` gives a row
+     * outside that slice instead (only for a slice of one yes/no column), or null.
+     *
+     * @return array<string, mixed>|null
+     */
+    public static function readSlice(string $entity, bool $hidden = false): ?array
+    {
+        $e = Contract::entity($entity);
+        $reads = array_values(array_filter(
+            Contract::get()['policies'],
+            fn (array $p): bool => $p['entity'] === $entity && $p['action'] === 'read' && $p['role'] !== 'anon',
+        ));
+        $sliced = $reads !== [];
+        foreach ($reads as $p) {
+            $sliced = $sliced && $p['condition'] === 'all' && ! empty($p['where']);
+        }
+        if (! $sliced) {
+            return $hidden ? null : [];
+        }
+        $where = $reads[0]['where'];
+        if (! $hidden) {
+            $out = [];
+            foreach ($where as $w) {
+                $out[$w['column']] = self::typed($e, $w['column'], $w['value']);
+            }
+
+            return $out;
+        }
+        if (count($where) !== 1 || self::column($e, $where[0]['column'])['type'] !== 'bool') {
+            return null;
+        }
+
+        return [$where[0]['column'] => ! self::typed($e, $where[0]['column'], $where[0]['value'])];
+    }
+
+    /**
+     * A link whose row the create copies values from (a line's price), when the caller reads only
+     * a slice of that table (published products): the key, its line list if any, a row outside it.
+     *
+     * @param  array<string, mixed>  $op
+     * @return array{key: string, list: string|null, source: string, outside: array<string, mixed>}|null
+     */
+    public static function hiddenSnapshot(array $op): ?array
+    {
+        $parts = [['entity' => $op['entity'], 'inputs' => $op['inputs'], 'list' => null]];
+        foreach ($op['nested'] as $n) {
+            $parts[] = ['entity' => $n['entity'], 'inputs' => $n['inputs'], 'list' => $n['key']];
+        }
+        foreach ($parts as $part) {
+            $e = Contract::entity($part['entity']);
+            foreach ($e['columns'] as $col) {
+                if (! $col['snapshotOf']) {
+                    continue;
+                }
+                $source = explode('.', $col['snapshotOf'])[0];
+                foreach ($part['inputs'] as $i) {
+                    if (self::column($e, $i['column'])['ref'] !== $source) {
+                        continue;
+                    }
+                    $outside = self::readSlice($source, true);
+                    if ($outside !== null) {
+                        return ['key' => $i['key'], 'list' => $part['list'], 'source' => $source, 'outside' => $outside];
+                    }
+                }
+            }
+        }
+
+        return null;
+    }
+
+    /** @param array<string, mixed> $e */
+    private static function typed(array $e, string $column, mixed $v): mixed
+    {
+        return match (self::column($e, $column)['type']) {
+            'bool' => $v === true || $v === 'true',
+            'int', 'money', 'numeric' => $v + 0,
+            default => $v,
         };
     }
 

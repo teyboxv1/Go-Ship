@@ -2793,6 +2793,9 @@ begin
     raise exception 'Send at least one of items' using errcode = '22023';
   end if;
   perform 1 from public."perfumes" where id in (select (x->>'perfume')::uuid from jsonb_array_elements(payload->'items') x) for update;
+  if exists (select 1 from jsonb_array_elements(payload->'items') as item where (item->>'perfume')::uuid is not null and not exists (select 1 from public."perfumes" p where p.id = (item->>'perfume')::uuid and (("published" = 'true')))) then
+    raise exception 'Not found: a Perfume you may not see' using errcode = '42501';
+  end if;
   insert into public."addresses" ("city", "street", "customer_id")
   values ((payload->'address')->>'city', (payload->'address')->>'street', auth.uid())
   returning id into nested_2;
@@ -3357,6 +3360,9 @@ begin
     raise exception 'Send at least one of items' using errcode = '22023';
   end if;
   perform 1 from public."perfumes" where id in (select (x->>'perfume')::uuid from jsonb_array_elements(payload->'items') x) for update;
+  if exists (select 1 from jsonb_array_elements(payload->'items') as item where (item->>'perfume')::uuid is not null and not exists (select 1 from public."perfumes" p where p.id = (item->>'perfume')::uuid and (("published" = 'true')))) then
+    raise exception 'Not found: a Perfume you may not see' using errcode = '42501';
+  end if;
   insert into public."addresses" ("city", "street", "customer_id")
   values ((payload->'address')->>'city', (payload->'address')->>'street', auth.uid())
   returning id into nested_2;

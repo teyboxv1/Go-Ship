@@ -1,6 +1,7 @@
 import type { BackendContractContent, ContractEntity, Operation } from '@go-ship/schemas';
 import { cast, hasDefault, inputColumns } from './rpc-parts';
 import { deny, rowGuard } from './rpc-guards';
+import { snapshotSql } from './rpc-snapshots';
 import { ownerColumn } from './rls';
 import { lit, q } from './sql';
 
@@ -22,6 +23,7 @@ function nestedCheck(c: C, op: Operation, ne: ContractEntity, ids: string): stri
 }
 
 type C = BackendContractContent;
+type Nested = Operation['nested'][number];
 interface Col {
   col: string;
   expr: string;
@@ -40,36 +42,28 @@ export interface NestedSql {
   locked: string[];
 }
 
-/** Columns of one nested row: inputs from `src`, owner, snapshots, TODOs for the rest. */
-function rowCols(c: C, ne: ContractEntity, input: string[], src: string, fixed: Col[]) {
+/**
+ * Columns of one nested row: inputs from `src`, owner, snapshots (with their read checks; `list`
+ * is the JSON array of lines), TODOs for the rest.
+ */
+function rowCols(c: C, op: Operation, ne: ContractEntity, n: Nested, src: string, fixed: Col[]) {
+  const inputs = inputColumns(ne, { input: n.input });
   const cols: Col[] = [
     ...fixed,
-    ...inputColumns(ne, { input }).map((i) => ({
-      col: i.field.column,
-      expr: cast(ne, i.field, i.key, src),
-    })),
+    ...inputs.map((i) => ({ col: i.field.column, expr: cast(ne, i.field, i.key, src) })),
   ];
   const owner = ne.owner.via === 'self' ? ownerColumn(ne) : '';
   if (owner && !cols.some((x) => x.col === owner)) cols.push({ col: owner, expr: 'auth.uid()' });
-  for (const f of ne.fields.filter((x) => x.snapshotOf && !cols.some((y) => y.col === x.column))) {
-    const [source, sourceField] = f.snapshotOf!.split('.');
-    const parent = c.entities.find((x) => x.name === source);
-    const from = parent?.fields.find((x) => x.name === sourceField);
-    const link = inputColumns(ne, { input }).find(
-      (i) => i.field.type === 'ref' && i.field.ref === source,
-    );
-    if (parent && from && link)
-      cols.push({
-        col: f.column,
-        expr: `(select p.${q(from.column)} from public.${q(parent.table)} p where p.id = ${cast(ne, link.field, link.key, src)})`,
-      });
-  }
+  const list = n.link === 'parent' ? undefined : `payload->${lit(n.key)}`;
+  const taken = cols.map((x) => x.col);
+  const snapshots = snapshotSql(c, op, ne, inputs, taken, src, list);
+  cols.push(...snapshots.cols);
   const missing = ne.fields.filter(
     (f) => !hasDefault(ne, f) && !cols.some((x) => x.col === f.column),
   );
   for (const f of missing)
     cols.push({ col: f.column, expr: `null /* TODO: set ${f.name} on the server */` });
-  return { cols, complete: missing.length === 0 };
+  return { cols, complete: missing.length === 0, checks: snapshots.checks };
 }
 
 export function nestedSql(c: C, op: Operation): NestedSql {
@@ -87,10 +81,11 @@ export function nestedSql(c: C, op: Operation): NestedSql {
     const v = `nested_${i + 1}`;
     const json = `(payload->${lit(n.key)})`;
     if (n.link === 'parent') {
-      const r = rowCols(c, ne, n.input, json, []);
+      const r = rowCols(c, op, ne, n, json, []);
       out.complete &&= r.complete;
       out.declare.push(`${v} uuid;`);
       out.before.push(
+        ...r.checks,
         `  insert into public.${q(ne.table)} (${r.cols.map((x) => q(x.col)).join(', ')})`,
         `  values (${r.cols.map((x) => x.expr).join(', ')})`,
         `  returning id into ${v};`,
@@ -99,7 +94,8 @@ export function nestedSql(c: C, op: Operation): NestedSql {
       out.cols.push({ col: n.column, expr: v });
       return;
     }
-    const r = rowCols(c, ne, n.input, 'item', [{ col: n.column, expr: `(result->>'id')::uuid` }]);
+    const lineOf = [{ col: n.column, expr: `(result->>'id')::uuid` }];
+    const r = rowCols(c, op, ne, n, 'item', lineOf);
     out.complete &&= r.complete;
     out.declare.push(`${v} jsonb;`);
     out.before.push(
@@ -116,6 +112,7 @@ export function nestedSql(c: C, op: Operation): NestedSql {
           `  perform 1 from public.${q(lockT.table)} where id in (select ${cast(ne, ref.field, ref.key, 'x')} from jsonb_array_elements(payload->${lit(n.key)}) x) for update;`,
         );
     }
+    out.before.push(...r.checks);
     out.after.push(
       `  with ins as (`,
       `    insert into public.${q(ne.table)} (${r.cols.map((x) => q(x.col)).join(', ')})`,

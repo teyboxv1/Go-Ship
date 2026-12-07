@@ -52,13 +52,18 @@ export async function prepare(x: WriteCtx, tx: Db, entity: string, values: Row) 
     const [source, field] = col.snapshotOf!.split('.');
     const parent = x.c.entities[source!];
     const from = parent?.columns.find((y) => y.field === field);
-    const link = e.columns.find((y) => y.ref === source && values[y.column] !== undefined);
+    const link = e.columns.find((y) => y.ref === source && values[y.column] != null);
     if (parent && from && link) {
-      const found = await rows(
-        tx,
-        sql`select ${ident(from.column)} as v from ${ident(parent.table)} where id = ${values[link.column]}::uuid`,
-      );
-      values[col.column] = found[0]?.v;
+      // Copied only from a row the caller may read (never an unpublished product's price).
+      const readable = scope(x.c, source!, 'read', x.viewer);
+      const found = readable
+        ? await rows(
+            tx,
+            sql`select ${ident(from.column)} as v from ${ident(parent.table)} where id = ${values[link.column]}::uuid and (${readable})`,
+          )
+        : [];
+      if (!found[0]) throw new HttpError(404, 'not_found', `No ${source} you may see.`);
+      values[col.column] = found[0].v;
     }
   }
 }
