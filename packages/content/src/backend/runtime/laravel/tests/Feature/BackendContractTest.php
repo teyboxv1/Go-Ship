@@ -99,6 +99,28 @@ foreach ($contract['operations'] as $op) {
                 });
             }
 
+            // C2-D: a reference the write policies do not check must name a row the caller may read.
+            foreach (GoShip::hiddenLinks($op) as $link) {
+                if (($hidden !== null && $hidden['source'] === $link['target'] && $hidden['key'] === $link['key'])
+                    || ($missing && in_array($op['id'], RuleRunner::pending(), true))) {
+                    continue;
+                }
+                it('refuses links to '.$link['target'].' rows the caller may not see ('.$link['key'].')', function () use ($op, $staffOnly, $link) {
+                    $user = $staffOnly ? $this->staff : $this->a;
+                    $body = GoShip::payload($op, $user->id);
+                    $row = GoShip::seed($link['target'], $link['other'] ? $this->b->id : $user->id, $link['outside']);
+                    if ($link['list'] === null) {
+                        $body[$link['key']] = $row['id'];
+                    } elseif (array_is_list($body[$link['list']])) {
+                        $body[$link['list']][0][$link['key']] = $row['id'];
+                    } else {
+                        $body[$link['list']][$link['key']] = $row['id'];
+                    }
+                    $r = GoShip::call($this, 'POST', GoShip::path($op), $user, $body);
+                    expect($r->status())->toBeIn([403, 404], $r->content());
+                });
+            }
+
             $serverOnly = null;
             foreach ($e['columns'] as $c) {
                 if ($serverOnly === null && $c['serverOnly'] && $c['column'] !== 'id'
@@ -239,6 +261,7 @@ foreach ($contract['entities'] as $name => $e) {
             expect($first->status())->toBe(201, $first->content());
             // Another user who may book too (a role only the server grants, when the op needs one).
             $other = GoShip::shopUser($op, 'overlap');
+            GoShip::joinLinked($op, $body, $other->id);
             expect(GoShip::call($this, 'POST', GoShip::path($op), $other, $body)->status())->toBe(409);
         });
     }

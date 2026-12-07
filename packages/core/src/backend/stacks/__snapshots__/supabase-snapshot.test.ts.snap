@@ -140,7 +140,7 @@ grant insert ("barber_id", "starts_at", "ends_at"), update ("barber_id", "starts
 
 drop policy if exists "appointments_create_authenticated" on public."appointments";
 create policy "appointments_create_authenticated" on public."appointments"
-  for insert to authenticated with check (("appointments"."customer_id" = auth.uid()));
+  for insert to authenticated with check ((("appointments"."customer_id" = auth.uid()) and ("appointments"."barber_id" is null or exists (select 1 from public."barbers" r where r.id = "appointments"."barber_id"))));
 
 drop policy if exists "appointments_read_authenticated" on public."appointments";
 create policy "appointments_read_authenticated" on public."appointments"
@@ -171,6 +171,9 @@ begin
     if found then return result; end if;
   end if;
   -- INV-1 (R1, constraint): One booking per slot
+  if (payload->>'barber')::uuid is not null and not exists (select 1 from public."barbers" p where p.id = (payload->>'barber')::uuid and ((true))) then
+    raise exception 'Not found: a Barber you may not see' using errcode = '42501';
+  end if;
   insert into public."appointments" ("barber_id", "starts_at", "ends_at", "customer_id")
   values ((payload->>'barber')::uuid, (payload->>'startsAt')::timestamptz, (payload->>'endsAt')::timestamptz, auth.uid())
   returning to_jsonb("appointments".*) into result;
@@ -408,7 +411,7 @@ grant insert ("barber_id", "starts_at", "ends_at"), update ("barber_id", "starts
 
 drop policy if exists "appointments_create_authenticated" on public."appointments";
 create policy "appointments_create_authenticated" on public."appointments"
-  for insert to authenticated with check (("appointments"."customer_id" = auth.uid()));
+  for insert to authenticated with check ((("appointments"."customer_id" = auth.uid()) and ("appointments"."barber_id" is null or exists (select 1 from public."barbers" r where r.id = "appointments"."barber_id"))));
 
 drop policy if exists "appointments_read_authenticated" on public."appointments";
 create policy "appointments_read_authenticated" on public."appointments"
@@ -439,6 +442,9 @@ begin
     if found then return result; end if;
   end if;
   -- INV-1 (R1, constraint): One booking per slot
+  if (payload->>'barber')::uuid is not null and not exists (select 1 from public."barbers" p where p.id = (payload->>'barber')::uuid and ((true))) then
+    raise exception 'Not found: a Barber you may not see' using errcode = '42501';
+  end if;
   insert into public."appointments" ("barber_id", "starts_at", "ends_at", "customer_id")
   values ((payload->>'barber')::uuid, (payload->>'startsAt')::timestamptz, (payload->>'endsAt')::timestamptz, auth.uid())
   returning to_jsonb("appointments".*) into result;
@@ -710,11 +716,11 @@ create policy "visits_read_authenticated" on public."visits"
 
 drop policy if exists "visits_create_authenticated" on public."visits";
 create policy "visits_create_authenticated" on public."visits"
-  for insert to authenticated with check (("visits"."patient_id" = auth.uid()));
+  for insert to authenticated with check ((("visits"."patient_id" = auth.uid()) and ("visits"."clinic_id" is null or exists (select 1 from public."clinics" r where r.id = "visits"."clinic_id"))));
 
 drop policy if exists "visits_update_authenticated" on public."visits";
 create policy "visits_update_authenticated" on public."visits"
-  for update to authenticated using (("visits"."patient_id" = auth.uid())) with check (("visits"."patient_id" = auth.uid()));
+  for update to authenticated using (("visits"."patient_id" = auth.uid())) with check ((("visits"."patient_id" = auth.uid()) and ("visits"."clinic_id" is null or exists (select 1 from public."clinics" r where r.id = "visits"."clinic_id"))));
 
 alter table public."reviews" enable row level security;
 grant select on public."reviews" to anon, authenticated;
@@ -756,6 +762,9 @@ begin
     if found then return result; end if;
   end if;
   -- INV-1 (R1, constraint): No overlapping visits per clinic
+  if (payload->>'clinic')::uuid is not null and not exists (select 1 from public."clinics" p where p.id = (payload->>'clinic')::uuid and ((true))) then
+    raise exception 'Not found: a Clinic you may not see' using errcode = '42501';
+  end if;
   insert into public."visits" ("clinic_id", "starts_at", "ends_at", "reason", "patient_id")
   values ((payload->>'clinic')::uuid, (payload->>'startsAt')::timestamptz, (payload->>'endsAt')::timestamptz, payload->>'reason', auth.uid())
   returning to_jsonb("visits".*) into result;
@@ -1049,11 +1058,11 @@ create policy "visits_read_authenticated" on public."visits"
 
 drop policy if exists "visits_create_authenticated" on public."visits";
 create policy "visits_create_authenticated" on public."visits"
-  for insert to authenticated with check (("visits"."patient_id" = auth.uid()));
+  for insert to authenticated with check ((("visits"."patient_id" = auth.uid()) and ("visits"."clinic_id" is null or exists (select 1 from public."clinics" r where r.id = "visits"."clinic_id"))));
 
 drop policy if exists "visits_update_authenticated" on public."visits";
 create policy "visits_update_authenticated" on public."visits"
-  for update to authenticated using (("visits"."patient_id" = auth.uid())) with check (("visits"."patient_id" = auth.uid()));
+  for update to authenticated using (("visits"."patient_id" = auth.uid())) with check ((("visits"."patient_id" = auth.uid()) and ("visits"."clinic_id" is null or exists (select 1 from public."clinics" r where r.id = "visits"."clinic_id"))));
 
 alter table public."reviews" enable row level security;
 grant select on public."reviews" to anon, authenticated;
@@ -1095,6 +1104,9 @@ begin
     if found then return result; end if;
   end if;
   -- INV-1 (R1, constraint): No overlapping visits per clinic
+  if (payload->>'clinic')::uuid is not null and not exists (select 1 from public."clinics" p where p.id = (payload->>'clinic')::uuid and ((true))) then
+    raise exception 'Not found: a Clinic you may not see' using errcode = '42501';
+  end if;
   insert into public."visits" ("clinic_id", "starts_at", "ends_at", "reason", "patient_id")
   values ((payload->>'clinic')::uuid, (payload->>'startsAt')::timestamptz, (payload->>'endsAt')::timestamptz, payload->>'reason', auth.uid())
   returning to_jsonb("visits".*) into result;
@@ -2121,7 +2133,7 @@ grant insert ("listing_id", "amount"), update ("listing_id", "amount") on public
 
 drop policy if exists "offers_create_authenticated" on public."offers";
 create policy "offers_create_authenticated" on public."offers"
-  for insert to authenticated with check (("offers"."buyer_id" = auth.uid())
+  for insert to authenticated with check ((("offers"."buyer_id" = auth.uid()) and ("offers"."listing_id" is null or exists (select 1 from public."listings" r where r.id = "offers"."listing_id")))
     or (exists (select 1 from public."listings" t1 where t1.id = "offers"."listing_id" and public.is_member(t1."store_id"))));
 
 drop policy if exists "offers_read_authenticated" on public."offers";
@@ -2393,7 +2405,7 @@ grant insert ("listing_id", "amount"), update ("listing_id", "amount") on public
 
 drop policy if exists "offers_create_authenticated" on public."offers";
 create policy "offers_create_authenticated" on public."offers"
-  for insert to authenticated with check (("offers"."buyer_id" = auth.uid())
+  for insert to authenticated with check ((("offers"."buyer_id" = auth.uid()) and ("offers"."listing_id" is null or exists (select 1 from public."listings" r where r.id = "offers"."listing_id")))
     or (exists (select 1 from public."listings" t1 where t1.id = "offers"."listing_id" and public.is_member(t1."store_id"))));
 
 drop policy if exists "offers_read_authenticated" on public."offers";
@@ -2779,7 +2791,7 @@ grant insert ("address_id"), update ("address_id") on public."orders" to authent
 
 drop policy if exists "orders_create_authenticated" on public."orders";
 create policy "orders_create_authenticated" on public."orders"
-  for insert to authenticated with check (("orders"."shopper_id" = auth.uid()));
+  for insert to authenticated with check ((("orders"."shopper_id" = auth.uid()) and ("orders"."address_id" is null or exists (select 1 from public."addresses" r where r.id = "orders"."address_id"))));
 
 drop policy if exists "orders_read_authenticated" on public."orders";
 create policy "orders_read_authenticated" on public."orders"
@@ -2794,7 +2806,7 @@ grant insert ("order_id", "perfume_id", "quantity"), update ("order_id", "perfum
 
 drop policy if exists "order_items_create_authenticated" on public."order_items";
 create policy "order_items_create_authenticated" on public."order_items"
-  for insert to authenticated with check ((exists (select 1 from public."orders" p1 where p1.id = "order_items"."order_id" and p1."shopper_id" = auth.uid())));
+  for insert to authenticated with check (((exists (select 1 from public."orders" p1 where p1.id = "order_items"."order_id" and p1."shopper_id" = auth.uid())) and ("order_items"."perfume_id" is null or exists (select 1 from public."perfumes" r where r.id = "order_items"."perfume_id"))));
 
 drop policy if exists "order_items_read_authenticated" on public."order_items";
 create policy "order_items_read_authenticated" on public."order_items"
@@ -3355,7 +3367,7 @@ grant insert ("address_id"), update ("address_id") on public."orders" to authent
 
 drop policy if exists "orders_create_authenticated" on public."orders";
 create policy "orders_create_authenticated" on public."orders"
-  for insert to authenticated with check (("orders"."shopper_id" = auth.uid()));
+  for insert to authenticated with check ((("orders"."shopper_id" = auth.uid()) and ("orders"."address_id" is null or exists (select 1 from public."addresses" r where r.id = "orders"."address_id"))));
 
 drop policy if exists "orders_read_authenticated" on public."orders";
 create policy "orders_read_authenticated" on public."orders"
@@ -3370,7 +3382,7 @@ grant insert ("order_id", "perfume_id", "quantity"), update ("order_id", "perfum
 
 drop policy if exists "order_items_create_authenticated" on public."order_items";
 create policy "order_items_create_authenticated" on public."order_items"
-  for insert to authenticated with check ((exists (select 1 from public."orders" p1 where p1.id = "order_items"."order_id" and p1."shopper_id" = auth.uid())));
+  for insert to authenticated with check (((exists (select 1 from public."orders" p1 where p1.id = "order_items"."order_id" and p1."shopper_id" = auth.uid())) and ("order_items"."perfume_id" is null or exists (select 1 from public."perfumes" r where r.id = "order_items"."perfume_id"))));
 
 drop policy if exists "order_items_read_authenticated" on public."order_items";
 create policy "order_items_read_authenticated" on public."order_items"
@@ -3740,7 +3752,7 @@ grant insert ("flight_id", "email"), update ("flight_id", "email") on public."bo
 
 drop policy if exists "bookings_create_authenticated" on public."bookings";
 create policy "bookings_create_authenticated" on public."bookings"
-  for insert to authenticated with check (("bookings"."traveler_id" = auth.uid()));
+  for insert to authenticated with check ((("bookings"."traveler_id" = auth.uid()) and ("bookings"."flight_id" is null or exists (select 1 from public."flights" r where r.id = "bookings"."flight_id"))));
 
 drop policy if exists "bookings_read_authenticated" on public."bookings";
 create policy "bookings_read_authenticated" on public."bookings"
@@ -3770,6 +3782,9 @@ begin
   perform 1 from public."flights" where id = (payload->>'flight')::uuid for update;
   -- INV-1 (R2, transaction): Seats never negative
   -- INV-2 (R3, service): Server computes total
+  if (payload->>'flight')::uuid is not null and not exists (select 1 from public."flights" p where p.id = (payload->>'flight')::uuid and ((auth.uid() is not null and ((true))) or (auth.uid() is null and ((true))))) then
+    raise exception 'Not found: a Flight you may not see' using errcode = '42501';
+  end if;
   insert into public."bookings" ("flight_id", "email", "traveler_id", "total")
   values ((payload->>'flight')::uuid, payload->>'email', auth.uid(), null /* TODO: set total on the server */)
   returning to_jsonb("bookings".*) into result;
@@ -4018,7 +4033,7 @@ grant insert ("flight_id", "email"), update ("flight_id", "email") on public."bo
 
 drop policy if exists "bookings_create_authenticated" on public."bookings";
 create policy "bookings_create_authenticated" on public."bookings"
-  for insert to authenticated with check (("bookings"."traveler_id" = auth.uid()));
+  for insert to authenticated with check ((("bookings"."traveler_id" = auth.uid()) and ("bookings"."flight_id" is null or exists (select 1 from public."flights" r where r.id = "bookings"."flight_id"))));
 
 drop policy if exists "bookings_read_authenticated" on public."bookings";
 create policy "bookings_read_authenticated" on public."bookings"
@@ -4048,6 +4063,9 @@ begin
   perform 1 from public."flights" where id = (payload->>'flight')::uuid for update;
   -- INV-1 (R2, transaction): Seats never negative
   -- INV-2 (R3, service): Server computes total
+  if (payload->>'flight')::uuid is not null and not exists (select 1 from public."flights" p where p.id = (payload->>'flight')::uuid and ((auth.uid() is not null and ((true))) or (auth.uid() is null and ((true))))) then
+    raise exception 'Not found: a Flight you may not see' using errcode = '42501';
+  end if;
   insert into public."bookings" ("flight_id", "email", "traveler_id", "total")
   values ((payload->>'flight')::uuid, payload->>'email', auth.uid(), null /* TODO: set total on the server */)
   returning to_jsonb("bookings".*) into result;

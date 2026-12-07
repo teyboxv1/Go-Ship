@@ -10,7 +10,7 @@ import { executeGrants } from './helpers-sql';
 import { deny, guards, moveGuard, newRowCheck, rowGuard } from './rpc-guards';
 import { deleteBody } from './rpc-delete';
 import { nestedSql } from './rpc-nested';
-import { snapshotSql } from './rpc-snapshots';
+import { linkChecks, snapshotSql } from './rpc-snapshots';
 import { totalsRpc } from './rpc-totals';
 import { cast, hasDefault, inputColumns } from './rpc-parts';
 import { ownerColumn } from './rls';
@@ -96,6 +96,8 @@ function body(c: C, op: Operation, e: ContractEntity) {
       inputs,
       lines: [
         ...locks,
+        // C2-D: a changed reference must name a row the caller may read.
+        ...linkChecks(c, op, e, inputs),
         ...(sets.length
           ? [
               `  update public.${q(e.table)} set ${sets.join(', ')}`,

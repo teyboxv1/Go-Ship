@@ -131,8 +131,35 @@ final class Engine
         if ($e['owner'] === 'tenant' && $e['tenantSql'] && ! $this->createsForAll($entity)) {
             $this->assertMember($e, $values);
         }
+        $values = $this->snapshots($e, $values);
+        $this->assertLinksVisible($op, $entity, $values);
 
-        return $this->snapshots($e, $values);
+        return $values;
+    }
+
+    /**
+     * C2-D: every reference the operation sets that its write policies do not check names a row
+     * the caller may read (never another shop's equipment or a listing they cannot see).
+     *
+     * @param  array<string, mixed>  $op
+     * @param  array<string, mixed>  $values
+     */
+    private function assertLinksVisible(array $op, string $entity, array $values): void
+    {
+        foreach ($op['links'] ?? [] as $l) {
+            if ($l['entity'] !== $entity || ($values[$l['column']] ?? null) === null) {
+                continue;
+            }
+            $target = Contract::get()['entities'][$l['target']] ?? null;
+            $readable = Access::scope($l['target'], 'read', $this->viewer);
+            $found = $target !== null && $readable !== null && DB::table($target['table'])
+                ->where('id', $values[$l['column']])
+                ->whereRaw('('.$readable[0].')', $readable[1])
+                ->exists();
+            if (! $found) {
+                throw new HttpError(404, 'not_found', 'No '.$l['target'].' you may see.');
+            }
+        }
     }
 
     /**
@@ -212,7 +239,9 @@ final class Engine
         $class = $this->model($op);
 
         return DB::transaction(function () use ($op, $id, $input, $class): array {
-            $ctx = new RuleContext($this->viewer, $input, self::inputValues($op, $input), $id, $op);
+            $values = self::inputValues($op, $input);
+            $this->assertLinksVisible($op, $op['entity'], $values);
+            $ctx = new RuleContext($this->viewer, $input, $values, $id, $op);
             RuleRunner::run($op['id'], $ctx);
             if (! $ctx->values) {
                 throw new HttpError(422, 'invalid_input', 'Nothing to change.');

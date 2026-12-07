@@ -8,7 +8,7 @@ import { drizzle as drizzlePostgres } from 'drizzle-orm/postgres-js';
 import postgres from 'postgres';
 import { contract, createApp } from '../server/app';
 import { ident, rows, type Db, type Row } from '../server/runtime/db';
-import type { Column, Entity } from '../server/runtime/types';
+import type { Column, Entity, Operation } from '../server/runtime/types';
 
 export const ORIGIN = 'http://localhost:3000';
 const MIGRATIONS = join(import.meta.dirname, '..', 'server', 'db', 'migrations');
@@ -149,6 +149,32 @@ export function readSlice(entity: string, hidden = false): Row | null {
   const flag = where.length === 1 ? where[0]! : null;
   const bool = flag && e.columns.find((c) => c.column === flag.column)?.type === 'bool';
   return flag && bool ? { [flag.column]: !typed(e, flag.column, flag.value) } : null;
+}
+
+/**
+ * C2-D: references an operation sets that its write policies do not check, each with a row the
+ * caller may not read (outside a published slice, or another user's or shop's row: `other`).
+ * None for a table whose every row the caller reads.
+ */
+export function hiddenLinks(op: Operation) {
+  return op.links.flatMap((l) => {
+    const slice = readSlice(l.target, true);
+    const reads = contract.policies.filter(
+      (p) => p.entity === l.target && p.action === 'read' && p.role !== 'anon',
+    );
+    const scoped =
+      reads.length > 0 && reads.every((p) => p.condition === 'own' || p.condition === 'tenant');
+    const n = op.nested.find((x) => x.entity === l.entity);
+    const part =
+      l.entity === op.entity
+        ? { inputs: op.inputs, list: null }
+        : n
+          ? { inputs: n.inputs, list: n.key }
+          : null;
+    const key = part?.inputs.find((i) => i.column === l.column)?.key;
+    if ((!slice && !scoped) || !part || !key) return [];
+    return [{ key, list: part.list, target: l.target, outside: slice ?? {}, other: !slice }];
+  });
 }
 
 let counter = 0;

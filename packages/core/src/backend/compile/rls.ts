@@ -6,6 +6,7 @@ import { ownerColumn, ownerParent } from '../resolve';
 import { sqlLiteral } from '../grants/condition-sql';
 import { hiddenColumns, writableColumns, writeColumns } from './grant-columns';
 import { HAS_ROLE, noTableDdl, tenantSql } from './helpers-sql';
+import { linkCheckSql, withLinkCheck } from './linked-rows';
 import { lit, q } from './sql';
 
 type C = BackendContractContent;
@@ -138,7 +139,7 @@ function grantsFor(c: C, e: ContractEntity): string {
 
 /** One Postgres policy per table + action + Postgres role: the contract roles OR-ed together. */
 function policiesFor(c: C, e: ContractEntity): string[] {
-  const groups = new Map<string, string[]>();
+  const groups = new Map<string, { using: string[]; check: string[] }>();
   for (const p of c.policies.filter((x) => x.entity === e.name)) {
     const role = pgRole(c, p.role);
     if (!role) continue;
@@ -152,19 +153,26 @@ function policiesFor(c: C, e: ContractEntity): string[] {
         ? 'true'
         : `(${cond})`;
     const key = `${p.action}|${role}`;
-    groups.set(key, [...new Set([...(groups.get(key) ?? []), expr])]);
+    const prev = groups.get(key) ?? { using: [], check: [] };
+    // C2-D: the row as written may only reference rows the caller can read (never in USING).
+    const check = withLinkCheck(expr, linkCheckSql(c, e, p));
+    groups.set(key, {
+      using: [...new Set([...prev.using, expr])],
+      check: [...new Set([...prev.check, check])],
+    });
   }
-  return [...groups].map(([key, exprs]) => {
+  const or = (xs: string[]) => (xs.includes('true') ? 'true' : xs.join('\n    or '));
+  return [...groups].map(([key, g]) => {
     const [action, role] = key.split('|') as [Policy['action'], PgRole];
-    const expr = exprs.includes('true') ? 'true' : exprs.join('\n    or ');
+    const [expr, check] = [or(g.using), or(g.check)];
     const name = q(`${e.table}_${action}_${role}`);
     const body =
       action === 'read'
         ? `for select to ${role} using (${expr})`
         : action === 'create'
-          ? `for insert to ${role} with check (${expr})`
+          ? `for insert to ${role} with check (${check})`
           : action === 'update'
-            ? `for update to ${role} using (${expr}) with check (${expr})`
+            ? `for update to ${role} using (${expr}) with check (${check})`
             : `for delete to ${role} using (${expr})`;
     return `drop policy if exists ${name} on public.${q(e.table)};\ncreate policy ${name} on public.${q(e.table)}\n  ${body};`;
   });

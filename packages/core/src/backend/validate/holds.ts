@@ -13,6 +13,8 @@ const OPERATION_SCOPED = new Set([
   'grant-revoked',
   // C2-C: confirmed grants whose fields one column grant cannot keep apart (never containment).
   'grant-fields-unenforced',
+  // C2-D: sets a reference to rows its callers may not read (cannot be checked: held).
+  'linked-row-unreadable',
 ]);
 
 const operationScoped = (c: BackendContractContent, f: ValidationFinding) =>

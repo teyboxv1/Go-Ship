@@ -15,15 +15,19 @@ const heldOf = (target: 'typescript' | 'laravel' | 'supabase') => {
 
 describe('held routes file (C0)', () => {
   it.each(['typescript', 'laravel'] as const)(
-    '%s: lists the held browseListings route, which the runtime contract does not serve',
+    '%s: lists the held routes (browseListings; C2-D: makeOffer), which the runtime contract does not serve',
     (target) => {
       const { files, held } = heldOf(target);
       expect(JSON.parse(held!.content)).toEqual([
         { id: 'browseListings', method: 'GET', path: '/api/v1/browse-listings' },
+        // C2-D: buyers may not read listings (R1 is not enforceable yet), so an offer could name
+        // any listing, a draft one included: held.
+        { id: 'makeOffer', method: 'POST', path: '/api/v1/make-offer' },
       ]);
       const contractFile = files.find((f) => f.path.endsWith('contract.json'))!;
       const ops = JSON.parse(contractFile.content).operations as { id: string }[];
       expect(ops.map((o) => o.id)).not.toContain('browseListings');
+      expect(ops.map((o) => o.id)).not.toContain('makeOffer');
     },
   );
 

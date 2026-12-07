@@ -49,10 +49,11 @@ const PROBES: [string, string][] = [
 ];
 
 describe('T-SEC-1: seller isolation (marketplace)', () => {
-  it('compiles with every seller operation scoped to the store; only the unfiltered public browse is held', () => {
+  it('compiles with every seller operation scoped to the store; the unfiltered public browse and the offer are held', () => {
     const c = contract();
     // R1 "Buyers read live listings only" (rls on Listing): an unfiltered public read cannot carry it.
-    expect(c.validation.filter((f) => f.status === 'failed').map((f) => f.subject)).toEqual(['browseListings']);
+    // C2-D: so buyers read no listing, and an offer could name any (a draft one): held too.
+    expect(c.validation.filter((f) => f.status === 'failed').map((f) => f.subject)).toEqual(['browseListings', 'makeOffer']);
     expect(c.policies.filter((p) => p.role === 'Seller').every((p) => p.condition === 'tenant')).toBe(true);
   });
 

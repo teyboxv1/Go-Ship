@@ -1,5 +1,6 @@
 import type { BackendContractContent, ContractEntity, Operation, Policy } from '@go-ship/schemas';
-import { grantedRole, SIGNED_IN } from '../access/roles';
+import { grantedRole } from '../access/roles';
+import { actsUnder } from './linked-rows';
 import { condition, guard } from './rls';
 import { lit, q } from './sql';
 
@@ -11,12 +12,8 @@ import { lit, q } from './sql';
 
 type C = BackendContractContent;
 
-/**
- * Policies a caller with one of `roles` acts under. C2-C: "every signed-in user" grants apply to
- * any role (as in the runtimes), except for status moves, which name the roles that make them.
- */
-const actsUnder = (p: Policy, roles: string[], signedIn: boolean) =>
-  roles.includes(p.role) || (signedIn && roles.length > 0 && p.role === SIGNED_IN);
+// C2-C: "every signed-in user" grants apply to any role (as in the runtimes), except for status
+// moves, which name the roles that make them (signedIn false).
 
 /**
  * Rows a caller with one of `roles` may touch for `action`, as SQL on `row`: the OR of each

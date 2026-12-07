@@ -3,6 +3,7 @@ import { ANON } from '../../access/needs';
 import { grantedRole, SIGNED_IN } from '../../access/roles';
 import { hiddenColumns } from '../../compile/grant-columns';
 import { ownExpr, ownerColumn, tenantPathExpr } from '../../compile/rls';
+import { linkedRows } from '../../compile/linked-rows';
 import { inputColumns } from '../../compile/rpc-parts';
 import { opRoute } from '../../api/routes';
 import { camel } from '../../names';
@@ -119,6 +120,12 @@ export function runtimeContract(c: BackendContractContent) {
               },
             ];
           }),
+          // C2-D: references its write policies do not check (each must be a row the caller reads).
+          links: linkedRows(c, op).map((l) => ({
+            entity: l.entity,
+            column: l.column,
+            target: l.target,
+          })),
           query: r.kind === 'list' ? listQuery(c, op, e) : null,
           idempotent: op.idempotent,
           rateClass: op.rateClass,

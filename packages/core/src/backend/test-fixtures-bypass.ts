@@ -173,12 +173,19 @@ export const MARKETPLACE = {
       setListing("title = 'New', price = 5"),
       true,
     ),
+    // C2-D: buyers read no listing (R1 unenforceable), so makeOffer is held and the table refuses
+    // an offer on any listing, live or draft (it would let a buyer name an unpublished one).
     p(
       'makeOffer',
-      'shared grants: a buyer offer (positive control)',
+      'a buyer offer on a listing buyers may not read',
       U5,
       `insert into public.offers (listing_id, amount) values ('${L1}', 90) returning buyer_id`,
-      true,
+    ),
+    p(
+      'makeOffer',
+      'a buyer offer on a draft listing',
+      U5,
+      `insert into public.offers (listing_id, amount) values ('${L2}', 90) returning buyer_id`,
     ),
   ],
 };

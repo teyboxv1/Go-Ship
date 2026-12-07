@@ -81,6 +81,11 @@ export interface Operation {
     column: string;
     inputs: { key: string; column: string }[];
   }[];
+  /**
+   * C2-D: references the operation sets that its write policies do not check (an offer's listing,
+   * a reservation's equipment): each must name a row the caller may read.
+   */
+  links: { entity: string; column: string; target: string }[];
   /** Lists only. */
   query: ListQuery | null;
   idempotent: boolean;

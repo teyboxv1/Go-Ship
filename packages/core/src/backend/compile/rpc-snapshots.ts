@@ -4,6 +4,7 @@ import type {
   ContractField,
   Operation,
 } from '@go-ship/schemas';
+import { linkedRows } from './linked-rows';
 import { deny, rowGuard } from './rpc-guards';
 import { cast } from './rpc-parts';
 import { q } from './sql';
@@ -32,9 +33,46 @@ function readable(c: C, op: Operation, parent: ContractEntity): string {
   return `(auth.uid() is not null and (${signedIn})) or (auth.uid() is null and (${guest}))`;
 }
 
+/** Refuses the write when the row `id` links to is not one the caller may read. */
+function hiddenCheck(c: C, op: Operation, parent: ContractEntity, id: string, list?: string) {
+  const hidden = `${id} is not null and not exists (select 1 from public.${q(parent.table)} p where p.id = ${id} and (${readable(c, op, parent)}))`;
+  return [
+    list
+      ? `  if exists (select 1 from jsonb_array_elements(${list}) as item where ${hidden}) then`
+      : `  if ${hidden} then`,
+    ...deny(`Not found: a ${parent.name} you may not see`),
+    `  end if;`,
+  ];
+}
+
+/**
+ * C2-D: checks for the references of `e` the operation's write policies do not check (a
+ * reservation's equipment, an offer's listing), except keys in `done` (already checked).
+ */
+export function linkChecks(
+  c: C,
+  op: Operation,
+  e: ContractEntity,
+  inputs: Input[],
+  done: Set<string> = new Set(),
+  src?: string,
+  list?: string,
+): string[] {
+  return linkedRows(c, op)
+    .filter((l) => l.entity === e.name && !done.has(l.key))
+    .flatMap((l) => {
+      const input = inputs.find((i) => i.key === l.key);
+      const parent = c.entities.find((x) => x.name === l.target);
+      if (!input || !parent) return [];
+      done.add(l.key);
+      return hiddenCheck(c, op, parent, cast(e, input.field, input.key, src), list);
+    });
+}
+
 /**
  * Snapshot columns of `e` not in `taken`, copied from the row its input links to. `src` is the
  * JSON the inputs come from; `list` the JSON array of lines (each `item`) when `e` is a line.
+ * Its checks also cover every other reference the write policies do not check (C2-D).
  */
 export function snapshotSql(
   c: C,
@@ -60,14 +98,8 @@ export function snapshotSql(
     });
     if (checked.has(link.key)) continue;
     checked.add(link.key);
-    const hidden = `${id} is not null and not exists (select 1 from public.${q(parent.table)} p where p.id = ${id} and (${readable(c, op, parent)}))`;
-    out.checks.push(
-      list
-        ? `  if exists (select 1 from jsonb_array_elements(${list}) as item where ${hidden}) then`
-        : `  if ${hidden} then`,
-      ...deny(`Not found: a ${parent.name} you may not see`),
-      `  end if;`,
-    );
+    out.checks.push(...hiddenCheck(c, op, parent, id, list));
   }
+  out.checks.push(...linkChecks(c, op, e, inputs, checked, src, list));
   return out;
 }

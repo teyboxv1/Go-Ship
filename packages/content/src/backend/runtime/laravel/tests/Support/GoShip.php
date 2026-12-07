@@ -63,6 +63,28 @@ final class GoShip
     }
 
     /**
+     * C2-D: makes the user a member of the shops of the rows the body links to (so it may see them).
+     *
+     * @param  array<string, mixed>  $op
+     * @param  array<string, mixed>  $body
+     */
+    public static function joinLinked(array $op, array $body, string $userId): void
+    {
+        $e = Contract::entity($op['entity']);
+        foreach ($op['inputs'] as $i) {
+            $col = self::column($e, $i['column']);
+            $pe = $col['ref'] ? Contract::entity($col['ref']) : null;
+            if ($pe === null || ! self::directTenant($pe) || empty($body[$i['key']])) {
+                continue;
+            }
+            $t = DB::table($pe['table'])->where('id', $body[$i['key']])->value($pe['tenantColumn']);
+            if ($t !== null) {
+                self::join($userId, $t);
+            }
+        }
+    }
+
+    /**
      * A fresh user with every role the operation names (each shop test has its own two users).
      *
      * @param  array<string, mixed>  $op
@@ -185,8 +207,12 @@ final class GoShip
             $col = self::column($e, $input['column']);
             if ($col['type'] === 'ref' && $col['ref']) {
                 $parent = self::seed($col['ref'], $userId, self::readSlice($col['ref']) ?? []);
+                $pe = Contract::entity($col['ref']);
                 if ($col['column'] === $e['tenantColumn']) {
                     DB::table('tenant_members')->insertOrIgnore(['tenant_id' => $parent['id'], 'user_id' => $userId]);
+                } elseif (self::directTenant($pe)) {
+                    // C2-D: a linked row of a shop is one the caller may see (a member of its shop).
+                    self::join($userId, $parent[$pe['tenantColumn']]);
                 }
                 $body[$input['key']] = $parent['id'];
             } else {
@@ -319,6 +345,47 @@ final class GoShip
         }
 
         return null;
+    }
+
+    /**
+     * C2-D: references an operation sets that its write policies do not check, each with a row the
+     * caller may not read (outside a published slice, or another user's or shop's row: `other`).
+     *
+     * @param  array<string, mixed>  $op
+     * @return list<array{key: string, list: string|null, target: string, outside: array<string, mixed>, other: bool}>
+     */
+    public static function hiddenLinks(array $op): array
+    {
+        $out = [];
+        foreach ($op['links'] ?? [] as $l) {
+            $slice = self::readSlice($l['target'], true);
+            $reads = array_filter(
+                Contract::get()['policies'],
+                fn (array $p): bool => $p['entity'] === $l['target'] && $p['action'] === 'read' && $p['role'] !== 'anon',
+            );
+            $scoped = $reads !== [];
+            foreach ($reads as $p) {
+                $scoped = $scoped && in_array($p['condition'], ['own', 'tenant'], true);
+            }
+            $part = $l['entity'] === $op['entity'] ? ['inputs' => $op['inputs'], 'list' => null] : null;
+            foreach ($op['nested'] as $n) {
+                if ($part === null && $n['entity'] === $l['entity']) {
+                    $part = ['inputs' => $n['inputs'], 'list' => $n['key']];
+                }
+            }
+            $key = null;
+            foreach ($part['inputs'] ?? [] as $i) {
+                if ($i['column'] === $l['column']) {
+                    $key = $i['key'];
+                }
+            }
+            if (($slice === null && ! $scoped) || $part === null || $key === null) {
+                continue;
+            }
+            $out[] = ['key' => $key, 'list' => $part['list'], 'target' => $l['target'], 'outside' => $slice ?? [], 'other' => $slice === null];
+        }
+
+        return $out;
     }
 
     /** @param array<string, mixed> $e */

@@ -52,10 +52,14 @@ add('r4 barber grant removed', {
 add('r5 every grant removed', base);
 const extra = grant({ principal: { kind: 'signed-in' }, entity: 'Appointment', action: 'create' });
 add('r6 a proposed grant added', { ...base, grants: [...base.grants, extra] });
+// C2-D: booking names a barber, so it needs the barber list (a customer books only barbers they
+// may see): both are reconfirmed.
 add('r7 booking reconfirmed', {
   ...base,
   grants: confirm((c) =>
-    barberGrants.decide(c).filter((g) => g.entity === 'Appointment' && g.action === 'create'),
+    barberGrants
+      .decide(c)
+      .filter((g) => (g.entity === 'Appointment' && g.action === 'create') || isBarberList(g)),
   ),
 });
 const stored = chain.map(([, c]) => c);
@@ -126,13 +130,14 @@ describe(`C2-C revocation through C1 deltas (${testEngine()})`, () => {
       'r1 C0: YYYY--YY fns=create_appointment model=2',
       'r2 grants confirmed: Y-Y-Y-YY fns=confirm_appointment,create_appointment model=3',
       // A narrower grant no longer covers the public list: held (fail closed), not widened.
-      'r3 list narrowed to signed-in: Y-Y-Y--- fns=confirm_appointment,create_appointment model=3',
-      'r4 barber grant removed: Y-Y----- fns=create_appointment model=3',
+      // C2-D: no customer may read a barber then, so booking (which names one) is held too.
+      'r3 list narrowed to signed-in: ----Y--- fns=confirm_appointment model=3',
+      'r4 barber grant removed: -------- fns=none model=3',
       // Before the C2-C correction this revision was C0 again: YYYY--YY.
       'r5 every grant removed: -------- fns=none model=3',
       'r6 a proposed grant added: -------- fns=none model=3',
-      'r7 booking reconfirmed: Y-Y----- fns=create_appointment model=3',
-      'r8 recompiled: Y-Y----- fns=create_appointment model=3',
+      'r7 booking reconfirmed: Y-Y---YY fns=create_appointment model=3',
+      'r8 recompiled: Y-Y---YY fns=create_appointment model=3',
       'r9 history stripped: -------- fns=none model=3',
     ]);
     await db.close();

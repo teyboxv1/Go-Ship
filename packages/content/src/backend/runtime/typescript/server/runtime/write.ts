@@ -66,6 +66,26 @@ export async function prepare(x: WriteCtx, tx: Db, entity: string, values: Row) 
       values[col.column] = found[0].v;
     }
   }
+  await assertLinksVisible(x, tx, entity, values);
+}
+
+/**
+ * C2-D: every reference the operation sets that its write policies do not check names a row the
+ * caller may read (never another shop's equipment or a listing they cannot see).
+ */
+export async function assertLinksVisible(x: WriteCtx, tx: Db, entity: string, values: Row) {
+  for (const l of x.op.links.filter((y) => y.entity === entity && values[y.column] != null)) {
+    const target = x.c.entities[l.target];
+    const readable = scope(x.c, l.target, 'read', x.viewer);
+    const found =
+      target && readable
+        ? await rows(
+            tx,
+            sql`select 1 from ${ident(target.table)} where id = ${values[l.column]}::uuid and (${readable})`,
+          )
+        : [];
+    if (!found.length) throw new HttpError(404, 'not_found', `No ${l.target} you may see.`);
+  }
 }
 
 /** Inserts the row, then checks it is one the caller may create (rolled back if not). */

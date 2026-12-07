@@ -20,7 +20,15 @@ import {
 type C = BackendContractContent;
 type R = Awaited<ReturnType<typeof asUser>>;
 const [CUST1, CUST2, NOBODY, BARBER, BUYER] = [uid(1), uid(2), uid(3), uid(4), uid(5)];
-const [B1, A1, S1, L1, P1, P2] = [uid(100), uid(200), uid(300), uid(400), uid(500), uid(501)];
+const [B1, A1, S1, L1, L2, P1, P2] = [
+  uid(100),
+  uid(200),
+  uid(300),
+  uid(400),
+  uid(401),
+  uid(500),
+  uid(501),
+];
 
 const activated = (fx: GrantFixture) => withConfirmedGrants(fx, compileSample(fx.sample));
 const refused = (r: R) =>
@@ -99,14 +107,27 @@ describe(`C2-C marketplace grants (${testEngine()})`, () => {
   const offer = (cols: string, vals: string) =>
     `insert into public.offers (listing_id, amount${cols}) values ('${L1}', 90${vals}) returning id`;
 
+  // C2-D: buyers read no listing in this contract (R1 is not enforceable yet), so an offer is
+  // refused on any listing. A read rule standing in for R1 (live listings only) is added here to
+  // keep the positive control: the offer then works on a live listing, never on a draft one.
+  const BUYERS_SEE_LIVE = `create policy test_buyers_live on public.listings for select to authenticated
+    using (status = 'live' and public.has_role('Buyer'));
+    insert into public.listings (id, title, price, status, store_id) values ('${L2}', 'Draft', 1, 'draft', '${S1}');`;
+  const draftOffer = `insert into public.offers (listing_id, amount) values ('${L2}', 90) returning id`;
+
   it('writes only the grant fields directly, and only with the role', async () => {
     const d = await db(activated(marketplaceGrants), SEED);
+    expect(refused(await asUser(d, BUYER, offer('', '')))).toBe(true);
+    await d.exec(BUYERS_SEE_LIVE);
     expect(allowed(await asUser(d, BUYER, offer('', '')))).toBe(true);
+    expect(refused(await asUser(d, BUYER, draftOffer))).toBe(true);
     expect(refused(await asUser(d, BUYER, offer(', note', ", 'call me'")))).toBe(true);
     expect(refused(await asUser(d, NOBODY, offer('', '')))).toBe(true);
     await d.close();
     const c0 = await db(compileSample(marketplaceGrants.sample), SEED);
+    await c0.exec(BUYERS_SEE_LIVE);
     expect(allowed(await asUser(c0, BUYER, offer(', note', ", 'call me'")))).toBe(true);
+    expect(refused(await asUser(c0, BUYER, draftOffer))).toBe(true);
     await c0.close();
   }, 60_000);
 

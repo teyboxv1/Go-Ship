@@ -5,6 +5,7 @@ import { massAssignment, objectAccess } from './access';
 import { containment } from './containment';
 import { concurrency, money, stateMachines } from './domain';
 import { effects } from './effects';
+import { linkHolds } from './links';
 import type { Pass } from './finding';
 import { enforceable, guestConflicts, refsResolve, traceable } from './refs';
 import { normalization } from './normal';
@@ -51,7 +52,7 @@ export function validateContract(
   // only where they still hold exactly. C2-C: an operation whose every grant is confirmed and
   // enforceable is decided by those grants; every other one keeps its C0/C1 containment, except
   // one grants decided in a stored revision before: it stays held, never back to containment.
-  return activateGrants(
+  const activated = activateGrants(
     {
       ...c,
       grants: refreshGrants(c, previous),
@@ -59,6 +60,8 @@ export function validateContract(
     },
     previous ? [...stored, previous] : stored,
   );
+  // C2-D: on the final policies, hold operations that reference rows their callers cannot read.
+  return { ...activated, validation: [...activated.validation, ...linkHolds(activated)] };
 }
 
 export { contractBlocked, heldOperations, operationBlocks, withoutHeld } from './holds';

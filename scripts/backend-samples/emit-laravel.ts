@@ -19,9 +19,11 @@ import {
 } from '../../packages/core/src/backend/test-fixtures-grants';
 import { SAMPLES as BASE } from '../../packages/core/src/backend/test-fixtures';
 import { marketplaceSellers } from '../../packages/core/src/backend/test-fixtures-seller';
+import { facility } from '../../packages/core/src/backend/test-fixtures-workflows';
 
 // The seller sample adds tenant-owned operations (shop isolation) and a held operation.
-const SAMPLES = [...BASE, marketplaceSellers];
+// C2-D: facility adds a reference to another shop's rows (equipment) a write must refuse.
+const SAMPLES = [...BASE, marketplaceSellers, facility];
 
 const out = process.argv[2] ?? '.tmp-laravel';
 const only = process.argv[3];

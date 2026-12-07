@@ -113,7 +113,9 @@ describe('rls rules are never satisfied by an unfiltered policy (marketplace R1)
   it('R1 on the table with an unfiltered browse: the browse is held, no `all` read remains', () => {
     const c = compileSample(marketplace);
     const held = operationBlocks(c);
-    expect(held.map((f) => f.subject)).toEqual(['browseListings']);
+    // C2-D: with no listing readable by buyers, the offer (which names a listing) is held too.
+    expect(held.map((f) => f.subject)).toEqual(['browseListings', 'makeOffer']);
+    expect(held[1]!.code).toBe('linked-row-unreadable');
     expect(held[0]!.message).toMatch(/INV-1 \(R1\)/);
     expect(
       c.policies.filter((p) => p.entity === 'Listing' && p.condition === 'all' && !p.where.length),
