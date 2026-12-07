@@ -4,6 +4,7 @@ import type {
   GrantAssessment,
   GrantFinding,
 } from '@go-ship/schemas';
+import { compileGaps } from './compile-grant';
 import { grantConditionCheck } from './condition-check';
 import { statusIn } from './context';
 import { criticalBecause } from './critical';
@@ -43,7 +44,12 @@ export function assessGrant(
   const paths = pathProblems(c, g);
   const membership = membershipRoleGap(g);
   const conditions = grantConditionCheck(c, g);
-  const fields = fieldEnforcement(c, grants, g);
+  // A confirmed grant compiles next to the other confirmed ones only: proposals give no access
+  // (activation checks the compiled result again, with the C0 policies it keeps).
+  const status = statusIn(c, g);
+  const peers =
+    status === 'confirmed' ? grants.filter((x) => statusIn(c, x) === 'confirmed') : grants;
+  const fields = fieldEnforcement(c, peers, g);
   const findings: GrantFinding[] = [];
   if (paths.length || membership.length)
     findings.push(finding('grant-path', g, 'failed', [...paths, ...membership]));
@@ -61,12 +67,13 @@ export function assessGrant(
     ...conditions.gaps,
     ...fields.problems,
     ...fields.gaps,
+    ...compileGaps(c, g),
   ];
   const critical = criticalBecause(c, g);
   return {
     assessment: {
       id: g.id,
-      status: statusIn(c, g),
+      status,
       enforceable: g.scope.kind !== 'none' && !gaps.length,
       gaps: [...new Set(gaps)],
       critical: critical.length > 0,

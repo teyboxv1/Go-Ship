@@ -1,3 +1,4 @@
+import { activateGrants } from '../grants/activate';
 import { refreshGrants } from '../grants/refresh';
 import type { BackendContractContent, ValidationFinding } from '@go-ship/schemas';
 import { massAssignment, objectAccess } from './access';
@@ -45,12 +46,13 @@ export function validateContract(
   }
   findings.push(...migrationSafety(previous, c), ...narrowedFindings(previous, c));
   // C2-A/B: grant proposals follow the final policies and holds, and confirmations carry forward
-  // only where they still hold exactly (data only: the policies still decide access until C2-C).
-  return {
+  // only where they still hold exactly. C2-C: an operation whose every grant is confirmed and
+  // enforceable is decided by those grants; every other one keeps its C0/C1 containment.
+  return activateGrants({
     ...c,
     grants: refreshGrants(c, previous),
     validation: findings.sort((a, b) => a.pass - b.pass),
-  };
+  });
 }
 
 export { contractBlocked, heldOperations, operationBlocks, withoutHeld } from './holds';

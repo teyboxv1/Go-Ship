@@ -61,7 +61,7 @@ export function statusIn(c: C, g: Grant): GrantStatus {
 }
 
 /** A confirmation Go Ship may trust: made by a named person, for an earlier or this revision. */
-const trustworthy = (g: Grant, revision: number) =>
+export const trustworthy = (g: Grant, revision: number) =>
   !!g.confirmation &&
   g.confirmation.by.trim().length > 0 &&
   g.confirmation.revision <= revision &&

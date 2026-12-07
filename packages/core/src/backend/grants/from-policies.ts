@@ -148,7 +148,8 @@ export function grantFromPolicy(c: C, p: Policy): Grant {
 /** One proposal per distinct policy meaning, in the policies' order. */
 export function grantsFromPolicies(c: C): Grant[] {
   const out = new Map<string, Grant>();
-  for (const p of c.policies) {
+  // Policies a confirmed grant produced (C2-C) are that grant, not a proposal of their own.
+  for (const p of c.policies.filter((x) => x.grant === undefined)) {
     const g = grantFromPolicy(c, p);
     if (!out.has(g.id)) out.set(g.id, g);
   }
