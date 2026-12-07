@@ -185,3 +185,15 @@ A contract already at `c2.d` gets no compiler notes, so re-upgrading is silent o
 - Some operators survive mutation on some fixtures (§5). Each survivor is documented as equivalent or unverifiable there; none is claimed as killed.
 - `compilerSecurityNotes` reports what the current compiler enforces. It cannot know which earlier Go Ship build produced a given live database, so every pre-C2-D project receives the notes.
 - Nothing in the product confirms grants yet (C2-E). Grant cases are exercised through the controlled fixtures.
+
+## 10. CI evidence (run 47871065448, head `5591607`, all four jobs green)
+
+Per-case statuses from `security-evidence.json`. No case failed and none was not executed.
+
+| Stack                        | Executed and passed | Unsupported (with reason) | Failed | Not executed |
+| ---------------------------- | ------------------: | ------------------------: | -----: | -----------: |
+| Supabase / Postgres 16       |                 306 |                        31 |      0 |            0 |
+| TypeScript (Postgres 16)     |                  98 |                       178 |      0 |            0 |
+| Laravel / Pest (Postgres 16) |                  98 |                       178 |      0 |            0 |
+
+These are sums over 11 samples and fixtures on Supabase and 12 on the runtimes (facility runs only there). They summarize per-case statuses; they are not a security claim. The runtime unsupported cases are mostly direct table and RPC cases, which have no path on own-server stacks, and grant cases with no dedicated runtime test (§4). On Postgres 16, all nine mutation operators pass with exactly the recorded survivors, and the TypeScript perfume-grants runtime mutation (both reads removed) is killed.
