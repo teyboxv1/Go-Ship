@@ -100,6 +100,17 @@ jobs:
             exit 1
           fi
           grep -q "another shop's user never sees or changes its rows" mutation.log
+      # C2-C bypass audit: with a snapshot copied regardless of the caller's read scope (an
+      # unpublished perfume's name and price), the snapshot test must fail.
+      - name: Mutation check (perfume-grants, snapshot read scope removed)
+        working-directory: .tmp-ts/perfume-grants
+        run: |
+          node -e "const f='server/runtime/write.ts',fs=require('fs'),s=fs.readFileSync(f,'utf8'),a='::uuid and (\${readable})\`';if(!s.includes(a))process.exit(1);fs.writeFileSync(f,s.replace(a,'::uuid\`'))"
+          if npx vitest run > mutation.log 2>&1; then
+            echo "The suite passed with snapshots copied from unreadable rows: the tests do not protect it." >&2
+            exit 1
+          fi
+          grep -q "copies Perfume values only from rows the caller may see" mutation.log
 
   # Phase 2, Laravel stack: each sample's generated backend is copied over a fresh Laravel 13 app
   # (PHP 8.4, Sanctum, Pest), migrated twice on Postgres 16, and its generated Pest suite runs.

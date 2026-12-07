@@ -60,3 +60,20 @@ failed="$(cd "$work/marketplace-sellers" && php -r 'foreach (simplexml_load_file
 echo "$failed"
 grep -q "another shop's user never sees or changes its rows" <<< "$failed"
 echo "::endgroup::"
+
+# C2-C bypass audit: a snapshot copied without the caller's read scope (an unpublished perfume's
+# name and price) must fail "copies Perfume values only from rows the caller may see".
+echo "::group::mutation check (perfume-grants, snapshot read scope removed)"
+prepare perfume-grants
+engine="$work/perfume-grants/app/GoShip/Engine.php"
+grep -qF "whereRaw('('.\$readable[0].')', \$readable[1])" "$engine"
+sed -i "/whereRaw('('.\$readable\[0\].')', \$readable\[1\])/d" "$engine"
+if grep -qF "whereRaw('('.\$readable[0]" "$engine"; then exit 1; fi
+if (cd "$work/perfume-grants" && ./vendor/bin/pest --log-junit mutation.xml > mutation.log 2>&1); then
+  echo "The suite passed with snapshots copied from unreadable rows: the tests do not protect it." >&2
+  exit 1
+fi
+failed="$(cd "$work/perfume-grants" && php -r 'foreach (simplexml_load_file("mutation.xml")->xpath("//testcase[failure or error]") as $t) echo $t["name"], PHP_EOL;')"
+echo "$failed"
+grep -q "copies Perfume values only from rows the caller may see" <<< "$failed"
+echo "::endgroup::"
