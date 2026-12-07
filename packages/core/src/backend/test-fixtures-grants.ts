@@ -21,6 +21,11 @@ export interface GrantFixture {
   sample: Sample;
   /** The grants a person confirms (proposals of the validated contract, or new decisions). */
   decide: (c: C) => Grant[];
+  /**
+   * C2-C revocation: a next revision keeping only these of the confirmed grants (the others are
+   * withdrawn), validated against the stored revisions (the activated one is history).
+   */
+  keep?: (g: Grant) => boolean;
 }
 
 const policyGrants = (c: C, skip: (g: Grant) => boolean = () => false) =>
@@ -104,11 +109,37 @@ export const reviewGrants: GrantFixture = {
   ],
 };
 
+/** Barber activated, then every confirmation withdrawn: its operations stay held (C2-C). */
+export const barberRevoked: GrantFixture = {
+  ...barberGrants,
+  name: 'barber-revoked',
+  keep: () => false,
+};
+
 /** The fixtures whose generated packs run in CI on every stack. */
-export const GRANT_FIXTURES = [barberGrants, perfumeGrants, marketplaceGrants];
+export const GRANT_FIXTURES = [barberGrants, perfumeGrants, marketplaceGrants, barberRevoked];
+
+/**
+ * The next revision as the service makes it: validated against the stored revisions (oldest
+ * first; the activation history). `withdrawn`: the person withdrew the latest revision's
+ * confirmations, so none carries forward (confirmation and revocation UX are C2-D/E).
+ */
+export function revise(next: C, stored: C[], withdrawn = false): C {
+  const last = stored.at(-1) ?? null;
+  const previous = last && withdrawn ? { ...last, grants: [] } : last;
+  return validateContract({ ...next, validation: [] }, previous, stored);
+}
 
 /** The validated contract with the fixture's grants confirmed by a named person. */
 export function withConfirmedGrants(fx: GrantFixture, validated: C): C {
+  const activated = confirmGrants(fx, validated);
+  if (!fx.keep) return activated;
+  const kept = activated.grants.filter((g) => !g.confirmation || fx.keep!(g));
+  const withdrawn = validated.grants.filter((g) => !kept.some((k) => k.id === g.id));
+  return revise({ ...validated, grants: [...kept, ...withdrawn] }, [validated, activated], true);
+}
+
+function confirmGrants(fx: GrantFixture, validated: C): C {
   const decided = fx
     .decide(validated)
     .map((g) =>
