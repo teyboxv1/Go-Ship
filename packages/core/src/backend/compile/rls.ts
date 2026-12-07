@@ -5,7 +5,7 @@ import { tenantEntity, tenantPath } from '../access/tenant-path';
 import { ownerColumn, ownerParent } from '../resolve';
 import { sqlLiteral } from '../grants/condition-sql';
 import { hiddenColumns, writableColumns, writeColumns } from './grant-columns';
-import { HAS_ROLE, tenantSql } from './helpers-sql';
+import { HAS_ROLE, noTableDdl, tenantSql } from './helpers-sql';
 import { lit, q } from './sql';
 
 type C = BackendContractContent;
@@ -119,7 +119,9 @@ function grantsFor(c: C, e: ContractEntity): string {
   return [
     `alter table public.${q(e.table)} enable row level security;`,
     ...readGrants(c, e),
-    `revoke insert, update on public.${q(e.table)} from authenticated;`,
+    noTableDdl(e.table),
+    // Writes only by the column grants below (signed in); guests never write tables directly.
+    `revoke insert, update on public.${q(e.table)} from anon, authenticated;`,
     deletes
       ? `grant delete on public.${q(e.table)} to authenticated;`
       : `revoke delete on public.${q(e.table)} from anon, authenticated;`,

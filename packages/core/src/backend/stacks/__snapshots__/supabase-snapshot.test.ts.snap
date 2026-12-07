@@ -105,6 +105,7 @@ alter table public.user_roles enable row level security;
 drop policy if exists "user_roles_read_own" on public.user_roles;
 create policy "user_roles_read_own" on public.user_roles
   for select to authenticated using (user_id = auth.uid());
+revoke all on public.user_roles from public, anon, authenticated;
 grant select on public.user_roles to authenticated;
 
 -- Roles are granted with the service role (server side), never by the user themselves.
@@ -117,7 +118,8 @@ grant execute on function public.has_role(text) to authenticated;
 
 alter table public."barbers" enable row level security;
 grant select on public."barbers" to anon, authenticated;
-revoke insert, update on public."barbers" from authenticated;
+revoke truncate, references, trigger on public."barbers" from public, anon, authenticated;
+revoke insert, update on public."barbers" from anon, authenticated;
 revoke delete on public."barbers" from anon, authenticated;
 grant insert ("name"), update ("name") on public."barbers" to authenticated;
 
@@ -131,7 +133,8 @@ create policy "barbers_read_anon" on public."barbers"
 
 alter table public."appointments" enable row level security;
 grant select on public."appointments" to anon, authenticated;
-revoke insert, update on public."appointments" from authenticated;
+revoke truncate, references, trigger on public."appointments" from public, anon, authenticated;
+revoke insert, update on public."appointments" from anon, authenticated;
 revoke delete on public."appointments" from anon, authenticated;
 grant insert ("barber_id", "starts_at", "ends_at"), update ("barber_id", "starts_at", "ends_at") on public."appointments" to authenticated;
 
@@ -152,6 +155,7 @@ create table if not exists public.idempotency_keys (
   primary key (key, operation)
 );
 alter table public.idempotency_keys enable row level security;
+revoke all on public.idempotency_keys from public, anon, authenticated;
 
 -- createAppointment: createAppointment
 create or replace function public."create_appointment"(payload jsonb, idempotency_key text default null)
@@ -369,6 +373,7 @@ alter table public.user_roles enable row level security;
 drop policy if exists "user_roles_read_own" on public.user_roles;
 create policy "user_roles_read_own" on public.user_roles
   for select to authenticated using (user_id = auth.uid());
+revoke all on public.user_roles from public, anon, authenticated;
 grant select on public.user_roles to authenticated;
 
 -- Roles are granted with the service role (server side), never by the user themselves.
@@ -381,7 +386,8 @@ grant execute on function public.has_role(text) to authenticated;
 
 alter table public."barbers" enable row level security;
 grant select on public."barbers" to anon, authenticated;
-revoke insert, update on public."barbers" from authenticated;
+revoke truncate, references, trigger on public."barbers" from public, anon, authenticated;
+revoke insert, update on public."barbers" from anon, authenticated;
 revoke delete on public."barbers" from anon, authenticated;
 grant insert ("name"), update ("name") on public."barbers" to authenticated;
 
@@ -395,7 +401,8 @@ create policy "barbers_read_anon" on public."barbers"
 
 alter table public."appointments" enable row level security;
 grant select on public."appointments" to anon, authenticated;
-revoke insert, update on public."appointments" from authenticated;
+revoke truncate, references, trigger on public."appointments" from public, anon, authenticated;
+revoke insert, update on public."appointments" from anon, authenticated;
 revoke delete on public."appointments" from anon, authenticated;
 grant insert ("barber_id", "starts_at", "ends_at"), update ("barber_id", "starts_at", "ends_at") on public."appointments" to authenticated;
 
@@ -416,6 +423,7 @@ create table if not exists public.idempotency_keys (
   primary key (key, operation)
 );
 alter table public.idempotency_keys enable row level security;
+revoke all on public.idempotency_keys from public, anon, authenticated;
 
 -- createAppointment: createAppointment
 create or replace function public."create_appointment"(payload jsonb, idempotency_key text default null)
@@ -663,6 +671,7 @@ alter table public.user_roles enable row level security;
 drop policy if exists "user_roles_read_own" on public.user_roles;
 create policy "user_roles_read_own" on public.user_roles
   for select to authenticated using (user_id = auth.uid());
+revoke all on public.user_roles from public, anon, authenticated;
 grant select on public.user_roles to authenticated;
 
 -- Roles are granted with the service role (server side), never by the user themselves.
@@ -675,7 +684,8 @@ grant execute on function public.has_role(text) to authenticated;
 
 alter table public."clinics" enable row level security;
 grant select on public."clinics" to anon, authenticated;
-revoke insert, update on public."clinics" from authenticated;
+revoke truncate, references, trigger on public."clinics" from public, anon, authenticated;
+revoke insert, update on public."clinics" from anon, authenticated;
 revoke delete on public."clinics" from anon, authenticated;
 grant insert ("name"), update ("name") on public."clinics" to authenticated;
 
@@ -689,7 +699,8 @@ create policy "clinics_read_anon" on public."clinics"
 
 alter table public."visits" enable row level security;
 grant select on public."visits" to anon, authenticated;
-revoke insert, update on public."visits" from authenticated;
+revoke truncate, references, trigger on public."visits" from public, anon, authenticated;
+revoke insert, update on public."visits" from anon, authenticated;
 revoke delete on public."visits" from anon, authenticated;
 grant insert ("clinic_id", "starts_at", "ends_at", "reason"), update ("clinic_id", "starts_at", "ends_at", "reason") on public."visits" to authenticated;
 
@@ -707,7 +718,8 @@ create policy "visits_update_authenticated" on public."visits"
 
 alter table public."reviews" enable row level security;
 grant select on public."reviews" to anon, authenticated;
-revoke insert, update on public."reviews" from authenticated;
+revoke truncate, references, trigger on public."reviews" from public, anon, authenticated;
+revoke insert, update on public."reviews" from anon, authenticated;
 revoke delete on public."reviews" from anon, authenticated;
 grant insert ("visit_id", "stars", "comment"), update ("visit_id", "stars", "comment") on public."reviews" to authenticated;
 
@@ -728,6 +740,7 @@ create table if not exists public.idempotency_keys (
   primary key (key, operation)
 );
 alter table public.idempotency_keys enable row level security;
+revoke all on public.idempotency_keys from public, anon, authenticated;
 
 -- bookVisit: bookVisit
 create or replace function public."book_visit"(payload jsonb, idempotency_key text default null)
@@ -997,6 +1010,7 @@ alter table public.user_roles enable row level security;
 drop policy if exists "user_roles_read_own" on public.user_roles;
 create policy "user_roles_read_own" on public.user_roles
   for select to authenticated using (user_id = auth.uid());
+revoke all on public.user_roles from public, anon, authenticated;
 grant select on public.user_roles to authenticated;
 
 -- Roles are granted with the service role (server side), never by the user themselves.
@@ -1009,7 +1023,8 @@ grant execute on function public.has_role(text) to authenticated;
 
 alter table public."clinics" enable row level security;
 grant select on public."clinics" to anon, authenticated;
-revoke insert, update on public."clinics" from authenticated;
+revoke truncate, references, trigger on public."clinics" from public, anon, authenticated;
+revoke insert, update on public."clinics" from anon, authenticated;
 revoke delete on public."clinics" from anon, authenticated;
 grant insert ("name"), update ("name") on public."clinics" to authenticated;
 
@@ -1023,7 +1038,8 @@ create policy "clinics_read_anon" on public."clinics"
 
 alter table public."visits" enable row level security;
 grant select on public."visits" to anon, authenticated;
-revoke insert, update on public."visits" from authenticated;
+revoke truncate, references, trigger on public."visits" from public, anon, authenticated;
+revoke insert, update on public."visits" from anon, authenticated;
 revoke delete on public."visits" from anon, authenticated;
 grant insert ("clinic_id", "starts_at", "ends_at", "reason"), update ("clinic_id", "starts_at", "ends_at", "reason") on public."visits" to authenticated;
 
@@ -1041,7 +1057,8 @@ create policy "visits_update_authenticated" on public."visits"
 
 alter table public."reviews" enable row level security;
 grant select on public."reviews" to anon, authenticated;
-revoke insert, update on public."reviews" from authenticated;
+revoke truncate, references, trigger on public."reviews" from public, anon, authenticated;
+revoke insert, update on public."reviews" from anon, authenticated;
 revoke delete on public."reviews" from anon, authenticated;
 grant insert ("visit_id", "stars", "comment"), update ("visit_id", "stars", "comment") on public."reviews" to authenticated;
 
@@ -1062,6 +1079,7 @@ create table if not exists public.idempotency_keys (
   primary key (key, operation)
 );
 alter table public.idempotency_keys enable row level security;
+revoke all on public.idempotency_keys from public, anon, authenticated;
 
 -- bookVisit: bookVisit
 create or replace function public."book_visit"(payload jsonb, idempotency_key text default null)
@@ -1364,6 +1382,7 @@ alter table public.user_roles enable row level security;
 drop policy if exists "user_roles_read_own" on public.user_roles;
 create policy "user_roles_read_own" on public.user_roles
   for select to authenticated using (user_id = auth.uid());
+revoke all on public.user_roles from public, anon, authenticated;
 grant select on public.user_roles to authenticated;
 
 -- Roles are granted with the service role (server side), never by the user themselves.
@@ -1376,13 +1395,15 @@ grant execute on function public.has_role(text) to authenticated;
 
 alter table public."customers" enable row level security;
 grant select on public."customers" to anon, authenticated;
-revoke insert, update on public."customers" from authenticated;
+revoke truncate, references, trigger on public."customers" from public, anon, authenticated;
+revoke insert, update on public."customers" from anon, authenticated;
 revoke delete on public."customers" from anon, authenticated;
 grant insert ("name", "email"), update ("name", "email") on public."customers" to authenticated;
 
 alter table public."menu_items" enable row level security;
 grant select on public."menu_items" to anon, authenticated;
-revoke insert, update on public."menu_items" from authenticated;
+revoke truncate, references, trigger on public."menu_items" from public, anon, authenticated;
+revoke insert, update on public."menu_items" from anon, authenticated;
 revoke delete on public."menu_items" from anon, authenticated;
 grant insert ("name", "price", "category"), update ("name", "price", "category") on public."menu_items" to authenticated;
 
@@ -1396,7 +1417,8 @@ create policy "menu_items_read_anon" on public."menu_items"
 
 alter table public."orders" enable row level security;
 grant select on public."orders" to anon, authenticated;
-revoke insert, update on public."orders" from authenticated;
+revoke truncate, references, trigger on public."orders" from public, anon, authenticated;
+revoke insert, update on public."orders" from anon, authenticated;
 revoke delete on public."orders" from anon, authenticated;
 
 drop policy if exists "orders_create_authenticated" on public."orders";
@@ -1409,7 +1431,8 @@ create policy "orders_read_authenticated" on public."orders"
 
 alter table public."order_lines" enable row level security;
 grant select on public."order_lines" to anon, authenticated;
-revoke insert, update on public."order_lines" from authenticated;
+revoke truncate, references, trigger on public."order_lines" from public, anon, authenticated;
+revoke insert, update on public."order_lines" from anon, authenticated;
 revoke delete on public."order_lines" from anon, authenticated;
 grant insert ("order_id", "menu_item_id", "quantity"), update ("order_id", "menu_item_id", "quantity") on public."order_lines" to authenticated;
 
@@ -1735,6 +1758,7 @@ alter table public.user_roles enable row level security;
 drop policy if exists "user_roles_read_own" on public.user_roles;
 create policy "user_roles_read_own" on public.user_roles
   for select to authenticated using (user_id = auth.uid());
+revoke all on public.user_roles from public, anon, authenticated;
 grant select on public.user_roles to authenticated;
 
 -- Roles are granted with the service role (server side), never by the user themselves.
@@ -1747,13 +1771,15 @@ grant execute on function public.has_role(text) to authenticated;
 
 alter table public."customers" enable row level security;
 grant select on public."customers" to anon, authenticated;
-revoke insert, update on public."customers" from authenticated;
+revoke truncate, references, trigger on public."customers" from public, anon, authenticated;
+revoke insert, update on public."customers" from anon, authenticated;
 revoke delete on public."customers" from anon, authenticated;
 grant insert ("name", "email"), update ("name", "email") on public."customers" to authenticated;
 
 alter table public."menu_items" enable row level security;
 grant select on public."menu_items" to anon, authenticated;
-revoke insert, update on public."menu_items" from authenticated;
+revoke truncate, references, trigger on public."menu_items" from public, anon, authenticated;
+revoke insert, update on public."menu_items" from anon, authenticated;
 revoke delete on public."menu_items" from anon, authenticated;
 grant insert ("name", "price", "category"), update ("name", "price", "category") on public."menu_items" to authenticated;
 
@@ -1767,7 +1793,8 @@ create policy "menu_items_read_anon" on public."menu_items"
 
 alter table public."orders" enable row level security;
 grant select on public."orders" to anon, authenticated;
-revoke insert, update on public."orders" from authenticated;
+revoke truncate, references, trigger on public."orders" from public, anon, authenticated;
+revoke insert, update on public."orders" from anon, authenticated;
 revoke delete on public."orders" from anon, authenticated;
 
 drop policy if exists "orders_create_authenticated" on public."orders";
@@ -1780,7 +1807,8 @@ create policy "orders_read_authenticated" on public."orders"
 
 alter table public."order_lines" enable row level security;
 grant select on public."order_lines" to anon, authenticated;
-revoke insert, update on public."order_lines" from authenticated;
+revoke truncate, references, trigger on public."order_lines" from public, anon, authenticated;
+revoke insert, update on public."order_lines" from anon, authenticated;
 revoke delete on public."order_lines" from anon, authenticated;
 grant insert ("order_id", "menu_item_id", "quantity"), update ("order_id", "menu_item_id", "quantity") on public."order_lines" to authenticated;
 
@@ -2040,6 +2068,7 @@ alter table public.user_roles enable row level security;
 drop policy if exists "user_roles_read_own" on public.user_roles;
 create policy "user_roles_read_own" on public.user_roles
   for select to authenticated using (user_id = auth.uid());
+revoke all on public.user_roles from public, anon, authenticated;
 grant select on public.user_roles to authenticated;
 
 -- Roles are granted with the service role (server side), never by the user themselves.
@@ -2059,6 +2088,7 @@ alter table public.tenant_members enable row level security;
 drop policy if exists "tenant_members_read_own" on public.tenant_members;
 create policy "tenant_members_read_own" on public.tenant_members
   for select to authenticated using (user_id = auth.uid());
+revoke all on public.tenant_members from public, anon, authenticated;
 grant select on public.tenant_members to authenticated;
 
 create or replace function public.is_member(t uuid) returns boolean
@@ -2070,19 +2100,22 @@ grant execute on function public.is_member(uuid) to authenticated;
 
 alter table public."stores" enable row level security;
 grant select on public."stores" to anon, authenticated;
-revoke insert, update on public."stores" from authenticated;
+revoke truncate, references, trigger on public."stores" from public, anon, authenticated;
+revoke insert, update on public."stores" from anon, authenticated;
 revoke delete on public."stores" from anon, authenticated;
 grant insert ("name"), update ("name") on public."stores" to authenticated;
 
 alter table public."listings" enable row level security;
 grant select on public."listings" to anon, authenticated;
-revoke insert, update on public."listings" from authenticated;
+revoke truncate, references, trigger on public."listings" from public, anon, authenticated;
+revoke insert, update on public."listings" from anon, authenticated;
 revoke delete on public."listings" from anon, authenticated;
 grant insert ("title", "price", "store_id"), update ("title", "price", "store_id") on public."listings" to authenticated;
 
 alter table public."offers" enable row level security;
 grant select on public."offers" to anon, authenticated;
-revoke insert, update on public."offers" from authenticated;
+revoke truncate, references, trigger on public."offers" from public, anon, authenticated;
+revoke insert, update on public."offers" from anon, authenticated;
 revoke delete on public."offers" from anon, authenticated;
 grant insert ("listing_id", "amount"), update ("listing_id", "amount") on public."offers" to authenticated;
 
@@ -2307,6 +2340,7 @@ alter table public.user_roles enable row level security;
 drop policy if exists "user_roles_read_own" on public.user_roles;
 create policy "user_roles_read_own" on public.user_roles
   for select to authenticated using (user_id = auth.uid());
+revoke all on public.user_roles from public, anon, authenticated;
 grant select on public.user_roles to authenticated;
 
 -- Roles are granted with the service role (server side), never by the user themselves.
@@ -2326,6 +2360,7 @@ alter table public.tenant_members enable row level security;
 drop policy if exists "tenant_members_read_own" on public.tenant_members;
 create policy "tenant_members_read_own" on public.tenant_members
   for select to authenticated using (user_id = auth.uid());
+revoke all on public.tenant_members from public, anon, authenticated;
 grant select on public.tenant_members to authenticated;
 
 create or replace function public.is_member(t uuid) returns boolean
@@ -2337,19 +2372,22 @@ grant execute on function public.is_member(uuid) to authenticated;
 
 alter table public."stores" enable row level security;
 grant select on public."stores" to anon, authenticated;
-revoke insert, update on public."stores" from authenticated;
+revoke truncate, references, trigger on public."stores" from public, anon, authenticated;
+revoke insert, update on public."stores" from anon, authenticated;
 revoke delete on public."stores" from anon, authenticated;
 grant insert ("name"), update ("name") on public."stores" to authenticated;
 
 alter table public."listings" enable row level security;
 grant select on public."listings" to anon, authenticated;
-revoke insert, update on public."listings" from authenticated;
+revoke truncate, references, trigger on public."listings" from public, anon, authenticated;
+revoke insert, update on public."listings" from anon, authenticated;
 revoke delete on public."listings" from anon, authenticated;
 grant insert ("title", "price", "store_id"), update ("title", "price", "store_id") on public."listings" to authenticated;
 
 alter table public."offers" enable row level security;
 grant select on public."offers" to anon, authenticated;
-revoke insert, update on public."offers" from authenticated;
+revoke truncate, references, trigger on public."offers" from public, anon, authenticated;
+revoke insert, update on public."offers" from anon, authenticated;
 revoke delete on public."offers" from anon, authenticated;
 grant insert ("listing_id", "amount"), update ("listing_id", "amount") on public."offers" to authenticated;
 
@@ -2664,6 +2702,7 @@ alter table public.user_roles enable row level security;
 drop policy if exists "user_roles_read_own" on public.user_roles;
 create policy "user_roles_read_own" on public.user_roles
   for select to authenticated using (user_id = auth.uid());
+revoke all on public.user_roles from public, anon, authenticated;
 grant select on public.user_roles to authenticated;
 
 -- Roles are granted with the service role (server side), never by the user themselves.
@@ -2677,7 +2716,8 @@ grant execute on function public.has_role(text) to authenticated;
 alter table public."perfumes" enable row level security;
 revoke select on public."perfumes" from anon, authenticated;
 grant select ("id", "name", "price", "stock", "published", "created_at", "updated_at") on public."perfumes" to anon, authenticated;
-revoke insert, update on public."perfumes" from authenticated;
+revoke truncate, references, trigger on public."perfumes" from public, anon, authenticated;
+revoke insert, update on public."perfumes" from anon, authenticated;
 revoke delete on public."perfumes" from anon, authenticated;
 grant insert ("name", "price", "stock", "published", "cost_price"), update ("name", "price", "stock", "published", "cost_price") on public."perfumes" to authenticated;
 
@@ -2691,7 +2731,8 @@ create policy "perfumes_read_anon" on public."perfumes"
 
 alter table public."tags" enable row level security;
 grant select on public."tags" to anon, authenticated;
-revoke insert, update on public."tags" from authenticated;
+revoke truncate, references, trigger on public."tags" from public, anon, authenticated;
+revoke insert, update on public."tags" from anon, authenticated;
 revoke delete on public."tags" from anon, authenticated;
 grant insert ("label"), update ("label") on public."tags" to authenticated;
 
@@ -2705,7 +2746,8 @@ create policy "tags_read_anon" on public."tags"
 
 alter table public."customers" enable row level security;
 grant select on public."customers" to anon, authenticated;
-revoke insert, update on public."customers" from authenticated;
+revoke truncate, references, trigger on public."customers" from public, anon, authenticated;
+revoke insert, update on public."customers" from anon, authenticated;
 revoke delete on public."customers" from anon, authenticated;
 grant insert ("full_name", "email", "mobile"), update ("full_name", "email", "mobile") on public."customers" to authenticated;
 
@@ -2715,7 +2757,8 @@ create policy "customers_read_authenticated" on public."customers"
 
 alter table public."addresses" enable row level security;
 grant select on public."addresses" to anon, authenticated;
-revoke insert, update on public."addresses" from authenticated;
+revoke truncate, references, trigger on public."addresses" from public, anon, authenticated;
+revoke insert, update on public."addresses" from anon, authenticated;
 revoke delete on public."addresses" from anon, authenticated;
 grant insert ("city", "street"), update ("city", "street") on public."addresses" to authenticated;
 
@@ -2729,7 +2772,8 @@ create policy "addresses_read_authenticated" on public."addresses"
 
 alter table public."orders" enable row level security;
 grant select on public."orders" to anon, authenticated;
-revoke insert, update on public."orders" from authenticated;
+revoke truncate, references, trigger on public."orders" from public, anon, authenticated;
+revoke insert, update on public."orders" from anon, authenticated;
 revoke delete on public."orders" from anon, authenticated;
 grant insert ("address_id"), update ("address_id") on public."orders" to authenticated;
 
@@ -2743,7 +2787,8 @@ create policy "orders_read_authenticated" on public."orders"
 
 alter table public."order_items" enable row level security;
 grant select on public."order_items" to anon, authenticated;
-revoke insert, update on public."order_items" from authenticated;
+revoke truncate, references, trigger on public."order_items" from public, anon, authenticated;
+revoke insert, update on public."order_items" from anon, authenticated;
 revoke delete on public."order_items" from anon, authenticated;
 grant insert ("order_id", "perfume_id", "quantity"), update ("order_id", "perfume_id", "quantity") on public."order_items" to authenticated;
 
@@ -2757,7 +2802,8 @@ create policy "order_items_read_authenticated" on public."order_items"
 
 alter table public."perfume_tags" enable row level security;
 grant select on public."perfume_tags" to anon, authenticated;
-revoke insert, update on public."perfume_tags" from authenticated;
+revoke truncate, references, trigger on public."perfume_tags" from public, anon, authenticated;
+revoke insert, update on public."perfume_tags" from anon, authenticated;
 revoke delete on public."perfume_tags" from anon, authenticated;
 grant insert ("perfume_id", "tag_id"), update ("perfume_id", "tag_id") on public."perfume_tags" to authenticated;
 
@@ -2774,6 +2820,7 @@ create table if not exists public.idempotency_keys (
   primary key (key, operation)
 );
 alter table public.idempotency_keys enable row level security;
+revoke all on public.idempotency_keys from public, anon, authenticated;
 
 -- placeOrder: placeOrder
 create or replace function public."place_order"(payload jsonb, idempotency_key text default null)
@@ -3231,6 +3278,7 @@ alter table public.user_roles enable row level security;
 drop policy if exists "user_roles_read_own" on public.user_roles;
 create policy "user_roles_read_own" on public.user_roles
   for select to authenticated using (user_id = auth.uid());
+revoke all on public.user_roles from public, anon, authenticated;
 grant select on public.user_roles to authenticated;
 
 -- Roles are granted with the service role (server side), never by the user themselves.
@@ -3244,7 +3292,8 @@ grant execute on function public.has_role(text) to authenticated;
 alter table public."perfumes" enable row level security;
 revoke select on public."perfumes" from anon, authenticated;
 grant select ("id", "name", "price", "stock", "published", "created_at", "updated_at") on public."perfumes" to anon, authenticated;
-revoke insert, update on public."perfumes" from authenticated;
+revoke truncate, references, trigger on public."perfumes" from public, anon, authenticated;
+revoke insert, update on public."perfumes" from anon, authenticated;
 revoke delete on public."perfumes" from anon, authenticated;
 grant insert ("name", "price", "stock", "published", "cost_price"), update ("name", "price", "stock", "published", "cost_price") on public."perfumes" to authenticated;
 
@@ -3258,7 +3307,8 @@ create policy "perfumes_read_anon" on public."perfumes"
 
 alter table public."tags" enable row level security;
 grant select on public."tags" to anon, authenticated;
-revoke insert, update on public."tags" from authenticated;
+revoke truncate, references, trigger on public."tags" from public, anon, authenticated;
+revoke insert, update on public."tags" from anon, authenticated;
 revoke delete on public."tags" from anon, authenticated;
 grant insert ("label"), update ("label") on public."tags" to authenticated;
 
@@ -3272,7 +3322,8 @@ create policy "tags_read_anon" on public."tags"
 
 alter table public."customers" enable row level security;
 grant select on public."customers" to anon, authenticated;
-revoke insert, update on public."customers" from authenticated;
+revoke truncate, references, trigger on public."customers" from public, anon, authenticated;
+revoke insert, update on public."customers" from anon, authenticated;
 revoke delete on public."customers" from anon, authenticated;
 grant insert ("full_name", "email", "mobile"), update ("full_name", "email", "mobile") on public."customers" to authenticated;
 
@@ -3282,7 +3333,8 @@ create policy "customers_read_authenticated" on public."customers"
 
 alter table public."addresses" enable row level security;
 grant select on public."addresses" to anon, authenticated;
-revoke insert, update on public."addresses" from authenticated;
+revoke truncate, references, trigger on public."addresses" from public, anon, authenticated;
+revoke insert, update on public."addresses" from anon, authenticated;
 revoke delete on public."addresses" from anon, authenticated;
 grant insert ("city", "street"), update ("city", "street") on public."addresses" to authenticated;
 
@@ -3296,7 +3348,8 @@ create policy "addresses_read_authenticated" on public."addresses"
 
 alter table public."orders" enable row level security;
 grant select on public."orders" to anon, authenticated;
-revoke insert, update on public."orders" from authenticated;
+revoke truncate, references, trigger on public."orders" from public, anon, authenticated;
+revoke insert, update on public."orders" from anon, authenticated;
 revoke delete on public."orders" from anon, authenticated;
 grant insert ("address_id"), update ("address_id") on public."orders" to authenticated;
 
@@ -3310,7 +3363,8 @@ create policy "orders_read_authenticated" on public."orders"
 
 alter table public."order_items" enable row level security;
 grant select on public."order_items" to anon, authenticated;
-revoke insert, update on public."order_items" from authenticated;
+revoke truncate, references, trigger on public."order_items" from public, anon, authenticated;
+revoke insert, update on public."order_items" from anon, authenticated;
 revoke delete on public."order_items" from anon, authenticated;
 grant insert ("order_id", "perfume_id", "quantity"), update ("order_id", "perfume_id", "quantity") on public."order_items" to authenticated;
 
@@ -3324,7 +3378,8 @@ create policy "order_items_read_authenticated" on public."order_items"
 
 alter table public."perfume_tags" enable row level security;
 grant select on public."perfume_tags" to anon, authenticated;
-revoke insert, update on public."perfume_tags" from authenticated;
+revoke truncate, references, trigger on public."perfume_tags" from public, anon, authenticated;
+revoke insert, update on public."perfume_tags" from anon, authenticated;
 revoke delete on public."perfume_tags" from anon, authenticated;
 grant insert ("perfume_id", "tag_id"), update ("perfume_id", "tag_id") on public."perfume_tags" to authenticated;
 
@@ -3341,6 +3396,7 @@ create table if not exists public.idempotency_keys (
   primary key (key, operation)
 );
 alter table public.idempotency_keys enable row level security;
+revoke all on public.idempotency_keys from public, anon, authenticated;
 
 -- placeOrder: placeOrder
 create or replace function public."place_order"(payload jsonb, idempotency_key text default null)
@@ -3649,6 +3705,7 @@ alter table public.user_roles enable row level security;
 drop policy if exists "user_roles_read_own" on public.user_roles;
 create policy "user_roles_read_own" on public.user_roles
   for select to authenticated using (user_id = auth.uid());
+revoke all on public.user_roles from public, anon, authenticated;
 grant select on public.user_roles to authenticated;
 
 -- Roles are granted with the service role (server side), never by the user themselves.
@@ -3661,7 +3718,8 @@ grant execute on function public.has_role(text) to authenticated;
 
 alter table public."flights" enable row level security;
 grant select on public."flights" to anon, authenticated;
-revoke insert, update on public."flights" from authenticated;
+revoke truncate, references, trigger on public."flights" from public, anon, authenticated;
+revoke insert, update on public."flights" from anon, authenticated;
 revoke delete on public."flights" from anon, authenticated;
 grant insert ("origin", "destination", "depart_date", "price", "seats_left"), update ("origin", "destination", "depart_date", "price", "seats_left") on public."flights" to authenticated;
 
@@ -3675,7 +3733,8 @@ create policy "flights_read_anon" on public."flights"
 
 alter table public."bookings" enable row level security;
 grant select on public."bookings" to anon, authenticated;
-revoke insert, update on public."bookings" from authenticated;
+revoke truncate, references, trigger on public."bookings" from public, anon, authenticated;
+revoke insert, update on public."bookings" from anon, authenticated;
 revoke delete on public."bookings" from anon, authenticated;
 grant insert ("flight_id", "email"), update ("flight_id", "email") on public."bookings" to authenticated;
 
@@ -3696,6 +3755,7 @@ create table if not exists public.idempotency_keys (
   primary key (key, operation)
 );
 alter table public.idempotency_keys enable row level security;
+revoke all on public.idempotency_keys from public, anon, authenticated;
 
 -- createBooking: createBooking
 create or replace function public."create_booking"(payload jsonb, idempotency_key text default null)
@@ -3923,6 +3983,7 @@ alter table public.user_roles enable row level security;
 drop policy if exists "user_roles_read_own" on public.user_roles;
 create policy "user_roles_read_own" on public.user_roles
   for select to authenticated using (user_id = auth.uid());
+revoke all on public.user_roles from public, anon, authenticated;
 grant select on public.user_roles to authenticated;
 
 -- Roles are granted with the service role (server side), never by the user themselves.
@@ -3935,7 +3996,8 @@ grant execute on function public.has_role(text) to authenticated;
 
 alter table public."flights" enable row level security;
 grant select on public."flights" to anon, authenticated;
-revoke insert, update on public."flights" from authenticated;
+revoke truncate, references, trigger on public."flights" from public, anon, authenticated;
+revoke insert, update on public."flights" from anon, authenticated;
 revoke delete on public."flights" from anon, authenticated;
 grant insert ("origin", "destination", "depart_date", "price", "seats_left"), update ("origin", "destination", "depart_date", "price", "seats_left") on public."flights" to authenticated;
 
@@ -3949,7 +4011,8 @@ create policy "flights_read_anon" on public."flights"
 
 alter table public."bookings" enable row level security;
 grant select on public."bookings" to anon, authenticated;
-revoke insert, update on public."bookings" from authenticated;
+revoke truncate, references, trigger on public."bookings" from public, anon, authenticated;
+revoke insert, update on public."bookings" from anon, authenticated;
 revoke delete on public."bookings" from anon, authenticated;
 grant insert ("flight_id", "email"), update ("flight_id", "email") on public."bookings" to authenticated;
 
@@ -3970,6 +4033,7 @@ create table if not exists public.idempotency_keys (
   primary key (key, operation)
 );
 alter table public.idempotency_keys enable row level security;
+revoke all on public.idempotency_keys from public, anon, authenticated;
 
 -- createBooking: createBooking
 create or replace function public."create_booking"(payload jsonb, idempotency_key text default null)

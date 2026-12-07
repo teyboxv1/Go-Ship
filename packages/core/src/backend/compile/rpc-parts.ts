@@ -56,4 +56,5 @@ export const IDEMPOTENCY_SQL = `create table if not exists public.idempotency_ke
   created_at timestamptz not null default now(),
   primary key (key, operation)
 );
-alter table public.idempotency_keys enable row level security;`;
+alter table public.idempotency_keys enable row level security;
+revoke all on public.idempotency_keys from public, anon, authenticated;`;
