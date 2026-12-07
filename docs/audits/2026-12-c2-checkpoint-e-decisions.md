@@ -159,3 +159,19 @@ Cases that are "applicable but untested" (no generated test of the stack decides
 - Role assignment is manual SQL by the owner. There is no invitation or admin UI (by design, C2-E). An operation that needs a role nobody has works for nobody until the owner assigns it.
 - C3 invariants (for example marketplace INV-1) and linked-row read rules still hold the operations listed in §6.
 - "Last test run" comes from build checks the user imported. Go Ship never checks a deployed database.
+
+## 11. CI evidence (run 47882253274, commit `3d51a78`)
+
+All four jobs passed: check, postgres (PG16), typescript, laravel.
+
+- `pnpm test`: 132 files, 1262 tests passed.
+- PG16 database tests: 23 files, 145 tests passed.
+- Security cases executed and passed (none failed, none left unrun):
+
+| Stack      | Passed | Unsupported | Not applicable | Untested | Unsupported behavior |
+| ---------- | ------ | ----------- | -------------- | -------- | -------------------- |
+| Supabase   | 306    | 31          | 11             | 4        | 16                   |
+| TypeScript | 98     | 178         | 99             | 66       | 13                   |
+| Laravel    | 98     | 178         | 99             | 66       | 13                   |
+
+The barber-grants and barber-revoked packs run on all three stacks. Per `decisions/same-artifacts.test.ts`, they are what a confirmation and then a revocation through the review generate. No deployed database was checked.
