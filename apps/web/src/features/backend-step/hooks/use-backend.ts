@@ -42,6 +42,8 @@ export function useBackend(projectId: string) {
     busy,
     error,
     plan: () => run('plan', async () => setView(await backendApi.plan(projectId))),
+    /** C2-E: after a decision made a new revision, read it and its pack again (no AI). */
+    refresh: async () => setView(await backendApi.latest(projectId)),
     /** Technical users: record another stack, then plan the backend again for it. */
     chooseStack: (stack: StackId) =>
       run('plan', async () => {
