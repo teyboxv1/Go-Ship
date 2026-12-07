@@ -343,7 +343,9 @@ for (const [name, e] of Object.entries(contract.entities))
       expect((await call(ctx.app, 'POST', path(op), { cookie: user.cookie, body })).status).toBe(
         201,
       );
-      const again = await call(ctx.app, 'POST', path(op), { cookie: b.cookie, body });
+      // Another user who may book too (a role only the server grants, when the op needs one).
+      const other = await shopUser(op, 'overlap');
+      const again = await call(ctx.app, 'POST', path(op), { cookie: other.cookie, body });
       expect(again.status).toBe(409);
     });
   }

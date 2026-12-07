@@ -219,7 +219,9 @@ foreach ($contract['entities'] as $name => $e) {
             $body = GoShip::payload($op, $user->id);
             $first = GoShip::call($this, 'POST', GoShip::path($op), $user, $body);
             expect($first->status())->toBe(201, $first->content());
-            expect(GoShip::call($this, 'POST', GoShip::path($op), $this->b, $body)->status())->toBe(409);
+            // Another user who may book too (a role only the server grants, when the op needs one).
+            $other = GoShip::shopUser($op, 'overlap');
+            expect(GoShip::call($this, 'POST', GoShip::path($op), $other, $body)->status())->toBe(409);
         });
     }
 }

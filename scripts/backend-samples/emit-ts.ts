@@ -12,6 +12,10 @@ import {
   typescriptEmitter,
   validateContract,
 } from '../../packages/core/src';
+import {
+  GRANT_FIXTURES,
+  withConfirmedGrants,
+} from '../../packages/core/src/backend/test-fixtures-grants';
 import { SAMPLES as BASE } from '../../packages/core/src/backend/test-fixtures';
 import { marketplaceSellers } from '../../packages/core/src/backend/test-fixtures-seller';
 
@@ -20,17 +24,23 @@ const SAMPLES = [...BASE, marketplaceSellers];
 
 const out = process.argv[2] ?? '.tmp-ts';
 const only = process.argv[3];
-for (const s of SAMPLES.filter((x) => !only || x.name === only)) {
-  const caps = capabilityProfile(s.blueprint, s.spec, null);
-  const contract = validateContract(
+// C2-C: the controlled confirmed-grant fixtures run on every stack too (staged activation).
+const RUNS = [
+  ...SAMPLES.map((s) => ({ name: s.name, sample: s, fx: null })),
+  ...GRANT_FIXTURES.map((fx) => ({ name: fx.name, sample: fx.sample, fx })),
+];
+for (const s of RUNS.filter((x) => !only || x.name === only)) {
+  const caps = capabilityProfile(s.sample.blueprint, s.sample.spec, null);
+  const validated = validateContract(
     compileContract({
-      spec: s.spec,
+      spec: s.sample.spec,
       caps,
       selection: { target: 'typescript', variant: 'hono', reasons: [], blocked: [] },
-      guestAllowed: allowsGuestCheckout(s.blueprint),
-      draft: s.draft,
+      guestAllowed: allowsGuestCheckout(s.sample.blueprint),
+      draft: s.sample.draft,
     }),
   );
+  const contract = s.fx ? withConfirmedGrants(s.fx, validated) : validated;
   const dir = join(out, s.name);
   rmSync(dir, { recursive: true, force: true });
   for (const f of typescriptEmitter.files(contract, 1, backendContent.runtime)) {
