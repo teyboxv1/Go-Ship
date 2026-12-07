@@ -7,7 +7,7 @@ dir="$1"
 status=0
 for migration in "$dir"/*.migration.sql; do
   name="$(basename "$migration" .migration.sql)"
-  db="sample_$name"
+  db="sample_${name//-/_}"   # a database name is an SQL identifier: no hyphens
   psql -q -v ON_ERROR_STOP=1 -c "drop database if exists $db" -c "create database $db"
   psql -q -v ON_ERROR_STOP=1 -d "$db" -f "$dir/shim.sql"
   psql -q -v ON_ERROR_STOP=1 -d "$db" -f "$migration"
