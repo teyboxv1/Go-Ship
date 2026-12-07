@@ -76,34 +76,40 @@ The ledger records **contract model 3** whenever a policy carries a `grant` (`co
 | Sign-up role assignment                                       | Missing.                                            | A grant naming a role requires `user_roles` rows written by the server. Nothing assigns a role at sign-up yet. In a C2-C fixture, a new user without a row is refused. C2-E must design role assignment before grants are confirmed in the product. |
 | Role-dependent read fields                                    | Dropped from activation.                            | A read RPC per role (or column masking by role) is not built, so a grant whose read fields differ from the table's other read policies keeps its operation held.                                                                                    |
 | Conditions on own/member rows; preconditions                  | Gaps.                                               | Preconditions need C3. Combined scope and condition need runtime support on all three stacks.                                                                                                                                                       |
-| Runtime operation roles vs Supabase table semantics           | Partially aligned.                                  | Supabase serves tables by RLS alone. The runtimes check the operation's roles first. Public queries are aligned (`@signed-in` added); others keep their roles.                                                                                      |
+| Runtime operation roles vs Supabase table semantics           | Analysed (§10.3).                                   | The runtime's operation-role check is stricter than Supabase's table API (conservative only). The pooled column grant was a real field widening for function-served writes: fixed (§10.2).                                                          |
 | `getSalesTotals` (perfume), `browseListings` (marketplace)    | Held.                                               | No confirmed grant covers them in the fixtures.                                                                                                                                                                                                     |
 | T-SEC-2 / T-SEC-4 product checks                              | C2-D.                                               | Confirmation UI and review gates are C2-D/C2-E scope.                                                                                                                                                                                               |
 
-## 6. C1 migrations
+## 6. C1 migrations and revocation (corrected)
 
-Grant changes go through the existing C1 deltas. The test is `migrate/grants.db.test.ts`, which runs one database through four revisions:
+The first C2-C delivery returned an operation to C0 containment once its last confirmed grant was removed (r4 below, "no-role user books: yes"): a permission widening. Corrected (§10): once confirmed grants decided an operation, no later revision gives it back to containment. `migrate/grants.db.test.ts` runs one database through nine revisions, each validated against every stored revision as the service does. Columns: Customer books (RPC) · no-role user books (RPC) · Customer inserts (table) · no-role user inserts (table) · Barber confirms (RPC) · Barber updates status (table) · guest lists barbers · signed-in no-role user lists barbers.
 
-| Revision                | `confirm_appointment` function | Update policy | User with no role books | Barber confirms | Model |
-| ----------------------- | ------------------------------ | ------------- | ----------------------- | --------------- | ----- |
-| r1 C0                   | 0                              | 0             | yes                     | no              | 2     |
-| r2 grants confirmed     | 1                              | 1             | no                      | yes             | 3     |
-| r3 Barber grant removed | 0                              | 0             | no                      | no              | 3     |
-| r4 no confirmed grant   | 0                              | 0             | yes                     | no              | 2     |
+| Revision                                                               | Access            | Functions       | Model |
+| ---------------------------------------------------------------------- | ----------------- | --------------- | ----- |
+| r1 C0                                                                  | `Y Y Y Y - - Y Y` | create          | 2     |
+| r2 grants confirmed                                                    | `Y - Y - Y - Y Y` | confirm, create | 3     |
+| r3 list narrowed to signed-in (no longer covers the public list: held) | `Y - Y - Y - - -` | confirm, create | 3     |
+| r4 Barber grant removed                                                | `Y - Y - - - - -` | create          | 3     |
+| r5 every grant removed (before the fix: `Y Y Y Y - - Y Y`)             | `- - - - - - - -` | none            | 3     |
+| r6 a proposed grant added                                              | `- - - - - - - -` | none            | 3     |
+| r7 booking reconfirmed                                                 | `Y - Y - - - - -` | create          | 3     |
+| r8 recompiled (upgrade path)                                           | `Y - Y - - - - -` | create          | 3     |
+| r9 stored lists stripped, confirmations withdrawn                      | `- - - - - - - -` | none            | 3     |
 
-- Policies are dropped by name (`<table>_<action>_<pgrole>`) and functions by the existing RPC drop. A removed grant leaves no policy or function behind.
-- r4 returns to exact C0 access: the old containment, nothing wider.
+- Policies are dropped by name (`<table>_<action>_<pgrole>`) and functions by the existing RPC drop; a held operation's function is removed.
+- Revocation is always a new forward revision. Rollback files are structural only and never restore a removed policy or function (§ recovery notes), so no rollback widens access.
 
 ## 7. Controlled fixtures (`test-fixtures-grants.ts`, tests and CI only)
 
-| Fixture                     | Confirms                                                                            | Active                                                              | Held                              |
-| --------------------------- | ----------------------------------------------------------------------------------- | ------------------------------------------------------------------- | --------------------------------- |
-| `barber-grants`             | Policy proposals + "Barber updates Appointment.status, every row".                  | `listBarbers`, `createAppointment`, `confirmAppointment` (C0 held). | —                                 |
-| `perfume-grants`            | Proposals, with Customer read narrowed to `id`, `fullName`.                         | `browsePerfumes`, `placeOrder`, `getMyProfile`.                     | `getSalesTotals`.                 |
-| `marketplace-grants`        | Every proposal on the seller marketplace, plus an `Offer.note` no operation writes. | All but `browseListings`.                                           | `browseListings`.                 |
-| `review-grants` (unit only) | Editor creates Assignment; Editor moves Manuscript.status.                          | `decideManuscript`.                                                 | `assignReviewer`, `listAssigned`. |
+| Fixture                     | Confirms                                                                                                    | Active                                                              | Held                                                           |
+| --------------------------- | ----------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------- | -------------------------------------------------------------- |
+| `barber-grants`             | Policy proposals + "Barber updates Appointment.status, every row".                                          | `listBarbers`, `createAppointment`, `confirmAppointment` (C0 held). | —                                                              |
+| `perfume-grants`            | Proposals, with Customer read narrowed to `id`, `fullName`.                                                 | `browsePerfumes`, `placeOrder`, `getMyProfile`.                     | `getSalesTotals`.                                              |
+| `marketplace-grants`        | Every proposal on the seller marketplace, plus an `Offer.note` no operation writes.                         | All but `browseListings`.                                           | `browseListings`.                                              |
+| `barber-revoked`            | `barber-grants`, then every confirmation withdrawn in the next revision (validated against the stored one). | —                                                                   | All three (`grant-revoked`): no policy, no function, no route. |
+| `review-grants` (unit only) | Editor creates Assignment; Editor moves Manuscript.status.                                                  | `decideManuscript`.                                                 | `assignReviewer`, `listAssigned`.                              |
 
-The first three are emitted and run in CI on all three stacks (`scripts/backend-samples/emit*.ts`), next to the C0 samples.
+`barber-grants`, `perfume-grants`, `marketplace-grants` and `barber-revoked` are emitted and run in CI on all three stacks (`scripts/backend-samples/emit*.ts`), next to the C0 samples.
 
 ## 8. Generated artifacts
 
@@ -144,3 +150,32 @@ Each mutation was applied alone. The runner then ran the grant tests and both C2
 | K18 | An app role named like a Go Ship caller accepted      | Killed                                                                                                                                                                                                                       |
 
 K4 is killed by a unit test of the generated SQL only. No fixture gives a nested-row grant that refuses a row the caller can write, so the database test proves the positive path (an order with its lines and address) and the role refusal.
+
+## 10. Security correction (revocation and pooled column grants)
+
+### 10.1 Revocation never returns to containment
+
+Root cause: activation decided only from the current revision. With no confirmed grant left, `activateGrants` returned the contract unchanged, so C0/C1 containment (which may be wider: any signed-in user instead of a granted role) decided the operation again.
+
+Fix (`grants/activate.ts`, `validate/index.ts`, `upgrade.ts`, `services/backend-contract.service.ts`):
+
+- **History from stored revisions.** The service passes every stored revision (`backendContracts.before`, server-written rows never updated in place) to `validateContract` and to `upgradeContract`. Evidence per revision: `grant-enforced` / `grant-revoked` findings, its `grantActivated` list, and its grant policies. A revision with grant policies but no operation named is inconsistent and counts every operation on those tables (fail closed). The history is the union: it only grows. A contract's own `grantActivated` can only add to it.
+- **`grant-revoked` hold.** An operation in the history that no confirmed, trusted, enforceable grant decides now is held (operation-scoped): no policy, no function, no route, on every stack. Proposed or unresolved grants never lift it; only a new confirmation does, and only for what that grant covers.
+- **Persisted.** Every revision with a history stores `grantActivated` (sorted); the ledger records model 3 whenever it is non-empty, so revocation never downgrades the model.
+- Projects that never activated grants: no history, the contract is returned unchanged (no `grantActivated`, model 2, byte-identical packs).
+
+### 10.2 Pooled column grants (Supabase)
+
+Root cause: on Supabase every signed-in user is `authenticated`; a table's column grant is the union of its grant policies' fields, and an operation served by a function also has row policies on its table (the table API reaches them directly). The activation field check ran only for direct-table operations, so two roles with different write fields on function-served operations could write each other's columns directly.
+
+Fix (`grants/activate-fields.ts`): `writeConflicts` checks every (table, create/update) pair whatever the transport: the columns the table accepts must be within every grant policy's fields there. Any active operation whose grants write such a table is dropped, and an operation dropped by a field rule is now **held** (`grant-fields-unenforced`), never left to containment. Proven on Postgres by `security-fields.db.test.ts` (makeOffer served by a function for Buyers and Sellers, Sellers also granted the note): the operation is held, neither role inserts the note or the offer directly, the function is not generated, and the store's other operations still work.
+
+### 10.3 Runtime vs Supabase role checks
+
+- The runtimes check the operation's roles (`hasOperationRole`) before the row policies; Supabase's table API has no operation identity and applies the union of the caller's policies. Rows and roles come from the same policies (`granted` roles in `user_roles` on both), so the runtime is never wider: a conservative difference only.
+- The pooled column grant (10.2) was a real inconsistency (fields, not rows): fixed.
+- Function-served operations keep their table's row policies on Supabase (C0 design): a direct write within the caller's rows and allowed columns skips function-only behaviour (idempotency, nested checks); it is bounded by RLS, column grants and database constraints. Unchanged here; a C2-D/E item.
+
+### 10.4 Mutations (correction)
+
+Recorded in the acceptance report (R1–R12).
