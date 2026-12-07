@@ -1,6 +1,7 @@
 import type { BackendContractContent } from '@go-ship/schemas';
 import { CONTRACT_COMPILER_VERSION } from './contract';
 import { validateContract } from './validate';
+import { compilerSecurityNotes } from './upgrade-notes';
 import { finding } from './validate/finding';
 import { securityChanges } from './validate/security-changes';
 
@@ -37,9 +38,12 @@ export function upgradeContract(
     `Upgraded from revision ${revision} (compiler ${stored.compilerVersion}) to compiler ${CONTRACT_COMPILER_VERSION} without an AI call${recompiled ? ', from its stored draft' : ''}.`,
     `${revision}`,
   );
-  const changes = securityChanges(stored, next);
-  // Narrowed policies are already pass-11 findings; newly held operations are added so the
-  // stored revision alone carries its whole security update.
+  const changes = [
+    ...securityChanges(stored, next),
+    ...compilerSecurityNotes(stored.compilerVersion, next),
+  ];
+  // Narrowed policies are already pass-11 findings; newly held operations and the compiler's own
+  // new protections (C2-D) are added so the stored revision alone carries its security update.
   const held = changes
     .filter((x) => !next.validation.some((f) => f.message === `Security change: ${x}`))
     .map((x) => finding(11, 'security-change', 'judgment', `Security change: ${x}`));
