@@ -1,9 +1,25 @@
 import type { BackendContractContent, ContractEntity, Operation } from '@go-ship/schemas';
 import { cast, hasDefault, inputColumns } from './rpc-parts';
+import { deny, rowGuard } from './rpc-guards';
 import { ownerColumn } from './rls';
 import { lit, q } from './sql';
 
-/* Database-function SQL for rows a create writes with its main row (an order's lines, its address). */
+/*
+ * Database-function SQL for rows a create writes with its main row (an order's lines, its address).
+ * C2-C: when confirmed grants decide a nested table's creates, every row written there is checked
+ * against them, as the runtimes check each inserted row (the function runs as its owner).
+ */
+
+/** The check that each nested row is one the caller may create (grant-decided tables only). */
+function nestedCheck(c: C, op: Operation, ne: ContractEntity, ids: string): string[] {
+  if (!c.policies.some((p) => p.entity === ne.name && p.action === 'create' && p.grant)) return [];
+  const guard = rowGuard(c, ne, op.roles, 'create', 'n');
+  return [
+    `  if exists (select 1 from ${ids} where not exists (select 1 from public.${q(ne.table)} n where n.id = x.id and (${guard}))) then`,
+    ...deny(`Not allowed: a ${ne.name} row is outside what you may add`),
+    `  end if;`,
+  ];
+}
 
 type C = BackendContractContent;
 interface Col {
@@ -78,6 +94,7 @@ export function nestedSql(c: C, op: Operation): NestedSql {
         `  insert into public.${q(ne.table)} (${r.cols.map((x) => q(x.col)).join(', ')})`,
         `  values (${r.cols.map((x) => x.expr).join(', ')})`,
         `  returning id into ${v};`,
+        ...nestedCheck(c, op, ne, `(select ${v} as id) x`),
       );
       out.cols.push({ col: n.column, expr: v });
       return;
@@ -107,6 +124,12 @@ export function nestedSql(c: C, op: Operation): NestedSql {
       `    returning *`,
       `  ) select coalesce(jsonb_agg(to_jsonb(ins.*)), '[]'::jsonb) into ${v} from ins;`,
       `  result := result || jsonb_build_object(${lit(n.key)}, ${v});`,
+      ...nestedCheck(
+        c,
+        op,
+        ne,
+        `(select (y->>'id')::uuid as id from jsonb_array_elements(${v}) y) x`,
+      ),
     );
   });
   return out;

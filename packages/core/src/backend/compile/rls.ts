@@ -1,15 +1,17 @@
 import type { BackendContractContent, ContractEntity, Policy } from '@go-ship/schemas';
-import { grantedRole, pgRoleOf } from '../access/roles';
+import { grantedRole, pgRoleOf, SIGNED_IN } from '../access/roles';
 import { ANON } from '../access/needs';
 import { tenantEntity, tenantPath } from '../access/tenant-path';
 import { ownerColumn, ownerParent } from '../resolve';
+import { sqlLiteral } from '../grants/condition-sql';
+import { hiddenColumns, writableColumns, writeColumns } from './grant-columns';
 import { HAS_ROLE, tenantSql } from './helpers-sql';
 import { lit, q } from './sql';
 
 type C = BackendContractContent;
 type PgRole = 'anon' | 'authenticated';
 
-export { ownerColumn };
+export { ownerColumn, writableColumns };
 
 /**
  * SQL that is true when the signed-in user owns the row. Ownership through parents nests one
@@ -55,47 +57,47 @@ export function tenantPathExpr(
   return `exists (select 1 from ${tables} where ${[...conds, member(prev)].join(' and ')})`;
 }
 
-/** `is_published = true` slices of a policy, as SQL on this table's columns. */
-const sliceExpr = (p: Policy) =>
-  (p.where ?? []).map((w) => `${q(w.column)} = ${lit(w.value)}`).join(' and ');
+/**
+ * `is_published = true` slices of a policy, as SQL on this table's columns. A grant's text value
+ * (C2-C) is written as hex bytes, so no character of it reaches the SQL text.
+ */
+const sliceExpr = (e: ContractEntity, p: Policy) =>
+  (p.where ?? [])
+    .map((w) => {
+      const type = e.fields.find((f) => f.column === w.column)?.type;
+      const text = p.grant !== undefined && (type === 'text' || type === 'enum');
+      return `${q(w.column)} = ${text ? sqlLiteral(w.value) : lit(w.value)}`;
+    })
+    .join(' and ');
 
 /** A policy's row condition, as SQL on `row` (the table itself in RLS). */
 export function condition(c: C, e: ContractEntity, p: Policy, row = q(e.table)): string {
-  if (p.condition === 'all') return sliceExpr(p) || 'true';
+  if (p.condition === 'all') return sliceExpr(e, p) || 'true';
   if (p.condition === 'own') return ownExpr(c, e, 0, row);
   if (p.condition === 'tenant') return tenantPathExpr(c, e, row);
   return 'false';
 }
 
 const pgRole = (c: C, role: string): PgRole | null =>
-  role === ANON || c.roles.some((x) => x.name === role) ? pgRoleOf(role) : null;
+  role === ANON || role === SIGNED_IN || c.roles.some((x) => x.name === role)
+    ? pgRoleOf(role)
+    : null;
 
 /** The role check for a policy: only for roles users must be granted (never the only guard). */
 export const guard = (c: C, role: string) =>
   grantedRole(c, role) ? `public.has_role(${lit(role)})` : '';
-
-/** Columns a signed-in user may write directly: never the id, the owner or server-only fields. */
-export const writableColumns = (e: ContractEntity) =>
-  e.fields
-    .filter(
-      (f) =>
-        f.column !== 'id' &&
-        !f.serverOnly &&
-        !(e.owner.via === 'self' && f.column === ownerColumn(e)),
-    )
-    .map((f) => f.column);
 
 /**
  * Reading: the whole row, or — when some columns are staff-only (cost price, margin) — only the
  * other columns, so the browser API never returns them. Until C2 field grants, no app role reads
  * them directly (C0: a role name never reveals a column).
  */
-function readGrants(e: ContractEntity): string[] {
-  const hidden = e.fields.some((f) => f.staffOnly);
-  if (!hidden) return [`grant select on public.${q(e.table)} to anon, authenticated;`];
+function readGrants(c: C, e: ContractEntity): string[] {
+  const hidden = hiddenColumns(c, e);
+  if (!hidden.size) return [`grant select on public.${q(e.table)} to anon, authenticated;`];
   const cols = [
     'id',
-    ...e.fields.filter((f) => f.column !== 'id' && !f.staffOnly).map((f) => f.column),
+    ...e.fields.filter((f) => f.column !== 'id' && !hidden.has(f.column)).map((f) => f.column),
   ];
   if (e.audit) cols.push('created_at', 'updated_at');
   return [
@@ -109,20 +111,26 @@ function readGrants(e: ContractEntity): string[] {
  * owners change only through Go Ship's database functions (mass assignment blocked in the DB).
  */
 function grantsFor(c: C, e: ContractEntity): string {
-  const cols = writableColumns(e).map(q).join(', ');
+  const ins = writeColumns(c, e, 'create').map(q).join(', ');
+  const upd = writeColumns(c, e, 'update').map(q).join(', ');
   // Delete only where a policy allows it: a stale delete policy from an older revision then has
   // no grant to work with (C0 release fix, existing databases).
   const deletes = c.policies.some((p) => p.entity === e.name && p.action === 'delete');
   return [
     `alter table public.${q(e.table)} enable row level security;`,
-    ...readGrants(e),
+    ...readGrants(c, e),
     `revoke insert, update on public.${q(e.table)} from authenticated;`,
     deletes
       ? `grant delete on public.${q(e.table)} to authenticated;`
       : `revoke delete on public.${q(e.table)} from anon, authenticated;`,
-    ...(cols
-      ? [`grant insert (${cols}), update (${cols}) on public.${q(e.table)} to authenticated;`]
-      : []),
+    ...(ins === upd
+      ? ins
+        ? [`grant insert (${ins}), update (${upd}) on public.${q(e.table)} to authenticated;`]
+        : []
+      : [
+          ...(ins ? [`grant insert (${ins}) on public.${q(e.table)} to authenticated;`] : []),
+          ...(upd ? [`grant update (${upd}) on public.${q(e.table)} to authenticated;`] : []),
+        ]),
   ].join('\n');
 }
 

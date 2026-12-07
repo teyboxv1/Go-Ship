@@ -2,7 +2,7 @@ import type { securityPlan } from './delta';
 import { fingerprint, header } from './ledger';
 import type { Step } from './steps';
 import { contained, type ChainContext, type Rev } from './types';
-import { COMPILED_CONTRACT_MODEL, preflightPath, rollbackPath } from './versions';
+import { compiledModel, preflightPath, rollbackPath } from './versions';
 
 /* The provenance header of every forward file: what it migrates, from which state, and how it checks itself. */
 
@@ -35,7 +35,7 @@ export function provenance(
     from
       ? `Migration delta r${from.revision} → r${to.revision} (${ctx.sql.stack}).`
       : `Baseline r${to.revision} (${ctx.sql.stack}): installs a new database.`,
-    `Contract compiler ${to.contract.compilerVersion}, contract version ${COMPILED_CONTRACT_MODEL}, structure fingerprint ${fingerprint(to.contract)}.`,
+    `Contract compiler ${to.contract.compilerVersion}, contract version ${compiledModel(to.contract)}, structure fingerprint ${fingerprint(to.contract)}.`,
     from
       ? `Supported source state: the Go Ship ledger at r${from.revision} with fingerprint ${fingerprint(from.contract)}. No ledger: adopt the database first (goship/adopt). Already at r${to.revision} or later: does nothing.`
       : 'Supported source state: an empty database (no Go Ship tables, empty ledger). Ledger already at this revision or later: does nothing.',

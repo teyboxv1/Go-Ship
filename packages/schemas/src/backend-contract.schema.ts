@@ -127,6 +127,13 @@ export const PolicySchema = z.object({
   condition: z.enum(['all', 'own', 'tenant', 'none']),
   /** Fixed slice the role may see (`is_published = true` for shoppers and guests). */
   where: z.array(QueryWhereSchema).default([]),
+  /**
+   * C2-C: the confirmed grant this policy enforces. Absent on C0/C1 containment policies. A role
+   * named by a grant must be granted in `user_roles` (never assumed from the policy's scope).
+   */
+  grant: z.string().optional(),
+  /** C2-C: the columns the grant allows (read: returned; write: set). Absent = the default set. */
+  fields: z.array(z.string()).optional(),
 });
 export type Policy = z.infer<typeof PolicySchema>;
 

@@ -10,7 +10,7 @@ import {
   run,
 } from './ledger';
 import { provenance } from './provenance';
-import { COMPILED_CONTRACT_MODEL } from './versions';
+import { compiledModel } from './versions';
 import { schemaDiff } from './schema-diff';
 import { assertStructureSql, expectedColumns } from './structure-sql';
 import { contained, type ChainContext, type Rev } from './types';
@@ -28,7 +28,7 @@ const row = (x: Rev, kind: 'baseline' | 'delta' | 'adopted') =>
     revision: x.revision,
     kind,
     compiler: x.contract.compilerVersion,
-    contractVersion: COMPILED_CONTRACT_MODEL,
+    contractVersion: compiledModel(x.contract),
     fingerprint: fingerprint(x.contract),
   });
 

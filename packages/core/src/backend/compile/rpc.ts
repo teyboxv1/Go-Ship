@@ -7,7 +7,7 @@ import type {
 import { heldOperations } from '../validate/holds';
 import { camel, snake } from '../names';
 import { executeGrants } from './helpers-sql';
-import { deny, guards, newRowCheck, rowGuard } from './rpc-guards';
+import { deny, guards, moveGuard, newRowCheck, rowGuard } from './rpc-guards';
 import { deleteBody } from './rpc-delete';
 import { nestedSql } from './rpc-nested';
 import { totalsRpc } from './rpc-totals';
@@ -67,18 +67,18 @@ function body(c: C, op: Operation, e: ContractEntity) {
       lines: [
         ...locks,
         // Out of scope first (42501, as RLS would refuse it), then the state check (P0001).
-        `  if not exists (select 1 from public.${q(e.table)} where id = (payload->>'id')::uuid and (${rowGuard(c, e, by, 'update')})) then`,
+        `  if not exists (select 1 from public.${q(e.table)} where id = (payload->>'id')::uuid and (${moveGuard(c, e, by)})) then`,
         ...deny(`Not found or not yours`),
         `  end if;`,
         `  update public.${q(e.table)} set ${q(machine.field)} = ${lit(to)}`,
         `   where id = (payload->>'id')::uuid`,
         `     and ${q(machine.field)} in (${same.map((t) => lit(t.from)).join(', ')})`,
-        `     and (${rowGuard(c, e, by, 'update')})`,
+        `     and (${moveGuard(c, e, by)})`,
         `   returning to_jsonb(${q(e.table)}.*) into result;`,
         `  if result is null then`,
         ...deny(`Not allowed: this ${e.name} cannot move to ${to} now`, 'P0001'),
         `  end if;`,
-        ...newRowCheck(c, e, by, 'update', true),
+        ...newRowCheck(c, e, by, 'update', true, false),
         ...todos,
       ],
     };

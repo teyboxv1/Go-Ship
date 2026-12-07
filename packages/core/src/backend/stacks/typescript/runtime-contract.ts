@@ -1,5 +1,7 @@
 import type { BackendContractContent, ContractEntity } from '@go-ship/schemas';
-import { grantedRole } from '../../access/roles';
+import { ANON } from '../../access/needs';
+import { grantedRole, SIGNED_IN } from '../../access/roles';
+import { hiddenColumns } from '../../compile/grant-columns';
 import { ownExpr, ownerColumn, tenantPathExpr } from '../../compile/rls';
 import { inputColumns } from '../../compile/rpc-parts';
 import { opRoute } from '../../api/routes';
@@ -26,6 +28,22 @@ const tenantSql = (c: BackendContractContent, e: ContractEntity) => {
 };
 
 /**
+ * Who may request an operation in the runtimes. C2-C: a public query that confirmed grants decide
+ * is for anyone (its grants cover signed-out visitors, so the row policies decide), as the
+ * Supabase table API serves it; every other operation keeps its roles.
+ */
+const runtimeRoles = (
+  c: BackendContractContent,
+  op: BackendContractContent['operations'][number],
+) =>
+  op.kind === 'query' &&
+  op.exposure === 'public' &&
+  c.validation.some((f) => f.code === 'grant-enforced' && f.subject === op.id) &&
+  c.policies.some((p) => p.grant && p.role === ANON && p.entity === op.entities[0])
+    ? [...op.roles, SIGNED_IN]
+    : op.roles;
+
+/**
  * The per-app data the generated TypeScript runtime reads (`server/contract.json`): tables with
  * typed columns and their rules, who owns each row (as SQL), policies per role, operations with
  * their inputs and safety settings, and status flows. Everything the engine needs, nothing else.
@@ -33,38 +51,44 @@ const tenantSql = (c: BackendContractContent, e: ContractEntity) => {
 export function runtimeContract(c: BackendContractContent) {
   return {
     // `granted` roles must be in user_roles; `signed-in` roles act on their own rows (C0).
-    roles: Object.fromEntries(
-      c.roles.map((r) => [r.name, grantedRole(c, r.name) ? 'granted' : 'signed-in'] as const),
-    ),
+    // C2-C: a role a confirmed grant names is `granted`; "any signed-in user" is `@signed-in`.
+    roles: Object.fromEntries([
+      ...c.roles.map((r) => [r.name, grantedRole(c, r.name) ? 'granted' : 'signed-in'] as const),
+      ...(c.policies.some((p) => p.role === SIGNED_IN) ? [[SIGNED_IN, 'signed-in'] as const] : []),
+    ]),
     guestAllowed: c.auth.guestAllowed,
     entities: Object.fromEntries(
-      c.entities.map((e) => [
-        e.name,
-        {
-          table: e.table,
-          owner: e.owner.via,
-          ownerColumn: e.owner.via === 'self' ? ownerColumn(e) : null,
-          tenantColumn: e.owner.via === 'tenant' ? ownerColumn(e) : null,
-          ownSql: ownSql(c, e),
-          tenantSql: tenantSql(c, e),
-          audit: e.audit,
-          columns: e.fields.map((f) => ({
-            name: camel(f.column),
-            field: f.name,
-            column: f.column,
-            type: f.type,
-            ref: f.ref ?? null,
-            nullable: f.nullable,
-            serverOnly: f.serverOnly,
-            staffOnly: f.staffOnly,
-            derived: !!f.derived,
-            snapshotOf: f.snapshotOf ?? null,
-            enumValues: f.enumValues ?? null,
-          })),
-          checks: e.checks,
-          exclusions: e.exclusions,
-        },
-      ]),
+      c.entities.map((e) => {
+        const hidden = hiddenColumns(c, e);
+        return [
+          e.name,
+          {
+            table: e.table,
+            owner: e.owner.via,
+            ownerColumn: e.owner.via === 'self' ? ownerColumn(e) : null,
+            tenantColumn: e.owner.via === 'tenant' ? ownerColumn(e) : null,
+            ownSql: ownSql(c, e),
+            tenantSql: tenantSql(c, e),
+            audit: e.audit,
+            columns: e.fields.map((f) => ({
+              name: camel(f.column),
+              field: f.name,
+              column: f.column,
+              type: f.type,
+              ref: f.ref ?? null,
+              nullable: f.nullable,
+              serverOnly: f.serverOnly,
+              // Hidden from every answer: staff-only, or outside every read grant's fields (C2-C).
+              staffOnly: hidden.has(f.column),
+              derived: !!f.derived,
+              snapshotOf: f.snapshotOf ?? null,
+              enumValues: f.enumValues ?? null,
+            })),
+            checks: e.checks,
+            exclusions: e.exclusions,
+          },
+        ];
+      }),
     ),
     policies: c.policies,
     operations: c.operations
@@ -79,7 +103,7 @@ export function runtimeContract(c: BackendContractContent) {
           path: r.path,
           entity: e.name,
           exposure: op.exposure,
-          roles: op.roles,
+          roles: runtimeRoles(c, op),
           inputs: inputColumns(e, op).map((i) => ({ key: i.key, column: i.field.column })),
           nested: op.nested.flatMap((n) => {
             const ne = c.entities.find((x) => x.name === n.entity);
