@@ -4,6 +4,7 @@ import { integrityTests } from './pgtap-integrity';
 import { compileRpcs } from './rpc';
 import { hiddenRows, hiddenTests, inSlice } from './pgtap-slices';
 import { ANON } from '../access/needs';
+import { grantedRole } from '../access/roles';
 import { isAccountTable } from '../ownership';
 import { lit, orderTables, q } from './sql';
 import { ownsItself, uniqueColumns } from '../resolve';
@@ -18,6 +19,15 @@ const upsert = (e: C['entities'][number]) => {
 export { USER_A, USER_B };
 
 type C = BackendContractContent;
+
+/** Granted roles of the owner-read policies (only confirmed grants make an own-row role granted). */
+const ownRoles = (c: C) => [
+  ...new Set(
+    c.policies
+      .filter((p) => p.action === 'read' && p.condition === 'own' && grantedRole(c, p.role))
+      .map((p) => p.role),
+  ),
+];
 
 /**
  * pgTAP tests compiled from the contract (run with `supabase test db`). Every assertion maps to
@@ -37,6 +47,11 @@ export function compilePgTap(c: C): { sql: string; assertions: number } {
         `${insert(e, ids.get(e.name)!, ids, inSlice(c, e))}${isAccountTable(e) ? upsert(e) : ''};`,
     ),
     ...hiddenRows(c, ordered, ids),
+    // C2-C: roles a confirmed grant names on own rows are checked in user_roles; A and B hold them.
+    ...ownRoles(c).map(
+      (r) =>
+        `insert into public.user_roles (user_id, role) values (${lit(USER_A)}, ${lit(r)}), (${lit(USER_B)}, ${lit(r)}) on conflict do nothing;`,
+    ),
   ];
 
   for (const e of ordered) {
