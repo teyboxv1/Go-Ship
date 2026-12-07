@@ -75,6 +75,12 @@ export const SecurityEvidenceSchema = z.object({
   tests: z.array(z.string()),
   status: EvidenceStatusSchema,
   reason: z.string().optional(),
+  /**
+   * C2-E, unsupported only: not-applicable (the stack has no such path, e.g. direct table access
+   * on an own server), untested (the behavior exists, no generated test decides it), or
+   * unsupported-behavior (the behavior itself is not generated yet, e.g. a TODO business rule).
+   */
+  category: z.enum(['not-applicable', 'untested', 'unsupported-behavior']).optional(),
 });
 export type SecurityEvidence = z.infer<typeof SecurityEvidenceSchema>;
 

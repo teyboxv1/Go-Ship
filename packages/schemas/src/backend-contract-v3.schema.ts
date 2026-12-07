@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { BackendContractV2ContentSchema } from './backend-contract-v2.schema';
+import { DecisionRecordSchema } from './backend-decisions.schema';
 import { GrantSchema } from './backend-grant.schema';
 
 /*
@@ -17,6 +18,11 @@ export const BackendContractContentSchema = BackendContractV2ContentSchema.exten
    * containment again: without confirmed grants it is held (revocation never widens access).
    */
   grantActivated: z.array(z.string()).optional(),
+  /**
+   * C2-E: every permission decision a project editor made, oldest first (append-only; each
+   * revision carries the log of the one before). Absent on projects with no decision.
+   */
+  decisionLog: z.array(DecisionRecordSchema).optional(),
   /** Set when this content was upgraded from an older stored version. */
   upgradedFrom: z
     .object({ version: z.union([z.literal(1), z.literal(2)]), compilerVersion: z.string() })

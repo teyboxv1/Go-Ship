@@ -14,8 +14,13 @@ type C = BackendContractContent;
 type Rt = ReturnType<typeof runtimeContract>;
 type RtOp = Rt['operations'][number];
 
-const NO_DB =
+export const NO_DB =
   'own-server stacks expose no database functions or tables to callers; the API is the only way in';
+/** No generated route uses the rule (read-back or structural rule, or every operation held). */
+export const NO_ROUTE =
+  'no generated route uses this rule on this stack; callers can reach it only through the API, so it cannot be reached';
+export const NO_TEST = 'no generated test of this stack decides this case';
+export const TODO_RULE = 'needs its business rule before its create tests run (they are todos)';
 
 /** Required columns a create (or its lines) does not fill: its test is a todo until the rule is written. */
 function unfilled(rt: Rt, op: RtOp) {
@@ -51,7 +56,7 @@ export function runtimeTests(c: C, k: PlannedCase): string[] | string {
   if (k.kind.startsWith('fn-') || k.kind === 'direct-table' || k.kind === 'direct-rpc')
     return NO_DB;
   const op = rt.operations.find((o) => o.id === k.operation);
-  if (!op) return 'no route of this grant is generated on this stack';
+  if (!op) return NO_ROUTE;
   const e = rt.entities[op.entity]!;
   const staffOnly = op.roles.length > 0 && op.roles.every((r) => rt.roles[r] === 'granted');
   const owned = e.owner === 'self' || e.owner === 'relation';
@@ -61,9 +66,9 @@ export function runtimeTests(c: C, k: PlannedCase): string[] | string {
   const todo = op.kind === 'create' && unfilled(rt, op).length > 0;
   const named = (...names: (string | false)[]) => {
     const list = names.filter((x): x is string => !!x).map((x) => `${op.id} > ${x}`);
-    return list.length ? list : 'no generated test of this stack decides this case';
+    return list.length ? list : NO_TEST;
   };
-  if (todo) return `${op.id} needs its business rule before its create tests run (they are todos)`;
+  if (todo) return `${op.id} ${TODO_RULE}`;
   switch (k.kind) {
     case 'allowed':
       if (op.kind === 'create') return named('creates a row for an allowed caller (201)');

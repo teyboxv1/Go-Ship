@@ -15,6 +15,8 @@ const OPERATION_SCOPED = new Set([
   'grant-fields-unenforced',
   // C2-D: sets a reference to rows its callers may not read (cannot be checked: held).
   'linked-row-unreadable',
+  // C2-E: needs a permission a person answered "nobody" to.
+  'grant-denied',
 ]);
 
 const operationScoped = (c: BackendContractContent, f: ValidationFinding) =>

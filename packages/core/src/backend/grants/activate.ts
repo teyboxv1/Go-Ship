@@ -11,6 +11,7 @@ import { heldOperations } from '../validate/holds';
 import { directWriteConflicts, readConflicts } from './activate-fields';
 import { grantPolicies } from './compile-grant';
 import { trustworthy } from './context';
+import { deniedFindings } from './denials';
 import { grantReport } from './report';
 
 /*
@@ -136,10 +137,18 @@ export function activateGrants(c: C, earlier: C[] = []): C {
       .map((o) => o.id)
       .filter((id) => history.has(id) && !active.has(id) && !held.has(id));
     const unsafe = [...unfit].filter((id) => !history.has(id));
+    // C2-E: a permission a person denied holds every operation not decided by confirmed grants.
+    const refused = deniedFindings(c, new Set([...active.keys(), ...revoked, ...unsafe]), held);
     // Nothing to decide (the history, if any, is kept: those operations are held for other reasons).
-    if (!active.size && !revoked.length && !unsafe.length)
+    if (!active.size && !revoked.length && !unsafe.length && !refused.length)
       return history.size ? { ...c, grantActivated: [...history].sort() } : c;
-    const exclude = new Set([...held, ...active.keys(), ...revoked, ...unsafe]);
+    const exclude = new Set([
+      ...held,
+      ...active.keys(),
+      ...revoked,
+      ...unsafe,
+      ...refused.map((f) => f.subject),
+    ]);
     const base = containAccess(c, { visibility, exclude });
     const granted = policiesOf(c, [...active.values()].flat());
     const policies = [...base.policies, ...granted];
@@ -161,6 +170,7 @@ export function activateGrants(c: C, earlier: C[] = []): C {
       ...[...active].map(([op, grants]) => okFinding(op, grants)),
       ...revoked.map(revokedFinding),
       ...unsafe.map(unfitFinding),
+      ...refused,
     ].sort((a, b) => a.pass - b.pass);
     const grantActivated = [...new Set([...history, ...active.keys()])].sort();
     return { ...c, policies, validation, grantActivated };

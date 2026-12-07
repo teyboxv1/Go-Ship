@@ -62,6 +62,13 @@ const all = samples.map((s) => {
     }
   return { sample: s.name, manifest: merged };
 });
+// C2-E: why the unsupported cases have no test, in the three kinds a person can act on.
+const kinds: Record<string, number> = {};
+for (const { manifest } of all)
+  for (const k of manifest.cases)
+    for (const e of k.evidence.filter((x) => x.status === 'unsupported'))
+      kinds[e.category ?? 'untested'] = (kinds[e.category ?? 'untested'] ?? 0) + 1;
+console.log(`${stack} unsupported by kind: ${JSON.stringify(kinds)}`);
 writeFileSync(join(root, 'security-evidence.json'), `${JSON.stringify(all, null, 2)}\n`);
 if (!samples.length) {
   console.error('No security manifest found: nothing was checked.');

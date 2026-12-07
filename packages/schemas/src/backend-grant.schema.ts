@@ -94,10 +94,14 @@ export const GrantConfirmationSchema = z.object({
    * tenant table, the roles it names): a confirmation carries forward only while it is unchanged.
    */
   context: z.string().min(1),
-  /** The project editor who confirmed (checked by the service, C2-E). */
+  /** The project editor who decided (checked by the service, C2-E). */
   by: z.string().min(1),
   at: z.string().min(1),
-  choice: z.enum(['yes', 'narrowed']),
+  /**
+   * yes / narrowed: the person allowed exactly this meaning. denied (C2-E): the person answered
+   * "nobody"; never trusted as a confirmation, and every operation needing it is held.
+   */
+  choice: z.enum(['yes', 'narrowed', 'denied']),
 });
 export type GrantConfirmation = z.infer<typeof GrantConfirmationSchema>;
 

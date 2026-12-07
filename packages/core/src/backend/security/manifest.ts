@@ -6,6 +6,7 @@ import {
   type SecurityStack,
 } from '@go-ship/schemas';
 import { compileSecurityTap } from '../compile/pgtap-security';
+import { categorized } from './categories';
 import { securityPlan } from './plan';
 import { runtimeTests } from './runtime-tests';
 
@@ -64,7 +65,7 @@ export function securityManifest(
     // The planned case without its fixture details (caller, row kind, column, link).
     cases: securityPlan(c).map((k) => ({
       ...SecurityCaseSchema.parse(k),
-      evidence: [evidence.get(k.id)!],
+      evidence: [categorized(evidence.get(k.id)!)],
     })),
   };
 }

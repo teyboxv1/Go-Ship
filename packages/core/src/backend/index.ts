@@ -38,3 +38,4 @@ export { MIGRATION_UNSUPPORTED, migrationFindings, stackHistory } from './stacks
 export * from './migrate';
 export { structureDelta, structureOf } from './structure-delta';
 export * from './versions';
+export * from './decisions';

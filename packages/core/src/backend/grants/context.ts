@@ -1,7 +1,7 @@
 import type { BackendContractContent, Grant, GrantStatus } from '@go-ship/schemas';
 import { tenantEntity } from '../access/tenant-path';
 import { fnv } from '../migrate/ledger';
-import { effectiveStatus } from './semantics';
+import { confirmationHolds, effectiveStatus } from './semantics';
 
 /*
  * The structure a grant relies on (C2 checkpoint B). The grant's semantics hash names tables and
@@ -68,21 +68,45 @@ export const trustworthy = (g: Grant, revision: number) =>
   (g.confirmation.choice === 'yes' || g.confirmation.choice === 'narrowed');
 
 /**
- * Carries the previous revision's confirmed grants forward (correction 1): a confirmation moves
- * to the grant with the same id (same semantics) only while it is trustworthy, still holds there,
- * and the context is unchanged. A decision that is no longer proposed is kept, unresolved when
- * its context changed. Nothing is ever confirmed here that a person did not confirm.
+ * C2-E: a person answered "nobody" to exactly this meaning (the id is the meaning). A denial
+ * only closes access, so it is honored whatever changed around it; it is never a confirmation.
+ */
+export const denied = (g: Grant) =>
+  g.confirmation?.choice === 'denied' &&
+  g.confirmation.by.trim().length > 0 &&
+  confirmationHolds(g);
+
+/**
+ * Carries the previous revision's decisions forward (correction 1, C2-E): a confirmation holds
+ * on the grant with the same id (same semantics) only while it is trustworthy, still holds and
+ * the context is unchanged; a person's own decision grant is kept as they made it (a recompile
+ * proposes the same meaning again, possibly as an unresolved suggestion). A denial is always
+ * kept. A confirmed decision whose context changed is unresolved: it needs a new confirmation.
+ * Nothing is ever confirmed here that a person did not confirm.
  */
 export function carryForward(c: C, previous: Grant[], revision: number, next: Grant[]): Grant[] {
   const out = next.map((g) => {
-    const p = previous.find((x) => x.id === g.id && x.status === 'confirmed');
-    if (!p || !trustworthy(p, revision)) return g;
-    const moved: Grant = { ...g, status: 'confirmed', confirmation: p.confirmation };
+    const p = previous.find((x) => x.id === g.id && (x.status === 'confirmed' || denied(x)));
+    if (!p) return g;
+    if (denied(p))
+      return p.source.kind === 'decision'
+        ? p
+        : {
+            ...g,
+            status: 'proposed' as const,
+            unresolvedReasons: [],
+            confirmation: p.confirmation,
+          };
+    if (!trustworthy(p, revision)) return g;
+    const moved: Grant =
+      p.source.kind === 'decision'
+        ? p
+        : { ...g, status: 'confirmed', confirmation: p.confirmation };
     return statusIn(c, moved) === 'confirmed' ? moved : g;
   });
   const ids = new Set(out.map((g) => g.id));
   for (const p of previous.filter((x) => x.source.kind === 'decision' && !ids.has(x.id))) {
-    if (statusIn(c, p) === 'confirmed' && trustworthy(p, revision)) out.push(p);
+    if (denied(p) || (statusIn(c, p) === 'confirmed' && trustworthy(p, revision))) out.push(p);
     else
       out.push({
         ...p,

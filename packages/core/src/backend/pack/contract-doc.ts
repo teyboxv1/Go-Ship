@@ -1,4 +1,5 @@
 import { heldSection } from './held';
+import { rolesSection } from './roles';
 import type { BackendContent, BackendContractContent } from '@go-ship/schemas';
 import { adapterMap } from '../api/adapter-map';
 import { planIndexes } from '../compile/indexes';
@@ -66,6 +67,7 @@ export function contractDoc(
         ]
       : []),
     ...heldSection(c),
+    ...rolesSection(c),
     '',
     '## What the app needs',
     table(

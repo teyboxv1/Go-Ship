@@ -14,6 +14,7 @@ import { contractBlocked, operationBlocks, withoutHeld } from '../validate';
 import { backendPhases, type BackendPhase } from './backend-phases';
 import { contractDoc } from './contract-doc';
 import { heldSection } from './held';
+import { rolesSection } from './roles';
 import { securityUpdateOfPack, securitySection, type PackSecurityUpdate } from './security';
 import { renderSkill } from './skills';
 import { stackInfo, type StackInfo } from './stack-info';
@@ -114,7 +115,11 @@ export function buildBackendPack(input: {
     { migration, tests, doc: DOC, openapi: OPENAPI },
     emitter.testCount(built),
     (id, n) => emitter.phaseLines(built, id, n),
-    [...securitySection(security, c.target, emitter.testCommand), ...heldSection(c)],
+    [
+      ...securitySection(security, c.target, emitter.testCommand),
+      ...heldSection(c),
+      ...rolesSection(c),
+    ],
   );
   return {
     stack,
