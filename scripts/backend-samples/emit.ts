@@ -11,6 +11,9 @@ import {
   capabilityProfile,
   compileBackendFiles,
   compileContract,
+  compileSecurityTap,
+  CONTRACT_COMPILER_VERSION,
+  securityManifest,
   validateContract,
 } from '../../packages/core/src';
 import {
@@ -18,6 +21,7 @@ import {
   withConfirmedGrants,
 } from '../../packages/core/src/backend/test-fixtures-grants';
 import { SAMPLES } from '../../packages/core/src/backend/test-fixtures';
+import { marketplaceSellers } from '../../packages/core/src/backend/test-fixtures-seller';
 
 const out = process.argv[2] ?? 'backend-samples-out';
 
@@ -25,7 +29,7 @@ mkdirSync(out, { recursive: true });
 writeFileSync(join(out, 'shim.sql'), POSTGRES_TEST_SHIM);
 // C2-C: the controlled confirmed-grant fixtures run on every stack too (staged activation).
 const RUNS = [
-  ...SAMPLES.map((s) => ({ name: s.name, sample: s, fx: null })),
+  ...[...SAMPLES, marketplaceSellers].map((s) => ({ name: s.name, sample: s, fx: null })),
   ...GRANT_FIXTURES.map((fx) => ({ name: fx.name, sample: fx.sample, fx })),
 ];
 for (const s of RUNS) {
@@ -43,6 +47,10 @@ for (const s of RUNS) {
   const [migration, tests] = compileBackendFiles(contract);
   writeFileSync(join(out, `${s.name}.migration.sql`), migration!.content);
   writeFileSync(join(out, `${s.name}.test.sql`), tests!.content);
+  // C2-D: the generated security tests (T-SEC-2 grants, T-SEC-4 functions, held operations).
+  writeFileSync(join(out, `${s.name}.security.test.sql`), compileSecurityTap(contract).sql);
+  const manifest = securityManifest(contract, 'supabase', 1, CONTRACT_COMPILER_VERSION);
+  writeFileSync(join(out, `${s.name}.security-manifest.json`), JSON.stringify(manifest, null, 2));
   console.log(
     `${s.name}: ${contract.entities.length} tables, ${contract.validation.length} checks`,
   );

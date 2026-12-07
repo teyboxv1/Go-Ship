@@ -12,12 +12,17 @@ for migration in "$dir"/*.migration.sql; do
   psql -q -v ON_ERROR_STOP=1 -d "$db" -f "$dir/shim.sql"
   psql -q -v ON_ERROR_STOP=1 -d "$db" -f "$migration"
   psql -q -v ON_ERROR_STOP=1 -d "$db" -f "$migration"   # must be safe to run twice
-  out="$(psql -At -v ON_ERROR_STOP=1 -d "$db" -f "$dir/$name.test.sql")"
-  passed="$(grep -c '^ok ' <<<"$out" || true)"
-  if grep -qE '^not ok|^# Looks like' <<<"$out" || [ "$passed" -eq 0 ]; then
-    echo "FAIL $name"; grep -E '^not ok|^#' <<<"$out" || true; status=1
-  else
-    echo "PASS $name ($passed assertions)"
-  fi
+  for suite in test security.test; do
+    [ -f "$dir/$name.$suite.sql" ] || continue
+    out="$(psql -At -v ON_ERROR_STOP=1 -d "$db" -f "$dir/$name.$suite.sql")"
+    # C2-D: the TAP output is kept, so the security manifest records what actually ran.
+    echo "$out" > "$dir/$name.$suite.tap"
+    passed="$(grep -c '^ok ' <<<"$out" || true)"
+    if grep -qE '^not ok|^# Looks like' <<<"$out" || [ "$passed" -eq 0 ]; then
+      echo "FAIL $name ($suite)"; grep -E '^not ok|^#' <<<"$out" || true; status=1
+    else
+      echo "PASS $name ($suite, $passed assertions)"
+    fi
+  done
 done
 exit $status

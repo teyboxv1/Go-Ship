@@ -29,9 +29,13 @@ for sample in "$out"/*/; do
   name="$(basename "$sample")"
   echo "::group::$name"
   prepare "$name"
-  (cd "$work/$name" && ./vendor/bin/pest)
+  (cd "$work/$name" && ./vendor/bin/pest --log-junit junit.xml)
   echo "::endgroup::"
 done
+
+# C2-D: each security case gets its own status from its own Pest tests (before the mutation
+# checks below rebuild two of the sample folders).
+npx tsx "$(dirname "$0")/../security-evidence.ts" laravel "$work"
 
 echo "::group::mutation check (clinic, owner scope removed)"
 prepare clinic

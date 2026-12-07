@@ -49,6 +49,18 @@ jobs:
         run: npx tsx scripts/backend-samples/emit.ts backend-samples-out
       - name: Apply migrations and run pgTAP on real Postgres
         run: bash scripts/backend-samples/run.sh backend-samples-out
+      # C2-D: each security case gets its own status from its own TAP assertion (manifest).
+      - name: Security evidence (Supabase)
+        if: always()
+        run: npx tsx scripts/security-evidence.ts supabase backend-samples-out
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          {
+            name: security-evidence-supabase,
+            path: backend-samples-out/security-evidence.json,
+            if-no-files-found: warn,
+          }
       # C0: the security, visibility, tenantless, unfamiliar and b5.4 upgrade tests, on Postgres 16
       # (one fresh database per test). engine.db.test.ts fails if they fell back to PGlite.
       - name: C0 database tests (security, upgrade) on Postgres 16
@@ -87,9 +99,20 @@ jobs:
         run: |
           for dir in .tmp-ts/*/; do
             echo "::group::$dir"
-            (cd "$dir" && npx vitest run) || exit 1
+            (cd "$dir" && npx vitest run --reporter=default --reporter=junit --outputFile.junit=junit.xml) || exit 1
             echo "::endgroup::"
           done
+      - name: Security evidence (TypeScript)
+        if: always()
+        run: npx tsx scripts/security-evidence.ts typescript .tmp-ts
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          {
+            name: security-evidence-typescript,
+            path: .tmp-ts/security-evidence.json,
+            if-no-files-found: warn,
+          }
       # C0: with the shop (tenant) scope of a listing removed, the shop-isolation test must fail.
       - name: Mutation check (marketplace-sellers, tenant scope leaking)
         working-directory: .tmp-ts/marketplace-sellers
@@ -101,11 +124,13 @@ jobs:
           fi
           grep -q "another shop's user never sees or changes its rows" mutation.log
       # C2-C bypass audit: with a snapshot copied regardless of the caller's read scope (an
-      # unpublished perfume's name and price), the snapshot test must fail.
-      - name: Mutation check (perfume-grants, snapshot read scope removed)
+      # unpublished perfume's name and price), the snapshot test must fail. Since C2-D the linked-row
+      # check reads the perfume through the same scope, so both reads are removed (the whole leak):
+      # removing only one is an equivalent mutant (the other still refuses).
+      - name: Mutation check (perfume-grants, snapshot and linked-row read scope removed)
         working-directory: .tmp-ts/perfume-grants
         run: |
-          node -e "const f='server/runtime/write.ts',fs=require('fs'),s=fs.readFileSync(f,'utf8'),a='::uuid and (\${readable})\`';if(!s.includes(a))process.exit(1);fs.writeFileSync(f,s.replace(a,'::uuid\`'))"
+          node -e "const f='server/runtime/write.ts',fs=require('fs'),s=fs.readFileSync(f,'utf8'),a='::uuid and (\${readable})\`';if(s.split(a).length!==3)process.exit(1);fs.writeFileSync(f,s.split(a).join('::uuid\`'))"
           if npx vitest run > mutation.log 2>&1; then
             echo "The suite passed with snapshots copied from unreadable rows: the tests do not protect it." >&2
             exit 1
@@ -171,6 +196,14 @@ jobs:
         run: npx tsx scripts/backend-samples/emit-laravel.ts .tmp-laravel/out
       - name: Migrate twice and run each Pest suite on Postgres 16, then the mutation check
         run: bash scripts/backend-samples/run-laravel.sh .tmp-laravel/skeleton .tmp-laravel/out
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          {
+            name: security-evidence-laravel,
+            path: .tmp-laravel/run/security-evidence.json,
+            if-no-files-found: warn,
+          }
       # C1 checkpoint C: one database through barber r1 -> r2 -> r3 by `artisan migrate`, with data,
       # then the r3 Pest suite, then `migrate:rollback` through the generated down() methods.
       - name: Laravel migration chain (r1 -> r2 -> r3, rollback, roll forward) on Postgres 16
