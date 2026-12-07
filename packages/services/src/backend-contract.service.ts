@@ -186,6 +186,10 @@ function save(
 ): BackendContract {
   const contract: BackendContract = {
     ...content,
+    // C2-E: the decision log is append-only; a recompiled revision keeps the person's decisions.
+    ...(content.decisionLog || latest?.decisionLog
+      ? { decisionLog: content.decisionLog ?? latest?.decisionLog }
+      : {}),
     projectId,
     revision: (latest?.revision ?? 0) + 1,
     basis,
