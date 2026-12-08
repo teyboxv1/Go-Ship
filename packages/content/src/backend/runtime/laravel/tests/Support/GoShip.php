@@ -388,6 +388,176 @@ final class GoShip
         return $out;
     }
 
+    /**
+     * C2 remediation: the values that put a row in what guests read (and what the list shows);
+     * null when guests read nothing of the table.
+     *
+     * @param  array<string, mixed>  $op
+     * @return array<string, mixed>|null
+     */
+    public static function guestSlice(array $op): ?array
+    {
+        return self::openSlice($op, true);
+    }
+
+    /**
+     * C2 remediation: the values that put a row in what every signed-in user reads, role or not
+     * (a policy Go Ship does not role-check); null when there is none.
+     *
+     * @param  array<string, mixed>  $op
+     * @return array<string, mixed>|null
+     */
+    public static function signedInSlice(array $op): ?array
+    {
+        return self::openSlice($op, false);
+    }
+
+    /**
+     * @param  array<string, mixed>  $op
+     * @return array<string, mixed>|null
+     */
+    private static function openSlice(array $op, bool $guest): ?array
+    {
+        $e = Contract::entity($op['entity']);
+        foreach (Contract::get()['policies'] as $p) {
+            if ($p['entity'] !== $op['entity'] || $p['action'] !== 'read' || $p['condition'] !== 'all') {
+                continue;
+            }
+            $open = $guest ? $p['role'] === 'anon' : ($p['role'] !== 'anon' && empty($p['checked']));
+            if (! $open) {
+                continue;
+            }
+            $out = [];
+            foreach ([...($p['where'] ?? []), ...($op['query']['where'] ?? [])] as $w) {
+                $out[$w['column']] = self::typed($e, $w['column'], $w['value']);
+            }
+
+            return $out;
+        }
+
+        return null;
+    }
+
+    /**
+     * C2 remediation: the column naming a row's shop: its tenant column, or its own id when the
+     * row is the shop itself (a store). Null for rows whose shop is reached through a link.
+     *
+     * @param  array<string, mixed>  $e
+     */
+    public static function tenantKey(array $e): ?string
+    {
+        $sql = is_string($e['tenantSql'] ?? null) ? $e['tenantSql'] : '';
+        if (! empty($e['tenantColumn']) && str_starts_with($sql, '"'.$e['table'].'"."'.$e['tenantColumn'].'" in (select tenant_id')) {
+            return $e['tenantColumn'];
+        }
+
+        return str_starts_with($sql, '"'.$e['table'].'".id in (select tenant_id')
+            || str_starts_with($sql, '"'.$e['table'].'"."id" in (select tenant_id') ? 'id' : null;
+    }
+
+    /**
+     * C2 remediation: the shops a row belongs to, through its links (an offer's listing's store).
+     *
+     * @param  array<string, mixed>  $row
+     * @return list<mixed>
+     */
+    public static function shopsOf(string $entity, array $row, int $depth = 0): array
+    {
+        $e = Contract::entity($entity);
+        $key = self::tenantKey($e);
+        if ($key !== null) {
+            return [$row[$key]];
+        }
+        if (empty($e['tenantSql']) || $depth > 3) {
+            return [];
+        }
+        $out = [];
+        foreach ($e['columns'] as $col) {
+            if (! $col['ref'] || empty($row[$col['column']])) {
+                continue;
+            }
+            $pe = Contract::entity($col['ref']);
+            if (empty($pe['tenantSql'])) {
+                continue;
+            }
+            $parent = DB::table($pe['table'])->where('id', $row[$col['column']])->first();
+            if ($parent !== null) {
+                array_push($out, ...self::shopsOf($col['ref'], (array) $parent, $depth + 1));
+            }
+        }
+
+        return $out;
+    }
+
+    /** @param array<string, mixed> $row */
+    public static function joinShops(string $userId, string $entity, array $row): void
+    {
+        foreach (self::shopsOf($entity, $row) as $t) {
+            self::join($userId, $t);
+        }
+    }
+
+    /**
+     * C2 remediation: the input of a create naming the row whose shop the new row goes in.
+     *
+     * @param  array<string, mixed>  $op
+     * @return array{key: string, column: string}|null
+     */
+    public static function shopLink(array $op): ?array
+    {
+        $e = Contract::entity($op['entity']);
+        if (empty($e['tenantSql'])) {
+            return null;
+        }
+        foreach ($op['inputs'] as $i) {
+            $col = self::column($e, $i['column']);
+            if ($col['ref'] && ! empty(Contract::entity($col['ref'])['tenantSql'])) {
+                return $i;
+            }
+        }
+
+        return null;
+    }
+
+    public const FORGED_UUID = '00000000-0000-0000-0000-0000000000f0';
+
+    /**
+     * C2 remediation: a server-only column a change (update or status move) must never take from
+     * the request, with a forged value (never the seeded row's value, nor the move's target).
+     *
+     * @param  array<string, mixed>  $op
+     * @param  array<string, mixed>  $start
+     * @return array{col: array<string, mixed>, value: mixed}|null
+     */
+    public static function forgedField(array $op, array $start): ?array
+    {
+        $e = Contract::entity($op['entity']);
+        $col = null;
+        foreach ($e['columns'] as $c) {
+            if ($col === null && $c['serverOnly'] && $c['column'] !== 'id'
+                && ! in_array($c['column'], array_column($op['inputs'], 'column'), true)) {
+                $col = $c;
+            }
+        }
+        if ($col === null || ! in_array($col['type'], ['enum', 'uuid', 'text'], true)) {
+            return null;
+        }
+        $current = $start[$col['column']] ?? ($col['nullable'] ? null : self::validValue($e, $col));
+        $to = $op['transitions'][0]['to'] ?? null;
+        $value = null;
+        if ($col['type'] === 'enum') {
+            foreach ($col['enumValues'] ?? [] as $v) {
+                if ($value === null && $v !== $current && $v !== $to) {
+                    $value = $v;
+                }
+            }
+        } else {
+            $value = $col['type'] === 'uuid' ? self::FORGED_UUID : 'forged value';
+        }
+
+        return $value === null ? null : ['col' => $col, 'value' => $value];
+    }
+
     /** @param array<string, mixed> $e */
     private static function typed(array $e, string $column, mixed $v): mixed
     {

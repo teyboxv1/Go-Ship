@@ -152,6 +152,77 @@ export function readSlice(entity: string, hidden = false): Row | null {
 }
 
 /**
+ * C2 remediation: the values that put a row in what guests may read (`published = true`) and in
+ * what the list shows (its fixed filter); null when guests read nothing of the table.
+ */
+export function guestSlice(op: Operation): Row | null {
+  const e = contract.entities[op.entity]!;
+  const open = contract.policies.find(
+    (p) =>
+      p.entity === op.entity && p.action === 'read' && p.role === 'anon' && p.condition === 'all',
+  );
+  if (!open) return null;
+  const where = [...open.where, ...(op.query?.where ?? [])];
+  return Object.fromEntries(where.map((w) => [w.column, typed(e, w.column, w.value)]));
+}
+
+/**
+ * C2 remediation: the values that put a row in what every signed-in user reads, role or not (a
+ * policy Go Ship does not role-check), and in what the list shows; null when there is none.
+ */
+export function signedInSlice(op: Operation): Row | null {
+  const e = contract.entities[op.entity]!;
+  const open = contract.policies.find(
+    (p) =>
+      p.entity === op.entity &&
+      p.action === 'read' &&
+      p.role !== 'anon' &&
+      !p.checked &&
+      p.condition === 'all',
+  );
+  if (!open) return null;
+  const where = [...open.where, ...(op.query?.where ?? [])];
+  return Object.fromEntries(where.map((w) => [w.column, typed(e, w.column, w.value)]));
+}
+
+/**
+ * C2 remediation: the column naming a row's shop: its tenant column, or its own id when the row
+ * is the shop itself (a store). Null for rows whose shop is reached through a link.
+ */
+export function tenantKey(e: Entity): string | null {
+  const sql = e.tenantSql ?? '';
+  if (e.tenantColumn && sql.startsWith(`"${e.table}"."${e.tenantColumn}" in (select tenant_id`))
+    return e.tenantColumn;
+  return sql.startsWith(`"${e.table}".id in (select tenant_id`) ||
+    sql.startsWith(`"${e.table}"."id" in (select tenant_id`)
+    ? 'id'
+    : null;
+}
+
+/**
+ * C2 remediation: a server-only column a change (update or status move) must never take from the
+ * request, with a value the request forges for it (never the value the seeded row starts with, nor
+ * the move's target); null when there is none to forge.
+ */
+export const FORGED_UUID = '00000000-0000-0000-0000-0000000000f0';
+export function forgedField(op: Operation, start: Row) {
+  const e = contract.entities[op.entity]!;
+  const col = e.columns.find(
+    (c) => c.serverOnly && c.column !== 'id' && !op.inputs.some((i) => i.column === c.column),
+  );
+  if (!col || !['enum', 'uuid', 'text'].includes(col.type)) return null;
+  const current = start[col.column] ?? (col.nullable ? undefined : validValue(e, col));
+  const to = op.transitions[0]?.to;
+  const value =
+    col.type === 'enum'
+      ? (col.enumValues ?? []).find((v) => v !== current && v !== to)
+      : col.type === 'uuid'
+        ? FORGED_UUID
+        : 'forged value';
+  return value === undefined ? null : { col, value };
+}
+
+/**
  * C2-D: references an operation sets that its write policies do not check, each with a row the
  * caller may not read (outside a published slice, or another user's or shop's row: `other`).
  * None for a table whose every row the caller reads.

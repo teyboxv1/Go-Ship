@@ -7,13 +7,17 @@ import { ident, rows, type Row } from '../server/runtime/db';
 import type { Operation } from '../server/runtime/types';
 import {
   call,
+  forgedField,
   grantRole,
+  guestSlice,
   hiddenLinks,
   ORIGIN,
   readSlice,
   seed,
   setup,
+  signedInSlice,
   signUp,
+  tenantKey,
   validValue,
 } from './helpers';
 
@@ -82,6 +86,41 @@ const join = (userId: string, tenantId: unknown) =>
     ctx.db,
     sql`insert into tenant_members (tenant_id, user_id) values (${String(tenantId)}::uuid, ${userId}::uuid) on conflict do nothing`,
   );
+
+/** C2 remediation: the shops a row belongs to, through its links (an offer's listing's store). */
+async function shopsOf(entity: string, row: Row, depth = 0): Promise<unknown[]> {
+  const e = contract.entities[entity]!;
+  const key = tenantKey(e);
+  if (key) return [row[key]];
+  if (!e.tenantSql || depth > 3) return [];
+  const out: unknown[] = [];
+  for (const col of e.columns) {
+    const pe = col.ref ? contract.entities[col.ref] : undefined;
+    if (!pe?.tenantSql || !row[col.column]) continue;
+    const [parent] = await rows(
+      ctx.db,
+      sql`select * from ${ident(pe.table)} where id = ${String(row[col.column])}::uuid`,
+    );
+    if (parent) out.push(...(await shopsOf(col.ref!, parent, depth + 1)));
+  }
+  return out;
+}
+
+const joinShops = async (userId: string, entity: string, row: Row) => {
+  for (const t of await shopsOf(entity, row)) await join(userId, t);
+};
+
+/** C2 remediation: the link of a create that names the shop its row goes in (directly or not). */
+function shopLink(op: Operation) {
+  const e = contract.entities[op.entity]!;
+  if (!e.tenantSql) return null;
+  return (
+    op.inputs.find((i) => {
+      const col = e.columns.find((c) => c.column === i.column);
+      return !!col?.ref && !!contract.entities[col.ref]?.tenantSql;
+    }) ?? null
+  );
+}
 
 /** C2-D: makes `userId` a member of the shops of the rows `body` links to (so it may see them). */
 async function joinLinked(op: Operation, body: Row, userId: string) {
@@ -210,6 +249,56 @@ for (const op of contract.operations.filter((o) => o.exposure !== 'internal')) {
         expect((await call(ctx.app, 'GET', path(op))).status).toBe(200);
       });
 
+    // C2 remediation: a guest is shown the rows the contract opens to guests (not just a 200).
+    const open = op.kind === 'list' && op.exposure === 'public' ? guestSlice(op) : null;
+    if (open)
+      it('guests see the rows open to guests', async () => {
+        const row = await seed(ctx.db, op.entity, a.id, open);
+        const r = await call(ctx.app, 'GET', path(op) + '?limit=100');
+        expect(r.status).toBe(200);
+        expect((r.body.items ?? []).map((x) => x.id)).toContain(row.id);
+      });
+
+    // C2 remediation: a signed-in user with no role reads what every signed-in user may read (a
+    // permission confirmed for one role never takes it away from everyone else).
+    const everyone = op.kind === 'list' && !op.checkRoles ? signedInSlice(op) : null;
+    if (everyone)
+      it('a signed-in user without a role sees the rows open to every user', async () => {
+        const user = await signUp(ctx.app, 'plain-' + op.id.toLowerCase() + '@example.test');
+        const row = await seed(ctx.db, op.entity, a.id, everyone);
+        const r = await call(ctx.app, 'GET', path(op) + '?limit=100', { cookie: user.cookie });
+        expect(r.status).toBe(200);
+        expect((r.body.items ?? []).map((x) => x.id)).toContain(row.id);
+      });
+
+    // C2 remediation: columns kept from every caller (cost price, a customer's email) never
+    // appear in a list's answer, checked on a row the caller does see.
+    const kept = e.columns.filter((c) => c.staffOnly);
+    const reader =
+      op.kind !== 'list' || !kept.length
+        ? null
+        : guestSlice(op)
+          ? 'guest'
+          : !op.checkRoles && signedInSlice(op)
+            ? 'plain'
+            : e.owner === 'self' && ownRead(op.entity)
+              ? 'owner'
+              : null;
+    if (reader)
+      it('never shows columns kept from callers (' + kept.map((c) => c.name).join(', ') + ')', async () => {
+        const user = reader === 'guest' ? null : await shopUser(op, 'reader');
+        const over =
+          reader === 'guest' ? guestSlice(op)! : reader === 'plain' ? signedInSlice(op)! : {};
+        const row = await seed(ctx.db, op.entity, user?.id ?? a.id, over);
+        const r = await call(ctx.app, 'GET', path(op) + '?limit=100', user ? { cookie: user.cookie } : {});
+        const item = (r.body.items ?? []).find((x) => x.id === row.id);
+        expect(item, JSON.stringify(r.body)).toBeDefined();
+        for (const c of kept) {
+          expect(item).not.toHaveProperty(c.column);
+          expect(item).not.toHaveProperty(c.name);
+        }
+      });
+
     if (op.kind === 'list' && (e.owner === 'self' || e.owner === 'relation') && !isStaffOnly(op))
       it("a user never sees another user's rows", async () => {
         const row = await seed(ctx.db, op.entity, b.id);
@@ -308,6 +397,50 @@ for (const op of contract.operations.filter((o) => o.exposure !== 'internal')) {
         });
       }
 
+      const runs = !(missing.length && pending.has(op.id));
+      // C2 remediation: a caller never creates a row owned by someone else (owner forgery).
+      const owner = e.ownerColumn && e.ownerColumn !== 'id' && e.owner === 'self'
+        ? e.columns.find((c) => c.column === e.ownerColumn)
+        : undefined;
+      if (owner && runs)
+        it('never creates a row owned by another user', async () => {
+          const user = actor(op);
+          const count = async () =>
+            Number(
+              (
+                await rows(
+                  ctx.db,
+                  sql`select count(*)::int as n from ${ident(e.table)} where ${ident(owner.column)} = ${b.id}::uuid`,
+                )
+              )[0]!.n,
+            );
+          const before = await count();
+          const body = { ...(await payload(op, user)), [owner.name]: b.id };
+          const r = await call(ctx.app, 'POST', path(op), { cookie: user.cookie, body });
+          expect([201, 422], JSON.stringify(r.body)).toContain(r.status);
+          expect(await count()).toBe(before);
+          if (r.status === 201) {
+            const [row] = await rows(
+              ctx.db,
+              sql`select ${ident(owner.column)} as o from ${ident(e.table)} where id = ${String(r.body.id)}::uuid`,
+            );
+            expect(row?.o).toBe(user.id);
+          }
+        });
+
+      // C2 remediation: a row never goes into a shop the caller is not part of.
+      const into = shopLink(op);
+      if (into && runs)
+        it('refuses rows in another shop (' + into.key + ')', async () => {
+          const user = await shopUser(op, 'into');
+          const body = await payload(op, user);
+          const col = e.columns.find((c) => c.column === into.column)!;
+          const elsewhere = await seed(ctx.db, col.ref!, b.id);
+          body[into.key] = elsewhere.id;
+          const r = await call(ctx.app, 'POST', path(op), { cookie: user.cookie, body });
+          expect([403, 404, 422], JSON.stringify(r.body)).toContain(r.status);
+        });
+
       if (isStaffOnly(op))
         it('refuses users without the role (403)', async () => {
           expect(
@@ -349,13 +482,14 @@ for (const op of contract.operations.filter((o) => o.exposure !== 'internal')) {
       });
 
     // Tenant isolation (C0): a user of another shop never reads or changes this shop's rows.
-    if (directTenant(e) && (op.kind === 'list' || op.kind === 'update'))
+    const shopKey = tenantKey(e);
+    if (shopKey && (op.kind === 'list' || op.kind === 'update'))
       it("another shop's user never sees or changes its rows", async () => {
         const mine = await shopUser(op, 'mine');
         const other = await shopUser(op, 'other');
         const row = await seed(ctx.db, op.entity, mine.id);
-        await join(mine.id, row[e.tenantColumn!]);
-        await join(other.id, (await seed(ctx.db, op.entity, other.id))[e.tenantColumn!]);
+        await join(mine.id, row[shopKey]);
+        await join(other.id, (await seed(ctx.db, op.entity, other.id))[shopKey]);
         if (op.kind === 'list') {
           const asOther = await call(ctx.app, 'GET', path(op) + '?limit=100', {
             cookie: other.cookie,
@@ -383,6 +517,90 @@ for (const op of contract.operations.filter((o) => o.exposure !== 'internal')) {
           });
           expect(ok.status, JSON.stringify(ok.body)).toBe(200);
         }
+      });
+
+    // C2 remediation: rows whose shop is reached through a link (a store's offers).
+    if (op.kind === 'list' && e.tenantSql && !shopKey)
+      it("a shop's users see its rows, another shop's users never do", async () => {
+        const mine = await shopUser(op, 'pmine');
+        const other = await shopUser(op, 'pother');
+        const theirs = await seed(ctx.db, op.entity, b.id);
+        await joinShops(mine.id, op.entity, theirs);
+        await joinShops(other.id, op.entity, await seed(ctx.db, op.entity, b.id));
+        const own = await seed(ctx.db, op.entity, mine.id);
+        await joinShops(mine.id, op.entity, own);
+        const ids = async (u: User) =>
+          ((await call(ctx.app, 'GET', path(op) + '?limit=100', { cookie: u.cookie })).body
+            ?.items ?? []).map((x) => x.id);
+        expect(await ids(other)).not.toContain(theirs.id);
+        const seen = await ids(mine);
+        expect(seen).toContain(theirs.id);
+        expect(seen).toContain(own.id);
+      });
+
+    // C2 remediation: a user of the shop without the operation's role is refused.
+    if ((op.kind === 'update' || op.kind === 'list') && op.checkRoles)
+      it('refuses users without the role (403)', async () => {
+        const user = await signUp(ctx.app, 'norole-' + op.id.toLowerCase() + '@example.test');
+        const row = await seed(ctx.db, op.entity, user.id);
+        await joinShops(user.id, op.entity, row);
+        const r = await call(ctx.app, op.method, path(op, String(row.id)), {
+          cookie: user.cookie,
+          ...(op.method === 'GET' ? {} : { body: {} }),
+        });
+        expect(r.status).toBe(403);
+      });
+
+    // C2 remediation: a change never takes a field only the server sets from the request.
+    if (op.kind === 'update' || op.kind === 'transition') {
+      const move = op.transitions[0];
+      const start: Row = move ? { [move.field]: move.from } : {};
+      const forge = forgedField(op, start);
+      if (forge)
+        it('never takes fields only the server sets (' + forge.col.name + ')', async () => {
+          const user = await shopUser(op, 'forge');
+          const row = await seed(ctx.db, op.entity, user.id, start);
+          await joinShops(user.id, op.entity, row);
+          const body: Row = {};
+          if (op.kind === 'update')
+            for (const input of op.inputs) {
+              const col = e.columns.find((c) => c.column === input.column)!;
+              body[input.key] = col.type === 'ref' ? row[col.column] : validValue(e, col, 4);
+            }
+          body[forge.col.name] = forge.value;
+          const r = await call(ctx.app, 'POST', path(op, String(row.id)), {
+            cookie: user.cookie,
+            body,
+          });
+          expect([200, 422], JSON.stringify(r.body)).toContain(r.status);
+          const [now] = await rows(
+            ctx.db,
+            sql`select ${ident(forge.col.column)} as v from ${ident(e.table)} where id = ${String(row.id)}::uuid`,
+          );
+          expect(String(now?.v)).not.toBe(String(forge.value));
+        });
+    }
+
+    // C2 remediation: the row's owner (in its shop) makes the move; another shop's user cannot.
+    if (op.kind === 'transition' && !op.checkRoles && e.owner === 'self')
+      it("the owner makes the move; another shop's user cannot", async () => {
+        const move = op.transitions[0]!;
+        const owner = await shopUser(op, 'mover');
+        const other = await shopUser(op, 'outsider');
+        const row = await seed(ctx.db, op.entity, owner.id, { [move.field]: move.from });
+        await joinShops(owner.id, op.entity, row);
+        await joinShops(other.id, op.entity, await seed(ctx.db, op.entity, other.id));
+        const at = path(op, String(row.id));
+        expect([403, 404, 409]).toContain(
+          (await call(ctx.app, 'POST', at, { cookie: other.cookie, body: {} })).status,
+        );
+        const [still] = await rows(
+          ctx.db,
+          sql`select ${ident(move.field)} as v from ${ident(e.table)} where id = ${String(row.id)}::uuid`,
+        );
+        expect(still?.v).toBe(move.from);
+        const ok = await call(ctx.app, 'POST', at, { cookie: owner.cookie, body: {} });
+        expect(ok.status, JSON.stringify(ok.body)).toBe(200);
       });
 
     if (op.kind === 'transition' && !isStaffOnly(op))

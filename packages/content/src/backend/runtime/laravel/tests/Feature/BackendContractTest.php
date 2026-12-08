@@ -41,8 +41,9 @@ foreach ($contract['operations'] as $op) {
     $e = $contract['entities'][$op['entity']];
     $staffOnly = GoShip::isStaffOnly($op);
     $owned = $e['owner'] === 'self' || $e['owner'] === 'relation';
+    $checkRoles = ($op['checkRoles'] ?? true) === true;
 
-    describe($op['id'], function () use ($op, $e, $staffOnly, $owned) {
+    describe($op['id'], function () use ($op, $e, $staffOnly, $owned, $checkRoles) {
         if ($op['exposure'] === 'authenticated') {
             it('refuses guests (401)', function () use ($op) {
                 $r = GoShip::call($this, $op['method'], GoShip::path($op, (string) Str::uuid()));
@@ -53,6 +54,59 @@ foreach ($contract['operations'] as $op) {
         if ($op['kind'] === 'list' && $op['exposure'] === 'public') {
             it('lets guests browse (200)', function () use ($op) {
                 expect(GoShip::call($this, 'GET', GoShip::path($op))->status())->toBe(200);
+            });
+        }
+
+        // C2 remediation: a guest is shown the rows the contract opens to guests (not just a 200).
+        $open = $op['kind'] === 'list' && $op['exposure'] === 'public' ? GoShip::guestSlice($op) : null;
+        if ($open !== null) {
+            it('guests see the rows open to guests', function () use ($op, $open) {
+                $row = GoShip::seed($op['entity'], $this->a->id, $open);
+                $r = GoShip::call($this, 'GET', GoShip::path($op).'?limit=100');
+                expect($r->status())->toBe(200);
+                expect(array_column($r->json('items') ?? [], 'id'))->toContain($row['id']);
+            });
+        }
+
+        // C2 remediation: a signed-in user with no role reads what every signed-in user may read
+        // (a permission confirmed for one role never takes it away from everyone else).
+        $everyone = $op['kind'] === 'list' && ! $checkRoles ? GoShip::signedInSlice($op) : null;
+        if ($everyone !== null) {
+            it('a signed-in user without a role sees the rows open to every user', function () use ($op, $everyone) {
+                $user = GoShip::user('plain-'.strtolower($op['id']).'@example.test');
+                $row = GoShip::seed($op['entity'], $this->a->id, $everyone);
+                $r = GoShip::call($this, 'GET', GoShip::path($op).'?limit=100', $user);
+                expect($r->status())->toBe(200);
+                expect(array_column($r->json('items') ?? [], 'id'))->toContain($row['id']);
+            });
+        }
+
+        // C2 remediation: columns kept from every caller (cost price, a customer's email) never
+        // appear in a list's answer, checked on a row the caller does see.
+        $kept = array_values(array_filter($e['columns'], fn (array $c): bool => (bool) $c['staffOnly']));
+        $reader = null;
+        if ($op['kind'] === 'list' && $kept) {
+            $reader = GoShip::guestSlice($op) !== null ? 'guest'
+                : (! $checkRoles && GoShip::signedInSlice($op) !== null ? 'plain'
+                : ($e['owner'] === 'self' && GoShip::ownRead($op['entity']) ? 'owner' : null));
+        }
+        if ($reader !== null) {
+            it('never shows columns kept from callers ('.implode(', ', array_column($kept, 'name')).')', function () use ($op, $kept, $reader) {
+                $user = $reader === 'guest' ? null : GoShip::shopUser($op, 'reader');
+                $over = $reader === 'guest' ? GoShip::guestSlice($op) : ($reader === 'plain' ? GoShip::signedInSlice($op) : []);
+                $row = GoShip::seed($op['entity'], $user?->id ?? $this->a->id, $over);
+                $r = GoShip::call($this, 'GET', GoShip::path($op).'?limit=100', $user);
+                $item = null;
+                foreach ($r->json('items') ?? [] as $x) {
+                    if (($x['id'] ?? null) === $row['id']) {
+                        $item = $x;
+                    }
+                }
+                expect($item)->not->toBeNull($r->content());
+                foreach ($kept as $c) {
+                    expect($item)->not->toHaveKey($c['column']);
+                    expect($item)->not->toHaveKey($c['name']);
+                }
             });
         }
 
@@ -156,6 +210,38 @@ foreach ($contract['operations'] as $op) {
                 });
             }
 
+            $runs = ! ($missing && in_array($op['id'], RuleRunner::pending(), true));
+            // C2 remediation: a caller never creates a row owned by someone else (owner forgery).
+            $owner = $e['owner'] === 'self' && ! empty($e['ownerColumn']) && $e['ownerColumn'] !== 'id'
+                ? GoShip::column($e, $e['ownerColumn']) : null;
+            if ($owner !== null && $runs) {
+                it('never creates a row owned by another user', function () use ($op, $e, $staffOnly, $owner) {
+                    $user = $staffOnly ? $this->staff : $this->a;
+                    $count = fn (): int => DB::table($e['table'])->where($owner['column'], $this->b->id)->count();
+                    $before = $count();
+                    $body = [...GoShip::payload($op, $user->id), $owner['name'] => $this->b->id];
+                    $r = GoShip::call($this, 'POST', GoShip::path($op), $user, $body);
+                    expect($r->status())->toBeIn([201, 422], $r->content());
+                    expect($count())->toBe($before);
+                    if ($r->status() === 201) {
+                        expect(DB::table($e['table'])->where('id', $r->json('id'))->value($owner['column']))->toBe($user->id);
+                    }
+                });
+            }
+
+            // C2 remediation: a row never goes into a shop the caller is not part of.
+            $into = GoShip::shopLink($op);
+            if ($into !== null && $runs) {
+                it('refuses rows in another shop ('.$into['key'].')', function () use ($op, $e, $into) {
+                    $user = GoShip::shopUser($op, 'into');
+                    $body = GoShip::payload($op, $user->id);
+                    $col = GoShip::column($e, $into['column']);
+                    $body[$into['key']] = GoShip::seed($col['ref'], $this->b->id)['id'];
+                    $r = GoShip::call($this, 'POST', GoShip::path($op), $user, $body);
+                    expect($r->status())->toBeIn([403, 404, 422], $r->content());
+                });
+            }
+
             if ($staffOnly) {
                 it('refuses users without the role (403)', function () use ($op) {
                     $r = GoShip::call($this, 'POST', GoShip::path($op), $this->b, GoShip::payload($op, $this->b->id));
@@ -189,13 +275,14 @@ foreach ($contract['operations'] as $op) {
         }
 
         // Tenant isolation (C0): a user of another shop never reads or changes this shop's rows.
-        if (GoShip::directTenant($e) && in_array($op['kind'], ['list', 'update'], true)) {
-            it("another shop's user never sees or changes its rows", function () use ($op, $e) {
+        $shopKey = GoShip::tenantKey($e);
+        if ($shopKey !== null && in_array($op['kind'], ['list', 'update'], true)) {
+            it("another shop's user never sees or changes its rows", function () use ($op, $e, $shopKey) {
                 $mine = GoShip::shopUser($op, 'mine');
                 $other = GoShip::shopUser($op, 'other');
                 $row = GoShip::seed($op['entity'], $mine->id);
-                GoShip::join($mine->id, $row[$e['tenantColumn']]);
-                GoShip::join($other->id, GoShip::seed($op['entity'], $other->id)[$e['tenantColumn']]);
+                GoShip::join($mine->id, $row[$shopKey]);
+                GoShip::join($other->id, GoShip::seed($op['entity'], $other->id)[$shopKey]);
                 if ($op['kind'] === 'list') {
                     $asOther = GoShip::call($this, 'GET', GoShip::path($op).'?limit=100', $other);
                     expect(array_column($asOther->json('items') ?? [], 'id'))->not->toContain($row['id']);
@@ -213,6 +300,78 @@ foreach ($contract['operations'] as $op) {
                     $ok = GoShip::call($this, 'POST', GoShip::path($op, (string) $row['id']), $mine, $body);
                     expect($ok->status())->toBe(200, $ok->content());
                 }
+            });
+        }
+
+        // C2 remediation: rows whose shop is reached through a link (a store's offers).
+        if ($op['kind'] === 'list' && ! empty($e['tenantSql']) && $shopKey === null) {
+            it("a shop's users see its rows, another shop's users never do", function () use ($op) {
+                $mine = GoShip::shopUser($op, 'pmine');
+                $other = GoShip::shopUser($op, 'pother');
+                $theirs = GoShip::seed($op['entity'], $this->b->id);
+                GoShip::joinShops($mine->id, $op['entity'], $theirs);
+                GoShip::joinShops($other->id, $op['entity'], GoShip::seed($op['entity'], $this->b->id));
+                $own = GoShip::seed($op['entity'], $mine->id);
+                GoShip::joinShops($mine->id, $op['entity'], $own);
+                $ids = fn ($u): array => array_column(GoShip::call($this, 'GET', GoShip::path($op).'?limit=100', $u)->json('items') ?? [], 'id');
+                expect($ids($other))->not->toContain($theirs['id']);
+                $seen = $ids($mine);
+                expect($seen)->toContain($theirs['id']);
+                expect($seen)->toContain($own['id']);
+            });
+        }
+
+        // C2 remediation: a user of the shop without the operation's role is refused.
+        if (in_array($op['kind'], ['update', 'list'], true) && $checkRoles && $op['roles']) {
+            it('refuses users without the role (403)', function () use ($op) {
+                $user = GoShip::user('norole-'.strtolower($op['id']).'@example.test');
+                $row = GoShip::seed($op['entity'], $user->id);
+                GoShip::joinShops($user->id, $op['entity'], $row);
+                $r = GoShip::call($this, $op['method'], GoShip::path($op, (string) $row['id']), $user);
+                expect($r->status())->toBe(403);
+            });
+        }
+
+        // C2 remediation: a change never takes a field only the server sets from the request.
+        if (in_array($op['kind'], ['update', 'transition'], true)) {
+            $move = $op['transitions'][0] ?? null;
+            $start = $move !== null ? [$move['field'] => $move['from']] : [];
+            $forge = GoShip::forgedField($op, $start);
+            if ($forge !== null) {
+                it('never takes fields only the server sets ('.$forge['col']['name'].')', function () use ($op, $e, $start, $forge) {
+                    $user = GoShip::shopUser($op, 'forge');
+                    $row = GoShip::seed($op['entity'], $user->id, $start);
+                    GoShip::joinShops($user->id, $op['entity'], $row);
+                    $body = [];
+                    if ($op['kind'] === 'update') {
+                        foreach ($op['inputs'] as $input) {
+                            $col = GoShip::column($e, $input['column']);
+                            $body[$input['key']] = $col['type'] === 'ref' ? $row[$col['column']] : GoShip::validValue($e, $col, 4);
+                        }
+                    }
+                    $body[$forge['col']['name']] = $forge['value'];
+                    $r = GoShip::call($this, 'POST', GoShip::path($op, (string) $row['id']), $user, $body);
+                    expect($r->status())->toBeIn([200, 422], $r->content());
+                    $now = DB::table($e['table'])->where('id', $row['id'])->value($forge['col']['column']);
+                    expect((string) $now)->not->toBe((string) $forge['value']);
+                });
+            }
+        }
+
+        // C2 remediation: the row's owner (in its shop) makes the move; another shop's user cannot.
+        if ($op['kind'] === 'transition' && ! $checkRoles && $e['owner'] === 'self') {
+            it("the owner makes the move; another shop's user cannot", function () use ($op, $e) {
+                $move = $op['transitions'][0];
+                $owner = GoShip::shopUser($op, 'mover');
+                $other = GoShip::shopUser($op, 'outsider');
+                $row = GoShip::seed($op['entity'], $owner->id, [$move['field'] => $move['from']]);
+                GoShip::joinShops($owner->id, $op['entity'], $row);
+                GoShip::joinShops($other->id, $op['entity'], GoShip::seed($op['entity'], $other->id));
+                $at = GoShip::path($op, (string) $row['id']);
+                expect(GoShip::call($this, 'POST', $at, $other)->status())->toBeIn([403, 404, 409]);
+                expect(DB::table($e['table'])->where('id', $row['id'])->value($move['field']))->toBe($move['from']);
+                $ok = GoShip::call($this, 'POST', $at, $owner);
+                expect($ok->status())->toBe(200, $ok->content());
             });
         }
 

@@ -2,6 +2,7 @@ import type { BackendContractContent } from '@go-ship/schemas';
 import { camel } from '../names';
 import { runtimeContract } from '../stacks/typescript/runtime-contract';
 import type { PlannedCase } from './cases';
+import { forgedColumn, forgeableOwner, openRead, shopLink, tenantKey } from './runtime-shapes';
 
 /*
  * C2-D: the generated TypeScript / Laravel tests that check a security case, named as the test
@@ -60,9 +61,14 @@ export function runtimeTests(c: C, k: PlannedCase): string[] | string {
   const e = rt.entities[op.entity]!;
   const staffOnly = op.checkRoles;
   const owned = e.owner === 'self' || e.owner === 'relation';
-  const directTenant =
-    !!e.tenantColumn &&
-    !!e.tenantSql?.startsWith(`"${e.table}"."${e.tenantColumn}" in (select tenant_id`);
+  // C2 remediation: shop rows (by their own column or id), and shop rows reached through a link.
+  const shopKey = tenantKey(e);
+  const viaLink = !!e.tenantSql && !shopKey;
+  const isolation = "another shop's user never sees or changes its rows";
+  const linkedShop = "a shop's users see its rows, another shop's users never do";
+  const ownerMove = "the owner makes the move; another shop's user cannot";
+  const selfMove = op.kind === 'transition' && !staffOnly && e.owner === 'self';
+  const shopRead = op.kind === 'list' || op.kind === 'update';
   const todo = op.kind === 'create' && unfilled(rt, op).length > 0;
   const named = (...names: (string | false)[]) => {
     const list = names.filter((x): x is string => !!x).map((x) => `${op.id} > ${x}`);
@@ -76,20 +82,38 @@ export function runtimeTests(c: C, k: PlannedCase): string[] | string {
         return named(
           op.exposure === 'public' && 'lets guests browse (200)',
           owned && !staffOnly && "a user never sees another user's rows",
+          !!shopKey && isolation,
+          viaLink && linkedShop,
         );
       if (op.kind === 'update' && owned && !staffOnly)
-        return named('updates only your own rows (others get 404)');
+        return named('updates only your own rows (others get 404)', !!shopKey && isolation);
+      if (op.kind === 'update' && shopKey) return named(isolation);
+      if (selfMove) return named(ownerMove);
       if (op.kind === 'transition' && staffOnly)
         return named('lets staff make the move, and refuses others (403)');
       return named();
     case 'signed-out':
-      return named(op.exposure === 'authenticated' && 'refuses guests (401)');
+      return named(
+        op.exposure === 'authenticated' && 'refuses guests (401)',
+        op.kind === 'list' &&
+          op.exposure === 'public' &&
+          k.expect === 'allow' &&
+          openRead(rt, op, 'anon') &&
+          'guests see the rows open to guests',
+      );
     case 'no-role':
       if (op.kind === 'create' && staffOnly) return named('refuses users without the role (403)');
+      if ((op.kind === 'update' || op.kind === 'list') && staffOnly && k.expect === 'deny')
+        return named('refuses users without the role (403)');
+      if (op.kind === 'list' && !staffOnly && k.expect === 'allow' && openRead(rt, op, 'signed-in'))
+        return named('a signed-in user without a role sees the rows open to every user');
       if (op.kind === 'transition' && staffOnly)
         return named('lets staff make the move, and refuses others (403)');
       return named();
     case 'other-owner':
+      if (forgeableOwner(op, e) && k.expect === 'deny')
+        return named('never creates a row owned by another user');
+      if (op.kind === 'list' && viaLink && k.expect === 'allow') return named(linkedShop);
       if (staffOnly) return named();
       if (op.kind === 'list' && owned) return named("a user never sees another user's rows");
       if (op.kind === 'update' && owned)
@@ -98,13 +122,39 @@ export function runtimeTests(c: C, k: PlannedCase): string[] | string {
         return named("cannot add to another user's record (403)");
       if (op.kind === 'transition') return named('refuses moves by someone who may not make them');
       return named();
-    case 'other-tenant':
+    case 'other-tenant': {
+      if (k.expect !== 'deny') return named();
+      const into = op.kind === 'create' ? shopLink(rt, op) : null;
       return named(
-        directTenant &&
-          (op.kind === 'list' || op.kind === 'update') &&
-          "another shop's user never sees or changes its rows",
+        !!shopKey && shopRead && isolation,
+        viaLink && op.kind === 'list' && linkedShop,
+        !!into && `refuses rows in another shop (${into.key})`,
+        selfMove && ownerMove,
       );
+    }
+    case 'same-tenant-other-owner':
+      return named(viaLink && op.kind === 'list' && k.expect === 'allow' && linkedShop);
+    case 'field-read': {
+      const kept = e.columns.filter((x) => x.staffOnly);
+      const reader =
+        op.kind === 'list' &&
+        kept.some((x) => x.column === k.column) &&
+        (openRead(rt, op, 'anon') ||
+          (!staffOnly && openRead(rt, op, 'signed-in')) ||
+          (e.owner === 'self' &&
+            rt.policies.some(
+              (p) => p.entity === op.entity && p.action === 'read' && p.condition === 'own',
+            )));
+      return named(
+        reader && `never shows columns kept from callers (${kept.map((x) => x.name).join(', ')})`,
+      );
+    }
     case 'server-field': {
+      const forged = forgedColumn(rt, op);
+      if (forged)
+        return named(
+          forged.column === k.column && `never takes fields only the server sets (${forged.name})`,
+        );
       const col = e.columns.find(
         (x) => x.serverOnly && x.column !== 'id' && !op.inputs.some((i) => i.column === x.column),
       );
