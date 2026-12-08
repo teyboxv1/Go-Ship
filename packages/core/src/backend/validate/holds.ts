@@ -17,6 +17,8 @@ const OPERATION_SCOPED = new Set([
   'linked-row-unreadable',
   // C2-E: needs a permission a person answered "nobody" to.
   'grant-denied',
+  // C2 remediation: depends on a business rule nothing Go Ship generates enforces yet.
+  'critical-rule-unenforced',
 ]);
 
 const operationScoped = (c: BackendContractContent, f: ValidationFinding) =>

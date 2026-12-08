@@ -11,6 +11,20 @@ import { enforceable, guestConflicts, refsResolve, traceable } from './refs';
 import { normalization } from './normal';
 import { indexes, migrationSafety } from './schema-checks';
 import { narrowedFindings } from './security-changes';
+import { ruleHoldFinding, unenforcedFor } from '../rules/unenforced';
+import { heldOperations } from './holds';
+
+/** Rule holds of held operations not marked yet (activation marks the ones it holds itself). */
+function ruleHoldsOf(c: BackendContractContent): ValidationFinding[] {
+  const held = heldOperations(c);
+  const marked = new Set(
+    c.validation.filter((f) => f.code === 'critical-rule-unenforced').map((f) => f.subject),
+  );
+  return c.operations.flatMap((o) => {
+    const rules = held.has(o.id) && !marked.has(o.id) ? unenforcedFor(c, o) : [];
+    return rules.length ? [ruleHoldFinding(o.id, rules)] : [];
+  });
+}
 
 /** Fixing passes run first so the checks see the fixed contract. */
 const PASSES: Pass[] = [
@@ -61,7 +75,9 @@ export function validateContract(
     previous ? [...stored, previous] : stored,
   );
   // C2-D: on the final policies, hold operations that reference rows their callers cannot read.
-  return { ...activated, validation: [...activated.validation, ...linkHolds(activated)] };
+  const linked = { ...activated, validation: [...activated.validation, ...linkHolds(activated)] };
+  // C2 remediation: every held operation also says which unenforced rule keeps it held.
+  return { ...linked, validation: [...linked.validation, ...ruleHoldsOf(linked)] };
 }
 
 export { contractBlocked, heldOperations, operationBlocks, withoutHeld } from './holds';

@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { asUser, freshDb, sqlOf, uid, type Db } from './compile/test-db';
+import { chainOf, decide, heldOf, type Choice } from './decisions/test-decide';
+import { decisionViews } from './decisions/view';
 import { visibilityState } from './rules/visibility';
 import { compileSample } from './test-compile';
 import { marketplace } from './test-fixtures';
@@ -114,9 +116,27 @@ describe('rls rules are never satisfied by an unfiltered policy (marketplace R1)
     const c = compileSample(marketplace);
     const held = operationBlocks(c);
     // C2-D: with no listing readable by buyers, the offer (which names a listing) is held too.
-    expect(held.map((f) => f.subject)).toEqual(['browseListings', 'makeOffer']);
-    expect(held[1]!.code).toBe('linked-row-unreadable');
+    expect([...new Set(held.map((f) => f.subject))]).toEqual(['browseListings', 'makeOffer']);
+    expect(held.find((f) => f.subject === 'makeOffer')!.code).toBe('linked-row-unreadable');
     expect(held[0]!.message).toMatch(/INV-1 \(R1\)/);
+    // C2 remediation: allowing every permission (visitors read every listing) never makes the
+    // browse executable: the read is wider than R1, so the browse is held for the rule.
+    const yes: Choice = { choice: 'confirm', acknowledgeBroad: true, acknowledgeRole: true };
+    const all = decide(
+      chainOf(c),
+      ...decisionViews(c)
+        .filter((d) => !d.unsupportedReasons.length)
+        .map((d) => [d.grant, yes] as [string, Choice]),
+    ).latest;
+    expect(heldOf(all)).toContain('browseListings');
+    expect(
+      all.validation.some(
+        (f) => f.subject === 'browseListings' && f.code === 'critical-rule-unenforced',
+      ),
+    ).toBe(true);
+    expect(
+      all.policies.filter((p) => p.entity === 'Listing' && p.condition === 'all' && !p.where.length),
+    ).toEqual([]);
     expect(
       c.policies.filter((p) => p.entity === 'Listing' && p.condition === 'all' && !p.where.length),
     ).toEqual([]);

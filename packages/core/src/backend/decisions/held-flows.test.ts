@@ -41,19 +41,21 @@ const FLOWS: Flow[] = [
   },
   {
     // Both grants confirmed does not unlock assignReviewer: its second write is unsupported.
+    // C2 remediation: decideManuscript needs R2 (two accept reviews), which nothing enforces.
     name: 'review assign',
     sample: review,
     grants: ['G-c0914194', 'G-02d732be'],
     after: {
       assignReviewer: ['effect-unsupported', 'unresolved-permission'],
-      decideManuscript: [],
+      decideManuscript: ['critical-rule-unenforced', 'unresolved-permission'],
     },
   },
   {
     name: 'review reviewer',
     sample: review,
     grants: ['G-dcd44b61', 'G-2bbdf07d'],
-    after: { listAssigned: [], submitReview: ['linked-row-unreadable'] },
+    // C2 remediation: submitReview needs R5 (no self-review), which nothing enforces.
+    after: { listAssigned: [], submitReview: ['critical-rule-unenforced'] },
   },
   {
     name: 'huddle',
@@ -62,26 +64,30 @@ const FLOWS: Flow[] = [
     after: {
       joinSession: ['linked-row-unreadable'],
       openSession: ['linked-row-unreadable'],
-      listSignals: [],
-      sendSignal: ['linked-row-unreadable'],
+      // C2 remediation: R3 (present participants read signals) is not enforced on Signal.
+      listSignals: ['critical-rule-unenforced', 'unresolved-permission'],
+      sendSignal: ['critical-rule-unenforced', 'unresolved-permission'],
     },
   },
   {
     name: 'grove',
     sample: grove,
     grants: ['G-738dccff', 'G-6ee8a68d', 'G-721858b7'],
-    after: { pledgeSapling: ['linked-row-unreadable'] },
+    // C2 remediation: R1 (one active pledge per sapling) has no compiled constraint.
+    after: { pledgeSapling: ['critical-rule-unenforced', 'unresolved-permission'] },
   },
   {
     name: 'workflow',
     sample: workflow,
     grants: ['G-178746f5', 'G-7efe61d4', 'G-afefa097', 'G-c0d8e2f4', 'G-37a70b05'],
+    // C2 remediation: R1 (versions immutable), R2, R4 have no artifact; R3 (move only after
+    // approval) is a service rule nothing enforces. Only the document list is decided.
     after: {
-      approveVersion: ['linked-row-unreadable'],
+      approveVersion: ['critical-rule-unenforced', 'unresolved-permission'],
       listDocuments: [],
-      moveDocument: [],
-      saveVersion: [],
-      defineState: ['linked-row-unreadable'],
+      moveDocument: ['critical-rule-unenforced', 'unresolved-permission'],
+      saveVersion: ['critical-rule-unenforced', 'unresolved-permission'],
+      defineState: ['critical-rule-unenforced', 'unresolved-permission'],
     },
   },
 ];
@@ -114,9 +120,11 @@ describe('held operations through the permission review', () => {
       ...f.grants.map((g) => [g, YES] as [string, Choice]),
     );
     const off = decide(on, ...f.grants.map((g) => [g, { choice: 'revoke' }] as [string, Choice]));
+    const activated = on.latest.grantActivated ?? [];
+    expect(activated).toEqual(['listDocuments']);
     for (const op of Object.keys(f.after)) {
       expect(operationStates(off.latest).get(op)?.state, op).toBe('held');
-      expect(off.latest.grantActivated).toContain(op);
+      if (activated.includes(op)) expect(off.latest.grantActivated).toContain(op);
     }
   });
 });

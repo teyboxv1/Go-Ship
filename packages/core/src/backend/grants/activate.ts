@@ -8,6 +8,7 @@ import type {
 import { keepContainmentRoles } from '../access/roles';
 import { containAccess } from '../policies';
 import { visibilityRules } from '../rules/visibility';
+import { ruleHoldFinding, unenforcedFor, widerThanVisibility } from '../rules/unenforced';
 import { heldOperations } from '../validate/holds';
 import { directWriteConflicts, readConflicts } from './activate-fields';
 import { grantPolicies } from './compile-grant';
@@ -127,8 +128,23 @@ export function activateGrants(c: C, earlier: C[] = []): C {
     const used = grantsFor(o, trusted);
     if (used) active.set(o.operation, used);
   }
-  const held = heldOperations(c);
+  // C2 remediation: a business rule nothing enforces keeps its operation held, whatever the
+  // grants allow (never executable without the rule, never wider than the decision).
+  const heldToday = heldOperations(c);
   const visibility = visibilityRules(c);
+  const ruleHolds = c.operations.flatMap((o) => {
+    const rules = [
+      ...new Set([
+        ...unenforcedFor(c, o),
+        ...widerThanVisibility(policiesOf(c, active.get(o.id) ?? []), visibility),
+      ]),
+    ];
+    return rules.length && (active.has(o.id) || heldToday.has(o.id))
+      ? [ruleHoldFinding(o.id, rules)]
+      : [];
+  });
+  for (const f of ruleHolds) active.delete(f.subject);
+  const held = new Set([...heldToday, ...ruleHolds.map((f) => f.subject)]);
   // Confirmed grants whose fields cannot be enforced safely: held, never left to containment.
   const unfit = new Set<string>();
   // Field rules are checked on the whole result; an operation that breaks one is dropped, again.
@@ -141,8 +157,10 @@ export function activateGrants(c: C, earlier: C[] = []): C {
     // C2-E: a permission a person denied holds every operation not decided by confirmed grants.
     const refused = deniedFindings(c, new Set([...active.keys(), ...revoked, ...unsafe]), held);
     // Nothing to decide (the history, if any, is kept: those operations are held for other reasons).
-    if (!active.size && !revoked.length && !unsafe.length && !refused.length)
-      return history.size ? { ...c, grantActivated: [...history].sort() } : c;
+    if (!active.size && !revoked.length && !unsafe.length && !refused.length) {
+      const out = ruleHolds.length ? { ...c, validation: [...c.validation, ...ruleHolds] } : c;
+      return history.size ? { ...out, grantActivated: [...history].sort() } : out;
+    }
     const exclude = new Set([
       ...held,
       ...active.keys(),
@@ -173,8 +191,10 @@ export function activateGrants(c: C, earlier: C[] = []): C {
       ...revoked.map(revokedFinding),
       ...unsafe.map(unfitFinding),
       ...refused,
+      ...ruleHolds,
     ].sort((a, b) => a.pass - b.pass);
     const grantActivated = [...new Set([...history, ...active.keys()])].sort();
     return { ...c, policies, validation, grantActivated };
   }
 }
+

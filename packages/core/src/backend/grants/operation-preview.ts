@@ -24,7 +24,11 @@ type C = Pick<
   'entities' | 'stateMachines' | 'operations' | 'validation' | 'roles'
 >;
 
-const NOT_PERMISSION = new Set(['effect-unsupported', 'invariant-unenforced']);
+const NOT_PERMISSION = new Set([
+  'effect-unsupported',
+  'invariant-unenforced',
+  'critical-rule-unenforced',
+]);
 const who = (p: Principal) =>
   p.kind === 'role' ? p.role : p.kind === 'anonymous' ? 'Signed-out visitors' : 'Signed-in users';
 const what = (r: RequirementCoverage) =>

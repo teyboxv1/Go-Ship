@@ -157,7 +157,9 @@ describe('what stays held', () => {
   it('assignReviewer: both grants confirmed, still held for its secondary write', () => {
     const c = active(reviewGrants);
     expect(heldOperations(c).has('assignReviewer')).toBe(true);
-    expect(enforced(c)).toEqual(['decideManuscript']);
+    // C2 remediation: decideManuscript's rule R2 (two accept reviews) is not enforced: held.
+    expect(enforced(c)).toEqual([]);
+    expect(heldOperations(c).has('decideManuscript')).toBe(true);
     expect(fromGrants(c).some((p) => p.entity === 'Assignment')).toBe(false);
   });
 
