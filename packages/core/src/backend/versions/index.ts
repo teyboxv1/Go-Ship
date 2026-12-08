@@ -1,6 +1,7 @@
 export { columnRef, refColumn, ownerPathRefs, ownerPathText, uniqueRefs } from './field-refs';
 export { inferEffect, type InferredEffect } from './legacy-effect';
 export { upgradeV1ToV2 } from './v1-to-v2';
+export { upgradeV2ToV3 } from './v2-to-v3';
 export { readContractContent, readStoredContract } from './read-contract';
 export { reconstructDraft, withSelection, LOST_BEFORE_C1 } from './reconstruct';
 export {

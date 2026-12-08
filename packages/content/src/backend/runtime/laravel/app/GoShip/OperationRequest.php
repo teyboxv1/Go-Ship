@@ -44,7 +44,7 @@ class OperationRequest extends FormRequest
         } elseif ($op['exposure'] === 'authenticated' && $viewer->id === null) {
             throw new HttpError(401, 'sign_in', 'Sign in first.');
         }
-        if (! Access::hasOperationRole($op['roles'], $viewer)) {
+        if (! Access::hasOperationRole($op, $viewer)) {
             throw new HttpError(403, 'not_allowed', 'Only '.implode(' or ', $op['roles']).' can do this.');
         }
 

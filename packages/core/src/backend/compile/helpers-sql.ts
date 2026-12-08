@@ -14,6 +14,18 @@ export const executeGrants = (signature: string, to: string[]) =>
     ...(to.length ? [`grant execute on function ${signature} to ${to.join(', ')};`] : []),
   ].join('\n');
 
+/**
+ * C2-D: privileges no API role needs on a table. Supabase gives `anon` and `authenticated` ALL on
+ * new tables in `public`; TRUNCATE ignores row-level security, so it is taken back everywhere.
+ */
+export const noTableDdl = (table: string) =>
+  `revoke truncate, references, trigger on public.${q(table)} from public, anon, authenticated;`;
+
+/** A helper table the API only reads (its own rows, by RLS): every other privilege taken back. */
+const readOnly = (table: string) =>
+  `revoke all on public.${table} from public, anon, authenticated;
+grant select on public.${table} to authenticated;`;
+
 /** Trigger functions are never called directly: nobody gets `execute` (no API role on own servers). */
 export const noExecute = (signature: string, supabase: boolean) =>
   supabase
@@ -29,7 +41,7 @@ alter table public.user_roles enable row level security;
 drop policy if exists "user_roles_read_own" on public.user_roles;
 create policy "user_roles_read_own" on public.user_roles
   for select to authenticated using (user_id = auth.uid());
-grant select on public.user_roles to authenticated;
+${readOnly('user_roles')}
 
 -- Roles are granted with the service role (server side), never by the user themselves.
 create or replace function public.has_role(r text) returns boolean
@@ -47,7 +59,7 @@ alter table public.tenant_members enable row level security;
 drop policy if exists "tenant_members_read_own" on public.tenant_members;
 create policy "tenant_members_read_own" on public.tenant_members
   for select to authenticated using (user_id = auth.uid());
-grant select on public.tenant_members to authenticated;
+${readOnly('tenant_members')}
 
 create or replace function public.is_member(t uuid) returns boolean
 language sql stable security definer set search_path = '' as $$

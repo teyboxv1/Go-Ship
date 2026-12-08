@@ -1,5 +1,10 @@
 import type { ServiceContext } from '@go-ship/services';
 import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
+import {
+  registerBackendDecisions,
+  registerConfirmBackendDecisions,
+  registerPreviewBackendDecisions,
+} from './backend-decisions';
 import { registerBackendPlan } from './backend-plan';
 import { registerCheckBackend } from './check-backend';
 import { registerChooseBackendStack } from './choose-backend-stack';
@@ -74,6 +79,9 @@ export function registerTools(server: McpServer, ctx: ServiceContext): void {
     registerListBuildChecks,
     // Phase 2: the real backend for the user's app
     registerBackendPlan,
+    registerBackendDecisions,
+    registerConfirmBackendDecisions,
+    registerPreviewBackendDecisions,
     registerChooseBackendStack,
     registerGenerateBackendPrompt,
     registerCheckBackend,

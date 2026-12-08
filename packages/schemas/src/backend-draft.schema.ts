@@ -7,6 +7,29 @@ import { z } from 'zod';
  * Kept small and flat on purpose: Claude's structured outputs reject large schemas
  * ("compiled grammar is too large"). Compound facts are one string per line, parsed in core.
  */
+/**
+ * C2: one proposed permission (who may do what to which rows). Only a proposal: Go Ship resolves
+ * it against the tables, roles and links and a person confirms it before it gives any access.
+ */
+export const DraftPermissionSchema = z.object({
+  /** An exact role name, `signed-in` (any signed-in user) or `anyone` (signed-out visitors too). */
+  role: z.string(),
+  entity: z.string(),
+  /** Comma list of `read`, `create`, `update`, `delete`. */
+  actions: z.string(),
+  scope: z.enum(['all', 'own', 'member', 'none']),
+  /** own/member: the link path from the table, e.g. `listing.store` ('' = the table's own owner or tenant). */
+  via: z.string(),
+  /** Comma list of fields it reads or writes ('' = every field the action allows). */
+  fields: z.string(),
+  /** Fixed slice, `field=value` pairs joined by ` and ` (`status=published`); '' for none. */
+  where: z.string(),
+  /** Why the app needs it, in one plain sentence. */
+  reason: z.string(),
+  critical: z.boolean(),
+});
+export type DraftPermission = z.infer<typeof DraftPermissionSchema>;
+
 export const ContractDraftAiOutputSchema = z.object({
   operations: z.array(
     z.object({
@@ -51,11 +74,14 @@ export const ContractDraftAiOutputSchema = z.object({
   checks: z.array(z.string()),
   /** `Order.starsEarned = floor(total / 100)` · `Customer.starBalance = sum(StarTransaction.stars)` · `Post.likeCount = count(Like)` */
   derived: z.array(z.string()),
+  /** C2: proposed permissions. Absent in drafts stored before C2 (they propose none). */
+  permissions: z.array(DraftPermissionSchema).optional(),
 });
 export type ContractDraftAiOutput = z.infer<typeof ContractDraftAiOutputSchema>;
 
-/** What the AI must return (C1): every operation declares its effect. */
+/** What the AI must return: every operation declares its effect (C1); permissions are proposed (C2). */
 export const ContractDraftAiCallSchema = ContractDraftAiOutputSchema.extend({
+  permissions: z.array(DraftPermissionSchema),
   operations: z.array(
     ContractDraftAiOutputSchema.shape.operations.element.extend({
       effect: z.enum(['read', 'create', 'update', 'delete', 'transition']),

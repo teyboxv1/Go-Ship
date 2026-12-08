@@ -17,6 +17,11 @@ $$;
 grant usage on schema auth to anon, authenticated;
 grant execute on function auth.uid() to anon, authenticated;
 grant select on auth.users to authenticated;
+-- C2-D: Supabase's default privileges (the API roles get ALL on new objects in public), so every
+-- database test runs against what a real project grants unless the migration takes it back.
+alter default privileges in schema public grant all on tables to anon, authenticated, service_role;
+alter default privileges in schema public grant all on functions to anon, authenticated, service_role;
+alter default privileges in schema public grant all on sequences to anon, authenticated, service_role;
 `;
 
 /**

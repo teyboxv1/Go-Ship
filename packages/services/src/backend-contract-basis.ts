@@ -55,6 +55,9 @@ export function currentBasis(
     aiBasis,
     promptHash: promptHash('backend-contract'),
     compileBasis: hash({ ai: aiBasis, selection: i.selection, compiler }),
+    compileBases: prompts.map((p) =>
+      hash({ ai: aiBasisOf(i, p), selection: i.selection, compiler }),
+    ),
     aiBases: prompts.map((p) => aiBasisOf(i, p)),
     legacyBases: (c: string) => prompts.map((p) => legacyBasis(i, p, c)),
     compiler,

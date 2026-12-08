@@ -19,6 +19,12 @@ export interface StoredBasis {
 
 export interface CurrentBasis {
   compileBasis: string;
+  /**
+   * C2: the compile basis under each compatible earlier prompt (same compiler and selection). The
+   * same draft compiled by the same compiler gives the same contract, so a revision stored under
+   * one of these is current: a compatible prompt update alone never creates a revision.
+   */
+  compileBases: string[];
   /** aiBasis under the current prompt and under each compatible earlier prompt. */
   aiBases: string[];
   /** The pre-C1 combined basis under a given compiler, for each compatible prompt. */
@@ -38,7 +44,8 @@ export type RecompilePlan =
 
 export function planRecompile(latest: StoredBasis | null, now: CurrentBasis): RecompilePlan {
   if (!latest) return { kind: 'draft' };
-  if (latest.basis === now.compileBasis) return { kind: 'cached' };
+  if (latest.basis === now.compileBasis || now.compileBases.includes(latest.basis))
+    return { kind: 'cached' };
   if (latest.aiBasis === null) {
     // Stored before C1: unchanged under its own compiler → upgrade, under this one → current.
     if (now.legacyBases(now.compiler).includes(latest.basis)) return { kind: 'cached' };

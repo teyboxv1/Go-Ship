@@ -65,6 +65,14 @@ export function insert(
   return `insert into public.${q(e.table)} (${cols}) values (${vals})`;
 }
 
+/** For tables people sign up into: the sign-up trigger already made the row; fill it in. */
+export const upsert = (e: ContractEntity) => {
+  const cols = e.fields.filter((f) => f.column !== 'id' && !f.derived).map((f) => q(f.column));
+  return cols.length
+    ? ` on conflict (id) do update set ${cols.map((x) => `${x} = excluded.${x}`).join(', ')}`
+    : ' on conflict (id) do nothing';
+};
+
 /** `insert … select` a copy of the fixture row with a new id and some columns changed. */
 export function copyRow(
   e: ContractEntity,

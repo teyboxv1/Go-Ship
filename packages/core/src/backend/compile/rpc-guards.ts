@@ -1,5 +1,6 @@
 import type { BackendContractContent, ContractEntity, Operation, Policy } from '@go-ship/schemas';
-import { grantedRole } from '../access/roles';
+import { operationChecksRoles, policyChecksRole } from '../access/roles';
+import { actsUnder } from './linked-rows';
 import { condition, guard } from './rls';
 import { lit, q } from './sql';
 
@@ -10,6 +11,9 @@ import { lit, q } from './sql';
  */
 
 type C = BackendContractContent;
+
+// C2-C: "every signed-in user" grants apply to any role (as in the runtimes), except for status
+// moves, which name the roles that make them (signedIn false).
 
 /**
  * Rows a caller with one of `roles` may touch for `action`, as SQL on `row`: the OR of each
@@ -22,11 +26,12 @@ export function rowGuard(
   action: Policy['action'],
   row = q(e.table),
   policies: Policy[] = c.policies,
+  signedIn = true,
 ): string {
   const parts = policies
-    .filter((p) => p.entity === e.name && p.action === action && roles.includes(p.role))
+    .filter((p) => p.entity === e.name && p.action === action && actsUnder(p, roles, signedIn))
     .map((p) => {
-      const g = guard(c, p.role);
+      const g = guard(c, p);
       const cond = condition(c, e, p, row);
       return g ? (cond === 'true' ? g : `(${g} and ${cond})`) : `(${cond})`;
     });
@@ -44,17 +49,20 @@ export function newRowCheck(
   roles: string[],
   action: 'create' | 'update',
   serverOwner: boolean,
+  signedIn = true,
 ): string[] {
   const own = (p: Policy) => p.condition === 'own' && e.owner.via === 'self' && serverOwner;
   const scoped = c.policies.filter(
-    (p) => p.entity === e.name && p.action === action && roles.includes(p.role),
+    (p) => p.entity === e.name && p.action === action && actsUnder(p, roles, signedIn),
   );
-  if (scoped.length && scoped.every(own) && !scoped.some((p) => grantedRole(c, p.role))) return [];
+  if (scoped.length && scoped.every(own) && !scoped.some((p) => policyChecksRole(c, p))) return [];
   const policies = scoped.map((p): Policy => (own(p) ? { ...p, condition: 'all', where: [] } : p));
-  const expr = rowGuard(c, e, roles, action, q(e.table), policies);
+  const expr = rowGuard(c, e, roles, action, q(e.table), policies, signedIn);
   return [
     `  if not exists (select 1 from public.${q(e.table)} where id = (result->>'id')::uuid and (${expr})) then`,
-    ...deny(`Not allowed: this ${e.name} is outside what you may ${action === 'create' ? 'add' : 'change'}`),
+    ...deny(
+      `Not allowed: this ${e.name} is outside what you may ${action === 'create' ? 'add' : 'change'}`,
+    ),
     `  end if;`,
   ];
 }
@@ -68,7 +76,7 @@ export function guards(c: C, op: Operation): string[] {
   const out: string[] = [];
   if (op.exposure !== 'public')
     out.push(`  if auth.uid() is null then`, ...deny('Sign in first'), `  end if;`);
-  if (op.roles.length && op.roles.every((r) => grantedRole(c, r)))
+  if (operationChecksRoles(c, op))
     out.push(
       `  if not (${op.roles.map((r) => `public.has_role(${lit(r)})`).join(' or ')}) then`,
       ...deny(`Only ${op.roles.join(' or ')} can do this`),
@@ -76,3 +84,7 @@ export function guards(c: C, op: Operation): string[] {
     );
   return out;
 }
+
+/** Rows a status move may touch: only the roles that make it (never "every signed-in user"). */
+export const moveGuard = (c: C, e: ContractEntity, by: string[]) =>
+  rowGuard(c, e, by, 'update', q(e.table), c.policies, false);

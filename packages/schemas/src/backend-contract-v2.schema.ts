@@ -8,8 +8,9 @@ import {
 } from './backend-contract.schema';
 
 /*
- * Backend Contract v2 (fix plan C1): the current contract. Every compiler stage reads these types. Stored v1 rows are never rewritten: they are read with the
- * v1 schema (`backend-contract.schema.ts`) and upgraded in memory (`core/backend/versions`).
+ * Backend Contract v2 (fix plan C1). Its entity, operation and invariant schemas are still the
+ * current ones (v3 only adds grants, `backend-contract-v3.schema.ts`). Stored v1 and v2 rows are
+ * never rewritten: they are read with their own schema and upgraded in memory (`core/backend/versions`).
  * Typed references replace the `table.column → table` strings; every operation declares its
  * effect and where that effect came from.
  */
@@ -76,7 +77,7 @@ export const DraftRefSchema = z.object({
   kind: z.enum(['ai', 'reconstructed', 'empty']),
 });
 
-export const BackendContractContentSchema = BackendContractV1ContentSchema.extend({
+export const BackendContractV2ContentSchema = BackendContractV1ContentSchema.extend({
   version: z.literal(2),
   entities: z.array(ContractEntitySchema),
   operations: z.array(OperationSchema),
@@ -86,12 +87,12 @@ export const BackendContractContentSchema = BackendContractV1ContentSchema.exten
   upgradedFrom: z.object({ version: z.literal(1), compilerVersion: z.string() }).optional(),
   draftRef: DraftRefSchema.nullable().default(null),
 });
-export type BackendContractContent = z.infer<typeof BackendContractContentSchema>;
+export type BackendContractV2Content = z.infer<typeof BackendContractV2ContentSchema>;
 
-export const BackendContractSchema = BackendContractContentSchema.extend({
+export const BackendContractV2Schema = BackendContractV2ContentSchema.extend({
   projectId: z.string(),
   revision: z.number().int().min(1),
   basis: z.string(),
   createdAt: z.string(),
 });
-export type BackendContract = z.infer<typeof BackendContractSchema>;
+export type BackendContractV2 = z.infer<typeof BackendContractV2Schema>;

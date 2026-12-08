@@ -18,6 +18,7 @@ import {
   type ContractDraftAiOutput,
   type StoredContractDraft,
 } from '@go-ship/schemas';
+import { contractPromptHashes } from '@go-ship/ai';
 import { currentBasis, legacyBasis } from './backend-contract-basis';
 import type { ServiceContext } from './context';
 import { TARGET_TEXT, capabilityLine, contractInputs } from './backend-contract-inputs';
@@ -35,6 +36,22 @@ export async function backendContractBasis(
 ) {
   const { inputs } = await contractInputs(ctx, projectId, toolId);
   return legacyBasis(inputs, prompt ?? currentBasis(inputs, compiler).promptHash, compiler);
+}
+
+/**
+ * The C1-and-later bases (compile and AI) a contract of this project has under an earlier prompt
+ * of the lineage and the current compiler. Tests use it to store rows as a past checkpoint did.
+ */
+export async function backendContractBasesUnder(
+  ctx: ServiceContext,
+  projectId: string,
+  prompt: string,
+): Promise<{ basis: string; aiBasis: string }> {
+  const { inputs } = await contractInputs(ctx, projectId);
+  const now = currentBasis(inputs, CONTRACT_COMPILER_VERSION);
+  const i = contractPromptHashes().indexOf(prompt);
+  if (i < 0) throw new Error(`Prompt ${prompt} is not in the backend-contract lineage.`);
+  return { basis: now.compileBases[i]!, aiBasis: now.aiBases[i]! };
 }
 
 /**
@@ -81,11 +98,17 @@ export async function ensureBackendContract(
   };
   // The 12 validation passes: mechanical fixes applied, judgment items and failures recorded;
   // the previous revision is the baseline for schema-change safety (pass 11).
+  const next = (latest?.revision ?? 0) + 1;
+  // C2-C: every stored revision (server-written, never updated) is the grant-activation history.
+  const earlier = latest ? ctx.repos.backendContracts.before(project.id, next) : [];
   const build = (draft: ContractDraftAiOutput) =>
     BackendContractContentSchema.parse(
-      validateContract(compileContract({ spec, caps, selection, guestAllowed, draft }), latest),
+      validateContract(
+        compileContract({ spec, caps, selection, guestAllowed, draft }),
+        latest,
+        earlier,
+      ),
     );
-  const next = (latest?.revision ?? 0) + 1;
   const keep = (content: BackendContractContent, draft: StoredContractDraft) =>
     save(
       ctx,
@@ -106,7 +129,7 @@ export async function ensureBackendContract(
     const old = withSelection(BackendContractContentSchema.parse(latest), selection);
     const draft =
       plan.reconstruct || !stored?.draft ? reconstructDraft(old, latest.revision) : stored.draft;
-    return keep(upgradeContract(old, latest.revision).content, draft);
+    return keep(upgradeContract(old, latest.revision, undefined, earlier).content, draft);
   }
   // No backend needed (or none possible): no AI call, an empty draft compiles to a structure-only contract.
   if (selection.target === 'none')
@@ -163,6 +186,10 @@ function save(
 ): BackendContract {
   const contract: BackendContract = {
     ...content,
+    // C2-E: the decision log is append-only; a recompiled revision keeps the person's decisions.
+    ...(content.decisionLog || latest?.decisionLog
+      ? { decisionLog: content.decisionLog ?? latest?.decisionLog }
+      : {}),
     projectId,
     revision: (latest?.revision ?? 0) + 1,
     basis,

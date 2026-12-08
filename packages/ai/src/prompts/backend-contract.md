@@ -49,6 +49,14 @@ Guest checkout / booking without an account: {{guest}}
    - from the same row: `Order.starsEarned = floor(total / 100)` (only this row's fields, numbers, + - * /, floor/round/ceil)
    - from a child table: `Customer.starBalance = sum(StarTransaction.stars)`, `Post.likeCount = count(Like)`
      Leave a field out if it is typed in by a person.
+8. `permissions`: who may do what to which rows — proposals a person confirms, so propose only what the screens and rules need, and nothing for anyone else. One entry per role and table:
+   - `role`: an exact role name above, `signed-in` (any signed-in user) or `anyone` (signed-out visitors too). Never assume what a role may do from its name.
+   - `entity`: the table. `actions`: comma list of `read`, `create`, `update`, `delete`.
+   - `scope`: `own` (rows that belong to the user), `member` (rows of a shop, clinic or organization the user belongs to), `all` (every row) or `none`. Prefer the narrowest scope that works; `all` only when the role really needs every row.
+   - `via`: for `own` or `member`, the chain of link fields from this table to the owner or tenant when it is not the table's own (`listing.store`); otherwise `''`.
+   - `fields`: comma list of the fields it reads or writes when that is fewer than all (`status`); `''` for every field the action allows.
+   - `where`: a fixed slice as `field=value` pairs joined by `and` (`status=published`); `''` for none. Values only, never code.
+   - `reason`: one plain sentence (the screen or rule that needs it). `critical`: true when it touches someone else's rows, personal data or money.
 
 # Rules
 

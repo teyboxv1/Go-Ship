@@ -4,7 +4,7 @@ import { operationBlocks } from '../validate/holds';
 /*
  * The "Held actions" section (C0 task 5b): operations Go Ship did not generate because their
  * access could not be scoped safely, each with its plain explanation, so the user knows what is
- * missing and why. They come back as permission questions in Phase C2.
+ * missing and why. Each comes back as a permission question in the review.
  */
 
 export function heldLines(c: BackendContractContent): string[] {

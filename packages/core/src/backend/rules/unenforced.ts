@@ -1,0 +1,92 @@
+import type {
+  BackendContractContent,
+  Invariant,
+  Operation,
+  Policy,
+  ValidationFinding,
+} from '@go-ship/schemas';
+import { resolveEntity, resolveLocation } from '../resolve';
+import { databaseRule, locationOps } from './critical';
+import { sliceAllowed, type visibilityRules } from './visibility';
+
+/*
+ * C2 remediation: business rules an operation depends on that nothing Go Ship generates enforces
+ * (before C3's rule compiler). Until a rule is compiled, confirmed permissions never make its
+ * operation executable: the operation is held (`critical-rule-unenforced`), never left to run
+ * without the rule or wider than the person's decision. Evidence is a compiled artifact only:
+ * a SQL comment, a generated TODO, a test placeholder or a policy on the table is not.
+ *
+ * - A `service` rule located on the operation: only the coding tool can write it (C0 task 10),
+ *   and the generated hook is a TODO, so it is never enforced by what Go Ship generates.
+ * - A database rule (`constraint` / `rls`) on a table the operation reads or writes that C0 task
+ *   10 found no compiled artifact for (`invariant-unenforced`, decided on the containment policies
+ *   before any hold: a table closed by a hold is not a missing rule). C0 already blocks such a
+ *   contract; each operation is held too, so no permission is shown as able to unlock it.
+ * Job rules are the operation's own work (it runs on a schedule; no caller), and transaction
+ * rules are compiled as the operation's transaction (C0 task 10 checks their artifact).
+ */
+
+type C = Pick<
+  BackendContractContent,
+  'entities' | 'operations' | 'policies' | 'invariants' | 'stateMachines' | 'validation'
+>;
+
+/** C0 task 10 found no artifact for this table rule (it blocks the whole contract). */
+const tableRuleUnenforced = (c: C, v: Invariant) =>
+  c.validation.some(
+    (f) => f.code === 'invariant-unenforced' && f.status === 'failed' && f.subject === v.id,
+  );
+
+/** Tables a rule names (`DocumentVersion`, `Review(score)`, `Booking, Payment`). */
+function ruleTables(c: C, v: Invariant): string[] {
+  const loc = resolveLocation(c.entities, v.location);
+  if (loc?.entity) return [loc.entity.name];
+  return v.location
+    .split(',')
+    .map((x) => resolveEntity(c.entities, x.trim())?.name)
+    .filter((x): x is string => !!x);
+}
+
+/** The rules `op` depends on that no compiled artifact enforces. */
+export function unenforcedFor(c: C, op: Operation): Invariant[] {
+  return c.invariants.filter((v) => {
+    if (locationOps(c, v).some((o) => o.id === op.id)) return v.enforcement === 'service';
+    if (!databaseRule(v) || locationOps(c, v).length) return false;
+    return ruleTables(c, v).some((t) => op.entities.includes(t)) && tableRuleUnenforced(c, v);
+  });
+}
+
+/** The person-readable reason an operation is held for its rules. */
+export const ruleHoldMessage = (op: string, rules: Invariant[]) =>
+  `${op} depends on ${rules
+    .map(
+      (v) => `${v.id} "${v.statement}" (${v.enforcement}${v.location ? ` on ${v.location}` : ''})`,
+    )
+    .join(
+      ', ',
+    )}, which nothing Go Ship generates enforces yet (no compiled check, or a confirmed read wider than the rule). It stays held until the rule is enforced, whatever the permissions allow.`;
+
+/** The `critical-rule-unenforced` hold of an operation (pass 4, scoped to the operation). */
+export const ruleHoldFinding = (op: string, rules: Invariant[]): ValidationFinding => ({
+  pass: 4,
+  code: 'critical-rule-unenforced',
+  status: 'failed',
+  message: ruleHoldMessage(op, rules),
+  subject: op,
+});
+
+/**
+ * C2 remediation: row-visibility rules a confirmed read is wider than (visitors reading every
+ * listing while R1 shows buyers live listings only). The operation is held for the rule; Go Ship
+ * never narrows the person's permission itself.
+ */
+export function widerThanVisibility(
+  policies: Policy[],
+  visibility: ReturnType<typeof visibilityRules>,
+): Invariant[] {
+  return policies.flatMap((p) => {
+    if (p.action !== 'read' || p.condition !== 'all') return [];
+    const broken = sliceAllowed(visibility.get(p.entity) ?? [], p.where);
+    return broken ? [broken.rule] : [];
+  });
+}

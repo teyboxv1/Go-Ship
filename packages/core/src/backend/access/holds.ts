@@ -34,7 +34,7 @@ function why(n: Need, e: ContractEntity | undefined, reason: Unresolved): string
 /** One sentence per held need: "*Barber › confirmAppointment* needs to change …, so this action is held." */
 export function holdSentence(n: Need, e: ContractEntity | undefined, reason: Unresolved): string {
   const caller = n.role === ANON ? 'Signed-out visitor' : n.role;
-  return `*${caller} › ${n.op.id}* ${why(n, e, reason)}, so this action is held. It will be offered as a permission question (Phase C2).`;
+  return `*${caller} › ${n.op.id}* ${why(n, e, reason)}, so this action is held until you answer its permission question.`;
 }
 
 /** A query that would show every row of a table whose `rls` rule limits who sees them. */
@@ -44,5 +44,5 @@ export function visibilityHoldSentence(
   v: Invariant,
 ): string {
   const caller = n.role === ANON ? 'Signed-out visitor' : n.role;
-  return `*${caller} › ${n.op.id}* would show every ${e?.name ?? n.entity} row, but ${v.id} (${v.source}) "${v.statement}" limits who sees them and no fixed filter of this query is tied to that rule, so this action is held. Name the rule's column (for example ${e?.name ?? n.entity}(status)) and filter the query on it, or confirm the rule later (Phase C2).`;
+  return `*${caller} › ${n.op.id}* would show every ${e?.name ?? n.entity} row, but ${v.id} (${v.source}) "${v.statement}" limits who sees them and no fixed filter of this query is tied to that rule, so this action is held. Name the rule's column (for example ${e?.name ?? n.entity}(status)) and filter the query on it, or keep it held until Go Ship can enforce the rule.`;
 }

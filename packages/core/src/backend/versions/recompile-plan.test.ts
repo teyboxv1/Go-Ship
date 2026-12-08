@@ -10,6 +10,8 @@ import { LOST_BEFORE_C1, reconstructDraft, withSelection } from './reconstruct';
 
 const now: CurrentBasis = {
   compileBasis: 'compile-now',
+  // The compile basis under the compatible earlier prompt (same compiler and selection).
+  compileBases: ['compile-now', 'compile-earlier-prompt'],
   // The current prompt first, then a compatible earlier prompt (Go Ship's own prompt update).
   aiBases: ['ai-now', 'ai-earlier-prompt'],
   legacyBases: (c) => [`legacy-${c}-now`, `legacy-${c}-earlier-prompt`],
@@ -46,6 +48,12 @@ describe('planRecompile', () => {
 
   it('keeps a revision whose compile basis is current', () => {
     expect(planRecompile(row({ basis: 'compile-now' }), now)).toEqual({ kind: 'cached' });
+  });
+
+  it('keeps a revision when only Go Ship changed its prompt compatibly (C2: no new revision)', () => {
+    expect(planRecompile(row({ basis: 'compile-earlier-prompt' }), now)).toEqual({
+      kind: 'cached',
+    });
   });
 
   it('recompiles from the stored AI draft when only compile inputs changed', () => {

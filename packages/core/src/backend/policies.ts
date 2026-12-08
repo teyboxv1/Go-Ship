@@ -1,6 +1,6 @@
 import type { BackendContractContent, ContractEntity, Operation, Policy } from '@go-ship/schemas';
 import { holdSentence, visibilityHoldSentence } from './access/holds';
-import { ANON, createdBy, operationNeeds } from './access/needs';
+import { ANON, createdBy, operationNeeds, type Need } from './access/needs';
 import { scopeOf } from './access/scope';
 import { sliceAllowed, type VisibilityRule } from './rules/visibility';
 
@@ -21,6 +21,8 @@ export interface Containment {
   holds: Map<string, string[]>;
   /** Tables whose unfiltered reads were held for an `rls` rule (the rule is handled by the hold). */
   ruleHeld: Set<string>;
+  /** C2-B: each held need with its sentence (the grant suggestions it becomes stay unresolved). */
+  heldNeeds: Array<{ need: Need; sentence: string }>;
 }
 
 export interface ContainOptions {
@@ -38,16 +40,18 @@ export function containAccess(c: C, opts: ContainOptions = {}): Containment {
   const holds = new Map<string, string[]>();
   const creates = new Map<string, Set<string>>();
   const ruleHeld = new Set<string>();
-  const hold = (id: string, line: string) => {
-    const list = holds.get(id) ?? [];
-    if (!list.includes(line)) holds.set(id, [...list, line]);
+  const heldNeeds: Containment['heldNeeds'] = [];
+  const hold = (n: Need, line: string) => {
+    heldNeeds.push({ need: n, sentence: line });
+    const list = holds.get(n.op.id) ?? [];
+    if (!list.includes(line)) holds.set(n.op.id, [...list, line]);
   };
   for (const n of needs) {
     if (!creates.has(n.role)) creates.set(n.role, createdBy(all, n.role));
     const s = scopeOf(c, n, creates.get(n.role)!);
     const e = c.entities.find((x) => x.name === n.entity);
     if (!s.ok) {
-      if (!n.optional) hold(n.op.id, holdSentence(n, e, s.reason));
+      if (!n.optional) hold(n, holdSentence(n, e, s.reason));
       continue;
     }
     // Junction rows are readable through their own structural policy (compile/rls.ts).
@@ -58,7 +62,7 @@ export function containAccess(c: C, opts: ContainOptions = {}): Containment {
     const conditions = broken ? s.conditions.filter((x) => x !== 'all') : s.conditions;
     if (broken && !conditions.length) {
       ruleHeld.add(e.name);
-      if (!n.optional) hold(n.op.id, visibilityHoldSentence(n, e, broken.rule));
+      if (!n.optional) hold(n, visibilityHoldSentence(n, e, broken.rule));
       continue;
     }
     for (const condition of conditions) {
@@ -78,7 +82,7 @@ export function containAccess(c: C, opts: ContainOptions = {}): Containment {
         policies.push({ ...p, action: 'read' });
       }
     }
-  return { policies, holds, ruleHeld };
+  return { policies, holds, ruleHeld, heldNeeds };
 }
 
 export const derivePolicies = (c: C, opts: ContainOptions = {}): Policy[] =>

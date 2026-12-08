@@ -9,6 +9,16 @@ const OPERATION_SCOPED = new Set([
   'invariant-unenforced',
   // C1: an effect that does not match the structure, or a secondary write not generated yet.
   'effect-unsupported',
+  // C2-C: decided by confirmed grants before, and no longer (never back to containment).
+  'grant-revoked',
+  // C2-C: confirmed grants whose fields one column grant cannot keep apart (never containment).
+  'grant-fields-unenforced',
+  // C2-D: sets a reference to rows its callers may not read (cannot be checked: held).
+  'linked-row-unreadable',
+  // C2-E: needs a permission a person answered "nobody" to.
+  'grant-denied',
+  // C2 remediation: depends on a business rule nothing Go Ship generates enforces yet.
+  'critical-rule-unenforced',
 ]);
 
 const operationScoped = (c: BackendContractContent, f: ValidationFinding) =>

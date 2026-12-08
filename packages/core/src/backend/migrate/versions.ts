@@ -1,4 +1,4 @@
-import type { BackendTarget } from '@go-ship/schemas';
+import type { BackendContractContent, BackendTarget } from '@go-ship/schemas';
 
 /*
  * File names of the versioned migrations (C1 checkpoint C). Fixed, deterministic version ids:
@@ -8,6 +8,20 @@ import type { BackendTarget } from '@go-ship/schemas';
  */
 
 export type MigrationStack = Exclude<BackendTarget, 'builtin'>;
+
+/**
+ * The contract model the generated files follow, recorded in the ledger. Contract v3 (C2) adds
+ * grants; the files stay those of the v2 model (packs byte-identical) until confirmed grants
+ * decide some access (C2-C staged activation): then the revision records model 3.
+ */
+export const COMPILED_CONTRACT_MODEL = 2;
+export const GRANT_CONTRACT_MODEL = 3;
+
+/** The model a revision's files follow: 3 once confirmed grants decide (or decided) access. */
+export const compiledModel = (c: Pick<BackendContractContent, 'policies' | 'grantActivated'>) =>
+  c.grantActivated?.length || c.policies.some((p) => p.grant !== undefined)
+    ? GRANT_CONTRACT_MODEL
+    : COMPILED_CONTRACT_MODEL;
 
 /** The format of the files below (stamped in every header). */
 export const MIGRATION_FORMAT = 'c1.c';

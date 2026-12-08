@@ -6,7 +6,7 @@ import { remember, replay } from './idempotency';
 import { scope } from './policy';
 import { inputSchema } from './validate';
 import type { Entity, Operation, RuntimeContract, Viewer } from './types';
-import { assertMayCreate, insert, inputValues, prepare, value } from './write';
+import { assertLinksVisible, assertMayCreate, insert, inputValues, prepare, value } from './write';
 
 export interface Ctx {
   c: RuntimeContract;
@@ -111,6 +111,7 @@ export async function update(x: Ctx, id: string, body: unknown) {
   if (!where) throw new HttpError(403, 'not_allowed', 'You cannot change this.');
   return x.db.transaction(async (tx) => {
     const values = inputValues(x.op.inputs, input);
+    await assertLinksVisible(x, tx, x.op.entity, values);
     await x.rules[x.op.id]?.({
       tx,
       viewer: x.viewer,

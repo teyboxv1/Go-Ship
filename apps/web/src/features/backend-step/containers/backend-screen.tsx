@@ -7,10 +7,14 @@ import { BackendPhaseCard } from '../components/backend-phase-card';
 import { ChecksCard } from '../components/checks-card';
 import { RulesCard, TablesCard } from '../components/data-cards';
 import { DecisionsCard } from '../components/decisions-card';
+import { EvidenceCard } from '../components/evidence-card';
+import { PermissionsCard } from '../components/permissions-card';
 import { SecurityUpdateCard } from '../components/security-update-card';
 import { TargetCard } from '../components/target-card';
 import { backendCopy } from '../copy';
 import { useBackend } from '../hooks/use-backend';
+import { usePermissions } from '../hooks/use-permissions';
+import { permissionCopy } from '../permission-copy';
 
 const Skeleton = () => (
   <div className="space-y-3" aria-busy="true">
@@ -25,8 +29,14 @@ const Skeleton = () => (
 export function BackendScreen({ projectId }: { projectId: string }) {
   const { lang } = useI18n();
   const c = backendCopy[lang];
+  const t = permissionCopy[lang];
   const s = useBackend(projectId);
   const { contract, pack } = s;
+  const p = usePermissions(
+    projectId,
+    contract && contract.target !== 'none' ? contract.revision : null,
+    s.refresh,
+  );
   const working = s.busy !== null;
 
   return (
@@ -71,6 +81,19 @@ export function BackendScreen({ projectId }: { projectId: string }) {
           ) : (
             <>
               {pack.securityUpdate && <SecurityUpdateCard update={pack.securityUpdate} copy={c} />}
+              {p.error && (
+                <ErrorState message={p.error.code === 'CONFLICT' ? t.stale! : p.error.message} />
+              )}
+              {p.view && (
+                <PermissionsCard
+                  view={p.view}
+                  t={t}
+                  busy={p.busy || working}
+                  changes={p.changes}
+                  onSubmit={p.submit}
+                  onPreview={p.preview}
+                />
+              )}
               <DecisionsCard contract={contract} copy={c} />
               <TablesCard contract={contract} copy={c} />
               <RulesCard contract={contract} copy={c} />
@@ -103,6 +126,7 @@ export function BackendScreen({ projectId }: { projectId: string }) {
                   ))}
                 </ol>
               </section>
+              {p.view && <EvidenceCard operations={p.view.operations} t={t} />}
               <ChecksCard checks={s.checks} copy={c} />
               <details className="rounded-xl border border-line bg-surface p-4 text-sm">
                 <summary className="cursor-pointer text-ink-soft">

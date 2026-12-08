@@ -28,6 +28,7 @@ export * from './backend-plan.service';
 export * from './backend-pack.service';
 export * from './backend-check.service';
 export * from './backend-stack.service';
+export * from './backend-decisions.service';
 export { loadSpecContext } from './spec-context';
 export * from './progress.service';
 export * from './prompt-download.service';

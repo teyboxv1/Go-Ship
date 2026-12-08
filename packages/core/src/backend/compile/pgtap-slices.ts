@@ -15,7 +15,7 @@ export function inSlice(c: C, e: ContractEntity): Record<string, string> {
 }
 
 /** The opposite value of a slice (`published = false`, another status), or null when unknown. */
-function outside(e: ContractEntity, column: string, value: string): string | null {
+export function outside(e: ContractEntity, column: string, value: string): string | null {
   const f = e.fields.find((x) => x.column === column);
   if (f?.type === 'bool') return value === 'true' ? 'false' : 'true';
   const other = f?.enumValues?.find((v) => v !== value);

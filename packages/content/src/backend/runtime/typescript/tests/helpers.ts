@@ -8,7 +8,7 @@ import { drizzle as drizzlePostgres } from 'drizzle-orm/postgres-js';
 import postgres from 'postgres';
 import { contract, createApp } from '../server/app';
 import { ident, rows, type Db, type Row } from '../server/runtime/db';
-import type { Column, Entity } from '../server/runtime/types';
+import type { Column, Entity, Operation } from '../server/runtime/types';
 
 export const ORIGIN = 'http://localhost:3000';
 const MIGRATIONS = join(import.meta.dirname, '..', 'server', 'db', 'migrations');
@@ -123,6 +123,129 @@ export function validValue(e: Entity, col: Column, n = 0): unknown {
         ? 'u' + n + '@example.test'
         : (col.field + ' ' + n).slice(0, 30);
   }
+}
+
+/** A contract value (`'true'`) as the column's type. */
+const typed = (e: Entity, column: string, v: unknown) => {
+  const type = e.columns.find((c) => c.column === column)?.type;
+  if (type === 'bool') return v === true || v === 'true';
+  return type === 'int' || type === 'money' || type === 'numeric' ? Number(v) : v;
+};
+
+/**
+ * Column values that put a new row in the slice signed-in users read (`published = true`), so
+ * a create may copy from it; `{}` when they read whole rows or their own. `hidden` gives a row
+ * outside that slice instead (only for a slice of one yes/no column), or null.
+ */
+export function readSlice(entity: string, hidden = false): Row | null {
+  const e = contract.entities[entity]!;
+  const reads = contract.policies.filter(
+    (p) => p.entity === entity && p.action === 'read' && p.role !== 'anon',
+  );
+  const where = reads[0]?.where ?? [];
+  if (!reads.length || reads.some((p) => p.condition !== 'all' || !p.where?.length))
+    return hidden ? null : {};
+  if (!hidden) return Object.fromEntries(where.map((w) => [w.column, typed(e, w.column, w.value)]));
+  const flag = where.length === 1 ? where[0]! : null;
+  const bool = flag && e.columns.find((c) => c.column === flag.column)?.type === 'bool';
+  return flag && bool ? { [flag.column]: !typed(e, flag.column, flag.value) } : null;
+}
+
+/**
+ * C2 remediation: the values that put a row in what guests may read (`published = true`) and in
+ * what the list shows (its fixed filter); null when guests read nothing of the table.
+ */
+export function guestSlice(op: Operation): Row | null {
+  const e = contract.entities[op.entity]!;
+  const open = contract.policies.find(
+    (p) =>
+      p.entity === op.entity && p.action === 'read' && p.role === 'anon' && p.condition === 'all',
+  );
+  if (!open) return null;
+  const where = [...open.where, ...(op.query?.where ?? [])];
+  return Object.fromEntries(where.map((w) => [w.column, typed(e, w.column, w.value)]));
+}
+
+/**
+ * C2 remediation: the values that put a row in what every signed-in user reads, role or not (a
+ * policy Go Ship does not role-check), and in what the list shows; null when there is none.
+ */
+export function signedInSlice(op: Operation): Row | null {
+  const e = contract.entities[op.entity]!;
+  const open = contract.policies.find(
+    (p) =>
+      p.entity === op.entity &&
+      p.action === 'read' &&
+      p.role !== 'anon' &&
+      !p.checked &&
+      p.condition === 'all',
+  );
+  if (!open) return null;
+  const where = [...open.where, ...(op.query?.where ?? [])];
+  return Object.fromEntries(where.map((w) => [w.column, typed(e, w.column, w.value)]));
+}
+
+/**
+ * C2 remediation: the column naming a row's shop: its tenant column, or its own id when the row
+ * is the shop itself (a store). Null for rows whose shop is reached through a link.
+ */
+export function tenantKey(e: Entity): string | null {
+  const sql = e.tenantSql ?? '';
+  if (e.tenantColumn && sql.startsWith(`"${e.table}"."${e.tenantColumn}" in (select tenant_id`))
+    return e.tenantColumn;
+  return sql.startsWith(`"${e.table}".id in (select tenant_id`) ||
+    sql.startsWith(`"${e.table}"."id" in (select tenant_id`)
+    ? 'id'
+    : null;
+}
+
+/**
+ * C2 remediation: a server-only column a change (update or status move) must never take from the
+ * request, with a value the request forges for it (never the value the seeded row starts with, nor
+ * the move's target); null when there is none to forge.
+ */
+export const FORGED_UUID = '00000000-0000-0000-0000-0000000000f0';
+export function forgedField(op: Operation, start: Row) {
+  const e = contract.entities[op.entity]!;
+  const col = e.columns.find(
+    (c) => c.serverOnly && c.column !== 'id' && !op.inputs.some((i) => i.column === c.column),
+  );
+  if (!col || !['enum', 'uuid', 'text'].includes(col.type)) return null;
+  const current = start[col.column] ?? (col.nullable ? undefined : validValue(e, col));
+  const to = op.transitions[0]?.to;
+  const value =
+    col.type === 'enum'
+      ? (col.enumValues ?? []).find((v) => v !== current && v !== to)
+      : col.type === 'uuid'
+        ? FORGED_UUID
+        : 'forged value';
+  return value === undefined ? null : { col, value };
+}
+
+/**
+ * C2-D: references an operation sets that its write policies do not check, each with a row the
+ * caller may not read (outside a published slice, or another user's or shop's row: `other`).
+ * None for a table whose every row the caller reads.
+ */
+export function hiddenLinks(op: Operation) {
+  return op.links.flatMap((l) => {
+    const slice = readSlice(l.target, true);
+    const reads = contract.policies.filter(
+      (p) => p.entity === l.target && p.action === 'read' && p.role !== 'anon',
+    );
+    const scoped =
+      reads.length > 0 && reads.every((p) => p.condition === 'own' || p.condition === 'tenant');
+    const n = op.nested.find((x) => x.entity === l.entity);
+    const part =
+      l.entity === op.entity
+        ? { inputs: op.inputs, list: null }
+        : n
+          ? { inputs: n.inputs, list: n.key }
+          : null;
+    const key = part?.inputs.find((i) => i.column === l.column)?.key;
+    if ((!slice && !scoped) || !part || !key) return [];
+    return [{ key, list: part.list, target: l.target, outside: slice ?? {}, other: !slice }];
+  });
 }
 
 let counter = 0;

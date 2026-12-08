@@ -7,9 +7,10 @@ import type {
 import { heldOperations } from '../validate/holds';
 import { camel, snake } from '../names';
 import { executeGrants } from './helpers-sql';
-import { deny, guards, newRowCheck, rowGuard } from './rpc-guards';
+import { deny, guards, moveGuard, newRowCheck, rowGuard } from './rpc-guards';
 import { deleteBody } from './rpc-delete';
 import { nestedSql } from './rpc-nested';
+import { linkChecks, snapshotSql } from './rpc-snapshots';
 import { totalsRpc } from './rpc-totals';
 import { cast, hasDefault, inputColumns } from './rpc-parts';
 import { ownerColumn } from './rls';
@@ -67,18 +68,18 @@ function body(c: C, op: Operation, e: ContractEntity) {
       lines: [
         ...locks,
         // Out of scope first (42501, as RLS would refuse it), then the state check (P0001).
-        `  if not exists (select 1 from public.${q(e.table)} where id = (payload->>'id')::uuid and (${rowGuard(c, e, by, 'update')})) then`,
+        `  if not exists (select 1 from public.${q(e.table)} where id = (payload->>'id')::uuid and (${moveGuard(c, e, by)})) then`,
         ...deny(`Not found or not yours`),
         `  end if;`,
         `  update public.${q(e.table)} set ${q(machine.field)} = ${lit(to)}`,
         `   where id = (payload->>'id')::uuid`,
         `     and ${q(machine.field)} in (${same.map((t) => lit(t.from)).join(', ')})`,
-        `     and (${rowGuard(c, e, by, 'update')})`,
+        `     and (${moveGuard(c, e, by)})`,
         `   returning to_jsonb(${q(e.table)}.*) into result;`,
         `  if result is null then`,
         ...deny(`Not allowed: this ${e.name} cannot move to ${to} now`, 'P0001'),
         `  end if;`,
-        ...newRowCheck(c, e, by, 'update', true),
+        ...newRowCheck(c, e, by, 'update', true, false),
         ...todos,
       ],
     };
@@ -95,6 +96,8 @@ function body(c: C, op: Operation, e: ContractEntity) {
       inputs,
       lines: [
         ...locks,
+        // C2-D: a changed reference must name a row the caller may read.
+        ...linkChecks(c, op, e, inputs),
         ...(sets.length
           ? [
               `  update public.${q(e.table)} set ${sets.join(', ')}`,
@@ -118,18 +121,15 @@ function body(c: C, op: Operation, e: ContractEntity) {
     ...inputs.map((i) => ({ col: i.field.column, expr: cast(e, i.field, i.key) })),
   ];
   if (owner && !cols.some((x) => x.col === owner)) cols.push({ col: owner, expr: 'auth.uid()' });
-  // Snapshots (price or name at the time of sale) are copied from the linked row, never sent.
-  for (const f of e.fields.filter((x) => x.snapshotOf && !cols.some((c) => c.col === x.column))) {
-    const [source, sourceField] = f.snapshotOf!.split('.');
-    const parent = c.entities.find((x) => x.name === source);
-    const from = parent?.fields.find((x) => x.name === sourceField);
-    const link = inputs.find((i) => i.field.type === 'ref' && i.field.ref === source);
-    if (parent && from && link)
-      cols.push({
-        col: f.column,
-        expr: `(select p.${q(from.column)} from public.${q(parent.table)} p where p.id = ${cast(e, link.field, link.key)})`,
-      });
-  }
+  // Snapshots (price or name at the time of sale): copied from a linked row the caller may read.
+  const snapshots = snapshotSql(
+    c,
+    op,
+    e,
+    inputs,
+    cols.map((x) => x.col),
+  );
+  cols.push(...snapshots.cols);
   const missing = e.fields.filter(
     (f) => !hasDefault(e, f) && !cols.some((x) => x.col === f.column),
   );
@@ -144,6 +144,7 @@ function body(c: C, op: Operation, e: ContractEntity) {
       ...locks,
       ...todos,
       ...nested.before,
+      ...snapshots.checks,
       `  insert into public.${q(e.table)} (${cols.map((x) => q(x.col)).join(', ')})`,
       `  values (${cols.map((x) => x.expr).join(', ')})`,
       `  returning to_jsonb(${q(e.table)}.*) into result;`,

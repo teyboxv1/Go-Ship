@@ -1,15 +1,18 @@
 import type { BackendContractContent, ContractEntity, Policy } from '@go-ship/schemas';
-import { grantedRole, pgRoleOf } from '../access/roles';
+import { pgRoleOf, policyChecksRole, SIGNED_IN } from '../access/roles';
 import { ANON } from '../access/needs';
 import { tenantEntity, tenantPath } from '../access/tenant-path';
 import { ownerColumn, ownerParent } from '../resolve';
-import { HAS_ROLE, tenantSql } from './helpers-sql';
+import { sqlLiteral } from '../grants/condition-sql';
+import { hiddenColumns, writableColumns, writeColumns } from './grant-columns';
+import { HAS_ROLE, noTableDdl, tenantSql } from './helpers-sql';
+import { linkCheckSql, withLinkCheck } from './linked-rows';
 import { lit, q } from './sql';
 
 type C = BackendContractContent;
 type PgRole = 'anon' | 'authenticated';
 
-export { ownerColumn };
+export { ownerColumn, writableColumns };
 
 /**
  * SQL that is true when the signed-in user owns the row. Ownership through parents nests one
@@ -55,47 +58,47 @@ export function tenantPathExpr(
   return `exists (select 1 from ${tables} where ${[...conds, member(prev)].join(' and ')})`;
 }
 
-/** `is_published = true` slices of a policy, as SQL on this table's columns. */
-const sliceExpr = (p: Policy) =>
-  (p.where ?? []).map((w) => `${q(w.column)} = ${lit(w.value)}`).join(' and ');
+/**
+ * `is_published = true` slices of a policy, as SQL on this table's columns. A grant's text value
+ * (C2-C) is written as hex bytes, so no character of it reaches the SQL text.
+ */
+const sliceExpr = (e: ContractEntity, p: Policy) =>
+  (p.where ?? [])
+    .map((w) => {
+      const type = e.fields.find((f) => f.column === w.column)?.type;
+      const text = p.grant !== undefined && (type === 'text' || type === 'enum');
+      return `${q(w.column)} = ${text ? sqlLiteral(w.value) : lit(w.value)}`;
+    })
+    .join(' and ');
 
 /** A policy's row condition, as SQL on `row` (the table itself in RLS). */
 export function condition(c: C, e: ContractEntity, p: Policy, row = q(e.table)): string {
-  if (p.condition === 'all') return sliceExpr(p) || 'true';
+  if (p.condition === 'all') return sliceExpr(e, p) || 'true';
   if (p.condition === 'own') return ownExpr(c, e, 0, row);
   if (p.condition === 'tenant') return tenantPathExpr(c, e, row);
   return 'false';
 }
 
 const pgRole = (c: C, role: string): PgRole | null =>
-  role === ANON || c.roles.some((x) => x.name === role) ? pgRoleOf(role) : null;
+  role === ANON || role === SIGNED_IN || c.roles.some((x) => x.name === role)
+    ? pgRoleOf(role)
+    : null;
 
 /** The role check for a policy: only for roles users must be granted (never the only guard). */
-export const guard = (c: C, role: string) =>
-  grantedRole(c, role) ? `public.has_role(${lit(role)})` : '';
-
-/** Columns a signed-in user may write directly: never the id, the owner or server-only fields. */
-export const writableColumns = (e: ContractEntity) =>
-  e.fields
-    .filter(
-      (f) =>
-        f.column !== 'id' &&
-        !f.serverOnly &&
-        !(e.owner.via === 'self' && f.column === ownerColumn(e)),
-    )
-    .map((f) => f.column);
+export const guard = (c: C, p: Policy) =>
+  policyChecksRole(c, p) ? `public.has_role(${lit(p.role)})` : '';
 
 /**
  * Reading: the whole row, or — when some columns are staff-only (cost price, margin) — only the
  * other columns, so the browser API never returns them. Until C2 field grants, no app role reads
  * them directly (C0: a role name never reveals a column).
  */
-function readGrants(e: ContractEntity): string[] {
-  const hidden = e.fields.some((f) => f.staffOnly);
-  if (!hidden) return [`grant select on public.${q(e.table)} to anon, authenticated;`];
+function readGrants(c: C, e: ContractEntity): string[] {
+  const hidden = hiddenColumns(c, e);
+  if (!hidden.size) return [`grant select on public.${q(e.table)} to anon, authenticated;`];
   const cols = [
     'id',
-    ...e.fields.filter((f) => f.column !== 'id' && !f.staffOnly).map((f) => f.column),
+    ...e.fields.filter((f) => f.column !== 'id' && !hidden.has(f.column)).map((f) => f.column),
   ];
   if (e.audit) cols.push('created_at', 'updated_at');
   return [
@@ -109,30 +112,38 @@ function readGrants(e: ContractEntity): string[] {
  * owners change only through Go Ship's database functions (mass assignment blocked in the DB).
  */
 function grantsFor(c: C, e: ContractEntity): string {
-  const cols = writableColumns(e).map(q).join(', ');
+  const ins = writeColumns(c, e, 'create').map(q).join(', ');
+  const upd = writeColumns(c, e, 'update').map(q).join(', ');
   // Delete only where a policy allows it: a stale delete policy from an older revision then has
   // no grant to work with (C0 release fix, existing databases).
   const deletes = c.policies.some((p) => p.entity === e.name && p.action === 'delete');
   return [
     `alter table public.${q(e.table)} enable row level security;`,
-    ...readGrants(e),
-    `revoke insert, update on public.${q(e.table)} from authenticated;`,
+    ...readGrants(c, e),
+    noTableDdl(e.table),
+    // Writes only by the column grants below (signed in); guests never write tables directly.
+    `revoke insert, update on public.${q(e.table)} from anon, authenticated;`,
     deletes
       ? `grant delete on public.${q(e.table)} to authenticated;`
       : `revoke delete on public.${q(e.table)} from anon, authenticated;`,
-    ...(cols
-      ? [`grant insert (${cols}), update (${cols}) on public.${q(e.table)} to authenticated;`]
-      : []),
+    ...(ins === upd
+      ? ins
+        ? [`grant insert (${ins}), update (${upd}) on public.${q(e.table)} to authenticated;`]
+        : []
+      : [
+          ...(ins ? [`grant insert (${ins}) on public.${q(e.table)} to authenticated;`] : []),
+          ...(upd ? [`grant update (${upd}) on public.${q(e.table)} to authenticated;`] : []),
+        ]),
   ].join('\n');
 }
 
 /** One Postgres policy per table + action + Postgres role: the contract roles OR-ed together. */
 function policiesFor(c: C, e: ContractEntity): string[] {
-  const groups = new Map<string, string[]>();
+  const groups = new Map<string, { using: string[]; check: string[] }>();
   for (const p of c.policies.filter((x) => x.entity === e.name)) {
     const role = pgRole(c, p.role);
     if (!role) continue;
-    const g = guard(c, p.role);
+    const g = guard(c, p);
     const cond = condition(c, e, p);
     const expr = g
       ? cond === 'true'
@@ -142,19 +153,26 @@ function policiesFor(c: C, e: ContractEntity): string[] {
         ? 'true'
         : `(${cond})`;
     const key = `${p.action}|${role}`;
-    groups.set(key, [...new Set([...(groups.get(key) ?? []), expr])]);
+    const prev = groups.get(key) ?? { using: [], check: [] };
+    // C2-D: the row as written may only reference rows the caller can read (never in USING).
+    const check = withLinkCheck(expr, linkCheckSql(c, e, p));
+    groups.set(key, {
+      using: [...new Set([...prev.using, expr])],
+      check: [...new Set([...prev.check, check])],
+    });
   }
-  return [...groups].map(([key, exprs]) => {
+  const or = (xs: string[]) => (xs.includes('true') ? 'true' : xs.join('\n    or '));
+  return [...groups].map(([key, g]) => {
     const [action, role] = key.split('|') as [Policy['action'], PgRole];
-    const expr = exprs.includes('true') ? 'true' : exprs.join('\n    or ');
+    const [expr, check] = [or(g.using), or(g.check)];
     const name = q(`${e.table}_${action}_${role}`);
     const body =
       action === 'read'
         ? `for select to ${role} using (${expr})`
         : action === 'create'
-          ? `for insert to ${role} with check (${expr})`
+          ? `for insert to ${role} with check (${check})`
           : action === 'update'
-            ? `for update to ${role} using (${expr}) with check (${expr})`
+            ? `for update to ${role} using (${expr}) with check (${check})`
             : `for delete to ${role} using (${expr})`;
     return `drop policy if exists ${name} on public.${q(e.table)};\ncreate policy ${name} on public.${q(e.table)}\n  ${body};`;
   });

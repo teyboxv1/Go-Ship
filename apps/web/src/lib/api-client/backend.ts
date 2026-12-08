@@ -1,6 +1,11 @@
 import type {
   BackendCheck,
   BackendContract,
+  BackendDecisionsView,
+  DecisionPreview,
+  DecisionRecord,
+  OperationVerification,
+  PermissionDecisionInput,
   BlockedCapability,
   ValidationFinding,
 } from '@go-ship/schemas';
@@ -45,6 +50,13 @@ export interface BackendView {
   pack: BackendPackView | null;
 }
 
+/** C2-E: the result of a decision submission (the new state, and each operation before it). */
+export interface DecisionsResult extends BackendDecisionsView {
+  changed: boolean;
+  records: DecisionRecord[];
+  before: OperationVerification[];
+}
+
 const base = (id: string) => `/api/projects/${encodeURIComponent(id)}/backend`;
 
 /** Phase 2 backend: plan (AI when stale), read the last plan, download the ZIP. */
@@ -56,6 +68,17 @@ export const backendApi = {
     request<{ stack: StackId }>(`${base(id)}/stack`, {
       method: 'POST',
       body: JSON.stringify({ stack }),
+    }),
+  decisions: (id: string) => request<BackendDecisionsView>(`${base(id)}/decisions`),
+  decide: (id: string, revision: number, decisions: PermissionDecisionInput[]) =>
+    request<DecisionsResult>(`${base(id)}/decisions`, {
+      method: 'POST',
+      body: JSON.stringify({ revision, decisions }),
+    }),
+  previewDecisions: (id: string, revision: number, decisions: PermissionDecisionInput[]) =>
+    request<DecisionPreview>(`${base(id)}/decisions/preview`, {
+      method: 'POST',
+      body: JSON.stringify({ revision, decisions }),
     }),
   checks: (id: string) =>
     request<{ checks: BackendCheck[]; lastPassedPhase: number }>(

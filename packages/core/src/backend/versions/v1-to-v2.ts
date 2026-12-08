@@ -1,6 +1,6 @@
 import type {
-  BackendContractContent,
   BackendContractV1Content,
+  BackendContractV2Content,
   ContractEntity,
   ContractEntityV1,
   FieldRef,
@@ -19,7 +19,7 @@ import { inferEffect } from './legacy-effect';
  * dropped silently: the original text is quoted in the decision.
  */
 
-type Draft = BackendContractContent['draftRef'];
+type Draft = BackendContractV2Content['draftRef'];
 
 interface Ctx {
   entities: ContractEntityV1[];
@@ -102,7 +102,7 @@ function operationV2(
 export function upgradeV1ToV2(
   v1: BackendContractV1Content,
   draftRef: Draft = null,
-): BackendContractContent {
+): BackendContractV2Content {
   const x: Ctx = { entities: v1.entities, unresolved: [], findings: [] };
   const entities = v1.entities.map((e) => entityV2(x, e));
   const operations = v1.operations.map((op) => operationV2(x, v1, op));
