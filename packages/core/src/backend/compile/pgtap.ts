@@ -4,7 +4,7 @@ import { integrityTests } from './pgtap-integrity';
 import { compileRpcs } from './rpc';
 import { hiddenRows, hiddenTests, inSlice } from './pgtap-slices';
 import { ANON } from '../access/needs';
-import { grantedRole } from '../access/roles';
+import { policyChecksRole } from '../access/roles';
 import { isAccountTable } from '../ownership';
 import { lit, orderTables, q } from './sql';
 import { ownsItself, uniqueColumns } from '../resolve';
@@ -17,7 +17,7 @@ type C = BackendContractContent;
 const ownRoles = (c: C) => [
   ...new Set(
     c.policies
-      .filter((p) => p.action === 'read' && p.condition === 'own' && grantedRole(c, p.role))
+      .filter((p) => p.action === 'read' && p.condition === 'own' && policyChecksRole(c, p))
       .map((p) => p.role),
   ),
 ];

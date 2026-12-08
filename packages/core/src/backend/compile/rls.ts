@@ -1,5 +1,5 @@
 import type { BackendContractContent, ContractEntity, Policy } from '@go-ship/schemas';
-import { grantedRole, pgRoleOf, SIGNED_IN } from '../access/roles';
+import { pgRoleOf, policyChecksRole, SIGNED_IN } from '../access/roles';
 import { ANON } from '../access/needs';
 import { tenantEntity, tenantPath } from '../access/tenant-path';
 import { ownerColumn, ownerParent } from '../resolve';
@@ -85,8 +85,8 @@ const pgRole = (c: C, role: string): PgRole | null =>
     : null;
 
 /** The role check for a policy: only for roles users must be granted (never the only guard). */
-export const guard = (c: C, role: string) =>
-  grantedRole(c, role) ? `public.has_role(${lit(role)})` : '';
+export const guard = (c: C, p: Policy) =>
+  policyChecksRole(c, p) ? `public.has_role(${lit(p.role)})` : '';
 
 /**
  * Reading: the whole row, or — when some columns are staff-only (cost price, margin) — only the
@@ -143,7 +143,7 @@ function policiesFor(c: C, e: ContractEntity): string[] {
   for (const p of c.policies.filter((x) => x.entity === e.name)) {
     const role = pgRole(c, p.role);
     if (!role) continue;
-    const g = guard(c, p.role);
+    const g = guard(c, p);
     const cond = condition(c, e, p);
     const expr = g
       ? cond === 'true'

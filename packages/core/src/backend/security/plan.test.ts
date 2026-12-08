@@ -21,8 +21,12 @@ function renameRoles(c: BackendContractContent): BackendContractContent {
   return JSON.parse(json) as BackendContractContent;
 }
 
+/** A containment rule's id spells its table and role (`P-Barber.read.Customer.all`): not compared. */
 const shape = (c: BackendContractContent) =>
-  securityPlan(c).map((k) => `${k.id} ${k.expect} ${k.caller}/${k.row}`);
+  securityPlan(c).map(
+    (k) =>
+      `${k.id.startsWith('P-') ? `P ${k.kind} ${k.operation}` : k.id} ${k.expect} ${k.caller}/${k.row}`,
+  );
 
 describe('security plan (C2-D)', () => {
   for (const { name, c } of contracts) {

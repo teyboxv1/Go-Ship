@@ -58,7 +58,7 @@ export function runtimeTests(c: C, k: PlannedCase): string[] | string {
   const op = rt.operations.find((o) => o.id === k.operation);
   if (!op) return NO_ROUTE;
   const e = rt.entities[op.entity]!;
-  const staffOnly = op.roles.length > 0 && op.roles.every((r) => rt.roles[r] === 'granted');
+  const staffOnly = op.checkRoles;
   const owned = e.owner === 'self' || e.owner === 'relation';
   const directTenant =
     !!e.tenantColumn &&

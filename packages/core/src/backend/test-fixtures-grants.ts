@@ -116,8 +116,33 @@ export const barberRevoked: GrantFixture = {
   keep: () => false,
 };
 
+/**
+ * Barber, partly confirmed (C2 remediation): customers' own bookings and the barbers' confirmation
+ * only. The barber list is decided by nobody, so guests and every signed-in user keep reading it
+ * exactly as before (a grant never changes who may call an operation it does not decide).
+ */
+export const barberPartial: GrantFixture = {
+  name: 'barber-partial',
+  sample: barber,
+  decide: (c) => [
+    ...policyGrants(c, (g) => !(g.entity === 'Appointment' && g.action === 'create')),
+    grant({
+      principal: role('Barber'),
+      entity: 'Appointment',
+      action: 'update',
+      fields: list('Appointment', 'status'),
+    }),
+  ],
+};
+
 /** The fixtures whose generated packs run in CI on every stack. */
-export const GRANT_FIXTURES = [barberGrants, perfumeGrants, marketplaceGrants, barberRevoked];
+export const GRANT_FIXTURES = [
+  barberGrants,
+  perfumeGrants,
+  marketplaceGrants,
+  barberRevoked,
+  barberPartial,
+];
 
 /**
  * The next revision as the service makes it: validated against the stored revisions (oldest

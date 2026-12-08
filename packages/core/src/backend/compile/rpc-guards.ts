@@ -1,5 +1,5 @@
 import type { BackendContractContent, ContractEntity, Operation, Policy } from '@go-ship/schemas';
-import { grantedRole } from '../access/roles';
+import { operationChecksRoles, policyChecksRole } from '../access/roles';
 import { actsUnder } from './linked-rows';
 import { condition, guard } from './rls';
 import { lit, q } from './sql';
@@ -31,7 +31,7 @@ export function rowGuard(
   const parts = policies
     .filter((p) => p.entity === e.name && p.action === action && actsUnder(p, roles, signedIn))
     .map((p) => {
-      const g = guard(c, p.role);
+      const g = guard(c, p);
       const cond = condition(c, e, p, row);
       return g ? (cond === 'true' ? g : `(${g} and ${cond})`) : `(${cond})`;
     });
@@ -55,7 +55,7 @@ export function newRowCheck(
   const scoped = c.policies.filter(
     (p) => p.entity === e.name && p.action === action && actsUnder(p, roles, signedIn),
   );
-  if (scoped.length && scoped.every(own) && !scoped.some((p) => grantedRole(c, p.role))) return [];
+  if (scoped.length && scoped.every(own) && !scoped.some((p) => policyChecksRole(c, p))) return [];
   const policies = scoped.map((p): Policy => (own(p) ? { ...p, condition: 'all', where: [] } : p));
   const expr = rowGuard(c, e, roles, action, q(e.table), policies, signedIn);
   return [
@@ -76,7 +76,7 @@ export function guards(c: C, op: Operation): string[] {
   const out: string[] = [];
   if (op.exposure !== 'public')
     out.push(`  if auth.uid() is null then`, ...deny('Sign in first'), `  end if;`);
-  if (op.roles.length && op.roles.every((r) => grantedRole(c, r)))
+  if (operationChecksRoles(c, op))
     out.push(
       `  if not (${op.roles.map((r) => `public.has_role(${lit(r)})`).join(' or ')}) then`,
       ...deny(`Only ${op.roles.join(' or ')} can do this`),

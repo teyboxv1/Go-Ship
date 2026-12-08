@@ -134,6 +134,13 @@ export const PolicySchema = z.object({
   grant: z.string().optional(),
   /** C2-C: the columns the grant allows (read: returned; write: set). Absent = the default set. */
   fields: z.array(z.string()).optional(),
+  /**
+   * C2 remediation: a C0/C1 containment policy kept beside confirmed grants whose role was open
+   * to every signed-in user under containment (it acts on its own rows). Its role stays unchecked
+   * exactly as before any grant was confirmed: a grant for one operation never changes who may
+   * call another. Only on policies without `grant`.
+   */
+  signedIn: z.literal(true).optional(),
 });
 export type Policy = z.infer<typeof PolicySchema>;
 

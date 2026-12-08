@@ -1,6 +1,6 @@
 import type { BackendContractContent, Policy } from '@go-ship/schemas';
 import { ANON } from '../access/needs';
-import { grantedRole, SIGNED_IN } from '../access/roles';
+import { policyChecksRole } from '../access/roles';
 import { tenantPath } from '../access/tenant-path';
 import { writeColumns } from '../compile/grant-columns';
 import { uncheckedRefColumns } from '../compile/linked-rows';
@@ -33,7 +33,7 @@ const MEMBER: Partial<Record<Caller, 1 | 2>> = { holder: 1, peer: 1, outsider: 2
 function reaches(c: C, p: Policy, caller: Caller): boolean {
   if (p.role === ANON) return caller === 'guest';
   if (caller === 'guest') return false;
-  if (p.role === SIGNED_IN || !grantedRole(c, p.role)) return true;
+  if (!policyChecksRole(c, p)) return true;
   return caller !== 'norole';
 }
 

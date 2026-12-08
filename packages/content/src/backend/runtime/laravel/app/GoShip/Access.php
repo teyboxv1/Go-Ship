@@ -13,18 +13,16 @@ final class Access
     /** The signed-out caller of public lists (Go Ship's `anon` policies). */
     public const ANON = 'anon';
 
-    /** A role the viewer must be granted in user_roles (it does not act on its own rows). */
-    public static function isGranted(string $role): bool
-    {
-        return Contract::role($role) === 'granted';
-    }
-
     /**
-     * Guests get only the `anon` policies; a signed-in viewer gets the roles that act on their
-     * own rows plus the roles an admin granted them. Never decided by a role's name.
+     * Guests get only the `anon` policies; a signed-in viewer gets the policies whose role is not
+     * checked plus those of the roles an admin granted them. The check is decided per policy by
+     * Go Ship (`checked`), never by a role's name or one switch per role.
+     *
+     * @param  array<string, mixed>  $p
      */
-    public static function applies(string $role, Viewer $viewer): bool
+    public static function applies(array $p, Viewer $viewer): bool
     {
+        $role = $p['role'];
         if ($viewer->id === null) {
             return $role === self::ANON;
         }
@@ -32,7 +30,7 @@ final class Access
             return false;
         }
 
-        return ! self::isGranted($role) || $viewer->has($role);
+        return ($p['checked'] ?? true) !== true || $viewer->has($role);
     }
 
     /**
@@ -53,7 +51,7 @@ final class Access
         $parts = [];
         $bindings = [];
         foreach (Contract::get()['policies'] as $p) {
-            if ($p['entity'] !== $entity || $p['action'] !== $action || ! self::applies($p['role'], $viewer)) {
+            if ($p['entity'] !== $entity || $p['action'] !== $action || ! self::applies($p, $viewer)) {
                 continue;
             }
             if ($only !== null && ! in_array($p['role'], $only, true)) {
@@ -157,23 +155,21 @@ final class Access
     }
 
     /**
-     * An operation whose roles must all be granted needs one of them.
+     * An operation Go Ship marks as role-checked (`checkRoles`) needs one of its roles.
      *
-     * @param  list<string>  $roles
+     * @param  array<string, mixed>  $op
      */
-    public static function hasOperationRole(array $roles, Viewer $viewer): bool
+    public static function hasOperationRole(array $op, Viewer $viewer): bool
     {
-        foreach ($roles as $r) {
-            if (! self::isGranted($r)) {
-                return true;
-            }
+        if (($op['checkRoles'] ?? true) !== true) {
+            return true;
         }
-        foreach ($roles as $r) {
+        foreach ($op['roles'] as $r) {
             if ($viewer->has($r)) {
                 return true;
             }
         }
 
-        return $roles === [];
+        return false;
     }
 }

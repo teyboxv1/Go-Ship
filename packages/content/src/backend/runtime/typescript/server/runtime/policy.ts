@@ -1,22 +1,19 @@
 import { sql, type SQL } from 'drizzle-orm';
 import { ident, withUser } from './db';
-import type { Entity, Policy, RuntimeContract, Viewer } from './types';
+import type { Entity, Operation, Policy, RuntimeContract, Viewer } from './types';
 
 /** The signed-out caller of public lists (Go Ship's `anon` policies). */
 const ANON = 'anon';
 
-/** A role every viewer must be granted in user_roles (it does not act on its own rows). */
-const isGranted = (c: RuntimeContract, role: string) => c.roles[role] === 'granted';
-
 /**
- * Does a policy's role apply to the viewer? Guests get only the `anon` policies; a signed-in
- * viewer gets the roles that act on their own rows, plus the roles an admin granted them.
- * Never decided by a role's name.
+ * Does a policy apply to the viewer? Guests get only the `anon` policies; a signed-in viewer gets
+ * the policies whose role is not checked, plus those of the roles an admin granted them. The check
+ * is decided per policy by Go Ship (`checked`), never by a role's name or one switch per role.
  */
-function applies(c: RuntimeContract, role: string, viewer: Viewer): boolean {
-  if (!viewer.id) return role === ANON;
-  if (role === ANON || !(role in c.roles)) return false;
-  return !isGranted(c, role) || viewer.roles.has(role);
+function applies(c: RuntimeContract, p: Policy, viewer: Viewer): boolean {
+  if (!viewer.id) return p.role === ANON;
+  if (p.role === ANON || !(p.role in c.roles)) return false;
+  return !p.checked || viewer.roles.has(p.role);
 }
 
 /**
@@ -35,7 +32,7 @@ export function scope(
   if (!e) return null;
   const conditions: SQL[] = [];
   for (const p of c.policies) {
-    if (p.entity !== entity || p.action !== action || !applies(c, p.role, viewer)) continue;
+    if (p.entity !== entity || p.action !== action || !applies(c, p, viewer)) continue;
     if (only && !only.has(p.role)) continue;
     if (p.condition === 'all' && !p.where?.length) return sql`true`;
     if (p.condition === 'all') conditions.push(slice(e, p.where));
@@ -77,10 +74,8 @@ export function slice(e: Entity, where: Policy['where']): SQL {
   );
 }
 
-/** An operation whose roles must all be granted needs one of them. */
-export function hasOperationRole(c: RuntimeContract, roles: string[], viewer: Viewer): boolean {
-  if (!roles.length || !roles.every((r) => isGranted(c, r))) return true;
-  return roles.some((r) => viewer.roles.has(r));
+/** An operation Go Ship marks as role-checked (`checkRoles`) needs one of its roles. */
+export function hasOperationRole(op: Operation, viewer: Viewer): boolean {
+  if (!op.checkRoles) return true;
+  return op.roles.some((r) => viewer.roles.has(r));
 }
-
-export { isGranted };

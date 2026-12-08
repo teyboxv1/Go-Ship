@@ -49,6 +49,8 @@ export interface Policy {
   condition: 'all' | 'own' | 'tenant' | 'none';
   /** Fixed slice the role may see (`is_published = true`). */
   where: { column: string; value: string }[];
+  /** The viewer must hold `role` in user_roles (decided per policy by Go Ship). */
+  checked: boolean;
 }
 
 /** What a list filters on: always `where`; `filters` / `q` / `sort` from the query string. */
@@ -69,6 +71,8 @@ export interface Operation {
   entity: string;
   exposure: 'public' | 'authenticated' | 'internal';
   roles: string[];
+  /** The caller must hold one of `roles` (decided per operation by Go Ship). */
+  checkRoles: boolean;
   inputs: { key: string; column: string }[];
   /**
    * Rows written with the main row: `child` = a list of lines linked to it by `column`

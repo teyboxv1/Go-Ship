@@ -31,7 +31,7 @@ export function operationsRouter(c: RuntimeContract, db: Db, rules: Record<strin
         } else if (op.exposure === 'authenticated' && !viewer.id) {
           throw new HttpError(401, 'sign_in', 'Sign in first.');
         }
-        if (!hasOperationRole(c, op.roles, viewer))
+        if (!hasOperationRole(op, viewer))
           throw new HttpError(
             403,
             'not_allowed',

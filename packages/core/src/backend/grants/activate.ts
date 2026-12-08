@@ -5,6 +5,7 @@ import type {
   Policy,
   ValidationFinding,
 } from '@go-ship/schemas';
+import { keepContainmentRoles } from '../access/roles';
 import { containAccess } from '../policies';
 import { visibilityRules } from '../rules/visibility';
 import { heldOperations } from '../validate/holds';
@@ -151,7 +152,8 @@ export function activateGrants(c: C, earlier: C[] = []): C {
     ]);
     const base = containAccess(c, { visibility, exclude });
     const granted = policiesOf(c, [...active.values()].flat());
-    const policies = [...base.policies, ...granted];
+    // A grant never changes who may call an operation it does not decide (C2 remediation).
+    const policies = [...keepContainmentRoles(c, base.policies, granted), ...granted];
     const reads = readConflicts(c, policies);
     const ops = c.operations.filter((o) => active.has(o.id));
     const writes = directWriteConflicts(c, policies, ops, (id) => active.get(id) ?? []);

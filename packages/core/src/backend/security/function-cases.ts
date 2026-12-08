@@ -1,5 +1,5 @@
 import type { BackendContractContent, Operation, SecurityCaseKind } from '@go-ship/schemas';
-import { grantedRole } from '../access/roles';
+import { operationChecksRoles } from '../access/roles';
 import { tenantPath } from '../access/tenant-path';
 import { compileRpcs } from '../compile/rpc';
 import { operationBlocks, withoutHeld } from '../validate/holds';
@@ -89,7 +89,7 @@ function functionCases(c: C, op: Operation, fn: string): PlannedCase[] {
       guests ? 'allow' : 'deny',
     ),
   ];
-  if (op.roles.length && op.roles.every((r) => grantedRole(c, r)))
+  if (operationChecksRoles(c, op))
     out.push(
       fnCase(
         c,

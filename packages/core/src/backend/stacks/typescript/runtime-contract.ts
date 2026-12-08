@@ -1,6 +1,6 @@
 import type { BackendContractContent, ContractEntity } from '@go-ship/schemas';
 import { ANON } from '../../access/needs';
-import { grantedRole, SIGNED_IN } from '../../access/roles';
+import { grantedRole, operationChecksRoles, policyChecksRole, SIGNED_IN } from '../../access/roles';
 import { hiddenColumns } from '../../compile/grant-columns';
 import { ownExpr, ownerColumn, tenantPathExpr } from '../../compile/rls';
 import { linkedRows } from '../../compile/linked-rows';
@@ -91,7 +91,8 @@ export function runtimeContract(c: BackendContractContent) {
         ];
       }),
     ),
-    policies: c.policies,
+    // C2 remediation: the role check per policy and per operation (never one switch per role).
+    policies: c.policies.map((p) => ({ ...p, checked: policyChecksRole(c, p) })),
     operations: c.operations
       .filter((o) => o.transport === 'http')
       .map((op) => {
@@ -105,6 +106,7 @@ export function runtimeContract(c: BackendContractContent) {
           entity: e.name,
           exposure: op.exposure,
           roles: runtimeRoles(c, op),
+          checkRoles: operationChecksRoles(c, { id: op.id, roles: runtimeRoles(c, op) }),
           inputs: inputColumns(e, op).map((i) => ({ key: i.key, column: i.field.column })),
           nested: op.nested.flatMap((n) => {
             const ne = c.entities.find((x) => x.name === n.entity);

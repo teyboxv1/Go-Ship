@@ -6,7 +6,7 @@ import type {
   Policy,
 } from '@go-ship/schemas';
 import { ANON } from '../access/needs';
-import { grantedRole, SIGNED_IN } from '../access/roles';
+import { policyChecksRole } from '../access/roles';
 import { ruleCases } from './cases';
 
 /*
@@ -85,12 +85,7 @@ function policyRule(c: C, p: Policy): Rule[] {
   const ops = c.operations.filter(
     (o) => o.entities[0] === p.entity && ACTION[o.effect] === p.action && !activated.has(o.id),
   );
-  const principal =
-    p.role === ANON
-      ? 'anonymous'
-      : p.role === SIGNED_IN || !grantedRole(c, p.role)
-        ? 'signed-in'
-        : 'role';
+  const principal = p.role === ANON ? 'anonymous' : !policyChecksRole(c, p) ? 'signed-in' : 'role';
   return [
     {
       id: `P-${p.entity}.${p.action}.${p.role.replace(/[^A-Za-z0-9]+/g, '-')}.${p.condition}`,

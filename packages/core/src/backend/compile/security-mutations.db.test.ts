@@ -58,6 +58,7 @@ const SURVIVORS: Record<string, Record<string, string>> = {
   },
   'linked-row': {
     'barber-grants': SURVIVOR_REASONS.readableLinks,
+    'barber-partial': SURVIVOR_REASONS.readableLinks,
     barber: SURVIVOR_REASONS.readableLinks,
     travel: SURVIVOR_REASONS.readableLinks,
     clinic: SURVIVOR_REASONS.readableLinks,
