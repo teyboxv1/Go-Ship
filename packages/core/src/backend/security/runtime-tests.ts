@@ -69,6 +69,11 @@ export function runtimeTests(c: C, k: PlannedCase): string[] | string {
   const ownerMove = "the owner makes the move; another shop's user cannot";
   const selfMove = op.kind === 'transition' && !staffOnly && e.owner === 'self';
   const shopRead = op.kind === 'list' || op.kind === 'update';
+  const ownRows = rt.policies.some(
+    (p) => p.entity === op.entity && p.action === 'read' && p.condition === 'own',
+  );
+  const roleOwnList = op.kind === 'list' && owned && staffOnly && !e.tenantSql && ownRows;
+  const ownList = "a role holder sees its own rows, never another user's";
   const todo = op.kind === 'create' && unfilled(rt, op).length > 0;
   const named = (...names: (string | false)[]) => {
     const list = names.filter((x): x is string => !!x).map((x) => `${op.id} > ${x}`);
@@ -84,6 +89,7 @@ export function runtimeTests(c: C, k: PlannedCase): string[] | string {
           owned && !staffOnly && "a user never sees another user's rows",
           !!shopKey && isolation,
           viaLink && linkedShop,
+          roleOwnList && ownList,
         );
       if (op.kind === 'update' && owned && !staffOnly)
         return named('updates only your own rows (others get 404)', !!shopKey && isolation);
@@ -111,6 +117,7 @@ export function runtimeTests(c: C, k: PlannedCase): string[] | string {
         return named('lets staff make the move, and refuses others (403)');
       return named();
     case 'other-owner':
+      if (roleOwnList && k.expect === 'deny') return named(ownList);
       if (forgeableOwner(op, e) && k.expect === 'deny')
         return named('never creates a row owned by another user');
       if (op.kind === 'list' && viaLink && k.expect === 'allow') return named(linkedShop);
@@ -163,6 +170,10 @@ export function runtimeTests(c: C, k: PlannedCase): string[] | string {
       );
     }
     case 'invalid-link': {
+      // A row written with the operation (its delivery address) is never an existing one.
+      const parent = op.nested.find((n) => n.link === 'parent' && n.column === k.link?.column);
+      if (op.kind === 'create' && parent && k.entity === op.entity)
+        return named(`never links ${parent.key} to another user's row`);
       const key = [...op.inputs, ...op.nested.flatMap((n) => n.inputs)].find(
         (i) => i.column === k.link?.column,
       )?.key;

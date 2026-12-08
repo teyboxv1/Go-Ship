@@ -110,6 +110,26 @@ foreach ($contract['operations'] as $op) {
             });
         }
 
+        // C2 remediation: a role holder reading its own rows (a profile) sees them, never another
+        // role holder's, even when it asks for that row by id. (Shop rows: the shop tests.)
+        if ($op['kind'] === 'list' && $owned && $checkRoles && empty($e['tenantSql']) && GoShip::ownRead($op['entity'])) {
+            it("a role holder sees its own rows, never another user's", function () use ($op) {
+                $mine = GoShip::shopUser($op, 'own');
+                $other = GoShip::shopUser($op, 'peer');
+                $own = GoShip::seed($op['entity'], $mine->id);
+                $theirs = GoShip::seed($op['entity'], $other->id);
+                $ids = fn (string $q): array => array_column(GoShip::call($this, 'GET', GoShip::path($op).$q, $mine)->json('items') ?? [], 'id');
+                $all = $ids('?limit=100');
+                expect($all)->toContain($own['id']);
+                expect($all)->not->toContain($theirs['id']);
+                foreach ($op['query']['filters'] ?? [] as $f) {
+                    if ($f['column'] === 'id') {
+                        expect($ids('?'.$f['key'].'='.$theirs['id']))->toBe([]);
+                    }
+                }
+            });
+        }
+
         if ($op['kind'] === 'list' && $owned && ! $staffOnly) {
             it("a user never sees another user's rows", function () use ($op) {
                 $row = GoShip::seed($op['entity'], $this->b->id);
@@ -226,6 +246,27 @@ foreach ($contract['operations'] as $op) {
                     if ($r->status() === 201) {
                         expect(DB::table($e['table'])->where('id', $r->json('id'))->value($owner['column']))->toBe($user->id);
                     }
+                });
+            }
+
+            // C2 remediation: a row written with the order (its delivery address) is always new and
+            // the caller's own: an existing row of another user can never be named instead.
+            foreach ($runs ? $op['nested'] : [] as $n) {
+                if ($n['link'] !== 'parent') {
+                    continue;
+                }
+                it('never links '.$n['key']." to another user's row", function () use ($op, $e, $n, $staffOnly) {
+                    $user = $staffOnly ? $this->staff : $this->a;
+                    $theirs = GoShip::seed($n['entity'], $this->b->id);
+                    $linkName = GoShip::column($e, $n['column'])['name'];
+                    $body = GoShip::payload($op, $user->id);
+                    $body[$n['key']] = [...$body[$n['key']], 'id' => $theirs['id']];
+                    $body[$linkName] = $theirs['id'];
+                    $r = GoShip::call($this, 'POST', GoShip::path($op), $user, $body);
+                    expect($r->status())->toBeIn([201, 422], $r->content());
+                    expect(DB::table($e['table'])->where($n['column'], $theirs['id'])->count())->toBe(0);
+                    $still = (array) DB::table(Contract::entity($n['entity'])['table'])->where('id', $theirs['id'])->first();
+                    expect($still)->toEqual($theirs);
                 });
             }
 
