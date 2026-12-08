@@ -55,5 +55,18 @@ export function usePermissions(
     }
   };
 
-  return { view, busy, error, changes, submit, reload: load };
+  /** C2 remediation: what decisions would change, from the server (null when not possible). */
+  const preview = useCallback(
+    async (decisions: PermissionDecisionInput[]) => {
+      if (!view) return null;
+      try {
+        return (await backendApi.previewDecisions(projectId, view.revision, decisions)).changes;
+      } catch {
+        return null;
+      }
+    },
+    [projectId, view],
+  );
+
+  return { view, busy, error, changes, submit, preview, reload: load };
 }

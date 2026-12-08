@@ -2,6 +2,7 @@ import type {
   BackendCheck,
   BackendContract,
   BackendDecisionsView,
+  DecisionPreview,
   DecisionRecord,
   OperationVerification,
   PermissionDecisionInput,
@@ -71,6 +72,11 @@ export const backendApi = {
   decisions: (id: string) => request<BackendDecisionsView>(`${base(id)}/decisions`),
   decide: (id: string, revision: number, decisions: PermissionDecisionInput[]) =>
     request<DecisionsResult>(`${base(id)}/decisions`, {
+      method: 'POST',
+      body: JSON.stringify({ revision, decisions }),
+    }),
+  previewDecisions: (id: string, revision: number, decisions: PermissionDecisionInput[]) =>
+    request<DecisionPreview>(`${base(id)}/decisions/preview`, {
       method: 'POST',
       body: JSON.stringify({ revision, decisions }),
     }),

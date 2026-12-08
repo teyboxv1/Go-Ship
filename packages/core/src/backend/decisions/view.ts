@@ -1,4 +1,5 @@
 import type {
+  HeldFor,
   BackendContractContent,
   Grant,
   OperationPreview,
@@ -58,15 +59,23 @@ function stateOf(c: C, g: Grant, unsupported: string[]): PermissionState {
 const granted = (c: C) =>
   new Set(c.validation.filter((f) => f.code === 'grant-enforced').map((f) => f.subject));
 
+/** C2 remediation: holds a permission can lift, holds only an enforced rule can lift. */
+const RULE_HOLDS = new Set(['critical-rule-unenforced', 'invariant-unenforced']);
+const OTHER_HOLDS = new Set(['effect-unsupported']);
+const heldFor = (code: string): HeldFor =>
+  RULE_HOLDS.has(code) ? 'rule' : OTHER_HOLDS.has(code) ? 'other' : 'permission';
+
 /** Each operation's access today: granted by confirmed permissions, default rules, or held. */
 export function operationStates(c: C): Map<string, PermissionOperation> {
   const blocks = operationBlocks(c);
   const byGrant = granted(c);
   return new Map(
     c.operations.map((o) => {
-      const reasons = blocks.filter((f) => f.subject === o.id).map((f) => f.message);
+      const mine = blocks.filter((f) => f.subject === o.id);
+      const reasons = mine.map((f) => f.message);
       const state = reasons.length ? 'held' : byGrant.has(o.id) ? 'granted' : 'default';
-      return [o.id, { operation: o.id, state, reasons }];
+      const why = [...new Set(mine.map((f) => heldFor(f.code)))].sort();
+      return [o.id, { operation: o.id, state, reasons, heldFor: why }];
     }),
   );
 }

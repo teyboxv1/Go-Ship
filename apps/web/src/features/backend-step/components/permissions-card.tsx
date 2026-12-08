@@ -1,6 +1,7 @@
 'use client';
 import { useState } from 'react';
 import type {
+  OperationChange as SchemaChange,
   BackendDecisionsView,
   PermissionDecisionInput,
   PermissionDecisionView,
@@ -9,7 +10,7 @@ import type {
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { fill } from '../permission-text';
-import { PermissionItem, type Decide } from './permission-item';
+import { PermissionItem, type Decide, type Preview } from './permission-item';
 
 export interface OperationChange {
   operation: string;
@@ -38,12 +39,14 @@ export function PermissionsCard({
   busy,
   changes,
   onSubmit,
+  onPreview,
 }: {
   view: BackendDecisionsView;
   t: Record<string, string>;
   busy: boolean;
   changes: OperationChange[];
   onSubmit: (decisions: PermissionDecisionInput[]) => void;
+  onPreview: (decisions: PermissionDecisionInput[]) => Promise<SchemaChange[] | null>;
 }) {
   const [tab, setTab] = useState<PermissionState>(
     view.counts['needs-decision'] ? 'needs-decision' : 'confirmed',
@@ -54,6 +57,10 @@ export function PermissionsCard({
     (d: PermissionDecisionView): Decide =>
     (x) =>
       onSubmit([{ ...ref(d), ...x }]);
+  const preview =
+    (d: PermissionDecisionView): Preview =>
+    (x) =>
+      onPreview([{ ...ref(d), ...x }]);
   return (
     <section className="space-y-3 rounded-xl border border-line bg-surface p-5">
       <div>
@@ -99,7 +106,14 @@ export function PermissionsCard({
             </h3>
             <ul className="space-y-2">
               {items.map((d) => (
-                <PermissionItem key={d.grant} d={d} t={t} busy={busy} onDecide={decide(d)} />
+                <PermissionItem
+                  key={d.grant}
+                  d={d}
+                  t={t}
+                  busy={busy}
+                  onDecide={decide(d)}
+                  onPreview={preview(d)}
+                />
               ))}
             </ul>
             {quick.length > 1 && (

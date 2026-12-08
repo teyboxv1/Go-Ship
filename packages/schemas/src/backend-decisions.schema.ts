@@ -85,13 +85,54 @@ export type PermissionRisk = z.infer<typeof PermissionRiskSchema>;
 /** granted: decided by confirmed permissions; default: Go Ship's default rules (C0/C1); held. */
 export const OperationAccessStateSchema = z.enum(['granted', 'default', 'held']);
 
+/**
+ * C2 remediation: what holds an operation. permission: a permission is missing, denied or
+ * cannot be enforced; rule: a business rule nothing Go Ship generates enforces yet (a permission
+ * cannot lift it); other: a write or effect Go Ship does not generate yet.
+ */
+export const HeldForSchema = z.enum(['permission', 'rule', 'other']);
+export type HeldFor = z.infer<typeof HeldForSchema>;
+
 export const PermissionOperationSchema = z.object({
   operation: z.string(),
   state: OperationAccessStateSchema,
   /** Why it is held (plain sentences), empty otherwise. */
   reasons: z.array(z.string()),
+  /** What holds it (empty unless held). */
+  heldFor: z.array(HeldForSchema).default([]),
 });
 export type PermissionOperation = z.infer<typeof PermissionOperationSchema>;
+
+/** C2 remediation: how one operation's access changes if a decision is made (computed, never stored). */
+export const OperationChangeSchema = z.object({
+  operation: z.string(),
+  before: OperationAccessStateSchema,
+  after: OperationAccessStateSchema,
+  /** After the decision: what holds it (empty unless held). */
+  heldFor: z.array(HeldForSchema),
+  /** After the decision: why it is held (plain sentences). */
+  reasons: z.array(z.string()),
+});
+export type OperationChange = z.infer<typeof OperationChangeSchema>;
+
+/**
+ * The operations each choice would change, worked out by applying it to the stored revision
+ * without saving (the same code that saves it). null: that choice is not possible here.
+ */
+export const DecisionImpactSchema = z.object({
+  confirm: z.array(OperationChangeSchema).nullable(),
+  deny: z.array(OperationChangeSchema).nullable(),
+  undo: z.array(OperationChangeSchema).nullable(),
+});
+export type DecisionImpact = z.infer<typeof DecisionImpactSchema>;
+
+/** The preview of a submission (fewer fields, several answers): nothing is saved. */
+export const DecisionPreviewSchema = z.object({
+  projectId: z.string(),
+  revision: z.number().int(),
+  changes: z.array(OperationChangeSchema),
+});
+export type DecisionPreview = z.infer<typeof DecisionPreviewSchema>;
 
 export const PermissionDecisionViewSchema = z.object({
   grant: z.string(),
@@ -142,6 +183,8 @@ export const PermissionDecisionViewSchema = z.object({
    */
   roleNewlyRequired: z.boolean(),
   operations: z.array(PermissionOperationSchema),
+  /** What Allow, Nobody and Undo would change (the review view computes it). */
+  impact: DecisionImpactSchema.optional(),
 });
 export type PermissionDecisionView = z.infer<typeof PermissionDecisionViewSchema>;
 

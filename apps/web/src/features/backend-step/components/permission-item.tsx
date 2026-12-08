@@ -1,11 +1,21 @@
 'use client';
-import { useState } from 'react';
-import type { PermissionDecisionInput, PermissionDecisionView } from '@go-ship/schemas';
+import { useEffect, useState } from 'react';
+import type {
+  OperationChange,
+  PermissionDecisionInput,
+  PermissionDecisionView,
+} from '@go-ship/schemas';
 import { Badge } from '@/components/ui/badge';
+import { EmphasisText } from '@/components/ui/emphasis-text';
 import { Button } from '@/components/ui/button';
 import { fill, questionOf, riskText } from '../permission-text';
+import { ImpactList } from './impact-list';
 
 export type Decide = (d: Omit<PermissionDecisionInput, 'grant' | 'semantics' | 'context'>) => void;
+/** What a choice would change (the server works it out; nothing is saved). */
+export type Preview = (
+  d: Omit<PermissionDecisionInput, 'grant' | 'semantics' | 'context'>,
+) => Promise<OperationChange[] | null>;
 
 const TONE = {
   'needs-decision': 'warn',
@@ -27,11 +37,13 @@ export function PermissionItem({
   t,
   busy,
   onDecide,
+  onPreview,
 }: {
   d: PermissionDecisionView;
   t: Record<string, string>;
   busy: boolean;
   onDecide: Decide;
+  onPreview: Preview;
 }) {
   const [ackBroad, setAckBroad] = useState(false);
   const [ackRole, setAckRole] = useState(false);
@@ -42,6 +54,27 @@ export function PermissionItem({
   const toggle = (f: string) =>
     setKeep((k) => (k.includes(f) ? k.filter((x) => x !== f) : [...k, f]));
   const acks = { acknowledgeBroad: ackBroad || undefined, acknowledgeRole: ackRole || undefined };
+  // C2 remediation: fewer fields are previewed as the person picks them (same server code).
+  const [narrowed, setNarrowed] = useState<OperationChange[] | null | undefined>(undefined);
+  const subset = narrowing && keep.length > 0 && keep.length < d.narrowable.length;
+  const key = keep.join('|');
+  useEffect(() => {
+    if (!subset) return setNarrowed(undefined);
+    let live = true;
+    void onPreview({
+      choice: 'narrow',
+      fields: key.split('|'),
+      acknowledgeBroad: true,
+      acknowledgeRole: true,
+    }).then((x) => live && setNarrowed(x));
+    return () => {
+      live = false;
+    };
+  }, [subset, key, onPreview]);
+  const heldText = (o: PermissionDecisionView['operations'][number]) =>
+    o.state === 'held' && o.heldFor.length
+      ? ` (${o.heldFor.map((h) => t[`heldFor_${h}`]).join(t.listSep)})`
+      : '';
   return (
     <li className="space-y-2 rounded-lg border border-line bg-canvas/40 p-3">
       <div className="flex flex-wrap items-start justify-between gap-2">
@@ -54,6 +87,7 @@ export function PermissionItem({
           {d.operations.map((o) => (
             <Badge key={o.operation} tone={OP_TONE[o.state]}>
               <span dir="ltr">{o.operation}</span>&nbsp;· {t[`op_${o.state}`]}
+              {heldText(o)}
             </Badge>
           ))}
         </div>
@@ -75,19 +109,10 @@ export function PermissionItem({
           </ul>
         </div>
       )}
-      {open && (
-        <p className="text-xs text-ink-soft">
-          <span className="font-medium">{t.ifDenied}:</span>{' '}
-          {d.operations.length ? (
-            <>
-              {t.ifDeniedOps!.split('{ops}')[0]}
-              <span dir="ltr">{d.operations.map((o) => o.operation).join(', ')}</span>
-              {t.ifDeniedOps!.split('{ops}')[1]}
-            </>
-          ) : (
-            t.ifDeniedNone
-          )}
-        </p>
+      {open && <ImpactList label={t.impactAllow!} changes={d.impact?.confirm} t={t} />}
+      {open && <ImpactList label={t.impactNobody!} changes={d.impact?.deny} t={t} />}
+      {(d.state === 'confirmed' || d.state === 'denied') && (
+        <ImpactList label={t.impactUndo!} changes={d.impact?.undo} t={t} />
       )}
       {open && d.needsAcknowledgement && (
         <label className="flex gap-2 text-xs text-amber-200">
@@ -105,6 +130,7 @@ export function PermissionItem({
           {fill(t.ackRole!, { role: d.role ?? '' })}
         </label>
       )}
+      {narrowing && <ImpactList label={t.impactNarrow!} changes={narrowed} t={t} />}
       {narrowing && (
         <fieldset className="flex flex-wrap gap-3 text-xs text-ink-soft">
           {d.narrowable.map((f) => (
@@ -172,7 +198,9 @@ export function PermissionItem({
             </div>
           )}
           {d.pendingReasons.map((r) => (
-            <div key={r}>{r}</div>
+            <div key={r}>
+              <EmphasisText text={r} />
+            </div>
           ))}
           {d.confirmation && (
             <div>{fill(t.decidedBy!, { by: d.confirmation.by, rev: d.confirmation.revision })}</div>

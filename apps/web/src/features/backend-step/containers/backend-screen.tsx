@@ -91,6 +91,7 @@ export function BackendScreen({ projectId }: { projectId: string }) {
                   busy={p.busy || working}
                   changes={p.changes}
                   onSubmit={p.submit}
+                  onPreview={p.preview}
                 />
               )}
               <DecisionsCard contract={contract} copy={c} />

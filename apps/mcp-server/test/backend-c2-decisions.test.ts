@@ -3,6 +3,7 @@ import {
   confirmBackendDecisions,
   ensureBackendContract,
   forUser,
+  previewBackendDecisions,
   signIn,
   type ServiceContext,
 } from '@go-ship/services';
@@ -160,5 +161,41 @@ describe('C2-E: confirm_backend_decisions', () => {
         (off.operations as { operation: string; access: string }[]).find((o) => o.operation === op)
           ?.access,
       ).toBe('held');
+  });
+
+  it('preview_backend_decisions equals the service and the saved result, and stores nothing', async () => {
+    const { call, ctx, id, n } = await setup();
+    const drafts = n.draft;
+    const read = (await call('backend_decisions', { projectId: id })).data;
+    const d = (read.decisions as PermissionDecisionView[]).find(
+      (x) => x.state === 'needs-decision' && x.operations.some((o) => o.state !== 'held'),
+    )!;
+    const input = {
+      projectId: id,
+      revision: read.revision,
+      decisions: [{ ...ref(d), choice: 'confirm', ...ACK }],
+    };
+    const before = structuredClone(ctx.repos.backendContracts.latest(id));
+    const viaMcp = await call('preview_backend_decisions', input);
+    expect(viaMcp.isError).toBe(false);
+    expect(viaMcp.data).toEqual(JSON.parse(JSON.stringify(previewBackendDecisions(ctx, input))));
+    expect(viaMcp.data.changes.length).toBeGreaterThan(0);
+    // The view's Allow impact is the same preview.
+    expect(d.impact?.confirm).toEqual(viaMcp.data.changes);
+    // Nothing was stored, and no AI call was made.
+    expect(ctx.repos.backendContracts.latest(id)).toEqual(before);
+    expect(n.draft).toBe(drafts);
+    // A stale revision is refused like saving.
+    expect(
+      (await call('preview_backend_decisions', { ...input, revision: read.revision + 1 })).text,
+    ).toMatch(/CONFLICT/);
+    // Saving changes exactly what the preview listed.
+    const saved = (await call('confirm_backend_decisions', input)).data;
+    for (const ch of viaMcp.data.changes as { operation: string; after: string }[])
+      expect(
+        (saved.decisions as PermissionDecisionView[])
+          .flatMap((x) => x.operations)
+          .find((o) => o.operation === ch.operation)?.state,
+      ).toBe(ch.after);
   });
 });

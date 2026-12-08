@@ -1,4 +1,10 @@
-import { applyDecisions, backendDecisionsView, DomainError, type Actor } from '@go-ship/core';
+import {
+  applyDecisions,
+  backendDecisionsView,
+  DomainError,
+  previewDecisions,
+  type Actor,
+} from '@go-ship/core';
 import {
   BackendContractContentSchema,
   ConfirmDecisionsInputSchema,
@@ -39,14 +45,35 @@ function executedOf(ctx: ServiceContext, c: BackendContract): OperationVerificat
   return last.tests.failed > 0 ? 'suite-failed' : 'suite-passed';
 }
 
+/** The view of a stored revision; each choice's preview follows the stored history. */
 const viewOf = (ctx: ServiceContext, c: BackendContract) =>
-  backendDecisionsView(c, executedOf(ctx, c));
+  backendDecisionsView(
+    c,
+    executedOf(ctx, c),
+    ctx.repos.backendContracts.before(c.projectId, c.revision),
+  );
 
 /** The permissions of the current revision, with their states and each operation's evidence. */
 export function backendDecisions(ctx: ServiceContext, raw: unknown) {
   const input = parseInput(BackendDecisionsInputSchema, raw);
   const project = requireProject(ctx, input.projectId);
   return viewOf(ctx, stored(ctx, project.id).contract);
+}
+
+/**
+ * C2 remediation: what a submission would change (fewer fields, several answers at once), worked
+ * out by the code that saves it, on the revision the person saw. Same checks; nothing is saved.
+ */
+export function previewBackendDecisions(ctx: ServiceContext, raw: unknown) {
+  const input = parseInput(ConfirmDecisionsInputSchema, raw);
+  const project = requireProject(ctx, input.projectId);
+  const latest = stored(ctx, project.id).contract;
+  const earlier = ctx.repos.backendContracts.before(project.id, latest.revision);
+  return {
+    projectId: project.id,
+    revision: latest.revision,
+    changes: previewDecisions(latest, earlier, input.decisions, input.revision),
+  };
 }
 
 const actorOf = (ctx: ServiceContext, ownerId: string | null): Actor => ({

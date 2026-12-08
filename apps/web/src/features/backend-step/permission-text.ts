@@ -27,7 +27,9 @@ export function questionOf(d: PermissionDecisionView, t: Copy): string {
   const conditions = d.conditions.length
     ? ` — ${t.detailsConditions} ${d.conditions.join(t.listSep)}`
     : '';
-  return `${fill(t.sentence!, { who: whoOf(d, t), verb: t[`verb_${d.action}`]!, rows })}${fields}${conditions}`;
+  const sentence =
+    (d.who.kind !== 'role' && t[`sentence_${d.who.kind.replace('-', '_')}`]) || t.sentence!;
+  return `${fill(sentence, { who: whoOf(d, t), verb: t[`verb_${d.action}`]!, rows })}${fields}${conditions}`;
 }
 
 export const riskText = (risk: string, t: Copy) => t[`risk_${risk.replace(/-/g, '_')}`] ?? risk;

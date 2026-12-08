@@ -3,6 +3,7 @@ import {
   BackendDecisionsInputSchema,
   confirmBackendDecisions,
   ConfirmDecisionsInputSchema,
+  previewBackendDecisions,
   type ServiceContext,
 } from '@go-ship/services';
 import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
@@ -15,10 +16,23 @@ export const registerBackendDecisions = (server: McpServer, ctx: ServiceContext)
     {
       title: 'Backend: permission decisions',
       description:
-        'Phase 2, after backend_plan. Lists every permission of the current backend revision as a plain question: who (who), what (action), which rows (rows), which fields (fields), what happens if the user answers "nobody" (ifDenied), its state (needs-decision, confirmed, denied, unsupported with unsupportedReasons), its risks and the operations it affects. Also roles (how each role is given: only by the project owner, never by sign-up or by the user) and operations (per operation: access granted / default / held, confirmed, enforceable, security tests generated or why not, last test run, deployed database not verified). Ask the user one entity group at a time, in their language. Never decide for them, never say confirmed means enforced or tested. Then call confirm_backend_decisions with revision and the exact grant, semantics and context values shown here.',
+        'Phase 2, after backend_plan. Lists every permission of the current backend revision as a plain question: who (who), what (action), which rows (rows), which fields (fields), what happens if the user answers "nobody" (ifDenied), its state (needs-decision, confirmed, denied, unsupported with unsupportedReasons), its risks and the operations it affects. Also roles (how each role is given: only by the project owner, never by sign-up or by the user) and operations (per operation: access granted / default / held, confirmed, enforceable, security tests generated or why not, last test run, deployed database not verified). The impact of each decision lists the operations that allow (confirm), nobody (deny) or undo would change, and whether a held one waits for a permission or for a business rule no permission can lift: tell the user before they answer. Ask the user one entity group at a time, in their language. Never decide for them, never say confirmed means enforced or tested. Then call confirm_backend_decisions with revision and the exact grant, semantics and context values shown here.',
       inputSchema: BackendDecisionsInputSchema.shape,
     },
     (args) => runTool(ctx, backendDecisions, args),
+  );
+
+/** C2 remediation: what decisions would change, before the user makes them (nothing saved). */
+export const registerPreviewBackendDecisions = (server: McpServer, ctx: ServiceContext) =>
+  server.registerTool(
+    'preview_backend_decisions',
+    {
+      title: 'Backend: preview permission decisions',
+      description:
+        'Phase 2. Same input as confirm_backend_decisions; saves nothing. Returns changes: each operation whose access the decisions would change (before and after: granted, default or held), and for a held one heldFor (permission: a permission is missing or denied; rule: a business rule Go Ship does not enforce yet, which no permission can lift; other: a write Go Ship does not generate yet) with the reasons. backend_decisions already gives this for allow, nobody and undo (impact); use this tool for fewer fields (narrow) or several answers at once, and tell the user what would change before they decide.',
+      inputSchema: ConfirmDecisionsInputSchema.shape,
+    },
+    (args) => runTool(ctx, previewBackendDecisions, args),
   );
 
 /** C2-E: submit the user's decisions (same service and checks as the web app). */
