@@ -41,7 +41,7 @@ Same result on Supabase (PGlite and Postgres 16: `decisions/partial-confirmation
 
 Positive controls: authors read and submit manuscripts; editors list documents; signal rows are kept. Evidence: `rules/critical-hold.db.test.ts` (all 3 fail when the hold is switched off).
 
-Residual (reported, not held): `createBooking` (travel INV-2), `renameTask` (workshop INV-3) and `createPost` (directory) are C0-live operations with service rules that no permission decision touches. They are unchanged by C2 and stay `not_verified` in Build Check. They are C3 work.
+Residual (reported, not held): `createBooking` (travel INV-2), `renameTask` (workshop INV-3) and `createPost` (directory INV-1) are C0-live operations with service rules that no permission decision touches. Section 13 shows on a real database that none of them can break its rule or a security requirement, so they are deferred to C3 and not held.
 
 ## 5. Runtime tests added (TypeScript and Laravel, generated)
 
@@ -55,17 +55,17 @@ Residual (reported, not held): `createBooking` (travel INV-2), `renameTask` (wor
 - never takes fields only the server sets (updates and status moves)
 - the owner makes the move; another shop's user cannot (reservations)
 - never shows columns kept from callers (`cost_price`, `email`, `mobile`)
+- never links a nested parent to another user's row (order address: section 13)
+- a role holder sees its own rows, never another user's (own-row reads behind a role: section 13)
 
 Mutation checks on the generated TypeScript runtime: removing the operation role check fails the 4 role tests; removing the tenant condition fails 11 shop tests; no longer stripping staff-only columns fails both field tests. One test, `createListing > refuses rows in another shop`, still passes without the read-side tenant condition: the create's own link check refuses it.
 
-Local TypeScript evidence (all 13 samples and grant fixtures, the CI job's commands): every manifest test ran and passed (0 failed, 0 not executed). The audit counted 66 untested cases per own-server stack; this run counts 11. Laravel uses the same manifest mapping and mirrored tests; it runs in CI only (no PHP locally).
+Local TypeScript evidence (all 13 samples and grant fixtures, the CI job's commands): every manifest test ran and passed (0 failed, 0 not executed). The audit counted 66 untested cases per own-server stack; after the acceptance gate (section 13) the count is 8, all P2. Laravel uses the same manifest mapping and mirrored tests; it runs in CI only (no PHP locally).
 
 Remaining untested (TypeScript; Laravel mirrors it). None was changed to not-applicable:
 
 | Severity | Sample | Case | Why it stays untested |
 |---|---|---|---|
-| P1 | perfume | placeOrder invalid-link (`address_id` → another user's address) | the address is written with the order, so no generated link test covers it |
-| P1 | perfume-grants | getMyProfile allowed / other-owner | the profile read is role-checked; no generated test reads another user's profile as a role holder |
 | P2 | perfume-grants | placeOrder field-write (`address_id`) | no field-write test for creates |
 | P2 | barber-grants, barber-partial | confirmAppointment field-write (`barber_id`) | a status move takes no body fields; no test shows it |
 | P2 | facility | cancelReservation server-field (`status`, twice) | the status has no third value to forge |
@@ -116,14 +116,40 @@ Commits are split by concern. Only the last one is tested as a whole: the genera
 ## 11. Remaining issues
 
 - P0: none known.
-- P1:
-  - the untested cases marked P1 in section 5;
-  - the C0-live service rules (travel `createBooking`, workshop `renameTask`, directory `createPost`) stay `not_verified` until C3.
+- P1: none. The three P1 test gaps are closed and the three C0-live service rules are shown unexploitable and deferred to C3 (section 13).
 - P2:
   - the untested cases marked P2 in section 5;
   - the web preview UI was checked by typecheck and component wiring only, not in a browser on this branch.
 
 ## 12. Verdicts
 
-- C2 merge: GO from the remediation side, once a reviewer accepts the remaining P1 test gaps as known. Merging is not part of this work.
+- C2 merge: GO (section 13). Merging is not part of this work.
 - C3 readiness: ready. Every operation that depends on an unenforced rule is held and named. C3's rule compiler can release them one rule at a time, each with its own evidence.
+
+## 13. Acceptance gate
+
+### P1 runtime test gaps (TypeScript and Laravel, generated)
+
+| Case | Test | Negative proof (mutation on the generated TypeScript runtime) |
+|---|---|---|
+| perfume, perfume-grants `placeOrder` invalid-link: the order's address is another user's | `placeOrder > never links address to another user's row`: a nested address carrying B's address id (and `address_id` = B's id) is refused or makes a new address; no order points at B's address and B's address is unchanged | resolving the nested address by the forged id instead of creating it fails only this test |
+| perfume-grants `getMyProfile` allowed | `getMyProfile > a role holder sees its own rows, never another user's`: two Shoppers; each sees its own profile | — |
+| perfume-grants `getMyProfile` other-owner | same test: the peer's profile is not listed, and `?id=<peer>` returns nothing | replacing the own-row condition with `true` fails only this test |
+
+No authorization bypass was found: the strict input schema already refuses smuggled ids, and the read already filters by owner. The manifest maps these cases only where the generated suite contains the tests (`security/runtime-tests.ts`, mirroring both test files), so no classification changed without an executed test.
+
+### Legacy live operations (C3 deferral)
+
+`rules/legacy-live.db.test.ts` deploys each sample's migration on a real database (PGlite locally, Postgres 16 in CI) and attacks the operation through its function and the table API.
+
+| Operation | Uncompiled rule | Can the live operation break it? | Evidence | Decision |
+|---|---|---|---|---|
+| travel `createBooking` | INV-2 "server computes the total" (service); INV-1 "seats never negative" (transaction) | No. Callers may insert only `flight_id` and `email`; `create_booking` inserts a null total into a NOT NULL column, so every booking is refused (fail closed) until C3 writes the rule. Nothing can update `seats_left`. TypeScript and Laravel leave the handler as a TODO. | `create_booking` with no, 0 or 1 total and direct inserts refused; `seats_left = -1` refused; 0 bookings; flights still readable | defer to C3 (the operation is unusable, not unsafe) |
+| directory `createPost` | INV-1 "own posts only" (service) | No. The function sets `member_id` to the caller; the insert grant is `body` only, the insert check is own, and posts have no update or delete policy. | forged `member_id` ignored; forged insert, update, delete and read of B's post refused; guests refused; positive controls pass | defer to C3 (the rule holds structurally) |
+| workshop `renameTask` | INV-3 "reviewed before done" (service, on the rename) | No. A rename changes the title only; `status` is server-only; `complete_task` moves review → done only, and the only way into review (`submitReview`) is held. INV-3 is not C0-critical, so Build Check does not list it. | rename with `"status": "done"` leaves `todo`; direct status updates, completing from todo and renaming B's task refused | defer to C3 |
+
+None is a security blocker: each rule is either enforced structurally or the operation fails closed. C3's rule compiler will add the rule's own check; no C3 work was started.
+
+### Verification
+
+See the gate commits and the CI run on the latest pushed commit (reported with the PR).
