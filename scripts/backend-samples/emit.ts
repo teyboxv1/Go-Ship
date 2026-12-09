@@ -22,6 +22,8 @@ import {
 } from '../../packages/core/src/backend/test-fixtures-grants';
 import { SAMPLES } from '../../packages/core/src/backend/test-fixtures';
 import { marketplaceSellers } from '../../packages/core/src/backend/test-fixtures-seller';
+import { typedSample } from '../../packages/core/src/backend/test-fixtures-typed';
+import { UNFAMILIAR } from '../../packages/core/src/backend/test-fixtures-unfamiliar';
 
 const out = process.argv[2] ?? 'backend-samples-out';
 
@@ -31,6 +33,13 @@ writeFileSync(join(out, 'shim.sql'), POSTGRES_TEST_SHIM);
 const RUNS = [
   ...[...SAMPLES, marketplaceSellers].map((s) => ({ name: s.name, sample: s, fx: null })),
   ...GRANT_FIXTURES.map((fx) => ({ name: fx.name, sample: fx.sample, fx })),
+  // C3-B: drafts that type their rules, so every typed database rule's [INV-n] pgTAP cases run on
+  // real pgTAP (workshop is left out: its fixture fails owner reads on main; T-INV-3 covers it).
+  ...[...SAMPLES, ...UNFAMILIAR].map((s) => ({
+    name: `${s.name}-typed`,
+    sample: typedSample(s),
+    fx: null,
+  })),
 ];
 for (const s of RUNS) {
   const caps = capabilityProfile(s.sample.blueprint, s.sample.spec, null);
@@ -47,6 +56,8 @@ for (const s of RUNS) {
   const [migration, tests] = compileBackendFiles(contract);
   writeFileSync(join(out, `${s.name}.migration.sql`), migration!.content);
   writeFileSync(join(out, `${s.name}.test.sql`), tests!.content);
+  // C3-B typed runs: their own pgTAP only (review and facility fail allowed-probes on main too).
+  if (s.name.endsWith('-typed')) continue;
   // C2-D: the generated security tests (T-SEC-2 grants, T-SEC-4 functions, held operations).
   writeFileSync(join(out, `${s.name}.security.test.sql`), compileSecurityTap(contract).sql);
   const manifest = securityManifest(contract, 'supabase', 1, CONTRACT_COMPILER_VERSION);

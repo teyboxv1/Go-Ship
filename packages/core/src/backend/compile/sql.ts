@@ -4,15 +4,22 @@ import { noExecute } from './helpers-sql';
 import { SUPABASE_IDENTITY, type Identity } from './identity';
 import { planIndexes } from './indexes';
 import { aggregateTriggers, caseInsensitiveIndexes, checkSql, exclusionSql } from './integrity-sql';
+import { invariantPlan, invariantsSql } from './invariants';
 import { ownerRef, ownsItself, uniqueColumns } from '../resolve';
 
-type C = Pick<BackendContractContent, 'entities' | 'queryPatterns'>;
+type C = Pick<BackendContractContent, 'entities' | 'queryPatterns'> &
+  Partial<Pick<BackendContractContent, 'invariants' | 'stateMachines' | 'operations'>>;
 
 /** Exclusion constraints on a uuid + range need btree_gist (included in Supabase and Postgres contrib). */
 const BTREE_GIST = 'create extension if not exists btree_gist;';
 
 export const q = (id: string) => `"${id.replace(/"/g, '""')}"`;
 export const lit = (s: string) => `'${s.replace(/'/g, "''")}'`;
+
+/** A no-overlap rule (a structure, or a typed rule with its own constraint) needs btree_gist. */
+const needsGist = (c: C) =>
+  c.entities.some((e) => e.exclusions.length) ||
+  invariantPlan(c).artifacts.some((a) => a.kind === 'exclusion' && !a.reused);
 
 const tableOf = (c: C, entity: string) => c.entities.find((e) => e.name === entity)?.table;
 
@@ -126,15 +133,14 @@ export function schemaSql(c: C, identity: Identity = SUPABASE_IDENTITY): string 
   const extras = schemaExtrasSql(c, identity);
   return [
     '-- Tables, constraints and indexes (compiled by Go Ship from the Backend Contract).',
-    ...(c.entities.some((e) => e.exclusions.length) ? [BTREE_GIST] : []),
+    ...(needsGist(c) ? [BTREE_GIST] : []),
     ...ordered.map((e) => tableSql(c, e, identity)),
     ...(extras ? [extras] : []),
   ].join('\n\n');
 }
 
 /** Exclusion constraints need btree_gist: the statement, when any table has one. */
-export const extensionsSql = (c: C) =>
-  c.entities.some((e) => e.exclusions.length) ? BTREE_GIST : '';
+export const extensionsSql = (c: C) => (needsGist(c) ? BTREE_GIST : '');
 
 /**
  * Everything of the schema after the tables (account triggers, planned indexes, calculated-column
@@ -153,6 +159,7 @@ export function schemaExtrasSql(c: C, identity: Identity = SUPABASE_IDENTITY): s
     ),
     ...caseInsensitiveIndexes(c),
     ...aggregateTriggers(c, identity),
+    ...invariantsSql(c, identity),
     ...(audited.length
       ? [
           `${UPDATED_AT}
