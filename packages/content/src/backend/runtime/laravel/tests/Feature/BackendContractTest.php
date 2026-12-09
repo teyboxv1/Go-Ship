@@ -270,6 +270,48 @@ foreach ($contract['operations'] as $op) {
                 });
             }
 
+            // C2 P2: the row written with the order is always new: not even the caller's own existing
+            // row can be named instead (the order's link is never taken from the request).
+            foreach ($runs ? $op['nested'] : [] as $n) {
+                if ($n['link'] !== 'parent') {
+                    continue;
+                }
+                it('never takes '.$n['key'].' from the request', function () use ($op, $e, $n, $staffOnly) {
+                    $user = $staffOnly ? $this->staff : $this->a;
+                    $mine = GoShip::seed($n['entity'], $user->id);
+                    $linkName = GoShip::column($e, $n['column'])['name'];
+                    $body = GoShip::payload($op, $user->id);
+                    $body[$n['key']] = [...$body[$n['key']], 'id' => $mine['id']];
+                    $body[$linkName] = $mine['id'];
+                    $body[$n['column']] = $mine['id'];
+                    $r = GoShip::call($this, 'POST', GoShip::path($op), $user, $body);
+                    expect($r->status())->toBeIn([201, 422], $r->content());
+                    expect(DB::table($e['table'])->where($n['column'], $mine['id'])->count())->toBe(0);
+                });
+            }
+
+            // C2 P2: a user of the shop may use rows another user of the same shop added.
+            if (GoShip::shopLink($op) !== null && GoShip::shopWide($op['entity'], 'create') && $runs) {
+                it("a shop's user may use rows another user of the shop added", function () use ($op, $e) {
+                    $user = GoShip::shopUser($op, 'sameshop');
+                    $peer = GoShip::shopUser($op, 'sameshop-peer');
+                    // The linked rows (equipment, a store) are the peer's, in the peer's shop; the user joins it.
+                    $body = GoShip::payload($op, $peer->id);
+                    foreach ($op['inputs'] as $i) {
+                        $ref = GoShip::column($e, $i['column'])['ref'] ?? null;
+                        if (! $ref || empty($body[$i['key']])) {
+                            continue;
+                        }
+                        $linked = DB::table(Contract::entity($ref)['table'])->where('id', $body[$i['key']])->first();
+                        if ($linked !== null) {
+                            GoShip::joinShops($user->id, $ref, (array) $linked);
+                        }
+                    }
+                    $r = GoShip::call($this, 'POST', GoShip::path($op), $user, $body);
+                    expect($r->status())->toBe(201, $r->content());
+                });
+            }
+
             // C2 remediation: a row never goes into a shop the caller is not part of.
             $into = GoShip::shopLink($op);
             if ($into !== null && $runs) {
@@ -397,6 +439,50 @@ foreach ($contract['operations'] as $op) {
                     expect((string) $now)->not->toBe((string) $forge['value']);
                 });
             }
+        }
+
+        // C2 P2: a move writes its own field, set by the server: every other column the request
+        // names (another shop's link, another barber, new dates) and a forged value for the field
+        // itself are never taken.
+        if ($op['kind'] === 'transition' && $op['transitions']) {
+            it('a move sets only its own field, and never from the request', function () use ($op, $e, $staffOnly) {
+                $move = $op['transitions'][0];
+                $mover = $staffOnly ? $this->staff : GoShip::shopUser($op, 'frozen');
+                $field = GoShip::column($e, $move['field']);
+                // One request per forged column (a fresh row each), so no other check can mask it.
+                foreach ([...GoShip::frozenColumns($op), null] as $col) {
+                    $row = GoShip::seed($op['entity'], $staffOnly ? $this->a->id : $mover->id, [$move['field'] => $move['from']]);
+                    GoShip::joinShops($mover->id, $op['entity'], $row);
+                    $body = [$field['name'] => $move['from'], $field['column'] => $move['from']];
+                    if ($col !== null) {
+                        $value = $col['ref'] ? GoShip::seed($col['ref'], $this->b->id)['id'] : GoShip::validValue($e, $col, 9);
+                        $body[$col['name']] = $value;
+                        $body[$col['column']] = $value;
+                    }
+                    $r = GoShip::call($this, 'POST', GoShip::path($op, (string) $row['id']), $mover, $body);
+                    expect($r->status())->toBeIn([200, 422], $r->content());
+                    $now = (array) DB::table($e['table'])->where('id', $row['id'])->first();
+                    foreach (GoShip::frozenColumns($op) as $c) {
+                        expect((string) $now[$c['column']])->toBe((string) $row[$c['column']], $c['column']);
+                    }
+                    expect($now[$move['field']])->toBe($r->status() === 200 ? $move['to'] : $move['from']);
+                }
+            });
+        }
+
+        // C2 P2: when every user of the shop may change its rows, a peer makes the move too.
+        if ($op['kind'] === 'transition' && ! $checkRoles && $e['owner'] === 'self' && GoShip::shopWide($op['entity'], 'update')) {
+            it('another user of the shop may make the move', function () use ($op, $e) {
+                $move = $op['transitions'][0];
+                $owner = GoShip::shopUser($op, 'peerowner');
+                $peer = GoShip::shopUser($op, 'peermover');
+                $row = GoShip::seed($op['entity'], $owner->id, [$move['field'] => $move['from']]);
+                GoShip::joinShops($owner->id, $op['entity'], $row);
+                GoShip::joinShops($peer->id, $op['entity'], $row);
+                $ok = GoShip::call($this, 'POST', GoShip::path($op, (string) $row['id']), $peer);
+                expect($ok->status())->toBe(200, $ok->content());
+                expect(DB::table($e['table'])->where('id', $row['id'])->value($move['field']))->toBe($move['to']);
+            });
         }
 
         // C2 remediation: the row's owner (in its shop) makes the move; another shop's user cannot.

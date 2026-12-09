@@ -2,7 +2,14 @@ import type { BackendContractContent } from '@go-ship/schemas';
 import { camel } from '../names';
 import { runtimeContract } from '../stacks/typescript/runtime-contract';
 import type { PlannedCase } from './cases';
-import { forgedColumn, forgeableOwner, openRead, shopLink, tenantKey } from './runtime-shapes';
+import {
+  forgedColumn,
+  forgeableOwner,
+  moveShapes,
+  openRead,
+  shopLink,
+  tenantKey,
+} from './runtime-shapes';
 
 /*
  * C2-D: the generated TypeScript / Laravel tests that check a security case, named as the test
@@ -75,6 +82,8 @@ export function runtimeTests(c: C, k: PlannedCase): string[] | string {
   const roleOwnList = op.kind === 'list' && owned && staffOnly && !e.tenantSql && ownRows;
   const ownList = "a role holder sees its own rows, never another user's";
   const todo = op.kind === 'create' && unfilled(rt, op).length > 0;
+  const { move, frozen, sameShopCreate, peerMove } = moveShapes(rt, op);
+  const moveOnly = 'a move sets only its own field, and never from the request';
   const named = (...names: (string | false)[]) => {
     const list = names.filter((x): x is string => !!x).map((x) => `${op.id} > ${x}`);
     return list.length ? list : NO_TEST;
@@ -140,7 +149,19 @@ export function runtimeTests(c: C, k: PlannedCase): string[] | string {
       );
     }
     case 'same-tenant-other-owner':
-      return named(viaLink && op.kind === 'list' && k.expect === 'allow' && linkedShop);
+      if (k.expect !== 'allow') return named();
+      return named(
+        viaLink && op.kind === 'list' && linkedShop,
+        sameShopCreate && "a shop's user may use rows another user of the shop added",
+        peerMove && 'another user of the shop may make the move',
+      );
+    case 'field-write': {
+      const parent = op.nested.find((n) => n.link === 'parent' && n.column === k.column);
+      return named(
+        frozen(k.column) && moveOnly,
+        op.kind === 'create' && !!parent && `never takes ${parent.key} from the request`,
+      );
+    }
     case 'field-read': {
       const kept = e.columns.filter((x) => x.staffOnly);
       const reader =
@@ -158,6 +179,11 @@ export function runtimeTests(c: C, k: PlannedCase): string[] | string {
     }
     case 'server-field': {
       const forged = forgedColumn(rt, op);
+      if (move && move.field === k.column)
+        return named(
+          forged?.column === k.column && `never takes fields only the server sets (${forged.name})`,
+          moveOnly,
+        );
       if (forged)
         return named(
           forged.column === k.column && `never takes fields only the server sets (${forged.name})`,
@@ -174,6 +200,7 @@ export function runtimeTests(c: C, k: PlannedCase): string[] | string {
       const parent = op.nested.find((n) => n.link === 'parent' && n.column === k.link?.column);
       if (op.kind === 'create' && parent && k.entity === op.entity)
         return named(`never links ${parent.key} to another user's row`);
+      if (frozen(k.link?.column)) return named(moveOnly);
       const key = [...op.inputs, ...op.nested.flatMap((n) => n.inputs)].find(
         (i) => i.column === k.link?.column,
       )?.key;

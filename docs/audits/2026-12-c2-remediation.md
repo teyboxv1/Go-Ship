@@ -62,7 +62,7 @@ Mutation checks on the generated TypeScript runtime: removing the operation role
 
 Local TypeScript evidence (all 13 samples and grant fixtures, the CI job's commands): every manifest test ran and passed (0 failed, 0 not executed). The audit counted 66 untested cases per own-server stack; after the acceptance gate (section 13) the count is 8, all P2. Laravel uses the same manifest mapping and mirrored tests; it runs in CI only (no PHP locally).
 
-Remaining untested (TypeScript; Laravel mirrors it). None was changed to not-applicable:
+Remaining untested after C2 (TypeScript; Laravel mirrors it). None was changed to not-applicable. All eight are closed by the P2 follow-up (section 14):
 
 | Severity | Sample | Case | Why it stays untested |
 |---|---|---|---|
@@ -118,7 +118,7 @@ Commits are split by concern. Only the last one is tested as a whole: the genera
 - P0: none known.
 - P1: none. The three P1 test gaps are closed and the three C0-live service rules are shown unexploitable and deferred to C3 (section 13).
 - P2:
-  - the untested cases marked P2 in section 5;
+  - the untested cases marked P2 in section 5 (closed after the merge: section 14);
   - the web preview UI was checked by typecheck and component wiring only, not in a browser on this branch.
 
 ## 12. Verdicts
@@ -153,3 +153,20 @@ None is a security blocker: each rule is either enforced structurally or the ope
 ### Verification
 
 See the gate commits and the CI run on the latest pushed commit (reported with the PR).
+
+## 14. P2 follow-up: the eight remaining untested cases
+
+Branch `c2-p2-coverage`, from `main` at `bfa9344` (C2 merged). Four new generated tests, in both the TypeScript and Laravel suites. The manifest (`security/runtime-tests.ts`, with `frozenColumns` and `shopWide` in `runtime-shapes.ts`) names each test only under the condition the test files use.
+
+| Cases | Test | Mutation of the generated TypeScript runtime it catches |
+|---|---|---|
+| barber-grants, barber-partial `confirmAppointment` field-write (`barber_id`); facility `cancelReservation` invalid-link (`equipment_id`) and server-field (`status`, own and shop rules) | `a move sets only its own field, and never from the request`: one request per forged column, each on a fresh row, with another shop's link, another barber or new dates, plus the move's own field set to its start value. Every other column stays as it was, and the field is the move's target (or unchanged when refused). | M1: the move also writes the columns the request names; fails on both samples. M2: the move takes its field from the request. |
+| perfume-grants `placeOrder` field-write (`address_id`) | `never takes address from the request`: the caller's own existing address id is sent with the order; no order points at it | M4: the order uses an address id sent with the request (this also fails `never links address to another user's row`) |
+| facility `reserveEquipment` same-tenant-other-owner (allow) | `a shop's user may use rows another user of the shop added` (also generated for marketplace-sellers `createListing`) | M3: shop rows private to one member; fails both allow tests (and the overlap test) |
+| facility `cancelReservation` same-tenant-other-owner (allow) | `another user of the shop may make the move` | M3 |
+
+The move test first forged every column in one request. That hid M1 on facility: the mutated runtime wrote the start date before the end date, broke the date check and was refused as a whole. One request per column removes that mask.
+
+No authorization defect was found. The runtime ignores a move's request body, refuses unknown keys on creates, and lets every user of a shop act on its rows where the contract says so.
+
+Local TypeScript evidence (13 samples and grant fixtures): every manifest case ran and passed. Unsupported by kind: 99 not-applicable, 0 untested, 13 unsupported-behaviour. The CI run on the PR head is the record for Laravel.
