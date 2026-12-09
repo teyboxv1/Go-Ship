@@ -72,3 +72,33 @@ export function forgedColumn(rt: Rt, op: RtOp) {
   const forged = (col.enumValues ?? []).find((v) => v !== current && v !== move?.to);
   return forged === undefined ? null : col;
 }
+
+/** C2 P2: a policy of the entity that admits every user of the row's shop for the action. */
+export const shopWide = (rt: Rt, entity: string, action: string) =>
+  rt.policies.some((p) => p.entity === entity && p.action === action && p.condition === 'tenant');
+
+/** C2 P2: the columns a move leaves alone (every caller-written column but its own field). */
+export function frozenColumns(rt: Rt, op: RtOp) {
+  const move = op.transitions[0];
+  return rt.entities[op.entity]!.columns.filter(
+    (c) =>
+      c.column !== 'id' &&
+      c.column !== move?.field &&
+      !c.serverOnly &&
+      !c.derived &&
+      !c.snapshotOf &&
+      !op.inputs.some((i) => i.column === c.column),
+  );
+}
+
+/** C2 P2: when the move and same-shop tests exist (mirrors the generated test files). */
+export function moveShapes(rt: Rt, op: RtOp) {
+  const move = op.kind === 'transition' ? op.transitions[0] : undefined;
+  const e = rt.entities[op.entity]!;
+  return {
+    move,
+    frozen: (column?: string) => !!move && frozenColumns(rt, op).some((x) => x.column === column),
+    sameShopCreate: op.kind === 'create' && !!shopLink(rt, op) && shopWide(rt, op.entity, 'create'),
+    peerMove: !!move && !op.checkRoles && e.owner === 'self' && shopWide(rt, op.entity, 'update'),
+  };
+}

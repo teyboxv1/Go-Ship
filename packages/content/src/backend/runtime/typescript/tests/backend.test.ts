@@ -44,6 +44,25 @@ const ownRead = (entity: string) =>
   contract.policies.some(
     (p) => p.entity === entity && p.action === 'read' && p.condition === 'own',
   );
+/** C2 P2: a policy of the entity that admits every user of the row's shop for this action. */
+const shopWide = (entity: string, action: string) =>
+  contract.policies.some(
+    (p) => p.entity === entity && p.action === action && p.condition === 'tenant',
+  );
+/** C2 P2: the columns a move leaves alone (every caller-written column but its own field). */
+const frozenColumns = (op: Operation) => {
+  const e = contract.entities[op.entity]!;
+  const move = op.transitions[0];
+  return e.columns.filter(
+    (c) =>
+      c.column !== 'id' &&
+      c.column !== move?.field &&
+      !c.serverOnly &&
+      !c.derived &&
+      !c.snapshotOf &&
+      !op.inputs.some((i) => i.column === c.column),
+  );
+};
 
 beforeAll(async () => {
   ctx = await setup();
@@ -285,32 +304,46 @@ for (const op of contract.operations.filter((o) => o.exposure !== 'internal')) {
               ? 'owner'
               : null;
     if (reader)
-      it('never shows columns kept from callers (' + kept.map((c) => c.name).join(', ') + ')', async () => {
-        const user = reader === 'guest' ? null : await shopUser(op, 'reader');
-        const over =
-          reader === 'guest' ? guestSlice(op)! : reader === 'plain' ? signedInSlice(op)! : {};
-        const row = await seed(ctx.db, op.entity, user?.id ?? a.id, over);
-        const r = await call(ctx.app, 'GET', path(op) + '?limit=100', user ? { cookie: user.cookie } : {});
-        const item = (r.body.items ?? []).find((x) => x.id === row.id);
-        expect(item, JSON.stringify(r.body)).toBeDefined();
-        for (const c of kept) {
-          expect(item).not.toHaveProperty(c.column);
-          expect(item).not.toHaveProperty(c.name);
-        }
-      });
+      it(
+        'never shows columns kept from callers (' + kept.map((c) => c.name).join(', ') + ')',
+        async () => {
+          const user = reader === 'guest' ? null : await shopUser(op, 'reader');
+          const over =
+            reader === 'guest' ? guestSlice(op)! : reader === 'plain' ? signedInSlice(op)! : {};
+          const row = await seed(ctx.db, op.entity, user?.id ?? a.id, over);
+          const r = await call(
+            ctx.app,
+            'GET',
+            path(op) + '?limit=100',
+            user ? { cookie: user.cookie } : {},
+          );
+          const item = (r.body.items ?? []).find((x) => x.id === row.id);
+          expect(item, JSON.stringify(r.body)).toBeDefined();
+          for (const c of kept) {
+            expect(item).not.toHaveProperty(c.column);
+            expect(item).not.toHaveProperty(c.name);
+          }
+        },
+      );
 
     // C2 remediation: a role holder reading its own rows (a profile) sees them, never another
     // role holder's, even when it asks for that row by id. (Shop rows: the shop tests.)
-    if (op.kind === 'list' && (e.owner === 'self' || e.owner === 'relation') && op.checkRoles && !e.tenantSql && ownRead(op.entity))
+    if (
+      op.kind === 'list' &&
+      (e.owner === 'self' || e.owner === 'relation') &&
+      op.checkRoles &&
+      !e.tenantSql &&
+      ownRead(op.entity)
+    )
       it("a role holder sees its own rows, never another user's", async () => {
         const mine = await shopUser(op, 'own');
         const other = await shopUser(op, 'peer');
         const own = await seed(ctx.db, op.entity, mine.id);
         const theirs = await seed(ctx.db, op.entity, other.id);
         const ids = async (q: string) =>
-          ((await call(ctx.app, 'GET', path(op) + q, { cookie: mine.cookie })).body?.items ?? []).map(
-            (x) => x.id,
-          );
+          (
+            (await call(ctx.app, 'GET', path(op) + q, { cookie: mine.cookie })).body?.items ?? []
+          ).map((x) => x.id);
         const all = await ids('?limit=100');
         expect(all).toContain(own.id);
         expect(all).not.toContain(theirs.id);
@@ -418,9 +451,10 @@ for (const op of contract.operations.filter((o) => o.exposure !== 'internal')) {
 
       const runs = !(missing.length && pending.has(op.id));
       // C2 remediation: a caller never creates a row owned by someone else (owner forgery).
-      const owner = e.ownerColumn && e.ownerColumn !== 'id' && e.owner === 'self'
-        ? e.columns.find((c) => c.column === e.ownerColumn)
-        : undefined;
+      const owner =
+        e.ownerColumn && e.ownerColumn !== 'id' && e.owner === 'self'
+          ? e.columns.find((c) => c.column === e.ownerColumn)
+          : undefined;
       if (owner && runs)
         it('never creates a row owned by another user', async () => {
           const user = actor(op);
@@ -450,7 +484,7 @@ for (const op of contract.operations.filter((o) => o.exposure !== 'internal')) {
       // C2 remediation: a row written with the order (its delivery address) is always new and the
       // caller's own: an existing row of another user can never be named instead.
       for (const n of runs ? op.nested.filter((x) => x.link === 'parent') : [])
-        it('never links ' + n.key + ' to another user\'s row', async () => {
+        it('never links ' + n.key + " to another user's row", async () => {
           const user = actor(op);
           const theirs = await seed(ctx.db, n.entity, b.id);
           const linkName = e.columns.find((c) => c.column === n.column)?.name ?? n.column;
@@ -469,6 +503,46 @@ for (const op of contract.operations.filter((o) => o.exposure !== 'internal')) {
             sql`select * from ${ident(contract.entities[n.entity]!.table)} where id = ${String(theirs.id)}::uuid`,
           );
           expect(still).toEqual(theirs);
+        });
+
+      // C2 P2: the row written with the order is always new: not even the caller's own existing
+      // row can be named instead (the order's link is never taken from the request).
+      for (const n of runs ? op.nested.filter((x) => x.link === 'parent') : [])
+        it('never takes ' + n.key + ' from the request', async () => {
+          const user = actor(op);
+          const mine = await seed(ctx.db, n.entity, user.id);
+          const linkName = e.columns.find((c) => c.column === n.column)!.name;
+          const body = await payload(op, user);
+          body[n.key] = { ...(body[n.key] as Row), id: mine.id };
+          body[linkName] = mine.id;
+          body[n.column] = mine.id;
+          const r = await call(ctx.app, 'POST', path(op), { cookie: user.cookie, body });
+          expect([201, 422], JSON.stringify(r.body)).toContain(r.status);
+          const linked = await rows(
+            ctx.db,
+            sql`select id from ${ident(e.table)} where ${ident(n.column)} = ${String(mine.id)}::uuid`,
+          );
+          expect(linked).toEqual([]);
+        });
+
+      // C2 P2: a user of the shop may use rows another user of the same shop added.
+      if (shopLink(op) && shopWide(op.entity, 'create') && runs)
+        it("a shop's user may use rows another user of the shop added", async () => {
+          const user = await shopUser(op, 'sameshop');
+          const peer = await shopUser(op, 'sameshop-peer');
+          // The linked rows (equipment, a store) are the peer's, in the peer's shop; the user joins it.
+          const body = await payload(op, peer);
+          for (const i of op.inputs) {
+            const ref = e.columns.find((c) => c.column === i.column)?.ref;
+            if (!ref || !body[i.key]) continue;
+            const [linked] = await rows(
+              ctx.db,
+              sql`select * from ${ident(contract.entities[ref]!.table)} where id = ${String(body[i.key])}::uuid`,
+            );
+            if (linked) await joinShops(user.id, ref, linked);
+          }
+          const r = await call(ctx.app, 'POST', path(op), { cookie: user.cookie, body });
+          expect(r.status, JSON.stringify(r.body)).toBe(201);
         });
 
       // C2 remediation: a row never goes into a shop the caller is not part of.
@@ -573,8 +647,10 @@ for (const op of contract.operations.filter((o) => o.exposure !== 'internal')) {
         const own = await seed(ctx.db, op.entity, mine.id);
         await joinShops(mine.id, op.entity, own);
         const ids = async (u: User) =>
-          ((await call(ctx.app, 'GET', path(op) + '?limit=100', { cookie: u.cookie })).body
-            ?.items ?? []).map((x) => x.id);
+          (
+            (await call(ctx.app, 'GET', path(op) + '?limit=100', { cookie: u.cookie })).body
+              ?.items ?? []
+          ).map((x) => x.id);
         expect(await ids(other)).not.toContain(theirs.id);
         const seen = await ids(mine);
         expect(seen).toContain(theirs.id);
@@ -623,6 +699,68 @@ for (const op of contract.operations.filter((o) => o.exposure !== 'internal')) {
           expect(String(now?.v)).not.toBe(String(forge.value));
         });
     }
+
+    // C2 P2: a move writes its own field, set by the server: every other column the request
+    // names (another shop's link, another barber, new dates) and a forged value for the field
+    // itself are never taken.
+    if (op.kind === 'transition' && op.transitions.length)
+      it('a move sets only its own field, and never from the request', async () => {
+        const move = op.transitions[0]!;
+        const staffMove = isStaffOnly(op);
+        const mover = staffMove ? staff : await shopUser(op, 'frozen');
+        const field = e.columns.find((c) => c.column === move.field)!;
+        // One request per forged column (a fresh row each), so no other check can mask it.
+        for (const col of [...frozenColumns(op), null]) {
+          const row = await seed(ctx.db, op.entity, staffMove ? a.id : mover.id, {
+            [move.field]: move.from,
+          });
+          await joinShops(mover.id, op.entity, row);
+          const body: Row = { [field.name]: move.from, [field.column]: move.from };
+          if (col) {
+            const value = col.ref ? (await seed(ctx.db, col.ref, b.id)).id : validValue(e, col, 9);
+            body[col.name] = value;
+            body[col.column] = value;
+          }
+          const r = await call(ctx.app, 'POST', path(op, String(row.id)), {
+            cookie: mover.cookie,
+            body,
+          });
+          expect([200, 422], JSON.stringify(r.body)).toContain(r.status);
+          const [now] = await rows(
+            ctx.db,
+            sql`select * from ${ident(e.table)} where id = ${String(row.id)}::uuid`,
+          );
+          for (const c of frozenColumns(op))
+            expect(String(now![c.column]), c.column).toBe(String(row[c.column]));
+          expect(now![move.field]).toBe(r.status === 200 ? move.to : move.from);
+        }
+      });
+
+    // C2 P2: when every user of the shop may change its rows, a peer makes the move too.
+    if (
+      op.kind === 'transition' &&
+      !op.checkRoles &&
+      e.owner === 'self' &&
+      shopWide(op.entity, 'update')
+    )
+      it('another user of the shop may make the move', async () => {
+        const move = op.transitions[0]!;
+        const owner = await shopUser(op, 'peerowner');
+        const peer = await shopUser(op, 'peermover');
+        const row = await seed(ctx.db, op.entity, owner.id, { [move.field]: move.from });
+        await joinShops(owner.id, op.entity, row);
+        await joinShops(peer.id, op.entity, row);
+        const ok = await call(ctx.app, 'POST', path(op, String(row.id)), {
+          cookie: peer.cookie,
+          body: {},
+        });
+        expect(ok.status, JSON.stringify(ok.body)).toBe(200);
+        const [now] = await rows(
+          ctx.db,
+          sql`select ${ident(move.field)} as v from ${ident(e.table)} where id = ${String(row.id)}::uuid`,
+        );
+        expect(now?.v).toBe(move.to);
+      });
 
     // C2 remediation: the row's owner (in its shop) makes the move; another shop's user cannot.
     if (op.kind === 'transition' && !op.checkRoles && e.owner === 'self')

@@ -116,6 +116,39 @@ final class GoShip
         return false;
     }
 
+    /** C2 P2: a policy of the entity that admits every user of the row's shop for the action. */
+    public static function shopWide(string $entity, string $action): bool
+    {
+        foreach (Contract::get()['policies'] as $p) {
+            if ($p['entity'] === $entity && $p['action'] === $action && $p['condition'] === 'tenant') {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    /**
+     * C2 P2: the columns a move leaves alone (every caller-written column but its own field).
+     *
+     * @param  array<string, mixed>  $op
+     * @return list<array<string, mixed>>
+     */
+    public static function frozenColumns(array $op): array
+    {
+        $field = $op['transitions'][0]['field'] ?? null;
+        $inputs = array_column($op['inputs'], 'column');
+        $out = [];
+        foreach (Contract::entity($op['entity'])['columns'] as $c) {
+            if ($c['column'] !== 'id' && $c['column'] !== $field && ! $c['serverOnly'] && ! $c['derived']
+                && ! $c['snapshotOf'] && ! in_array($c['column'], $inputs, true)) {
+                $out[] = $c;
+            }
+        }
+
+        return $out;
+    }
+
     /**
      * A request as `$as` (or a guest).
      *
