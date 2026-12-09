@@ -119,4 +119,23 @@ Compared with `main` (tree `c3d1eb7` = `494ec2e`): 17 fixtures × 3 stacks, stor
 
 ## 10. Verdict
 
-VERDICT_PLACEHOLDER
+**GO for C3-B.**
+
+- Every database kind (`unique`, `check`, `exclusion`, `reference`, `immutable`, `transition`) compiles to a traceable `goship:INV-n` artifact.
+- Its `[INV-n]` cases pass on Postgres 16 with real pgTAP.
+- One mutant per kind is killed (10 in all).
+- Direct writes and the RPC path behave as required.
+- Migrations upgrade, refuse bad data and roll back safely.
+- No operation was released.
+- Workshop "last seat once" is **not** complete with its check: it needs a `capacity` spec, and takeSeat stays held for C3-C.
+
+CI on `366d6f6` (run 48409996887): typescript, laravel, check and postgres all succeeded. The postgres job ran:
+
+- 186/186 database tests on Postgres 16, including T-INV-3, T-INV-4 and the two-connection seat test, with nothing skipped;
+- the 11 `<fixture>-typed` pgTAP runs on the pgTAP extension, all passing.
+
+Locally:
+
+- typecheck passes;
+- lint passes (0 errors);
+- the full suite is 1,658 passed, with only the known local-only `host-mode` failure (it fails on `main` too) and the 6 snapshots this change updates.
