@@ -165,6 +165,12 @@ export function buildInvariants(
     testId: `T-INV-${i + 1}`,
     status: 'planned',
     needsReview: false,
+    // C3: the draft's typed rule, verbatim; resolved by the typing pass (typing/index.ts).
+    ...(d.kind && d.spec !== undefined
+      ? { drafted: { kind: d.kind, spec: d.spec.trim(), critical: d.critical ?? false } }
+      : d.critical
+        ? { critical: true }
+        : {}),
   }));
   const covered = new Set(out.map((x) => x.source));
   for (const r of rules.filter((x) => !covered.has(x.id))) {

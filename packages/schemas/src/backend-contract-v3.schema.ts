@@ -4,12 +4,12 @@ import { DecisionRecordSchema } from './backend-decisions.schema';
 import { GrantSchema } from './backend-grant.schema';
 
 /*
- * Backend Contract v3 (fix plan C2): the current contract. v2 plus `grants`. In C2 checkpoint A
+ * Backend Contract v3 (fix plan C2), superseded by v4 (C3, typed rules). v2 plus `grants`. In C2 checkpoint A
  * grants are proposals only and `policies` (C0/C1 containment) still decide access. Stored v1 and
  * v2 rows are never rewritten: they are read with their own schema and upgraded in memory.
  */
 
-export const BackendContractContentSchema = BackendContractV2ContentSchema.extend({
+export const BackendContractV3ContentSchema = BackendContractV2ContentSchema.extend({
   version: z.literal(3),
   grants: z.array(GrantSchema).default([]),
   /**
@@ -28,12 +28,12 @@ export const BackendContractContentSchema = BackendContractV2ContentSchema.exten
     .object({ version: z.union([z.literal(1), z.literal(2)]), compilerVersion: z.string() })
     .optional(),
 });
-export type BackendContractContent = z.infer<typeof BackendContractContentSchema>;
+export type BackendContractV3Content = z.infer<typeof BackendContractV3ContentSchema>;
 
-export const BackendContractSchema = BackendContractContentSchema.extend({
+export const BackendContractV3Schema = BackendContractV3ContentSchema.extend({
   projectId: z.string(),
   revision: z.number().int().min(1),
   basis: z.string(),
   createdAt: z.string(),
 });
-export type BackendContract = z.infer<typeof BackendContractSchema>;
+export type BackendContractV3 = z.infer<typeof BackendContractV3Schema>;

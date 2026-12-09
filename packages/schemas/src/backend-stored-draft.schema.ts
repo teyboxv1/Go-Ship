@@ -8,7 +8,7 @@ import {
 } from './backend-contract.schema';
 import {
   ContractEntitySchema,
-  InvariantSchema,
+  InvariantV2Schema,
   OperationSchema,
 } from './backend-contract-v2.schema';
 import { ContractDraftAiOutputSchema } from './backend-draft.schema';
@@ -47,7 +47,7 @@ const parts = <E extends z.ZodTypeAny, O extends z.ZodTypeAny, I extends z.ZodTy
   });
 /** v2 parts (upgraded in memory before being kept); v1 parts only in rows of checkpoint A. */
 export const ReconstructedInputSchema = z.union([
-  parts(ContractEntitySchema, OperationSchema, InvariantSchema),
+  parts(ContractEntitySchema, OperationSchema, InvariantV2Schema),
   parts(ContractEntityV1Schema, OperationV1Schema, InvariantV1Schema),
 ]);
 export type ReconstructedInput = z.infer<typeof ReconstructedInputSchema>;

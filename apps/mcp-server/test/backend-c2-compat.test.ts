@@ -16,7 +16,7 @@ import { connectTestClient } from './client';
 const C1_PROMPT = '97aa2e2d9dbb';
 
 describe('T-COMPAT-2 (C2-A): a stored C1 v2 row', () => {
-  it('stays cached and reads as v3, with zero AI calls and no new revision', async () => {
+  it('stays cached and reads as v4, with zero AI calls and no new revision', async () => {
     const n = { spec: 0, draft: 0 };
     const { call, ctx } = await connectTestClient(counted(n));
     const id = await planned(call);
@@ -45,7 +45,7 @@ describe('T-COMPAT-2 (C2-A): a stored C1 v2 row', () => {
     const got = await ensureBackendContract(ctx, id);
     expect(n.draft).toBe(drafts); // zero AI calls
     expect(got.revision).toBe(revision); // no new revision
-    expect(got.version).toBe(3);
+    expect(got.version).toBe(4); // C3-A: v2 → v3 → v4 on read, typed from structure
     expect(got.upgradedFrom).toEqual({ version: 2, compilerVersion: CONTRACT_COMPILER_VERSION });
     expect(got.policies).toEqual(current.policies);
     expect(got.grants.length).toBeGreaterThan(0);

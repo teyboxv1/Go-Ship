@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { RuleKindSchema } from './backend-rule-kind.schema';
 
 /**
  * What the AI drafts for the Backend Contract: only the parts that need judgment. Everything
@@ -62,6 +63,12 @@ export const ContractDraftAiOutputSchema = z.object({
       enforcement: z.enum(['constraint', 'rls', 'transaction', 'service', 'job']),
       /** Operation name, or `Entity(field,…)` for a constraint. */
       location: z.string(),
+      /** C3: the rule's kind. Absent in drafts stored before C3 (typed from structure). */
+      kind: RuleKindSchema.optional(),
+      /** C3: the kind's one-line spec (grammar in the prompt; parsed and resolved in core). */
+      spec: z.string().optional(),
+      /** C3: the AI marks a rule critical; it can never unmark one Go Ship or history marked. */
+      critical: z.boolean().optional(),
     }),
   ),
   /** `Booking.status: pending>confirmed by Admin via confirmBooking; confirmed>cancelled by Traveler via cancelBooking` */
@@ -79,9 +86,16 @@ export const ContractDraftAiOutputSchema = z.object({
 });
 export type ContractDraftAiOutput = z.infer<typeof ContractDraftAiOutputSchema>;
 
-/** What the AI must return: every operation declares its effect (C1); permissions are proposed (C2). */
+/** What the AI must return: every operation declares its effect (C1); permissions are proposed (C2); every rule is typed (C3). */
 export const ContractDraftAiCallSchema = ContractDraftAiOutputSchema.extend({
   permissions: z.array(DraftPermissionSchema),
+  invariants: z.array(
+    ContractDraftAiOutputSchema.shape.invariants.element.extend({
+      kind: RuleKindSchema,
+      spec: z.string(),
+      critical: z.boolean(),
+    }),
+  ),
   operations: z.array(
     ContractDraftAiOutputSchema.shape.operations.element.extend({
       effect: z.enum(['read', 'create', 'update', 'delete', 'transition']),

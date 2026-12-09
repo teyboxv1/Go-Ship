@@ -32,6 +32,8 @@ export * from './backend-grant-report.schema';
 export * from './backend-security.schema';
 export * from './backend-decisions.schema';
 export * from './backend-contract-v3.schema';
+export * from './backend-rule-kind.schema';
+export * from './backend-contract-v4.schema';
 export * from './backend-stored-draft.schema';
 export * from './backend-content.schema';
 export * from './backend-check.schema';

@@ -22,6 +22,10 @@ const CONTRACT_PROMPT_LINEAGE: readonly string[] = [
   // valid — they propose none, and their grants are proposed from the contract's own policies.
   '4708cb96a6a5',
   'ef205334a063',
+  // C3 checkpoint A: every rule is typed (kind, spec, critical). Drafts from the prompts above
+  // stay valid — their rules are typed from Go Ship's own structures only, the rest unresolved.
+  '6fb2f15c5168',
+  '4dc67e06df60',
 ];
 
 /** The current backend-contract prompt hash first, then every compatible earlier one. */

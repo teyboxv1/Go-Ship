@@ -56,11 +56,12 @@ export const OperationSchema = OperationV1Schema.extend({
 });
 export type Operation = z.infer<typeof OperationSchema>;
 
-export const InvariantSchema = InvariantV1Schema.extend({
-  /** Rule kind (C3). Optional in v2. */
+/** v2/v3 invariant. v4 types the rule (`backend-contract-v4.schema.ts`). */
+export const InvariantV2Schema = InvariantV1Schema.extend({
+  /** Rule kind (C3). Never written before v4; read and dropped by the v3 → v4 upgrader. */
   kind: z.string().optional(),
 });
-export type Invariant = z.infer<typeof InvariantSchema>;
+export type InvariantV2 = z.infer<typeof InvariantV2Schema>;
 
 /** Something only a person can answer. Until answered it stays closed (no access, nothing guessed). */
 export const UnresolvedDecisionSchema = z.object({
@@ -81,7 +82,7 @@ export const BackendContractV2ContentSchema = BackendContractV1ContentSchema.ext
   version: z.literal(2),
   entities: z.array(ContractEntitySchema),
   operations: z.array(OperationSchema),
-  invariants: z.array(InvariantSchema),
+  invariants: z.array(InvariantV2Schema),
   unresolved: z.array(UnresolvedDecisionSchema).default([]),
   /** Set when this content was upgraded from an older stored version. */
   upgradedFrom: z.object({ version: z.literal(1), compilerVersion: z.string() }).optional(),

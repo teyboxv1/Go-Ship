@@ -91,6 +91,10 @@ export function fakeContractDraft(i: ContractDraftInput): ContractDraftAiCall {
       statement: r.replace(/^R\d+\s*/, ''),
       enforcement: 'service',
       location: ts[0] ? create(ts[0]) : '',
+      // C3: the fake types every rule as code the coding tool writes (an honest contract).
+      kind: 'service',
+      spec: `${ts[0] ? create(ts[0]) : '-'}: ${r.replace(/^R\d+\s*/, '')}`,
+      critical: false,
     })),
     stateMachines: ts.flatMap((t) => {
       const st = status(t);
