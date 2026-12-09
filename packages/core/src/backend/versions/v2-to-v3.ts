@@ -1,4 +1,4 @@
-import type { BackendContractContent, BackendContractV2Content } from '@go-ship/schemas';
+import type { BackendContractV2Content, BackendContractV3Content } from '@go-ship/schemas';
 import { grantsFromPolicies } from '../grants/from-policies';
 
 /*
@@ -6,7 +6,7 @@ import { grantsFromPolicies } from '../grants/from-policies';
  * provenance: one grant proposal per stored policy (`source: policy`, with the compiler that
  * derived it), never confirmed. Policies stay as they are and still decide access.
  */
-export function upgradeV2ToV3(v2: BackendContractV2Content): BackendContractContent {
+export function upgradeV2ToV3(v2: BackendContractV2Content): BackendContractV3Content {
   return {
     ...v2,
     version: 3,

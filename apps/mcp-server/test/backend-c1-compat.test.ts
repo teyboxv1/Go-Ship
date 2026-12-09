@@ -69,7 +69,7 @@ describe('T-COMPAT-1 (C1 checkpoint B): stored contracts → v2, no AI', () => {
 
       const next: BackendContract = s.ctx.repos.backendContracts.latest(s.id)!;
       expect(next.revision).toBe(revision + 1);
-      expect(next.version).toBe(3);
+      expect(next.version).toBe(4); // C3-A: read and recompiled as v4
       // C2-A: the upgrade proposes grants for the policies; it never confirms one.
       expect(next.grants.length).toBeGreaterThan(0);
       expect(next.grants.every((g) => g.status !== 'confirmed' && g.confirmation === null)).toBe(

@@ -14,7 +14,13 @@ describe('Phase 2 — Backend Contract (service)', () => {
     expect(c.revision).toBe(1);
     expect(c.invariants.map((v) => v.source)).toContain('R1');
     const appointment = c.entities.find((e) => e.name === 'Appointment')!;
-    expect(c.version).toBe(3);
+    expect(c.version).toBe(4);
+    // C3-A: every rule is typed, a contract, or unresolved with a closed decision.
+    for (const v of c.invariants) {
+      expect(v.typing).toBeDefined();
+      if (v.typing!.state === 'unresolved')
+        expect(c.unresolved.some((d) => d.subject === v.id && d.default === 'closed')).toBe(true);
+    }
     // C1: uniques are typed field references; as columns they are what b5.5 stored.
     expect(appointment.uniques.map((g) => uniqueColumns(appointment, g))).toContainEqual([
       'barber_id',

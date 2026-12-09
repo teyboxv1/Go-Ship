@@ -13,6 +13,7 @@ import { indexes, migrationSafety } from './schema-checks';
 import { narrowedFindings } from './security-changes';
 import { ruleHoldFinding, unenforcedFor } from '../rules/unenforced';
 import { heldOperations } from './holds';
+import { carryCritical, typeRules } from '../typing';
 
 /** Rule holds of held operations not marked yet (activation marks the ones it holds itself). */
 function ruleHoldsOf(c: BackendContractContent): ValidationFinding[] {
@@ -54,7 +55,9 @@ export function validateContract(
   /** C2-C: every stored revision of the project (oldest first): the grant-activation history. */
   stored: BackendContractContent[] = [],
 ): BackendContractContent {
-  let c = contract;
+  // C3-A: a critical rule of a stored revision that the new draft dropped is kept (plan §10.7).
+  const history = previous ? [...stored, previous] : stored;
+  let c = carryCritical(contract, history);
   const findings: ValidationFinding[] = [];
   for (const pass of PASSES) {
     const r = pass(c);
@@ -72,12 +75,15 @@ export function validateContract(
       grants: refreshGrants(c, previous),
       validation: findings.sort((a, b) => a.pass - b.pass),
     },
-    previous ? [...stored, previous] : stored,
+    history,
   );
   // C2-D: on the final policies, hold operations that reference rows their callers cannot read.
   const linked = { ...activated, validation: [...activated.validation, ...linkHolds(activated)] };
   // C2 remediation: every held operation also says which unenforced rule keeps it held.
-  return { ...linked, validation: [...linked.validation, ...ruleHoldsOf(linked)] };
+  const held = { ...linked, validation: [...linked.validation, ...ruleHoldsOf(linked)] };
+  // C3-A: rules typed last, against the final contract and its confirmed grants. Metadata only:
+  // nothing above reads it, so typing never changes an operation's state.
+  return typeRules(held, history);
 }
 
 export { contractBlocked, heldOperations, operationBlocks, withoutHeld } from './holds';

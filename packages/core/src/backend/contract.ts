@@ -31,7 +31,7 @@ import { ownerPath } from './resolve';
 import { needsIdempotency, transportFor } from './transport';
 
 /** Bump when compiled output changes for the same inputs (part of the cache basis). */
-export const CONTRACT_COMPILER_VERSION = 'c2.d';
+export const CONTRACT_COMPILER_VERSION = 'c3.a';
 
 export interface CompileInput {
   spec: BuildSpecContent;
@@ -105,7 +105,7 @@ export function compileContract(i: CompileInput): BackendContractContent {
   const permitted = grantsFromDraft({ entities, roles, stateMachines }, i.draft.permissions ?? []);
   issues.push(...permitted.issues);
   return {
-    version: 3,
+    version: 4,
     compilerVersion: CONTRACT_COMPILER_VERSION,
     target: i.selection.target,
     ...(i.selection.variant ? { variant: i.selection.variant } : {}),

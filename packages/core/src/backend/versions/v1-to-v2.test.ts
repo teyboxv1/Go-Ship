@@ -11,6 +11,7 @@ import { inferEffect } from './legacy-effect';
 import { readContractContent, readStoredContract } from './read-contract';
 import { upgradeV1ToV2 } from './v1-to-v2';
 import { upgradeV2ToV3 } from './v2-to-v3';
+import { upgradeV3ToV4 } from './v3-to-v4';
 
 /*
  * C1: every real v1 contract — the b5.5 output of every sample on two stacks, and three b5.4
@@ -113,9 +114,9 @@ describe.each(CASES)('v1 → v2: %s', (_name, v1) => {
     }
   });
 
-  it('reads the same through the composed reader (v1 → v2 → v3), and v2 the same way', () => {
-    expect(readContractContent(v1)).toEqual(upgradeV2ToV3(v2));
-    expect(readContractContent(v2)).toEqual(upgradeV2ToV3(v2));
+  it('reads the same through the composed reader (v1 → v2 → v3 → v4), and v2 the same way', () => {
+    expect(readContractContent(v1)).toEqual(upgradeV3ToV4(upgradeV2ToV3(v2)));
+    expect(readContractContent(v2)).toEqual(upgradeV3ToV4(upgradeV2ToV3(v2)));
   });
 });
 
@@ -181,7 +182,7 @@ describe('v1 → v2: what does not resolve', () => {
   it('keeps the stored row fields when reading a stored v1 row', () => {
     const row = { ...b54('barber'), projectId: 'p', revision: 3, basis: 'b', createdAt: 'now' };
     expect(readStoredContract(row)).toMatchObject({
-      version: 3,
+      version: 4,
       upgradedFrom: { version: 1 },
       projectId: 'p',
       revision: 3,

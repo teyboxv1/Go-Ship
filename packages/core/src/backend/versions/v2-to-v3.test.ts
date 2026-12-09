@@ -1,5 +1,5 @@
 import {
-  BackendContractContentSchema,
+  BackendContractV3ContentSchema as BackendContractContentSchema,
   BackendContractSchema,
   BackendContractV1ContentSchema,
   type BackendContractV2Content,
@@ -11,6 +11,7 @@ import { grantsFromPolicies } from '../grants';
 import { readContractContent, readStoredContract } from './read-contract';
 import { upgradeV1ToV2 } from './v1-to-v2';
 import { upgradeV2ToV3 } from './v2-to-v3';
+import { upgradeV3ToV4 } from './v3-to-v4';
 
 /*
  * C2-A historical compatibility: every real stored contract (b5.5 on two stacks, three b5.4)
@@ -68,14 +69,15 @@ describe.each(CASES)('v2 → v3: %s', (name, v2) => {
   });
 
   it('reads the same every time, through the composed reader', () => {
-    expect(readContractContent(v2)).toEqual(v3);
-    expect(readContractContent(v3)).toEqual(v3);
+    // C3-A: the composed reader continues to v4 (typing only, v3-to-v4.test.ts).
+    expect(readContractContent(v2)).toEqual(upgradeV3ToV4(v3));
+    expect(readContractContent(v3)).toEqual(upgradeV3ToV4(v3));
     expect(upgradeV2ToV3(structuredClone(before))).toEqual(v3);
   });
 });
 
 describe('v2 → v3: stored rows', () => {
-  it('reads a stored v2 row as v3 with its row fields, and an unmarked v2 row as from v2', () => {
+  it('reads a stored v2 row (as v4) with its row fields, and an unmarked v2 row as from v2', () => {
     const plain = structuredClone(CASES[0]![1]);
     delete plain.upgradedFrom; // as C1 stored a row it compiled itself
     const row = { ...plain, projectId: 'p', revision: 4, basis: 'b', createdAt: 'now' };
@@ -83,7 +85,7 @@ describe('v2 → v3: stored rows', () => {
     const got = readStoredContract(row);
     expect(BackendContractSchema.parse(got)).toEqual(got);
     expect(got).toMatchObject({
-      version: 3,
+      version: 4,
       projectId: 'p',
       revision: 4,
       basis: 'b',
@@ -93,9 +95,12 @@ describe('v2 → v3: stored rows', () => {
     expect(row).toEqual(before);
   });
 
-  it('keeps a stored v3 row as stored, confirmations included', () => {
+  it('keeps a stored v3 row as stored, confirmations included (typed on read, never rewritten)', () => {
     const v3 = upgradeV2ToV3(CASES[0]![1]);
     const row = { ...v3, projectId: 'p', revision: 5, basis: 'b', createdAt: 'now' };
-    expect(readStoredContract(row)).toEqual(row);
+    const before = structuredClone(row);
+    const meta = { projectId: 'p', revision: 5, basis: 'b', createdAt: 'now' };
+    expect(readStoredContract(row)).toEqual({ ...upgradeV3ToV4(v3), ...meta });
+    expect(row).toEqual(before);
   });
 });

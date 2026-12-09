@@ -1,0 +1,99 @@
+import type { Condition, Grant, RuleKind, RuleSpec } from '@go-ship/schemas';
+import {
+  csv,
+  entityNamed,
+  isOk,
+  miss,
+  ok,
+  operationNamed,
+  stateWhere,
+  type C,
+  type Got,
+} from './refs';
+
+/*
+ * Authorization links and implementation contracts (plan §4, §10.3, §10.4).
+ *   grant     `Signal read member` · `Listing read where status in live` · `Booking, Payment read own`
+ *             (every table listed needs its own confirmed permission)
+ *   service / job / external   `submitOrder: the order total is computed on the server` · `-: …`
+ *
+ * A grant link counts only through confirmed C2 grants that carry the rule's scope as typed data
+ * (an own/member path, or a state condition for a slice). A table name, a policy that exists or a
+ * sentence is never enough: without such a grant the rule stays unresolved and its operations
+ * stay held. Whether the grant is enforceable on the stack is checked again on release (C3-D).
+ */
+
+type Spec<K extends RuleSpec['kind']> = Extract<RuleSpec, { kind: K }>;
+
+const GRANT =
+  /^\s*([\w,\s]+?)\s+(read|create|update|delete)(?:\s+(own|member|all))?(?:\s+where\s+(\w+)\s+in\s+(.+?))?\s*$/i;
+
+const confirmed = (g: Grant) =>
+  g.status === 'confirmed' && !!g.confirmation && g.confirmation.choice !== 'denied';
+
+/** The grant's typed conditions keep rows to these states of the field. */
+function slices(g: Grant, field: string, values: string[]) {
+  const inSlice = (x: Condition) =>
+    x.kind === 'state'
+      ? x.field.field === field && x.in.every((v) => values.includes(v))
+      : x.kind === 'equals'
+        ? x.field.field === field && values.includes(String(x.value))
+        : x.kind === 'in'
+          ? x.field.field === field && x.values.every((v) => values.includes(String(v)))
+          : false;
+  return g.where.some(inSlice);
+}
+
+/** Confirmed grants on `table` that carry this scope or slice. */
+function grantsOn(c: C, table: string, action: string, scope: string | undefined) {
+  return (where: { field: { field: string }; in: string[] } | null) =>
+    c.grants.filter(
+      (g) =>
+        g.entity === table &&
+        g.action === action &&
+        confirmed(g) &&
+        (scope ? g.scope.kind === scope : g.scope.kind !== 'none') &&
+        (scope === 'all' ? !!where : true) &&
+        (!where || slices(g, where.field.field, where.in)),
+    );
+}
+
+export function grantLink(c: C, line: string): Got<Spec<'grant'>> {
+  const m = GRANT.exec(line);
+  if (!m)
+    return miss(
+      `"${line.trim()}" is not \`Table[, Table] action [own|member|all] [where field in a,b]\``,
+    );
+  const action = m[2]!.toLowerCase();
+  const scope = m[3]?.toLowerCase();
+  if (!scope && !m[4])
+    return miss('a permission rule needs a scope (own, member) or a slice (where …)');
+  const entities: string[] = [];
+  const ids = new Set<string>();
+  for (const name of csv(m[1]!)) {
+    const e = entityNamed(c, name);
+    if (!isOk(e)) return e;
+    const where = m[4] ? stateWhere(c, e.ok, m[4], csv(m[5]!)) : ok(null);
+    if (!isOk(where)) return where;
+    const found = grantsOn(c, e.ok.name, action, scope)(where.ok);
+    if (!found.length)
+      return miss(
+        `no confirmed permission on ${e.ok.name} (${action}${scope ? ` ${scope}` : ''}${where.ok ? ` where ${where.ok.field.field} in ${where.ok.in.join(', ')}` : ''}) enforces it yet`,
+      );
+    entities.push(e.ok.name);
+    for (const g of found) ids.add(g.id);
+  }
+  return ok({ kind: 'grant', entities, grants: [...ids].sort() });
+}
+
+export function implementation(
+  c: C,
+  kind: Extract<RuleKind, 'service' | 'job' | 'external'>,
+  line: string,
+): Got<Spec<'service' | 'job' | 'external'>> {
+  const m = /^\s*([\w-]+)\s*:\s*(.*?)\s*$/.exec(line);
+  if (!m) return miss(`"${line.trim()}" is not \`operation: outcome\` (or \`-: outcome\`)`);
+  if (m[1] === '-') return ok({ kind, operation: null, outcome: m[2]! });
+  const op = operationNamed(c, m[1]!);
+  return isOk(op) ? ok({ kind, operation: op.ok.id, outcome: m[2]! }) : op;
+}
