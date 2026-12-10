@@ -1,0 +1,133 @@
+import type { BackendContractContent, CheckTest, ContractEntity } from '@go-ship/schemas';
+import { copyRow, rowId } from '../pgtap-fixtures';
+import { lit, q } from '../sql';
+import { brokenSql } from './broken';
+import { immutableTests, transitionTests } from './pgtap-triggers';
+import { invariantPlan, type InvArtifact } from './plan';
+import { direct, lives, tbl, throws, type Ctx } from './tap';
+
+/*
+ * `[INV-n]` pgTAP tests of typed database rules (C3-B, plan §4). Each artifact gets: its marker;
+ * a negative case (the rule refuses a breaking write by the table owner — the path a Go Ship
+ * function or the service role takes); a positive control (an allowed write lives); and a
+ * direct-path case (a signed-in owner writing the table directly leaves no broken row, §10.6).
+ * Rows are fresh copies of the fixture row, so the cases do not depend on each other.
+ */
+
+type A<K extends InvArtifact['kind']> = Extract<InvArtifact, { kind: K }>;
+
+const none = (a: InvArtifact, name: string) =>
+  `select is((select count(*) from (${brokenSql(a)}) v), 0::bigint, ${lit(name)});`;
+
+/** The lookup of an artifact's comment (its `goship:INV-n` marker). */
+function commentOf(a: InvArtifact): string {
+  if (a.kind === 'unique' && !a.reused)
+    return `obj_description(to_regclass(${lit(`public.${q(a.name)}`)}), 'pg_class')`;
+  if (a.kind === 'immutable' || a.kind === 'transition')
+    return `(select obj_description(oid, 'pg_trigger') from pg_trigger where tgname = ${lit(a.name)} and tgrelid = '${tbl(a)}'::regclass)`;
+  return `(select obj_description(oid, 'pg_constraint') from pg_constraint where conname = ${lit(a.name)} and conrelid = '${tbl(a)}'::regclass)`;
+}
+
+const markers = (a: InvArtifact) =>
+  a.ids.map(
+    (i) =>
+      `select ok(coalesce(${commentOf(a)}, '') ~ ${lit(`goship:${i}( |$)`)}, ${lit(`[${i}] ${a.name} carries goship:${i}`)});`,
+  );
+
+function uniqueTests(a: A<'unique'>, x: Ctx): string[] {
+  const cols = a.columns.join(', ');
+  const set = a.where ? { [a.where.column]: lit(a.where.in[0]!) } : {};
+  const dup = a.where
+    ? `${copyRow(x.e, x.id, x.fresh(), set)}; ${copyRow(x.e, x.id, x.fresh(), set)}`
+    : copyRow(x.e, x.id, x.fresh(), {});
+  const when = a.where ? ` while ${a.where.column} is ${a.where.in.join(' or ')}` : '';
+  const out = [throws(dup, '23505', `${x.tag} (${cols}) cannot be taken twice${when}`)];
+  const status = x.e.fields.find((f) => f.column === a.where?.column);
+  const off = status?.enumValues?.find((s) => !a.where?.in.includes(s));
+  if (a.where && off) {
+    const o = { [a.where.column]: lit(off) };
+    const two = `${copyRow(x.e, x.id, x.fresh(), o)}; ${copyRow(x.e, x.id, x.fresh(), o)}`;
+    out.push(lives(two, `${x.tag} rows that are ${off} do not count`));
+  }
+  out.push(direct(dup, none(a, `${x.tag} a direct insert leaves no repeated (${cols})`)));
+  return out;
+}
+
+function checkValues(test: CheckTest, other: string | null) {
+  if (test.op === 'range')
+    return test.min !== null
+      ? { bad: String(test.min - 1), edge: String(test.min) }
+      : { bad: String((test.max ?? 0) + 1), edge: String(test.max ?? 0) };
+  if (test.op === 'length')
+    return { bad: `repeat('x', ${test.max + 1})`, edge: `repeat('x', ${test.max})` };
+  if (test.op === 'in') return { bad: `'goship_not_allowed'`, edge: lit(test.values[0]!) };
+  return { bad: ['<', '>', '<>'].includes(test.comparator) ? q(other!) : null, edge: null };
+}
+
+function checkTests(a: A<'check'>, x: Ctx): string[] {
+  const { bad, edge } = checkValues(a.test, a.other);
+  if (!bad) return [];
+  const set = (v: string) => `update ${tbl(a)} set ${q(a.column)} = ${v} where id = ${lit(x.id)}`;
+  const col = `${a.table}.${a.column}`;
+  return [
+    throws(set(bad), '23514', `${x.tag} ${col} refuses a value outside the rule`),
+    ...(edge ? [lives(set(edge), `${x.tag} ${col} accepts the boundary value`)] : []),
+    direct(set(bad), none(a, `${x.tag} a direct update leaves no ${col} outside the rule`)),
+  ];
+}
+
+function exclusionTests(a: A<'exclusion'>, x: Ctx): string[] {
+  const on = a.active ? { [a.active.column]: lit(a.active.in[0]!) } : {};
+  const len = `(${q(a.end)} - ${q(a.start)})`;
+  /** A copy `days` later, `minutes` after that, or starting where that copy ends. */
+  const row = (days: number, minutes: number, after = false) => {
+    const start = `${q(a.start)} + interval '${days} days ${minutes} minutes'${after ? ` + ${len}` : ''}`;
+    return copyRow(x.e, x.id, x.fresh(), { ...on, [a.start]: start, [a.end]: `${start} + ${len}` });
+  };
+  const overlap = (d: number) => `${row(d, 0)}; ${row(d, 30)}`;
+  const res = a.resource;
+  return [
+    throws(overlap(20), '23P01', `${x.tag} ${a.table}: an overlapping ${res} row is refused`),
+    lives(
+      `${row(10, 0)}; ${row(10, 0, true)}`,
+      `${x.tag} ${a.table}: back-to-back ${res} rows are allowed`,
+    ),
+    direct(overlap(30), none(a, `${x.tag} a direct insert leaves no overlapping ${res} rows`)),
+  ];
+}
+
+function referenceTests(a: A<'reference'>, x: Ctx): string[] {
+  const set = `update ${tbl(a)} set ${q(a.column)} = gen_random_uuid() where id = ${lit(x.id)}`;
+  const col = `${a.table}.${a.column}`;
+  return [
+    throws(set, '23503', `${x.tag} ${col} cannot point at a missing ${a.to} row`),
+    direct(set, none(a, `${x.tag} a direct update leaves no ${col} pointing nowhere`)),
+  ];
+}
+
+export function invariantTests(
+  c: BackendContractContent,
+  ordered: ContractEntity[],
+  ids: Map<string, string>,
+): string[] {
+  const out: string[] = [];
+  invariantPlan(c).artifacts.forEach((a, k) => {
+    const e = ordered.find((z) => z.name === a.entity);
+    if (!e) return;
+    let n = 0x20 + k * 16;
+    const x: Ctx = {
+      e,
+      id: ids.get(e.name)!,
+      fresh: () => rowId(ordered.indexOf(e), n++),
+      tag: a.ids.map((i) => `[${i}]`).join(' '),
+    };
+    out.push(...markers(a));
+    if (a.kind === 'unique') out.push(...uniqueTests(a, x));
+    if (a.kind === 'check') out.push(...checkTests(a, x));
+    if (a.kind === 'exclusion') out.push(...exclusionTests(a, x));
+    if (a.kind === 'reference') out.push(...referenceTests(a, x));
+    if (a.kind === 'immutable') out.push(...immutableTests(a, x));
+    if (a.kind === 'transition') out.push(...transitionTests(a, x));
+  });
+  return out;
+}

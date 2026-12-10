@@ -36,7 +36,7 @@ export function fieldNamed(e: ContractEntity, name: string): Got<FieldRef> {
   return ok({ entity: e.name, field: r.field.name });
 }
 
-export const fieldOf = (c: C, r: FieldRef) =>
+export const fieldOf = (c: Pick<C, 'entities'>, r: FieldRef) =>
   c.entities.find((e) => e.name === r.entity)?.fields.find((f) => f.name === r.field);
 
 /**
@@ -70,7 +70,7 @@ export function pathFrom(
 }
 
 /** The states a field can take: its state machine, else its enum values; null when neither. */
-export function statesOf(c: C, r: FieldRef): string[] | null {
+export function statesOf(c: Pick<C, 'entities' | 'stateMachines'>, r: FieldRef): string[] | null {
   const f = fieldOf(c, r);
   const m = c.stateMachines.find(
     (s) => s.entity === r.entity && (s.field === r.field || s.field === f?.column),

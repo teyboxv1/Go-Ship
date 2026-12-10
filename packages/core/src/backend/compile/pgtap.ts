@@ -1,6 +1,7 @@
 import type { BackendContractContent } from '@go-ship/schemas';
 import { asUser, insert, rowId, upsert, USER_A, USER_B } from './pgtap-fixtures';
 import { integrityTests } from './pgtap-integrity';
+import { invariantTests } from './invariants';
 import { compileRpcs } from './rpc';
 import { hiddenRows, hiddenTests, inSlice } from './pgtap-slices';
 import { ANON } from '../access/needs';
@@ -22,16 +23,11 @@ const ownRoles = (c: C) => [
   ),
 ];
 
-/**
- * pgTAP tests compiled from the contract (run with `supabase test db`). Every assertion maps to
- * a contract fact: tables and keys exist, RLS is on, unique groups refuse duplicates, money cannot
- * go negative, a user never sees another user's rows, guests see no personal rows, functions exist.
- */
-export function compilePgTap(c: C): { sql: string; assertions: number } {
+/** The fixture rows every suite starts from (user B owns every personal row). Tests reuse it. */
+export function fixtureRows(c: C) {
   const ordered = orderTables(c.entities);
   // A profile row's id is the user's id (user B owns every personal row).
   const ids = new Map(ordered.map((e, i) => [e.name, ownsItself(e) ? USER_B : rowId(i)]));
-  const t: string[] = [];
   const setup = [
     `insert into auth.users (id, email) values (${lit(USER_A)}, 'a@test.local'), (${lit(USER_B)}, 'b@test.local') on conflict (id) do nothing;`,
     // A profile row already exists (created by the sign-up trigger): the fixture fills it in.
@@ -46,6 +42,17 @@ export function compilePgTap(c: C): { sql: string; assertions: number } {
         `insert into public.user_roles (user_id, role) values (${lit(USER_A)}, ${lit(r)}), (${lit(USER_B)}, ${lit(r)}) on conflict do nothing;`,
     ),
   ];
+  return { ordered, ids, setup };
+}
+
+/**
+ * pgTAP tests compiled from the contract (run with `supabase test db`). Every assertion maps to
+ * a contract fact: tables and keys exist, RLS is on, unique groups refuse duplicates, money cannot
+ * go negative, a user never sees another user's rows, guests see no personal rows, functions exist.
+ */
+export function compilePgTap(c: C): { sql: string; assertions: number } {
+  const { ordered, ids, setup } = fixtureRows(c);
+  const t: string[] = [];
 
   for (const e of ordered) {
     t.push(`select has_table('public', ${lit(e.table)}, ${lit(`table ${e.table} exists`)});`);
@@ -132,6 +139,8 @@ export function compilePgTap(c: C): { sql: string; assertions: number } {
     );
 
   t.push(...integrityTests(c, ordered, ids));
+  // C3-B: the [INV-n] cases of typed database rules (last: they add rows of their own).
+  t.push(...invariantTests(c, ordered, ids));
 
   const assertions = t.length;
   const sql = [

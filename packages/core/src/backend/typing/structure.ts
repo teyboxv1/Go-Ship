@@ -1,4 +1,11 @@
-import type { ColumnCheck, ContractEntity, FieldRef, Invariant, RuleSpec } from '@go-ship/schemas';
+import type {
+  ColumnCheck,
+  ContractEntity,
+  Exclusion,
+  FieldRef,
+  Invariant,
+  RuleSpec,
+} from '@go-ship/schemas';
 import { isMiss, resolveLocation, uniqueColumns } from '../resolve';
 import { locationOps } from '../rules/critical';
 import { miss, ok, statesOf, type C, type Got } from './refs';
@@ -21,7 +28,8 @@ const refOf = (e: ContractEntity, column: string): FieldRef | null => {
   return f ? { entity: e.name, field: f.name } : null;
 };
 
-function checkSpec(e: ContractEntity, k: ColumnCheck): RuleSpec | null {
+/** A structure check as a `check` spec (C3-B reuses the constraint when the specs match). */
+export function checkSpec(e: ContractEntity, k: ColumnCheck): RuleSpec | null {
   const field = refOf(e, k.column);
   if (!field) return null;
   if (k.kind === 'range')
@@ -53,18 +61,25 @@ function onColumns(c: C, e: ContractEntity, cols: string[]): RuleSpec | null {
     (z) =>
       cols.includes(z.resource) && cols.every((col) => [z.resource, z.start, z.end].includes(col)),
   );
-  const [resource, start, end] = x ? [x.resource, x.start, x.end].map((col) => refOf(e, col)) : [];
-  if (x && resource && start && end) {
-    const status = x.statusColumn ? refOf(e, x.statusColumn) : null;
-    const states = status ? statesOf(c, status) : null;
-    const active = states?.filter((s) => !x.ignoreStatuses.includes(s));
-    const activeWhere =
-      status && active?.length && x.ignoreStatuses.length ? { field: status, in: active } : null;
-    if (x.ignoreStatuses.length && !activeWhere) return null;
-    return { kind: 'exclusion', entity: e.name, resource, start, end, activeWhere };
-  }
   // A link on the column is not evidence: "one active pledge per sapling" sits on a link too.
-  return null;
+  return x ? exclusionSpec(c, e, x) : null;
+}
+
+/** A structure no-overlap rule as an `exclusion` spec (null when its statuses do not resolve). */
+export function exclusionSpec(
+  c: Pick<C, 'entities' | 'stateMachines'>,
+  e: ContractEntity,
+  x: Exclusion,
+): RuleSpec | null {
+  const [resource, start, end] = [x.resource, x.start, x.end].map((col) => refOf(e, col));
+  if (!resource || !start || !end) return null;
+  const status = x.statusColumn ? refOf(e, x.statusColumn) : null;
+  const states = status ? statesOf(c, status) : null;
+  const active = states?.filter((s) => !x.ignoreStatuses.includes(s));
+  const activeWhere =
+    status && active?.length && x.ignoreStatuses.length ? { field: status, in: active } : null;
+  if (x.ignoreStatuses.length && !activeWhere) return null;
+  return { kind: 'exclusion', entity: e.name, resource, start, end, activeWhere };
 }
 
 export function fromStructure(c: C, v: Invariant, critical: boolean): Got<RuleSpec> {

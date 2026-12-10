@@ -1,3 +1,4 @@
+import { invariantRollbackSql } from '../compile/invariants';
 import { removedObjectsSql } from '../compile/security-update';
 import { lit } from '../compile/sql';
 import { securityPlan } from './delta';
@@ -98,14 +99,24 @@ rollback;
 
 export function rollbackSql(ctx: ChainContext, from: Rev, to: Rev): string {
   const { steps } = schemaDiff(from.contract, to.contract, ctx.sql.identity);
-  const undo = steps
-    .filter((s) => s.rollback)
-    .map((s) => s.rollback!)
-    .reverse();
+  // C3-B: the rule artifacts this revision added go first (they may sit on columns undone below).
+  const rules = invariantRollbackSql(from.contract, to.contract);
+  const undo = [
+    ...rules,
+    ...steps
+      .filter((s) => s.rollback)
+      .map((s) => s.rollback!)
+      .reverse(),
+  ];
   const k = to.revision;
   return `${header([
     `ROLLBACK r${k} → r${from.revision} (${ctx.sql.stack}). Runs only when the ledger is at r${k} (installed by its delta).`,
     'It removes the reversible structure the delta added (rules, uniques, indexes, a required flag, a default)',
+    ...(rules.length
+      ? [
+          'and the goship:INV-n constraints, indexes and triggers of typed rules this revision added,',
+        ]
+      : []),
     `and moves the ledger back to r${from.revision}. It NEVER re-creates a policy, grant, function or helper:`,
     `the database keeps r${k}'s access, which removed vulnerable access on purpose. Tables and columns`,
     `the delta added stay (they hold data). Read goship/recovery/r${k}.md before running it.`,
