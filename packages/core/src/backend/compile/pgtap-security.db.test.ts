@@ -1,8 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import { compileSample } from '../test-compile';
-import { SAMPLES } from '../test-fixtures';
+import { perfume, SAMPLES } from '../test-fixtures';
 import { GRANT_FIXTURES, withConfirmedGrants } from '../test-fixtures-grants';
 import { marketplaceSellers } from '../test-fixtures-seller';
+import { typedSample } from '../test-fixtures-typed';
 import { withoutHeld } from '../validate/holds';
 import { compileSecurityTap } from './pgtap-security';
 import { freshDb, sqlOf, tap, testEngine } from './test-db';
@@ -15,6 +16,8 @@ import { freshDb, sqlOf, tap, testEngine } from './test-db';
 
 const CONTRACTS = [
   ...[...SAMPLES, marketplaceSellers].map((s) => ({ name: s.name, c: compileSample(s) })),
+  // C3-C1: the shipped stock and price triggers under the generated security suite.
+  { name: 'perfume-typed', c: compileSample(typedSample(perfume)) },
   ...GRANT_FIXTURES.map((fx) => ({
     name: fx.name,
     c: withConfirmedGrants(fx, compileSample(fx.sample)),

@@ -7,6 +7,8 @@ import { typedSample } from '../../test-fixtures-typed';
 import { review, UNFAMILIAR } from '../../test-fixtures-unfamiliar';
 import { freshDb, sqlOf, tap, testEngine } from '../test-db';
 import { invariantPlan, type InvArtifact } from '.';
+import { capacityDropSql } from './capacity-sql';
+import { derivedDropSql } from './derived-sql';
 
 /*
  * T-INV-3 (C3-B): the typed database rules of every fixture, compiled and run on a real database
@@ -79,6 +81,9 @@ async function run(c: C, mutate = '') {
 /** The SQL that switches an artifact off (a reused structure constraint is dropped too). */
 const disable = (a: InvArtifact) => {
   const t = `public."${a.table}"`;
+  // C3-C1: rollback never drops these (plan §9.3); only this mutation does.
+  if (a.kind === 'capacity') return capacityDropSql(a);
+  if (a.kind === 'derived') return derivedDropSql(a);
   if (a.kind === 'immutable' || a.kind === 'transition')
     return `drop trigger "${a.name}" on ${t};${a.kind === 'immutable' ? ` drop trigger if exists "${a.name}_truncate" on ${t};` : ''}`;
   if (a.kind === 'unique' && !a.reused) return `drop index public."${a.name}";`;
@@ -109,7 +114,9 @@ describe(`T-INV-3 typed database rules (${testEngine()})`, () => {
   it('covers every database kind with a mutation', () => {
     const kinds = new Set([...picks.values()].map((p) => p.a.kind));
     expect([...kinds].sort()).toEqual([
+      'capacity',
       'check',
+      'derived',
       'exclusion',
       'immutable',
       'reference',

@@ -47,6 +47,10 @@ const SURVIVORS: Record<string, Record<string, string>> = {
     'barber-revoked': SURVIVOR_REASONS.anonStillRefused,
     travel: 'create_booking is already open to signed-out visitors; its tables keep refusing them',
     marketplace: SURVIVOR_REASONS.anonStillRefused,
+    // C3-C1: its stock rule is untyped, so placeOrder is held and no place_order ships to open
+    // (perfume-grants, whose draft types the rule, still kills this mutant).
+    perfume:
+      'place_order is held (untyped stock rule): its tables keep refusing signed-out visitors',
   },
   'field-restriction': { coffee: SURVIVOR_REASONS.rlsMasksColumns },
   'rpc-guard': {

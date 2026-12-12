@@ -2,6 +2,7 @@ import type { BackendContractContent, CheckTest, ContractEntity } from '@go-ship
 import { copyRow, rowId } from '../pgtap-fixtures';
 import { lit, q } from '../sql';
 import { brokenSql } from './broken';
+import { capacityTests, derivedTests, serverFunction } from './pgtap-server';
 import { immutableTests, transitionTests } from './pgtap-triggers';
 import { invariantPlan, type InvArtifact } from './plan';
 import { direct, lives, tbl, throws, type Ctx } from './tap';
@@ -21,6 +22,8 @@ const none = (a: InvArtifact, name: string) =>
 
 /** The lookup of an artifact's comment (its `goship:INV-n` marker). */
 function commentOf(a: InvArtifact): string {
+  if (a.kind === 'capacity' || a.kind === 'derived')
+    return `obj_description(to_regprocedure(${lit(`public.${q(serverFunction(a))}()`)}), 'pg_proc')`;
   if (a.kind === 'unique' && !a.reused)
     return `obj_description(to_regclass(${lit(`public.${q(a.name)}`)}), 'pg_class')`;
   if (a.kind === 'immutable' || a.kind === 'transition')
@@ -111,7 +114,15 @@ export function invariantTests(
   ids: Map<string, string>,
 ): string[] {
   const out: string[] = [];
-  invariantPlan(c).artifacts.forEach((a, k) => {
+  const artifacts = invariantPlan(c).artifacts;
+  // C3-C1: copies of a counted row need enough left on every parent (derived cases).
+  const plenty = (table: string) =>
+    artifacts.flatMap((b) =>
+      b.kind === 'capacity' && b.table === table && 'column' in b.limit
+        ? [`update public.${q(b.parentTable)} set ${q(b.limit.column)} = 1000`]
+        : [],
+    );
+  artifacts.forEach((a, k) => {
     const e = ordered.find((z) => z.name === a.entity);
     if (!e) return;
     let n = 0x20 + k * 16;
@@ -128,6 +139,8 @@ export function invariantTests(
     if (a.kind === 'reference') out.push(...referenceTests(a, x));
     if (a.kind === 'immutable') out.push(...immutableTests(a, x));
     if (a.kind === 'transition') out.push(...transitionTests(a, x));
+    if (a.kind === 'capacity') out.push(...capacityTests(a, x, ids.get(a.parentEntity)!));
+    if (a.kind === 'derived') out.push(...derivedTests(a, x, plenty(a.table)));
   });
   return out;
 }

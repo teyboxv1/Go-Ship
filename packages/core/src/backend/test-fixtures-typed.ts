@@ -137,7 +137,12 @@ export const TYPED_RULES: Record<string, readonly Typed[]> = {
   ],
   workshop: [
     ['Review moves the task', 'transition', 'Task.status todo>review', true],
-    ['Last seat once', 'check', 'Seat.left 0..', true],
+    [
+      'Last seat once',
+      'capacity',
+      'SeatTaking per seat limit Seat.left remaining via takeSeat',
+      true,
+    ],
     ['Reviewed before done', 'transition', 'Task.status review>done', true],
   ],
   directory: [POSTS],

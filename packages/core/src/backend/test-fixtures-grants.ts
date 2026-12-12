@@ -5,6 +5,7 @@ import { f, type Sample } from './test-fixture-helpers';
 import { barber, perfume } from './test-fixtures';
 import { review } from './test-fixtures-unfamiliar';
 import { marketplaceSellers } from './test-fixtures-seller';
+import { typedSample } from './test-fixtures-typed';
 
 /*
  * Controlled confirmed-grant fixtures (C2-C staged activation, tests and CI only). Each takes a
@@ -51,10 +52,13 @@ export const barberGrants: GrantFixture = {
   ],
 };
 
-/** Perfume: the proposals, with the shopper's own profile narrowed to id and name. */
+/**
+ * Perfume: the proposals, with the shopper's own profile narrowed to id and name. C3-C1: its draft
+ * types the stock rule, so placeOrder is live with stock enforced (an untyped one is held).
+ */
 export const perfumeGrants: GrantFixture = {
   name: 'perfume-grants',
-  sample: perfume,
+  sample: typedSample(perfume),
   decide: (c) => {
     const profile = c.grants.find((g) => g.entity === 'Customer' && g.action === 'read')!;
     return [

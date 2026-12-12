@@ -149,12 +149,14 @@ describe('T-EFFECT-1: explicit operation effects', () => {
     expect(adapter('submitReview')).toBeUndefined();
   });
 
-  it('unresolved scope: C0 still holds it, whatever its effect', () => {
+  it('a link callers may not read: C0 still holds it, whatever its effect', () => {
+    // C3-C1 (E1): taking a seat creates a SeatTaking; members may not read seats, so the link
+    // to one cannot be checked and the operation stays held (never released by C3-C).
     const o = opOf('takeSeat');
-    expect([o.effect, o.transport, o.idempotent]).toEqual(['update', 'rpc', true]);
+    expect([o.effect, o.transport, o.idempotent]).toEqual(['create', 'rpc', true]);
     expect(held.has('takeSeat')).toBe(true);
     expect(
-      c.validation.some((f) => f.code === 'unresolved-permission' && f.subject === 'takeSeat'),
+      c.validation.some((f) => f.code === 'linked-row-unreadable' && f.subject === 'takeSeat'),
     ).toBe(true);
     expect(rpc('takeSeat')).toBeUndefined();
   });

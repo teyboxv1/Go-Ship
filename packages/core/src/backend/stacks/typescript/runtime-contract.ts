@@ -8,6 +8,7 @@ import { inputColumns } from '../../compile/rpc-parts';
 import { opRoute } from '../../api/routes';
 import { camel } from '../../names';
 import { listQuery } from './list-query';
+import { compiledServerRules, runtimeRules } from './runtime-rules';
 
 const USER = '{{user}}';
 
@@ -50,6 +51,8 @@ const runtimeRoles = (
  * their inputs and safety settings, and status flows. Everything the engine needs, nothing else.
  */
 export function runtimeContract(c: BackendContractContent) {
+  const compiled = compiledServerRules(c);
+  const rules = runtimeRules(c);
   return {
     // `granted` roles must be in user_roles; `signed-in` roles act on their own rows (C0).
     // C2-C: a role a confirmed grant names is `granted`; "any signed-in user" is `@signed-in`.
@@ -93,6 +96,9 @@ export function runtimeContract(c: BackendContractContent) {
     ),
     // C2 remediation: the role check per policy and per operation (never one switch per role).
     policies: c.policies.map((p) => ({ ...p, checked: policyChecksRole(c, p) })),
+    // C3-C1: capacity and derived rules the database enforces (their suites prove it). Only when
+    // one ships, so an app without them (travel while withheld) is byte-identical to before.
+    ...(rules.capacity.length || rules.derived.length ? { rules } : {}),
     operations: c.operations
       .filter((o) => o.transport === 'http')
       .map((op) => {
@@ -140,8 +146,9 @@ export function runtimeContract(c: BackendContractContent) {
                 .filter((t) => t.operation === op.id)
                 .map((t) => ({ field: m.field, ...t })),
             ),
+          // A rule the database already enforces (C3-C1 capacity, derived) is no TODO.
           rules: c.invariants
-            .filter((v) => v.location === op.id)
+            .filter((v) => v.location === op.id && !compiled.has(v.id))
             .map((v) => `${v.id} (${v.source}): ${v.statement}`),
         };
       }),

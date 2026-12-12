@@ -109,7 +109,8 @@ export function nestedSql(c: C, op: Operation): NestedSql {
       if (lockT && ref) out.locked.push(lock);
       if (lockT && ref)
         out.before.push(
-          `  perform 1 from public.${q(lockT.table)} where id in (select ${cast(ne, ref.field, ref.key, 'x')} from jsonb_array_elements(payload->${lit(n.key)}) x) for update;`,
+          // Sorted (C3-C1): two writes over the same rows lock them in one order, never a deadlock.
+          `  perform 1 from public.${q(lockT.table)} where id in (select ${cast(ne, ref.field, ref.key, 'x')} from jsonb_array_elements(payload->${lit(n.key)}) x) order by id for update;`,
         );
     }
     out.before.push(...r.checks);

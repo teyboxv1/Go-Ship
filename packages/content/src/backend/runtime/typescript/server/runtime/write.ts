@@ -31,6 +31,29 @@ export function assertMayCreate(x: WriteCtx, entity: string) {
 }
 
 /**
+ * C3-C1: locks every contested parent of the whole write (an order's products) in one sorted
+ * order before anything is written, so two writes over the same rows never deadlock. The capacity
+ * trigger stays correct without it; this only keeps concurrent orders from aborting each other.
+ */
+export async function lockSorted(x: WriteCtx, tx: Db, groups: { entity: string; values: Row }[]) {
+  const wanted = new Map<string, Set<string>>();
+  for (const { entity, values } of groups) {
+    const e = x.c.entities[entity];
+    for (const lock of x.op.locks) {
+      const target = x.c.entities[lock];
+      const link = e?.columns.find((col) => col.ref === lock && values[col.column] != null);
+      if (!target || !link) continue;
+      const ids = wanted.get(target.table) ?? new Set<string>();
+      ids.add(String(values[link.column]));
+      wanted.set(target.table, ids);
+    }
+  }
+  for (const table of [...wanted.keys()].sort())
+    for (const id of [...wanted.get(table)!].sort())
+      await rows(tx, sql`select 1 from ${ident(table)} where id = ${id}::uuid for update`);
+}
+
+/**
  * Fills what the server owns before the business rule runs: row locks on contested parents (a
  * product's stock), the owner, tenant membership and snapshots (a line's price at checkout).
  */

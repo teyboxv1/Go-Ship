@@ -22,7 +22,9 @@ export const workshop: Sample = {
       entity('Review', [f('task', 'Task id'), f('verdict', 'string')]),
       entity('Invoice', [f('project', 'Project id'), f('total', 'number'), f('note', 'string')]),
       entity('InvoiceLine', [f('invoice', 'Invoice id'), f('amount', 'number')]),
-      entity('Seat', [f('project', 'Project id'), f('left', 'number')]),
+      entity('Seat', [f('project', 'Project id'), f('left', 'integer')]),
+      // C3-C1 (E1): taking a seat records who took which seat; Seat.left counts what is left.
+      entity('SeatTaking', [f('seat', 'Seat id')]),
     ],
     ['Member', 'Reviewer'],
     [
@@ -80,8 +82,19 @@ export const workshop: Sample = {
         'none',
         'create',
       ),
-      // Unresolved scope: a Member changing Seat rows of every project (C0 holds it).
-      op('takeSeat', 'command', 'authenticated', 'Seat', 'Member', 'left', 'lock:Seat', 'update'),
+      // C3-C1 (E1): taking a seat creates a SeatTaking (the member set by the server, never the
+      // input); Seat.left is taken under the seat lock. Held: members may not read seats, so the
+      // link to one cannot be checked (linked-row-unreadable).
+      op(
+        'takeSeat',
+        'command',
+        'authenticated',
+        'SeatTaking, Seat',
+        'Member',
+        'seat',
+        'lock:Seat',
+        'create',
+      ),
       // No declared effect: a draft stored before checkpoint B.
       op('frobTask', 'command', 'authenticated', 'Task', 'Member', 'title'),
     ],
@@ -112,6 +125,7 @@ export const workshop: Sample = {
       'Invoice: via Project',
       'InvoiceLine: via Invoice',
       'Seat: via Project',
+      'SeatTaking: member',
     ],
     checks: [],
     derived: [],

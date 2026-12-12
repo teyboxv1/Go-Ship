@@ -5,7 +5,8 @@ import { accessSql } from '../compile/rls';
 import { compiledModel } from '../migrate/versions';
 import { runtimeContract } from '../stacks/typescript/runtime-contract';
 import { compileSample } from '../test-compile';
-import { perfume, SAMPLES } from '../test-fixtures';
+import { perfume as storedPerfume, SAMPLES } from '../test-fixtures';
+import { typedSample } from '../test-fixtures-typed';
 import {
   barberGrants,
   marketplaceGrants,
@@ -17,6 +18,9 @@ import {
 import { UNFAMILIAR } from '../test-fixtures-unfamiliar';
 import { heldOperations, validateContract } from '../validate';
 import { grantSemantics } from './semantics';
+
+// C3-C1: the stock rule is typed, so placeOrder is live (an untyped draft holds it).
+const perfume = typedSample(storedPerfume);
 
 /*
  * C2-C staged activation: only confirmed, trusted, enforceable grants decide access, operation

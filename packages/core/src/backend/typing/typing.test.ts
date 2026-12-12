@@ -45,7 +45,8 @@ const EXPECTED: Record<string, string[]> = {
   workflow: [T('immutable'), T('unique'), U, T('unique')],
   grove: [T('unique'), T('check'), K('job')],
   facility: [T('exclusion'), U, U, K('job')],
-  workshop: [T('transition'), T('check'), T('transition')],
+  // C3-C1 (E1): "last seat once" is a remaining capacity over SeatTaking rows.
+  workshop: [T('transition'), T('capacity'), T('transition')],
   directory: [U],
   'directory-public': [U],
   'live-listings': [U, U],
@@ -68,8 +69,13 @@ describe.each(ALL.map((s): [string, Sample] => [s.name, s]))('typing: %s', (name
     }
   });
 
-  it('holds exactly the same operations, typed or not', () => {
-    expect([...heldOperations(typed)].sort()).toEqual([...heldOperations(base)].sort());
+  // C3-C1: an untyped transaction rule holds its operation; typing it into a kind whose artifact
+  // ships is the only release, and typing never holds anything new.
+  it('holds the same operations, typed or not, except one a shipped transaction rule releases', () => {
+    const held = heldOperations(base);
+    for (const id of heldOperations(typed)) expect(held.has(id), id).toBe(true);
+    const released = [...held].filter((id) => !heldOperations(typed).has(id));
+    expect(released).toEqual(name === 'perfume' ? ['placeOrder'] : []);
   });
 
   it('changes nothing but the rules and their decisions', () => {

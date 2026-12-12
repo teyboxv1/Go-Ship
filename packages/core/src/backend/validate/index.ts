@@ -12,6 +12,7 @@ import { normalization } from './normal';
 import { indexes, migrationSafety } from './schema-checks';
 import { narrowedFindings } from './security-changes';
 import { ruleHoldFinding, unenforcedFor } from '../rules/unenforced';
+import { unenforcedTransactionHolds } from '../rules/transaction-holds';
 import { heldOperations } from './holds';
 import { carryCritical, typeRules } from '../typing';
 
@@ -82,8 +83,12 @@ export function validateContract(
   // C2 remediation: every held operation also says which unenforced rule keeps it held.
   const held = { ...linked, validation: [...linked.validation, ...ruleHoldsOf(linked)] };
   // C3-A: rules typed last, against the final contract and its confirmed grants. Metadata only:
-  // nothing above reads it, so typing never changes an operation's state.
-  return typeRules(held, history);
+  // nothing above reads it.
+  const typed = typeRules(held, history);
+  // C3-C1: a transaction rule on an operation counts as enforced only by a shipped database
+  // artifact (never by a row lock): otherwise the operation is held. Typing can only hold here,
+  // never release (a hold above is kept whatever the typed kind).
+  return { ...typed, validation: [...typed.validation, ...unenforcedTransactionHolds(typed)] };
 }
 
 export { contractBlocked, heldOperations, operationBlocks, withoutHeld } from './holds';

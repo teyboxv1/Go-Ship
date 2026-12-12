@@ -136,6 +136,18 @@ jobs:
             exit 1
           fi
           grep -q "copies Perfume values only from rows the caller may see" mutation.log
+      # C3-C1: with the capacity trigger dropped, the stock cases must fail (the trigger is the
+      # enforcement on every path, not the runtime).
+      - name: Mutation check (perfume-typed, capacity trigger dropped)
+        working-directory: .tmp-ts/perfume-typed
+        run: |
+          f=$(ls server/db/migrations/*.sql | tail -1)
+          printf '\ndrop trigger "goship_capacity_order_items_perfume_id_take" on public."order_items";\n' >> "$f"
+          if npx vitest run > mutation.log 2>&1; then
+            echo "The suite passed without the capacity trigger: the tests do not protect stock." >&2
+            exit 1
+          fi
+          grep -q "never takes more than is left" mutation.log
 
   # Phase 2, Laravel stack: each sample's generated backend is copied over a fresh Laravel 13 app
   # (PHP 8.4, Sanctum, Pest), migrated twice on Postgres 16, and its generated Pest suite runs.
