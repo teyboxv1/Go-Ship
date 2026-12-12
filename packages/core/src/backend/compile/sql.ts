@@ -5,6 +5,7 @@ import { SUPABASE_IDENTITY, type Identity } from './identity';
 import { planIndexes } from './indexes';
 import { aggregateTriggers, caseInsensitiveIndexes, checkSql, exclusionSql } from './integrity-sql';
 import { invariantPlan, invariantsSql } from './invariants';
+import { preconditionsSql } from './preconditions';
 import { ownerRef, ownsItself, uniqueColumns } from '../resolve';
 
 type C = Pick<BackendContractContent, 'entities' | 'queryPatterns'> &
@@ -160,6 +161,7 @@ export function schemaExtrasSql(c: C, identity: Identity = SUPABASE_IDENTITY): s
     ...caseInsensitiveIndexes(c),
     ...aggregateTriggers(c, identity),
     ...invariantsSql(c, identity),
+    ...preconditionsSql(c, identity),
     ...(audited.length
       ? [
           `${UPDATED_AT}

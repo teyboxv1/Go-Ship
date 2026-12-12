@@ -3,6 +3,7 @@ import type { Rule } from '../rules/types';
 import { ident, rows, type Db, type Row } from './db';
 import { HttpError } from './errors';
 import { remember, replay } from './idempotency';
+import { checkPreconditions } from './preconditions';
 import { scope } from './policy';
 import { inputSchema } from './validate';
 import type { Entity, Operation, RuntimeContract, Viewer } from './types';
@@ -49,6 +50,8 @@ export async function create(x: Ctx, body: unknown, key: string | undefined) {
     ]);
     await prepare(x, tx, x.op.entity, values);
     for (const n of x.op.nested) for (const v of nested[n.key]!) await prepare(x, tx, n.entity, v);
+    // C3-C2: preconditions, on stored rows only, before the rule and the write.
+    await checkPreconditions(x.c, tx, x.op, x.viewer, { id: null, values });
     await x.rules[x.op.id]?.({
       tx,
       viewer: x.viewer,
@@ -83,8 +86,17 @@ export async function transition(x: Ctx, id: string, body: unknown) {
   const allowed = scope(x.c, x.op.entity, 'update', x.viewer, new Set(moves.map((m) => m.by)));
   if (!allowed) throw new HttpError(403, 'not_allowed', 'Not allowed.');
   const guards: SQL[] = [allowed];
+  const refused = () =>
+    new HttpError(409, 'not_allowed_now', 'This cannot change to ' + to + ' now, or not by you.');
   return x.db.transaction(async (tx) => {
     const input = (body ?? {}) as Record<string, unknown>;
+    // C3-C2: the caller's scope first, then the preconditions of this move, before the write.
+    await checkPreconditions(x.c, tx, x.op, x.viewer, {
+      id,
+      values: {},
+      scope: sql.join(guards, sql` or `),
+      denied: refused,
+    });
     await x.rules[x.op.id]?.({
       tx,
       viewer: x.viewer,
@@ -102,12 +114,7 @@ export async function transition(x: Ctx, id: string, body: unknown) {
         sql`, `,
       )}) and (${sql.join(guards, sql` or `)}) returning *`,
     );
-    if (!updated[0])
-      throw new HttpError(
-        409,
-        'not_allowed_now',
-        'This cannot change to ' + to + ' now, or not by you.',
-      );
+    if (!updated[0]) throw refused();
     return updated[0];
   });
 }

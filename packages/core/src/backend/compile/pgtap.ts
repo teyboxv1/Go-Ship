@@ -2,6 +2,7 @@ import type { BackendContractContent } from '@go-ship/schemas';
 import { asUser, insert, rowId, upsert, USER_A, USER_B } from './pgtap-fixtures';
 import { integrityTests } from './pgtap-integrity';
 import { invariantTests } from './invariants';
+import { preconditionTests } from './preconditions/pgtap';
 import { compileRpcs } from './rpc';
 import { hiddenRows, hiddenTests, inSlice } from './pgtap-slices';
 import { ANON } from '../access/needs';
@@ -141,6 +142,8 @@ export function compilePgTap(c: C): { sql: string; assertions: number } {
   t.push(...integrityTests(c, ordered, ids));
   // C3-B: the [INV-n] cases of typed database rules (last: they add rows of their own).
   t.push(...invariantTests(c, ordered, ids));
+  // C3-C2: the [INV-n] cases of compiled preconditions (through their functions, as user A).
+  t.push(...preconditionTests(c, ordered, ids));
 
   const assertions = t.length;
   const sql = [

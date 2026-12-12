@@ -1,4 +1,5 @@
 import { invariantRollbackSql, keptOnRollback } from '../compile/invariants';
+import { preconditionsKept } from '../compile/preconditions';
 import { removedObjectsSql } from '../compile/security-update';
 import { lit } from '../compile/sql';
 import { securityPlan } from './delta';
@@ -103,6 +104,8 @@ export function rollbackSql(ctx: ChainContext, from: Rev, to: Rev): string {
   const rules = invariantRollbackSql(from.contract, to.contract);
   // C3-C1: capacity and derived triggers stay (plan §9.3): a rollback never re-opens overselling.
   const kept = keptOnRollback(from.contract, to.contract);
+  // C3-C2: precondition guards stay too (their functions are never dropped by a rollback).
+  const guards = preconditionsKept(from.contract, to.contract);
   const undo = [
     ...rules,
     ...steps
@@ -126,6 +129,12 @@ export function rollbackSql(ctx: ChainContext, from: Rev, to: Rev): string {
       ? [
           `It KEEPS the capacity and derived-value protection r${k} added (${kept.join(', ')}):`,
           'rolling back never re-opens overselling or a forged server value.',
+        ]
+      : []),
+    ...(guards.length
+      ? [
+          `It KEEPS the precondition guards r${k} added (${guards.join(', ')}): the functions they`,
+          'guard stay, so a rollback never opens a direct write that skips their checks.',
         ]
       : []),
   ])}

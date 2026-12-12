@@ -98,7 +98,8 @@ export function runtimeContract(c: BackendContractContent) {
     policies: c.policies.map((p) => ({ ...p, checked: policyChecksRole(c, p) })),
     // C3-C1: capacity and derived rules the database enforces (their suites prove it). Only when
     // one ships, so an app without them (travel while withheld) is byte-identical to before.
-    ...(rules.capacity.length || rules.derived.length ? { rules } : {}),
+    // C3-C2: and the preconditions the runtimes check before an operation's write.
+    ...(rules.capacity.length || rules.derived.length || rules.preconditions ? { rules } : {}),
     operations: c.operations
       .filter((o) => o.transport === 'http')
       .map((op) => {

@@ -1,5 +1,6 @@
 import type { BackendContractContent } from '@go-ship/schemas';
 import { invariantPlan } from '../../compile/invariants';
+import { preconditionsPlan } from '../../compile/preconditions';
 import { inputColumns } from '../../compile/rpc-parts';
 
 /*
@@ -11,13 +12,43 @@ import { inputColumns } from '../../compile/rpc-parts';
 
 type C = BackendContractContent;
 
-/** Rule ids the shipped database artifacts compile: their rule file needs no TODO for them. */
+/**
+ * Rule ids the shipped pack compiles (C3-C1 database artifacts, C3-C2 preconditions): their rule
+ * file needs no TODO for them.
+ */
 export const compiledServerRules = (c: C) =>
-  new Set(
-    invariantPlan(c)
+  new Set([
+    ...invariantPlan(c)
       .artifacts.filter((a) => a.kind === 'capacity' || a.kind === 'derived')
       .flatMap((a) => a.ids),
-  );
+    ...preconditionsPlan(c).compiled.map((a) => a.id),
+  ]);
+
+/** C3-C2: the preconditions the runtimes check (only those of operations they serve). */
+export const runtimePreconditions = (c: C) =>
+  preconditionsPlan(c).compiled.map((a) => ({
+    rules: [a.id],
+    operation: a.operation,
+    table: a.table,
+    move: a.move,
+    ...(a.test.form === 'count'
+      ? {
+          form: 'count' as const,
+          child: a.test.child,
+          link: a.test.link,
+          where: a.test.where,
+          comparator: a.test.comparator,
+          n: a.test.n,
+          lock: a.test.lock,
+        }
+      : {
+          form: a.test.form,
+          start: { column: a.test.start.column, key: a.test.start.key },
+          steps: a.test.steps,
+          test: a.test.test,
+          values: a.test.values,
+        }),
+  }));
 
 /** Where the operation sends the counted row: its own input, or one nested group (order lines). */
 function placeOf(c: C, opId: string, entity: string, link: string, quantity: string | null) {
@@ -48,7 +79,10 @@ function placeOf(c: C, opId: string, entity: string, link: string, quantity: str
 
 export function runtimeRules(c: C) {
   const plan = invariantPlan(c);
+  const preconditions = runtimePreconditions(c);
   return {
+    // C3-C2: only when one compiles, so every other app's contract is byte-identical.
+    ...(preconditions.length ? { preconditions } : {}),
     capacity: plan.artifacts.flatMap((a) =>
       a.kind === 'capacity'
         ? [

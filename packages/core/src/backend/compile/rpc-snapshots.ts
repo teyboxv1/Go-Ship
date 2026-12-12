@@ -34,7 +34,13 @@ function readable(c: C, op: Operation, parent: ContractEntity): string {
 }
 
 /** Refuses the write when the row `id` links to is not one the caller may read. */
-function hiddenCheck(c: C, op: Operation, parent: ContractEntity, id: string, list?: string) {
+export function hiddenCheck(
+  c: C,
+  op: Operation,
+  parent: ContractEntity,
+  id: string,
+  list?: string,
+) {
   const hidden = `${id} is not null and not exists (select 1 from public.${q(parent.table)} p where p.id = ${id} and (${readable(c, op, parent)}))`;
   return [
     list
