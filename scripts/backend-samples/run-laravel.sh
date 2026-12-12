@@ -86,7 +86,11 @@ echo "::endgroup::"
 # enforcement on every path, not the engine).
 echo "::group::mutation check (perfume-typed, capacity trigger dropped)"
 prepare perfume-typed
-psql -v ON_ERROR_STOP=1 -q -c 'drop trigger "goship_capacity_order_items_perfume_id_take" on public."order_items";'
+# Pest's RefreshDatabase re-runs the migrations (migrate:fresh), which read this SQL file: the
+# mutant goes into the file, so the trigger stays dropped whenever the schema is rebuilt.
+drop='drop trigger if exists "goship_capacity_order_items_perfume_id_take" on public."order_items";'
+for f in "$work"/perfume-typed/database/migrations/sql/*.sql; do printf '\n%s\n' "$drop" >> "$f"; done
+psql -v ON_ERROR_STOP=1 -q -c "$drop"
 if (cd "$work/perfume-typed" && ./vendor/bin/pest --log-junit mutation.xml > mutation.log 2>&1); then
   echo "The suite passed without the capacity trigger: the tests do not protect stock." >&2
   exit 1
