@@ -92,6 +92,8 @@ final class Engine
                     $nested[$n['key']][] = $this->prepare($op, $n['entity'], $v);
                 }
             }
+            // C3-C2: preconditions, on stored rows only, before the rule and the write.
+            Preconditions::check($op, $this->viewer, null, $values);
             $ctx = new RuleContext($this->viewer, $input, $values, null, $op, $nested);
             RuleRunner::run($op['id'], $ctx);
 
@@ -222,13 +224,17 @@ final class Engine
         $bindings = $allowed[1];
         $class = $this->model($op);
 
-        return DB::transaction(function () use ($op, $id, $input, $field, $to, $froms, $guards, $bindings, $class): array {
+        $refused = fn (): HttpError => new HttpError(409, 'not_allowed_now', 'This cannot change to '.$to.' now, or not by you.');
+
+        return DB::transaction(function () use ($op, $id, $input, $field, $to, $froms, $guards, $bindings, $class, $refused): array {
+            // C3-C2: the caller's scope first, then the preconditions of this move, before the write.
+            Preconditions::check($op, $this->viewer, $id, [], ['('.implode(' or ', $guards).')', $bindings], $refused);
             RuleRunner::run($op['id'], new RuleContext($this->viewer, $input, [$field => $to], $id, $op));
             $model = $class::query()->whereKey($id)->whereIn($field, $froms)
                 ->whereRaw('('.implode(' or ', $guards).')', $bindings)
                 ->lockForUpdate()->first();
             if ($model === null) {
-                throw new HttpError(409, 'not_allowed_now', 'This cannot change to '.$to.' now, or not by you.');
+                throw $refused();
             }
             $model->forceFill([$field => $to])->save();
 

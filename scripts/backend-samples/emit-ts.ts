@@ -20,6 +20,10 @@ import { SAMPLES as BASE } from '../../packages/core/src/backend/test-fixtures';
 import { marketplaceSellers } from '../../packages/core/src/backend/test-fixtures-seller';
 import { typedSample } from '../../packages/core/src/backend/test-fixtures-typed';
 import { facility } from '../../packages/core/src/backend/test-fixtures-workflows';
+import {
+  REVIEW_TEST_ONLY,
+  reviewTestOnly,
+} from '../../packages/core/src/backend/test-fixtures-preconditions';
 
 // The seller sample adds tenant-owned operations (shop isolation) and a held operation.
 // C2-D: facility adds a reference to another shop's rows (equipment) a write must refuse.
@@ -39,6 +43,18 @@ const RUNS = [
     fx: null,
   })),
 ];
+// C3-C2 TEST ONLY: review with its two guarded operations generated anyway (Go Ship ships them
+// held), so the precondition evaluator and its [INV-n] cases run. Never a shipped pack.
+const TEST_ONLY = [{ name: REVIEW_TEST_ONLY, contract: reviewTestOnly('typescript') }];
+for (const t of TEST_ONLY.filter((x) => !only || x.name === only)) {
+  const dir = join(out, t.name);
+  rmSync(dir, { recursive: true, force: true });
+  for (const f of typescriptEmitter.files(t.contract, 1, backendContent.runtime)) {
+    mkdirSync(dirname(join(dir, f.path)), { recursive: true });
+    writeFileSync(join(dir, f.path), f.content);
+  }
+  console.log(`${t.name} (test only): written to ${dir}`);
+}
 for (const s of RUNS.filter((x) => !only || x.name === only)) {
   const caps = capabilityProfile(s.sample.blueprint, s.sample.spec, null);
   const validated = validateContract(

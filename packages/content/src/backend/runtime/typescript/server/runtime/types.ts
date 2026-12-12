@@ -142,9 +142,41 @@ export interface DerivedRule {
   sourceColumn: string;
 }
 
+/**
+ * C3-C2: a precondition the runtime checks inside the operation's transaction, before its write
+ * (`preconditions.ts`). Values come from stored rows (locked) and the signed-in viewer only.
+ */
+export type PreconditionRule = {
+  rules: string[];
+  operation: string;
+  table: string;
+  /** The state move it guards (`from` null: every move of the operation). */
+  move: { column: string; from: string | null; to: string } | null;
+} & (
+  | {
+      form: 'count';
+      child: string;
+      link: string;
+      where: { column: string; in: string[] } | null;
+      comparator: '<' | '<=' | '>' | '>=' | '=' | '<>';
+      n: number;
+      /** rows: count only the rows locked for share; parent: a trigger guards the parent row. */
+      lock: 'rows' | 'parent';
+    }
+  | {
+      form: 'actor' | 'linked';
+      /** key set: a create's link (already checked visible); else the stored row's column. */
+      start: { column: string; key: string | null };
+      steps: { table: string; column: string }[];
+      test: 'is' | 'is-not' | 'in' | 'not-in';
+      values: string[];
+    }
+);
+
 export interface TriggerRules {
   capacity: CapacityRule[];
   derived: DerivedRule[];
+  preconditions?: PreconditionRule[];
 }
 
 /** The signed-in user (or a guest): id and the roles an admin granted. */

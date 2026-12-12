@@ -99,3 +99,20 @@ failed="$(cd "$work/perfume-typed" && php -r 'foreach (simplexml_load_file("muta
 echo "$failed"
 grep -q "never takes more than is left" <<< "$failed"
 echo "::endgroup::"
+
+# C3-C2 (TEST ONLY pack): with the precondition evaluator skipped, the [INV-n] cases must fail.
+echo "::group::mutation check (review-preconditions, precondition evaluator skipped)"
+prepare review-preconditions
+engine="$work/review-preconditions/app/GoShip/Engine.php"
+test "$(grep -c 'Preconditions::check(' "$engine")" = 2
+sed -i 's/Preconditions::check(/(fn (...$skipped) => null)(/' "$engine"
+if grep -q 'Preconditions::check(' "$engine"; then exit 1; fi
+if (cd "$work/review-preconditions" && ./vendor/bin/pest --log-junit mutation.xml > mutation.log 2>&1); then
+  echo "The suite passed without the precondition evaluator: the tests do not protect it." >&2
+  exit 1
+fi
+failed="$(cd "$work/review-preconditions" && php -r 'foreach (simplexml_load_file("mutation.xml")->xpath("//testcase[failure or error]") as $t) echo $t["name"], PHP_EOL;')"
+echo "$failed"
+grep -q "\[INV-2\] decideManuscript: refused (422 rule_broken)" <<< "$failed"
+grep -q "\[INV-5\] submitReview: refused (422 rule_broken)" <<< "$failed"
+echo "::endgroup::"

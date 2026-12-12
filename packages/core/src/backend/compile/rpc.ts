@@ -14,6 +14,8 @@ import { linkChecks, snapshotSql } from './rpc-snapshots';
 import { totalsRpc } from './rpc-totals';
 import { cast, hasDefault, inputColumns } from './rpc-parts';
 import { ownerColumn } from './rls';
+import { PRE_DECLARE, preconditionSql } from './preconditions/rpc';
+import { idempotencyLines } from './rpc-idempotency';
 import { lit, q } from './sql';
 
 type C = BackendContractContent;
@@ -61,16 +63,20 @@ function body(c: C, op: Operation, e: ContractEntity) {
     const to = moves[0]!.to;
     const same = moves.filter((t) => t.to === to);
     const by = [...new Set(same.map((t) => t.by))];
+    const pre = preconditionSql(c, op);
     return {
       kind: 'transition' as const,
       complete: true,
       inputs: [],
+      declare: pre.length ? PRE_DECLARE : [],
       lines: [
         ...locks,
         // Out of scope first (42501, as RLS would refuse it), then the state check (P0001).
         `  if not exists (select 1 from public.${q(e.table)} where id = (payload->>'id')::uuid and (${moveGuard(c, e, by)})) then`,
         ...deny(`Not found or not yours`),
         `  end if;`,
+        // C3-C2: preconditions, on stored rows only, before the move.
+        ...pre,
         `  update public.${q(e.table)} set ${q(machine.field)} = ${lit(to)}`,
         `   where id = (payload->>'id')::uuid`,
         `     and ${q(machine.field)} in (${same.map((t) => lit(t.from)).join(', ')})`,
@@ -135,16 +141,19 @@ function body(c: C, op: Operation, e: ContractEntity) {
   );
   for (const f of missing)
     cols.push({ col: f.column, expr: `null /* TODO: set ${f.name} on the server */` });
+  const pre = preconditionSql(c, op);
   return {
     kind: 'insert' as const,
     complete: missing.length === 0 && nested.complete,
     inputs,
-    declare: nested.declare,
+    declare: [...(nested.declare ?? []), ...(pre.length ? PRE_DECLARE : [])],
     lines: [
       ...locks,
       ...todos,
       ...nested.before,
       ...snapshots.checks,
+      // C3-C2: preconditions, after the link checks and before the insert.
+      ...pre,
       `  insert into public.${q(e.table)} (${cols.map((x) => q(x.col)).join(', ')})`,
       `  values (${cols.map((x) => x.expr).join(', ')})`,
       `  returning to_jsonb(${q(e.table)}.*) into result;`,
@@ -181,23 +190,7 @@ export function compileRpcs(c: C): CompiledRpc[] {
           : [];
       const name = snake(op.id);
       const b = body(c, op, e);
-      const idem = op.idempotent
-        ? [
-            `  if idempotency_key is not null then`,
-            `    select response into result from public.idempotency_keys`,
-            `     where key = idempotency_key and operation = ${lit(op.id)} and user_id is not distinct from auth.uid();`,
-            `    if found then return result; end if;`,
-            `  end if;`,
-          ]
-        : [];
-      const save = op.idempotent
-        ? [
-            `  if idempotency_key is not null then`,
-            `    insert into public.idempotency_keys (key, operation, user_id, response)`,
-            `    values (idempotency_key, ${lit(op.id)}, auth.uid(), result);`,
-            `  end if;`,
-          ]
-        : [];
+      const { idem, save } = idempotencyLines(op);
       const roles = op.exposure === 'public' ? ['anon', 'authenticated'] : ['authenticated'];
       const sql = [
         `-- ${op.id}: ${op.source}`,

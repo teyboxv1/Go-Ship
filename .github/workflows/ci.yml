@@ -148,6 +148,21 @@ jobs:
             exit 1
           fi
           grep -q "never takes more than is left" mutation.log
+      # C3-C2 (TEST ONLY pack): with the precondition evaluator skipped, the [INV-n] cases must
+      # fail (the runtime checks before it writes; the database functions are another path).
+      - name: Mutation check (review-preconditions, precondition evaluator skipped)
+        working-directory: .tmp-ts/review-preconditions
+        run: |
+          f=server/runtime/handlers.ts
+          test "$(grep -c 'await checkPreconditions(' "$f")" = 2
+          sed -i 's/await checkPreconditions(/void (async (..._skipped: unknown[]) => undefined)(/' "$f"
+          if grep -q 'await checkPreconditions(' "$f"; then exit 1; fi
+          if npx vitest run > mutation.log 2>&1; then
+            echo "The suite passed without the precondition evaluator: the tests do not protect it." >&2
+            exit 1
+          fi
+          grep -q "\[INV-2\] decideManuscript: refused (422 rule_broken)" mutation.log
+          grep -q "\[INV-5\] submitReview: refused (422 rule_broken)" mutation.log
 
   # Phase 2, Laravel stack: each sample's generated backend is copied over a fresh Laravel 13 app
   # (PHP 8.4, Sanctum, Pest), migrated twice on Postgres 16, and its generated Pest suite runs.
