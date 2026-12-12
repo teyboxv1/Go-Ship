@@ -44,6 +44,14 @@ function goshipOrder(array $r, array $w, array $op, string $userId, int $left, a
     return [$parent, $body];
 }
 
+/** The caller gets every role the operation names (confirmed grants may require one). */
+function goshipAllow(array $op, string $userId): void
+{
+    foreach (array_intersect($op['roles'], GoShip::staffRoles()) as $role) {
+        GoShip::grantRole($userId, $role);
+    }
+}
+
 function goshipCounter(array $r, mixed $id): int
 {
     return (int) DB::table($r['parentTable'])->where('id', $id)->value($r['counter']);
@@ -73,6 +81,7 @@ foreach ($rules['capacity'] as $r) {
         }
         $q = $w['quantityKey'] ? 2 : 1;
         it("$tag {$w['operation']}: never takes more than is left (422); a refused write takes nothing", function () use ($r, $w, $op, $q) {
+            goshipAllow($op, $this->a->id);
             if ($w['quantityKey']) {
                 [$parent, $body] = goshipOrder($r, $w, $op, $this->a->id, $q, [$q + 1]);
                 expect(GoShip::call($this, 'POST', GoShip::path($op), $this->a, $body)->status())->toBe(422);
@@ -90,6 +99,7 @@ foreach ($rules['capacity'] as $r) {
         });
         if ($w['group'] !== null && $w['quantityKey']) {
             it("$tag {$w['operation']}: two lines over one row cannot oversell; nothing is taken", function () use ($r, $w, $op) {
+                goshipAllow($op, $this->a->id);
                 [$parent, $body] = goshipOrder($r, $w, $op, $this->a->id, 3, [2, 2]);
                 expect(GoShip::call($this, 'POST', GoShip::path($op), $this->a, $body)->status())->toBe(422);
                 expect(goshipCounter($r, $parent['id']))->toBe(3);
