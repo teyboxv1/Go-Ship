@@ -1,6 +1,6 @@
 # C3-C2: count, linked and actor preconditions
 
-Status: implemented on branch `c3-c2-preconditions` from `main` at `8246acd` (C3-C1 merged; post-merge CI run 48970465898 green on all four jobs). Not merged. C3-D, C3-E and C3-F have not started. Nothing was deployed, no production database was touched, and no paid AI call was made.
+Status: **closed**. Merged to `main` as PR #16, merge commit `2439dc6` (parents `8246acd` and `91d53f1`), on 2026-12-12 after final acceptance (§11). It was implemented on branch `c3-c2-preconditions` from `main` at `8246acd`. C3-D, C3-E and C3-F have not started. Nothing was deployed, no production database was touched, and no paid AI call was made.
 
 Plan: `2026-12-c3c2-plan.md` (approved, D1–D4 = A, binding corrections §8.1–8.7).
 
@@ -279,7 +279,7 @@ Local runs on 2026-12-12 used PGlite plus a scratch PostgreSQL **18.4** cluster.
 | every `.db.test.ts` on PG 18                               | 41 files, 289 passed, 0 failed. This includes the count matrix (39), fail-closed (6), mutations (8 + 3 lock mutants) and concurrency (7).                                                                                                                                                                                                                        |
 | full `pnpm test`                                           | only the known `apps/mcp-server/test/host-mode.test.ts` failure, which fails identically on untouched `main` on this machine                                                                                                                                                                                                                                     |
 | CI run 49010434607 at `5413654` (before this verification) | all 4 jobs green. **postgres** (PG 16): 38 files, 243 passed, with the T-CONC-PRE and lock-mutation tests executed, not skipped. **laravel**: the `review-preconditions` Pest suite passed 22 (including `[INV-2]`/`[INV-5]` and held ops 404), and the evaluator-skipped mutant failed both `[INV-n]` cases. **typescript**: the evaluator mutant was detected. |
-| CI on the final commit                                     | recorded in the PR                                                                                                                                                                                                                                                                                                                                               |
+| CI on the final commit `91d53f1`                           | push run 49014425457 and PR run 49015725142: all 4 jobs green. **postgres** (PG 16): 41 files, 289 passed, with the count matrix (39), lock mutants (3), fail-closed (6) and concurrency (7) executed, none skipped. **laravel**: the `review-preconditions` suite passed and its mutation check passed.                                                         |
 
 **Verdict:** GO to merge C3-C2 as a contained change, once CI on the final commit is green. The only defect found, the repeatable-read stale count, is corrected and covered by tests and a mutant.
 
@@ -289,3 +289,32 @@ Releasing any operation remains NO-GO. It needs separate approval, and decideMan
 
 - PostgREST's HTTP 400 for `23514` is documented, not executed, because no PostgREST runs in CI.
 - The runtime (TS/Laravel) repeatable-read refusal is mirrored code that is not executed by the runtime suites.
+
+## 11. Merge and closure
+
+**Pre-merge checks** (final acceptance, 2026-12-12):
+
+- PR #16 targeted `main`. `main` (`8246acd`) was an ancestor of the head `91d53f1`. The diff holds only the C3-C2 implementation, its tests, the CI mutation steps and this document.
+- CI on `91d53f1`: all 4 jobs green on both the push run (49014425457) and the PR run (49015725142).
+- **No held operation became executable**: the hold matrix (§7) matches `8246acd`. The shipped-pack diff (§8), re-run after the final fix, still shows Supabase changing only by the compiler version. There are no grant, policy or role changes, so C2 authorization is not widened.
+- **No historical migration was rewritten**: no `.sql` or migration file is in the diff.
+- **Merging could not deploy or migrate anything**: the repository's only workflow is `ci.yml`, which migrates only CI service containers. There is no deploy configuration.
+- Merged with the established merge-commit strategy, pinned to the approved head.
+
+**Post-merge:** `main` HEAD is `2439dc6`, and its tree is identical to `91d53f1`. Post-merge CI: run 49017217108 on `2439dc6`, all 4 jobs green (check, postgres, typescript, laravel).
+
+**Evidence retained in the repository** (all run in CI):
+
+- concurrency: `concurrency.db.test.ts`, `count-matrix.db.test.ts` (+ `matrix-world.ts`);
+- mutations: `mutation.db.test.ts`, `mutation-race.db.test.ts` (+ `mutants.ts`), and the TS and Laravel evaluator mutation steps;
+- fail-closed inputs: `fail-closed.db.test.ts`;
+- test-only isolation: `compile/test-only/isolation.test.ts` (import boundary and shipped packs) and `reachability.test.ts` (web, MCP and every package entry point). Normal generated packs still exclude held operations: the shipped-pack test covers every sample and review on all three stacks, and the generated Laravel and TS suites assert 404 for held `assignReviewer`/`listAssigned`.
+
+**Recorded finding: PostgreSQL isolation.** A parent-locked count (`<`, `<=`, `=`, `<>`) is exact only at read committed, where each statement takes a fresh snapshot after the parent lock is granted, or at serializable, where SSI aborts the conflict. At REPEATABLE READ it would count on a stale snapshot. The guard fails closed: the database function raises `25000 goship:INV-n: this check needs read committed or serializable isolation`, and the TS and Laravel runtimes answer 500 `isolation`. Row-locked counts (`>`, `>=`) are safe at every level. See §2.2.
+
+**C3-D prerequisites** (both must be met before any guarded operation is released):
+
+1. **Runtime REPEATABLE READ testing.** Execute the TypeScript and Laravel repeatable-read refusal inside the generated runtime suites, with the server's own transactions at repeatable read (today only the database-function guard is exercised), and confirm that read committed and serializable still pass there.
+2. **Multiple-target transition support** (separate prerequisite, D3). An operation that can move to more than one target (e.g. decideManuscript → accepted or rejected) must compile one guard per declared move, with tests for the rejected path. Today only the first target is compiled; a rule naming another target stays uncompiled and its operation stays held.
+
+Releasing an operation needs its own review and approval. C3-C2 is closed; C3-D planning may begin.
