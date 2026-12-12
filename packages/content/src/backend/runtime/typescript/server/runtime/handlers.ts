@@ -6,7 +6,15 @@ import { remember, replay } from './idempotency';
 import { scope } from './policy';
 import { inputSchema } from './validate';
 import type { Entity, Operation, RuntimeContract, Viewer } from './types';
-import { assertLinksVisible, assertMayCreate, insert, inputValues, prepare, value } from './write';
+import {
+  assertLinksVisible,
+  assertMayCreate,
+  insert,
+  inputValues,
+  lockSorted,
+  prepare,
+  value,
+} from './write';
 
 export interface Ctx {
   c: RuntimeContract;
@@ -29,18 +37,18 @@ export async function create(x: Ctx, body: unknown, key: string | undefined) {
     const again = await replay(x.op, x.viewer, tx, key);
     if (again) return again;
     const values = inputValues(x.op.inputs, input);
-    await prepare(x, tx, x.op.entity, values);
     const nested: Record<string, Row[]> = {};
     for (const n of x.op.nested) {
       const sent = input[n.key];
       const list = (Array.isArray(sent) ? sent : sent ? [sent] : []) as Record<string, unknown>[];
-      nested[n.key] = [];
-      for (const item of list) {
-        const v = inputValues(n.inputs, item);
-        await prepare(x, tx, n.entity, v);
-        nested[n.key]!.push(v);
-      }
+      nested[n.key] = list.map((item) => inputValues(n.inputs, item));
     }
+    await lockSorted(x, tx, [
+      { entity: x.op.entity, values },
+      ...x.op.nested.flatMap((n) => nested[n.key]!.map((v) => ({ entity: n.entity, values: v }))),
+    ]);
+    await prepare(x, tx, x.op.entity, values);
+    for (const n of x.op.nested) for (const v of nested[n.key]!) await prepare(x, tx, n.entity, v);
     await x.rules[x.op.id]?.({
       tx,
       viewer: x.viewer,

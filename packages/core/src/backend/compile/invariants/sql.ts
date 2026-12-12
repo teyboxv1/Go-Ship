@@ -1,14 +1,17 @@
 import { lit, q } from '../sql';
 import { brokenSql, checkBody, inList } from './broken';
+import { capacityDropSql, capacityMarkers, capacitySql } from './capacity-sql';
+import { derivedDropSql, derivedMarkers, derivedSql } from './derived-sql';
 import { marker } from './names';
 import type { InvArtifact } from './plan';
 import { immutableSql, transitionSql } from './triggers';
 
 /*
- * The database artifacts of typed rules (C3-B). Every statement is safe to run again: a baseline
- * and every migration delta re-run them. A new constraint or index is added only when existing
- * rows already satisfy it; otherwise the migration stops with the rule id and nothing changes
- * (it runs inside the delta's transaction). Each artifact carries `goship:INV-n` as a comment.
+ * The database artifacts of typed rules (C3-B; capacity and derived since C3-C1). Every statement
+ * is safe to run again: a baseline and every migration delta re-run them. A new constraint or
+ * index is added only when existing rows already satisfy it; otherwise the migration stops with
+ * the rule id and nothing changes (it runs inside the delta's transaction). Each artifact carries
+ * `goship:INV-n` as a comment.
  */
 
 type A<K extends InvArtifact['kind']> = Extract<InvArtifact, { kind: K }>;
@@ -53,13 +56,17 @@ function createSql(a: InvArtifact, supabase: boolean): string {
   if (a.kind === 'exclusion') return addOnce(a, 'overlapping rows', exclusionDef(a));
   if (a.kind === 'immutable') return immutableSql(a, supabase);
   if (a.kind === 'transition') return transitionSql(a, supabase);
+  if (a.kind === 'capacity') return capacitySql(a, supabase);
+  if (a.kind === 'derived') return derivedSql(a, supabase);
   return '';
 }
 
 /** `comment on …`: how a database (and its tests) find the rule an artifact enforces. */
-export function markerSql(a: InvArtifact): string {
+export function markerSql(a: InvArtifact, supabase = true): string {
   const text = lit(marker(a.ids));
   if (a.kind === 'unique' && !a.reused) return `comment on index public.${q(a.name)} is ${text};`;
+  if (a.kind === 'capacity') return capacityMarkers(a, supabase).join('\n');
+  if (a.kind === 'derived') return derivedMarkers(a).join('\n');
   if (a.kind === 'immutable' || a.kind === 'transition')
     return [
       `comment on function public.${q(a.name)}() is ${text};`,
@@ -70,13 +77,18 @@ export function markerSql(a: InvArtifact): string {
 
 export function artifactSql(a: InvArtifact, supabase: boolean): string {
   const head = `-- ${marker(a.ids)} (${a.kind}${a.reused ? ', the structure constraint above' : ''})`;
-  return [head, createSql(a, supabase), markerSql(a)].filter(Boolean).join('\n');
+  return [head, createSql(a, supabase), markerSql(a, supabase)].filter(Boolean).join('\n');
 }
 
-/** Removes an artifact Go Ship created (rollback); a reused structure constraint stays. */
+/**
+ * Removes an artifact Go Ship created; a reused structure constraint stays. Rollback never calls
+ * it for capacity or derived artifacts (plan §9.3: protection is never removed) — only tests do.
+ */
 export function dropSql(a: InvArtifact): string {
   if (a.reused) return '';
   if (a.kind === 'unique') return `drop index if exists public.${q(a.name)};`;
+  if (a.kind === 'capacity') return capacityDropSql(a);
+  if (a.kind === 'derived') return derivedDropSql(a);
   if (a.kind === 'immutable' || a.kind === 'transition')
     return [
       `drop trigger if exists ${q(a.name)} on ${t(a)};`,

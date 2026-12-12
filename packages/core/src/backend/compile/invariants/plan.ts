@@ -1,7 +1,9 @@
 import type { BackendContractContent, Invariant, RuleSpec } from '@go-ship/schemas';
 import { checkArtifact, exclusionArtifact, referenceArtifact, uniqueArtifact } from './plan-kinds';
+import { capacityArtifact, derivedArtifact } from './plan-server';
 import { triggerArtifact } from './plan-triggers';
-import { DB_KINDS, type C, type InvArtifact, type InvariantPlan } from './types';
+import { ARTIFACT_KINDS, type C, type InvArtifact, type InvariantPlan } from './types';
+import { withheldReason } from './withheld';
 
 /*
  * C3-B: which database artifact enforces each typed database rule (`unique`, `check`,
@@ -9,21 +11,48 @@ import { DB_KINDS, type C, type InvArtifact, type InvariantPlan } from './types'
  * structure (a unique key, a check, a no-overlap rule, a link) reuses that constraint and only
  * gains its `goship:INV-n` marker; any other gets its own artifact. Rules that share an artifact
  * share it (one trigger per table for immutability, one per state field for transitions).
+ * C3-C1 adds `capacity` and `derived` (triggers too); an artifact that would change an operation
+ * failing closed today is withheld from the shipped pack (plan §9.5).
  *
  * Nothing here releases an operation: holds never read this plan (strict release policy).
  */
 
-export { DB_KINDS, type InvArtifact, type InvariantPlan, type Move, type Where } from './types';
+export {
+  ARTIFACT_KINDS,
+  DB_KINDS,
+  TRIGGER_SERVER_KINDS,
+  type InvArtifact,
+  type InvariantPlan,
+  type Move,
+  type Where,
+} from './types';
 
 export const dbRules = (c: Pick<C, 'invariants'>) =>
   c.invariants.filter(
     (v): v is Invariant & { spec: RuleSpec } =>
-      v.typing?.state === 'typed' && !!v.spec && DB_KINDS.includes(v.spec.kind),
+      v.typing?.state === 'typed' && !!v.spec && ARTIFACT_KINDS.includes(v.spec.kind),
   );
 
-export function planInvariants(c: C): InvariantPlan {
+function artifactOf(c: C, v: Invariant & { spec: RuleSpec }): InvArtifact | string {
+  const s = v.spec;
+  if (s.kind === 'unique') return uniqueArtifact(c, v.id, s);
+  if (s.kind === 'check') return checkArtifact(c, v.id, s);
+  if (s.kind === 'exclusion') return exclusionArtifact(c, v.id, s);
+  if (s.kind === 'reference') return referenceArtifact(c, v.id, s);
+  if (s.kind === 'immutable' || s.kind === 'transition') return triggerArtifact(c, v.id, s);
+  if (s.kind === 'capacity') return capacityArtifact(c, v.id, s);
+  if (s.kind === 'derived') return derivedArtifact(c, v.id, s);
+  return 'not a database kind';
+}
+
+/**
+ * `all`: include the artifacts withheld from the shipped pack (plan §9.5) — the test-only compile
+ * that proves them. The shipped pack never passes it.
+ */
+export function planInvariants(c: C, opts: { all?: boolean } = {}): InvariantPlan {
   const artifacts: InvArtifact[] = [];
   const uncompiled: InvariantPlan['uncompiled'] = [];
+  const withheld: InvariantPlan['withheld'] = [];
   const add = (a: InvArtifact) => {
     const same = artifacts.find(
       (x) => x.kind === a.kind && x.name === a.name && x.table === a.table,
@@ -39,27 +68,29 @@ export function planInvariants(c: C): InvariantPlan {
     }
   };
   for (const v of dbRules(c)) {
-    const s = v.spec;
-    let got: InvArtifact | string = 'not a database kind';
-    if (s.kind === 'unique') got = uniqueArtifact(c, v.id, s);
-    if (s.kind === 'check') got = checkArtifact(c, v.id, s);
-    if (s.kind === 'exclusion') got = exclusionArtifact(c, v.id, s);
-    if (s.kind === 'reference') got = referenceArtifact(c, v.id, s);
-    if (s.kind === 'immutable' || s.kind === 'transition') got = triggerArtifact(c, v.id, s);
-    if (typeof got === 'string') uncompiled.push({ id: v.id, reason: got });
-    else add(got);
+    const got = artifactOf(c, v);
+    if (typeof got === 'string') {
+      uncompiled.push({ id: v.id, reason: got });
+      continue;
+    }
+    const why = withheldReason(c, got);
+    if (why) withheld.push({ id: v.id, name: got.name, reason: why });
+    if (!why || opts.all) add(got);
   }
-  return { artifacts, uncompiled };
+  return { artifacts, uncompiled, withheld };
 }
 
 type Partial4 = Pick<BackendContractContent, 'entities'> &
   Partial<Pick<BackendContractContent, 'invariants' | 'stateMachines' | 'operations'>>;
 
 /** The plan of any contract shape (a structure-only one has no typed rule, so no artifact). */
-export const invariantPlan = (c: Partial4) =>
-  planInvariants({
-    entities: c.entities,
-    invariants: c.invariants ?? [],
-    stateMachines: c.stateMachines ?? [],
-    operations: c.operations ?? [],
-  });
+export const invariantPlan = (c: Partial4, opts: { all?: boolean } = {}) =>
+  planInvariants(
+    {
+      entities: c.entities,
+      invariants: c.invariants ?? [],
+      stateMachines: c.stateMachines ?? [],
+      operations: c.operations ?? [],
+    },
+    opts,
+  );

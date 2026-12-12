@@ -58,7 +58,8 @@ function renameText(text: string, map: Map): string {
   );
   table.sort((x, y) => y.form.length - x.form.length);
   const alt = table.map((t) => (t.capital ? t.form : `(?<![A-Za-z0-9])${t.form}`)).join('|');
-  const re = new RegExp(`(?:${alt})(?=(?:e?s)?(?![a-z]))`, 'g');
+  // `order by` is the SQL keyword (a sorted row lock, C3-C1), never the table named Order.
+  const re = new RegExp(`(?:${alt})(?=(?:e?s)?(?![a-z]))(?! by )`, 'g');
   return text.replace(re, (m) => table.find((t) => t.form === m)!.to);
 }
 

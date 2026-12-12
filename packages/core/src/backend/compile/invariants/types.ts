@@ -9,6 +9,10 @@ import type {
 /* The shapes of the C3-B invariant plan, and the name lookups every planner shares. */
 
 export const DB_KINDS = ['unique', 'check', 'exclusion', 'reference', 'immutable', 'transition'];
+/** C3-C1: server kinds that depend only on rows, so they compile to database triggers too. */
+export const TRIGGER_SERVER_KINDS = ['capacity', 'derived'];
+/** Every kind with a database artifact (C3-B and C3-C1). */
+export const ARTIFACT_KINDS = [...DB_KINDS, ...TRIGGER_SERVER_KINDS];
 
 export type C = Pick<
   BackendContractContent,
@@ -45,7 +49,38 @@ export type InvArtifact = Base &
         /** true: an operation moves the state by a direct table write (no API-role guard). */
         direct: boolean;
       }
+    | CapacityArtifact
+    | DerivedArtifact
   );
+
+/**
+ * C3-C1 capacity (plan §3.2): the trigger lives on the counted table (`table`); `link` is its
+ * column pointing at the parent row. `remaining`: `limit` is the parent's counter of what is left;
+ * `total`: the parent's (or a constant) whole capacity.
+ */
+export interface CapacityArtifact {
+  kind: 'capacity';
+  model: 'remaining' | 'total';
+  link: string;
+  parentTable: string;
+  parentEntity: string;
+  limit: { column: string } | { value: number };
+  /** The counted row's quantity column, or null for 1 per row. */
+  quantity: string | null;
+  active: Where | null;
+  /** Moves of the active field that give capacity back (`remaining` only). */
+  release: { from: string; to: string }[];
+  operations: string[];
+}
+
+/** C3-C1 derived (plan §3.3): the trigger on `table` keeps `column` equal to its source. */
+export interface DerivedArtifact {
+  kind: 'derived';
+  column: string;
+  source:
+    | { as: 'snapshot'; link: string; table: string; column: string }
+    | { as: 'total'; table: string; link: string; sum: string };
+}
 export interface Move {
   from: string;
   to: string;
@@ -56,6 +91,8 @@ export interface InvariantPlan {
   artifacts: InvArtifact[];
   /** Typed database rules no artifact can enforce yet, with the reason (none in the fixtures). */
   uncompiled: { id: string; reason: string }[];
+  /** C3-C1: compiled but not shipped, because shipping would change an operation (plan §9.5). */
+  withheld: { id: string; name: string; reason: string }[];
 }
 
 export const entityOf = (c: C, name: string) => c.entities.find((e) => e.name === name);

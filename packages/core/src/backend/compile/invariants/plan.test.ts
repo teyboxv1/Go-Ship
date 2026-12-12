@@ -36,7 +36,8 @@ describe('invariant plan (C3-B)', () => {
     // Two transition rules on one state field share one trigger; the machine's moves stay legal.
     expect(summary(workshop)).toEqual([
       'INV-1+INV-3 transition goship_transition_tasks_status',
-      'INV-2 check seats_left_range_rule',
+      // C3-C1 (E1): last seat once is a remaining capacity over SeatTaking rows.
+      'INV-2 capacity goship_capacity_seat_takings_seat_id',
     ]);
     const t = invariantPlan(typed(workshop)).artifacts[0]!;
     expect(t.kind === 'transition' && t.legal.map((m) => `${m.from}>${m.to}`)).toEqual([
@@ -70,9 +71,9 @@ describe('invariant plan (C3-B)', () => {
     expect(own).toContain('cannot move from % to %');
     // The new rule constraint is added only when existing rows satisfy it.
     expect(supa).toContain(
-      `if exists (select 1 from public."seats" where not ("left" >= 0)) then raise exception 'Go Ship INV-2`,
+      `if exists (select 1 from public."seats" where not ("left" >= 0)) then\n      raise exception 'Go Ship INV-2`,
     );
-    expect(supabaseSql(c)).toContain('-- goship:INV-2 (check)');
+    expect(supabaseSql(c)).toContain('-- goship:INV-2 (capacity)');
   });
 
   it('rollback drops only the artifacts the newer revision created', () => {

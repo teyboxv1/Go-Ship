@@ -81,3 +81,17 @@ failed="$(cd "$work/perfume-grants" && php -r 'foreach (simplexml_load_file("mut
 echo "$failed"
 grep -q "copies Perfume values only from rows the caller may see" <<< "$failed"
 echo "::endgroup::"
+
+# C3-C1: with the capacity trigger dropped, the stock cases must fail (the trigger is the
+# enforcement on every path, not the engine).
+echo "::group::mutation check (perfume-typed, capacity trigger dropped)"
+prepare perfume-typed
+psql -v ON_ERROR_STOP=1 -q -c 'drop trigger "goship_capacity_order_items_perfume_id_take" on public."order_items";'
+if (cd "$work/perfume-typed" && ./vendor/bin/pest --log-junit mutation.xml > mutation.log 2>&1); then
+  echo "The suite passed without the capacity trigger: the tests do not protect stock." >&2
+  exit 1
+fi
+failed="$(cd "$work/perfume-typed" && php -r 'foreach (simplexml_load_file("mutation.xml")->xpath("//testcase[failure or error]") as $t) echo $t["name"], PHP_EOL;')"
+echo "$failed"
+grep -q "never takes more than is left" <<< "$failed"
+echo "::endgroup::"

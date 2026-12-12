@@ -45,7 +45,8 @@ const EXPECTED: Record<string, string[]> = {
   workflow: [T('immutable'), T('unique'), U, T('unique')],
   grove: [T('unique'), T('check'), K('job')],
   facility: [T('exclusion'), U, U, K('job')],
-  workshop: [T('transition'), T('check'), T('transition')],
+  // C3-C1 (E1): "last seat once" is a remaining capacity over SeatTaking rows.
+  workshop: [T('transition'), T('capacity'), T('transition')],
   directory: [U],
   'directory-public': [U],
   'live-listings': [U, U],

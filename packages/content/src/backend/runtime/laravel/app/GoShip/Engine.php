@@ -70,14 +70,26 @@ final class Engine
             if ($again !== null) {
                 return $again;
             }
-            $values = $this->prepare($op, $op['entity'], self::valuesOf($op['inputs'], $input));
-            $nested = [];
+            $raw = self::valuesOf($op['inputs'], $input);
+            $rawNested = [];
+            $groups = [[$op['entity'], $raw]];
             foreach ($op['nested'] as $n) {
                 $sent = $input[$n['key']] ?? [];
                 $items = $n['link'] === 'child' ? $sent : [$sent];
-                $nested[$n['key']] = [];
+                $rawNested[$n['key']] = [];
                 foreach ($items as $item) {
-                    $nested[$n['key']][] = $this->prepare($op, $n['entity'], self::valuesOf($n['inputs'], $item));
+                    $v = self::valuesOf($n['inputs'], $item);
+                    $rawNested[$n['key']][] = $v;
+                    $groups[] = [$n['entity'], $v];
+                }
+            }
+            $this->lockSorted($op, $groups);
+            $values = $this->prepare($op, $op['entity'], $raw);
+            $nested = [];
+            foreach ($op['nested'] as $n) {
+                $nested[$n['key']] = [];
+                foreach ($rawNested[$n['key']] as $v) {
+                    $nested[$n['key']][] = $this->prepare($op, $n['entity'], $v);
                 }
             }
             $ctx = new RuleContext($this->viewer, $input, $values, null, $op, $nested);
@@ -328,6 +340,39 @@ final class Engine
         }
 
         return $values;
+    }
+
+    /**
+     * C3-C1: locks every contested parent of the whole write (an order's products) in one sorted
+     * order before anything is written, so two writes over the same rows never deadlock. The
+     * capacity trigger stays correct without it.
+     *
+     * @param  array<string, mixed>  $op
+     * @param  list<array{0: string, 1: array<string, mixed>}>  $groups
+     */
+    private function lockSorted(array $op, array $groups): void
+    {
+        $wanted = [];
+        foreach ($groups as [$entity, $values]) {
+            $e = Contract::get()['entities'][$entity] ?? null;
+            foreach ($op['locks'] as $lock) {
+                $target = Contract::get()['entities'][$lock] ?? null;
+                foreach ($e['columns'] ?? [] as $col) {
+                    if ($target && $col['ref'] === $lock && ($values[$col['column']] ?? null) !== null) {
+                        $wanted[$target['table']][(string) $values[$col['column']]] = true;
+                        break;
+                    }
+                }
+            }
+        }
+        ksort($wanted);
+        foreach ($wanted as $table => $ids) {
+            $list = array_keys($ids);
+            sort($list);
+            foreach ($list as $id) {
+                DB::table($table)->where('id', $id)->lockForUpdate()->first();
+            }
+        }
     }
 
     /**

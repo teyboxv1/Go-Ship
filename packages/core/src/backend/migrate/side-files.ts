@@ -1,4 +1,4 @@
-import { invariantRollbackSql } from '../compile/invariants';
+import { invariantRollbackSql, keptOnRollback } from '../compile/invariants';
 import { removedObjectsSql } from '../compile/security-update';
 import { lit } from '../compile/sql';
 import { securityPlan } from './delta';
@@ -101,6 +101,8 @@ export function rollbackSql(ctx: ChainContext, from: Rev, to: Rev): string {
   const { steps } = schemaDiff(from.contract, to.contract, ctx.sql.identity);
   // C3-B: the rule artifacts this revision added go first (they may sit on columns undone below).
   const rules = invariantRollbackSql(from.contract, to.contract);
+  // C3-C1: capacity and derived triggers stay (plan §9.3): a rollback never re-opens overselling.
+  const kept = keptOnRollback(from.contract, to.contract);
   const undo = [
     ...rules,
     ...steps
@@ -120,6 +122,12 @@ export function rollbackSql(ctx: ChainContext, from: Rev, to: Rev): string {
     `and moves the ledger back to r${from.revision}. It NEVER re-creates a policy, grant, function or helper:`,
     `the database keeps r${k}'s access, which removed vulnerable access on purpose. Tables and columns`,
     `the delta added stay (they hold data). Read goship/recovery/r${k}.md before running it.`,
+    ...(kept.length
+      ? [
+          `It KEEPS the capacity and derived-value protection r${k} added (${kept.join(', ')}):`,
+          'rolling back never re-opens overselling or a forged server value.',
+        ]
+      : []),
   ])}
 
 do $goship$
@@ -140,7 +148,7 @@ begin
   end if;
 ${undo.length ? run(undo.join('\n')) : '  -- Nothing structural to undo.'}
   delete from public.goship_revisions where revision = ${k};
-  raise notice 'Go Ship: rolled back r${k} to r${from.revision} (access of r${k} kept).';
+  raise notice 'Go Ship: rolled back r${k} to r${from.revision} (access of r${k} kept).';${kept.length ? `\n  raise notice ${lit(`Go Ship: kept on purpose: ${kept.join(', ')}.`)};` : ''}
 end $goship$;
 `;
 }

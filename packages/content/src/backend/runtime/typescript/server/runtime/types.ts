@@ -107,7 +107,44 @@ export interface RuntimeContract {
   guestAllowed: boolean;
   entities: Record<string, Entity>;
   policies: Policy[];
+  /** C3-C1: capacity and derived rules the database enforces by trigger (tests read them). */
+  rules?: TriggerRules;
   operations: Operation[];
+}
+
+export interface CapacityRule {
+  rules: string[];
+  entity: string;
+  table: string;
+  link: string;
+  parent: string;
+  parentTable: string;
+  model: 'remaining' | 'total';
+  counter: string | null;
+  limit: number | null;
+  quantity: string | null;
+  /** Where each operation sends the counted row: its own input, or one nested group. */
+  writes: {
+    operation: string;
+    group: string | null;
+    linkKey: string | null;
+    quantityKey: string | null;
+  }[];
+}
+
+export interface DerivedRule {
+  rules: string[];
+  entity: string;
+  table: string;
+  column: string;
+  link: string;
+  sourceTable: string;
+  sourceColumn: string;
+}
+
+export interface TriggerRules {
+  capacity: CapacityRule[];
+  derived: DerivedRule[];
 }
 
 /** The signed-in user (or a guest): id and the roles an admin granted. */

@@ -6,6 +6,7 @@ import { ownerColumn, ownerParent } from '../resolve';
 import { sqlLiteral } from '../grants/condition-sql';
 import { hiddenColumns, writableColumns, writeColumns } from './grant-columns';
 import { HAS_ROLE, noTableDdl, tenantSql } from './helpers-sql';
+import { serverControlledColumns } from './invariants/server-columns';
 import { linkCheckSql, withLinkCheck } from './linked-rows';
 import { lit, q } from './sql';
 
@@ -112,8 +113,12 @@ function readGrants(c: C, e: ContractEntity): string[] {
  * owners change only through Go Ship's database functions (mass assignment blocked in the DB).
  */
 function grantsFor(c: C, e: ContractEntity): string {
-  const ins = writeColumns(c, e, 'create').map(q).join(', ');
-  const upd = writeColumns(c, e, 'update').map(q).join(', ');
+  // C3-C1: a capacity counter or a derived value is never granted to API roles (plan §9.1).
+  const server = serverControlledColumns(c, e.table);
+  const granted = (action: 'create' | 'update') =>
+    writeColumns(c, e, action).filter((col) => !server.has(col));
+  const ins = granted('create').map(q).join(', ');
+  const upd = granted('update').map(q).join(', ');
   // Delete only where a policy allows it: a stale delete policy from an older revision then has
   // no grant to work with (C0 release fix, existing databases).
   const deletes = c.policies.some((p) => p.entity === e.name && p.action === 'delete');

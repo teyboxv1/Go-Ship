@@ -19,6 +19,7 @@ import {
 } from '../../packages/core/src/backend/test-fixtures-grants';
 import { SAMPLES as BASE } from '../../packages/core/src/backend/test-fixtures';
 import { marketplaceSellers } from '../../packages/core/src/backend/test-fixtures-seller';
+import { typedSample } from '../../packages/core/src/backend/test-fixtures-typed';
 import { facility } from '../../packages/core/src/backend/test-fixtures-workflows';
 
 // The seller sample adds tenant-owned operations (shop isolation) and a held operation.
@@ -31,6 +32,13 @@ const only = process.argv[3];
 const RUNS = [
   ...SAMPLES.map((s) => ({ name: s.name, sample: s, fx: null })),
   ...GRANT_FIXTURES.map((fx) => ({ name: fx.name, sample: fx.sample, fx })),
+  // C3-C1: drafts that type their rules, so the capacity and derived triggers ship and their
+  // [INV-n] cases run (travel's stay withheld while createBooking fails closed).
+  ...BASE.filter((s) => ['perfume', 'travel'].includes(s.name)).map((s) => ({
+    name: `${s.name}-typed`,
+    sample: typedSample(s),
+    fx: null,
+  })),
 ];
 for (const s of RUNS.filter((x) => !only || x.name === only)) {
   const caps = capabilityProfile(s.sample.blueprint, s.sample.spec, null);

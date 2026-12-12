@@ -5,6 +5,7 @@ import { SECURITY_MANIFEST_PATH, securityManifest } from '../security/manifest';
 import { heldOperations, withoutHeld } from '../validate/holds';
 import { heldRoutesFile } from './held-routes';
 import { laravelEmitter as laravel } from './laravel';
+import { reconcileFiles } from './reconcile-files';
 import { supabaseEmitter as supabase } from './supabase';
 import { typescriptEmitter as typescript } from './typescript';
 import type { StackEmitter } from './types';
@@ -28,6 +29,8 @@ const contained = (e: StackEmitter): StackEmitter => ({
         ? [{ path: SECURITY_TESTS_PATH, content: compileSecurityTap(c).sql }]
         : []
       : [heldRoutesFile(c)]),
+    // C3-C1: how an existing database turns on capacity protection (plan §9.2).
+    ...reconcileFiles(withoutHeld(c), e.id === 'supabase'),
     {
       path: SECURITY_MANIFEST_PATH,
       content: `${JSON.stringify(securityManifest(c, e.id, revision, CONTRACT_COMPILER_VERSION), null, 2)}
