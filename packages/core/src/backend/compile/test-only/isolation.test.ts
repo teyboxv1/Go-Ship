@@ -36,7 +36,7 @@ function sources(dir: string): string[] {
 const allowed = (path: string) =>
   /\.test\.ts$/.test(path) ||
   /(^|\/)test-fixtures[\w-]*\.ts$/.test(path) ||
-  /compile\/(preconditions\/(test|race)-world|test-only\/[\w-]+)\.ts$/.test(path) ||
+  /compile\/(preconditions\/(test|race|matrix)-world|test-only\/[\w-]+)\.ts$/.test(path) ||
   path.startsWith('scripts/backend-samples/');
 
 describe('C3-C2 test-only compile isolation', () => {

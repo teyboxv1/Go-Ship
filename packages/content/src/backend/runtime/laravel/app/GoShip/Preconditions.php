@@ -74,6 +74,11 @@ final class Preconditions
     /** @param array<string, mixed> $p */
     private static function count(array $p, string $id): bool
     {
+        // A parent-locked count is exact only at read committed (or serializable): never on a
+        // stale repeatable-read snapshot (fail closed).
+        if ($p['lock'] === 'parent' && DB::selectOne("select current_setting('transaction_isolation') as v")->v === 'repeatable read') {
+            throw new HttpError(500, 'isolation', 'This check needs read committed isolation.');
+        }
         $filter = 'c.'.self::q($p['link']).' = ?::uuid';
         $bind = [$id];
         if ($p['where'] !== null) {

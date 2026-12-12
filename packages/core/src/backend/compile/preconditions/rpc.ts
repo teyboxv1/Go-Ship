@@ -30,7 +30,19 @@ function countLines(a: PreArtifact & { test: { form: 'count' } }, id: string) {
     t.lock === 'rows'
       ? `(select 1 from public.${q(t.child)} c where ${filter} for share of c) s`
       : `public.${q(t.child)} c where ${filter}`;
+  // Parent-locked counts are exact only when the count's statement sees every change committed
+  // before the parent lock was granted (read committed) or a conflict aborts (serializable).
+  // Repeatable read would count on a stale snapshot: refuse it (fail closed, C3-C2 verification).
+  const level =
+    t.lock === 'parent'
+      ? [
+          `if current_setting('transaction_isolation') = 'repeatable read' then`,
+          `  raise exception 'goship:${a.id}: this check needs read committed or serializable isolation' using errcode = '25000';`,
+          `end if;`,
+        ]
+      : [];
   return [
+    ...level,
     `select count(*) into goship_n from ${count};`,
     `if not (goship_n ${CMP[t.comparator]} ${t.n}) then`,
     `  ${raise(a)};`,

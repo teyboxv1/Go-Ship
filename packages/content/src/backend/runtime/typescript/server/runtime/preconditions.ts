@@ -27,6 +27,13 @@ const CMP: Record<Count['comparator'], (a: number, b: number) => boolean> = {
 };
 
 async function count(tx: Db, p: Count, id: string): Promise<boolean> {
+  // A parent-locked count is exact only at read committed (or serializable): never on a stale
+  // repeatable-read snapshot (fail closed).
+  if (p.lock === 'parent') {
+    const [lvl] = await rows(tx, sql`select current_setting('transaction_isolation') as v`);
+    if (lvl?.v === 'repeatable read')
+      throw new HttpError(500, 'isolation', 'This check needs read committed isolation.');
+  }
   const where = p.where
     ? sql` and c.${ident(p.where.column)} in (${sql.join(
         p.where.in.map((v) => sql`${v}`),
