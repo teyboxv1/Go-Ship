@@ -69,8 +69,13 @@ describe.each(ALL.map((s): [string, Sample] => [s.name, s]))('typing: %s', (name
     }
   });
 
-  it('holds exactly the same operations, typed or not', () => {
-    expect([...heldOperations(typed)].sort()).toEqual([...heldOperations(base)].sort());
+  // C3-C1: an untyped transaction rule holds its operation; typing it into a kind whose artifact
+  // ships is the only release, and typing never holds anything new.
+  it('holds the same operations, typed or not, except one a shipped transaction rule releases', () => {
+    const held = heldOperations(base);
+    for (const id of heldOperations(typed)) expect(held.has(id), id).toBe(true);
+    const released = [...held].filter((id) => !heldOperations(typed).has(id));
+    expect(released).toEqual(name === 'perfume' ? ['placeOrder'] : []);
   });
 
   it('changes nothing but the rules and their decisions', () => {

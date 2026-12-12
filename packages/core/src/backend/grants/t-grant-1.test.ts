@@ -1,11 +1,15 @@
 import type { BackendContractContent, OperationPreview } from '@go-ship/schemas';
 import { describe, expect, it } from 'vitest';
 import { compileSample } from '../test-compile';
-import { barber, perfume } from '../test-fixtures';
+import { barber, perfume as storedPerfume } from '../test-fixtures';
+import { typedSample } from '../test-fixtures-typed';
 import { review } from '../test-fixtures-unfamiliar';
 import { heldOperations } from '../validate';
 import { grantReport } from './report';
 import { confirmed, confirming, grant, idsOf } from './test-grants';
+
+// C3-C1: the stock rule is typed, so placeOrder is live (an untyped draft holds it).
+const perfume = typedSample(storedPerfume);
 
 /*
  * T-GRANT-1 (fix plan C2, checkpoint B preview): an operation is executable under grants only

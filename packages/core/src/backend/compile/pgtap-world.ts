@@ -3,6 +3,7 @@ import { tenantEntity, tenantPath } from '../access/tenant-path';
 import { isAccountTable } from '../ownership';
 import { ownerColumn, ownerParent, ownerRef, ownsItself, uniqueColumns } from '../resolve';
 import type { RowKind } from '../security/oracle';
+import { capacityCounters } from './invariants/server-columns';
 import { copyRow, insert, rowId, upsert } from './pgtap-fixtures';
 import { inSlice, outside } from './pgtap-slices';
 import { lit, orderTables, q } from './sql';
@@ -49,6 +50,9 @@ function baseFixed(c: C, e: ContractEntity): Record<string, string> {
   }
   if (e.owner.via === 'self' && !ownsItself(e) && ownerColumn(e))
     fixed[ownerColumn(e)] = lit(CAST.holder);
+  // C3-C1: a shipped stock trigger takes from its counter for every fixture line (the seed runs as
+  // the owner, a trusted path): room for every fixture row and probe, never a refusal by stock.
+  for (const col of capacityCounters(c, e.table)) fixed[col] = '1000';
   return { ...fixed, ...inSlice(c, e) };
 }
 

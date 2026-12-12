@@ -7,11 +7,15 @@ import { compileRpcs } from './compile';
 import { compileContract } from './contract';
 import { parseWrites } from './nested';
 import { SUPABASE } from './test-fixture-helpers';
-import { SAMPLES, perfume } from './test-fixtures';
+import { SAMPLES, perfume as storedPerfume } from './test-fixtures';
+import { typedSample } from './test-fixtures-typed';
 import { listQuery } from './stacks/typescript/list-query';
 import { validateContract } from './validate';
 
 /* S5 perfume store: checkout with lines + address, and the customer data leak. */
+
+// C3-C1: the stock rule is typed, so placeOrder is live (an untyped draft holds it).
+const perfume = typedSample(storedPerfume);
 
 const compiled = (s = perfume): BackendContractContent =>
   validateContract(

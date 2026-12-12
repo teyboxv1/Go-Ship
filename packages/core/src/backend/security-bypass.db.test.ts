@@ -24,7 +24,7 @@ import { heldOperations } from './validate';
 type R = Awaited<ReturnType<typeof asUser>>;
 // A refusal by privileges, RLS (no row matched), a constraint or the function (a typo is not).
 const REFUSAL =
-  /row-level security|permission denied|Not allowed|Not found|exclusion constraint|cannot move/i;
+  /row-level security|permission denied|Not allowed|Not found|exclusion constraint|cannot move|^goship:INV-\d+: \w+ rows are created only through their operation$/i;
 const refused = (r: R) =>
   'error' in r ? REFUSAL.test(r.error) : r.count === 0 && r.rows.length === 0;
 const allowed = (r: R) => !('error' in r) && Math.max(r.count, r.rows.length) > 0;

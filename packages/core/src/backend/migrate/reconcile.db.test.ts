@@ -127,6 +127,38 @@ describe(`T-RECON-1 existing inventory (${testEngine()})`, () => {
     await db.close();
   }, 180_000);
 
+  it('the other script run by mistake afterwards changes nothing (the first choice stands)', async () => {
+    const db = await deployed(10, 3);
+    await run(db, script('subtract-sold'));
+    await run(db, script('remaining-now'));
+    expect(await stock(db)).toBe(7);
+    expect(await one(db, 'select mode from public.goship_reconciliations')).toBe('subtract-sold');
+    await db.close();
+  }, 180_000);
+
+  it('a caller cannot record a choice (or read one) to skip the check', async () => {
+    const db = await deployed(10, 3);
+    await expect(push2(db)).rejects.toThrow(/NOT active/);
+    await run(
+      db,
+      script('remaining-now').replace(/insert into public\.goship_reconciliations[^;]*;/, ''),
+    );
+    for (const [who, sql] of [
+      [
+        U,
+        "insert into public.goship_reconciliations (artifact, rules, mode) values ('goship_capacity_order_items_perfume_id', 'INV-1', 'remaining-now')",
+      ],
+      [null, 'select * from public.goship_reconciliations'],
+      [U, 'select * from public.goship_reconciliations'],
+    ] as const)
+      expect(await asUser(db, who, sql)).toMatchObject({
+        error: expect.stringMatching(/permission denied/),
+      });
+    await expect(push2(db)).rejects.toThrow(/NOT active/); // still refused: nothing was recorded
+    expect(await ledger(db)).toEqual([1]);
+    await db.close();
+  }, 180_000);
+
   it('a fresh database needs no reconciliation', async () => {
     const db = await freshDb();
     await push2(db);

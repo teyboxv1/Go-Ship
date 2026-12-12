@@ -96,8 +96,24 @@ describe('invariant plan (C3-B)', () => {
     for (const s of ALL) {
       const before = [...heldOperations(compileSample(s))].sort();
       const after = [...heldOperations(typed(s))].sort();
-      expect(after, s.name).toEqual(before);
+      // C3-C1: only the shipped stock trigger releases perfume's placeOrder (held untyped).
+      const released = s.name === 'perfume' ? ['placeOrder'] : [];
+      expect(after, s.name).toEqual(before.filter((id) => !released.includes(id)));
     }
     expect(heldOperations(typed(workshop))).toEqual(new Set(['takeSeat', 'submitReview']));
+  });
+
+  // C3-C1 recorded deviation (plan E1): the draft cannot name the server-set member column, so no
+  // unique (seat, member) exists. INV-2 is the last seat only: no rule or case claims "one seat per
+  // member", and takeSeat stays held. Releasing takeSeat (C3-D) fails here until it exists.
+  it('workshop: per-member uniqueness is not claimed, and takeSeat stays held without it', () => {
+    const c = typed(workshop);
+    const taking = c.entities.find((e) => e.name === 'SeatTaking')!;
+    const perMember =
+      taking.uniques.length > 0 || taking.fields.some((f) => f.unique && f.column !== 'id');
+    expect(perMember).toBe(false);
+    expect(c.invariants.filter((v) => /member|twice|once per/i.test(v.statement))).toEqual([]);
+    expect(invariantPlan(c).artifacts.find((x) => x.ids.includes('INV-2'))?.kind).toBe('capacity');
+    expect(heldOperations(c).has('takeSeat')).toBe(true);
   });
 });

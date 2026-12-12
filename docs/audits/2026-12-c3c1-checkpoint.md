@@ -119,12 +119,132 @@ Every sample was emitted from `main` and from this branch (`emit.ts`, `emit-ts.t
 9. All four CI jobs: see the PR.
 10. Generated artifacts and migration changes audited: **yes** (§4).
 
-## 7. Limitations
+## 7. Limitations (see also §8.7)
 
-- **Typed drafts only.** The protection ships when the draft types the rule (the AI's typing, C3-A). The stored perfume draft, untyped, still compiles without it and still oversells, as on `main`. Only its lock order changed.
+- **Typed drafts only.** The protection ships when the draft types the rule (the AI's typing, C3-A). Since the merge gate (§8) an untyped stock rule no longer leaves its operation live: placeOrder is **held** until a draft types the rule. An application already deployed from an earlier revision is not patched: it stays vulnerable until the owner applies the new revision's migrations.
 - Laravel cases and real pgTAP were not run locally; CI is their proof. The local concurrency runs used PostgreSQL 18.4; CI uses 16.
 - The "fill on the direct path" snapshot mutant is equivalent on Supabase: the `_api` guard refuses the direct insert first. Both layers are kept on purpose.
 - `TRUNCATE` of a counted table gives nothing back (fail-closed); API roles cannot truncate.
 - Rollback records the kept artifacts in its header and a notice, not in a ledger column.
-- Workshop has no `unique(seat, member)` (§2).
+- Workshop has no `unique(seat, member)` (§2, §8.4).
 - takeSeat and submitReview stay held; createBooking stays unavailable. Release is C3-D.
+
+## 8. Merge gate (PR #14 review)
+
+Added after review of PR #14 at `5afc846`. The accepted C3-C1 architecture is not reopened. One compiler change, one generator fix, and tests.
+
+### 8.1 Legacy untyped stock: fail closed
+
+**Finding.** A stored perfume draft types INV-1 "Stock never negative" as no kind. Under C3-C1, `placeOrder` stayed live while nothing took stock. A row lock counted as enough, though it only serialises orders.
+
+**Can the stored rule be resolved deterministically to the approved capacity spec?** No. The spec needs four facts the stored rule does not have:
+
+- which table counts against the stock;
+- which column is the quantity;
+- what the counter means (what is left, or what there was at the start);
+- which rows are active.
+
+Inferring them from table shapes would be a guess. Rewriting the stored contract is forbidden.
+
+**Change.** `rules/transaction-holds.ts`, called last in `validateContract`, adds a hold. A `transaction` rule located on an operation counts as enforced only by a database artifact that ships. Until then the operation is held (`critical-rule-unenforced`).
+
+- Typing can only release this new hold. It never holds anything new, and a hold set earlier stays whatever the typed kind.
+- An operation that already fails closed (a required column nothing fills: travel `createBooking`) is left as it is.
+- Applicable cases, checked over every sample, typed and untyped:
+  - perfume `placeOrder` (newly held);
+  - workshop `submitReview` and `takeSeat` (already held);
+  - travel `createBooking` (fails closed, unchanged).
+
+**Historical paths.** All five real stored contracts (`__fixtures__/b5.4`, `b5.5`) were upgraded with `upgradeContract`, the no-AI recompile. Only two have a transaction rule on an operation:
+
+- **perfume (b5.5, v1, both stacks):** read v1 → v2 → v3 → v4, then the current compiler. The upgrade holds `placeOrder` and flags a security update: `placeOrder is held: … INV-1 "Stock never negative" (transaction on placeOrder) …`.
+- **travel (b5.5):** unchanged.
+
+No other stored contract changes. There are no stored v2 or v3 perfume rows; the v1 row passes through every upgrader. Every path (cached excepted) re-runs `validateContract`. A cached revision is one already compiled by this compiler, so none from an earlier compiler can bypass the hold.
+
+**Legacy behaviour matrix:**
+
+| Draft / revision                                       | placeOrder                                                                     | Stock on a new database                                              | Existing database                                                               |
+| ------------------------------------------------------ | ------------------------------------------------------------------------------ | -------------------------------------------------------------------- | ------------------------------------------------------------------------------- |
+| Untyped, as deployed by b5.5–c3.b                      | live                                                                           | **oversells** (T-LEGACY-STOCK: 10 sold against stock 1)              | vulnerable until the owner applies the new revision                             |
+| Untyped, upgraded or recompiled now (any v1–v4 source) | **held** on all 3 stacks (no function, no route, listed in `held-routes.json`) | cannot sell                                                          | revision-2 migrations drop `place_order` and keep every row and the stock value |
+| Untyped, upgraded again                                | held (no release)                                                              | —                                                                    | —                                                                               |
+| Untyped + confirmed grants                             | held                                                                           | no table path opens (only the separately granted own-address insert) | —                                                                               |
+| Typed (a new draft that types INV-1 `capacity`)        | live, trigger-enforced                                                         | cannot oversell                                                      | the migration refuses until one reconcile script runs (§5)                      |
+
+Nothing is applied automatically. Go Ship does not claim an already-deployed app is patched.
+
+### 8.2 Generator fix found by the gate
+
+The generated Supabase security suite (`supabase/tests/security.test.sql`) of `perfume-typed` failed 7 assertions, and CI never ran it. The cause: its fixtures seed `perfumes.stock = 1`, and the fixture order line takes that one unit (the seed runs as the owner, a trusted path). Every later `place_order` probe was then refused as "not enough left".
+
+**Fix (`pgtap-world.ts`):** a shipped capacity counter is seeded with 1000. That is room for every fixture row and probe, and it is never a refusal by stock. `pgtap-security.db.test.ts` now includes `perfume-typed`.
+
+### 8.3 Direct-table and trusted-write evidence
+
+These tests run against the shipped migration: PGlite locally, Postgres 18.4 locally, Postgres 16 in CI.
+
+- **`T-TRUSTED-WRITE` (`compile/invariants/trusted-write.db.test.ts`)**, on `perfume-typed` and `perfume-grants`:
+  - A shopper's direct `order_items` insert, using only the columns the API role may insert, is refused by the trigger itself (`goship:INV-1: order_items rows are created only through their operation`). A full insert with a price is refused by privileges.
+  - The trusted path is "not an API role" (`current_user`), so nothing a caller sends or sets can claim it:
+    - a forged `request.jwt.claim.role = service_role` is refused;
+    - `session_replication_role = replica` and `disable trigger all` both need the owner or a superuser;
+    - every `goship_%` trigger function is closed to `anon` and `authenticated`.
+  - `SET ROLE` is not probed: API callers cannot send it (PostgREST connects as `authenticator`), and this harness connects as a superuser.
+  - Stock, price and line price cannot be updated directly; stock stays 5.
+  - An unpublished perfume is refused with exactly the message of a missing one, so stock leaks nothing. Signed-out visitors cannot read it.
+  - **Positive controls:**
+    - `place_order` works, takes stock and snapshots the live price (a payload `unit_price` is ignored);
+    - the owner path takes stock.
+  - **Mutants, both killed:**
+    - the `_api` trigger removed;
+    - the gate made "always trusted".
+
+    With the gate removed, RLS still refuses the direct insert: the trigger is a second layer, and it widened nothing.
+- **C2 bypass audit** (`security-bypass.db.test.ts`, `perfume-grants`, now typed): all 17 probes behave as C2 expects. The direct line probe is now refused by the INV-1 guard.
+- **Generated suites:**
+  - `security.test.sql` passes for `perfume-typed` and `perfume-grants`;
+  - the hidden-product mutation (`security-mutations.db.test.ts`, `unpublished-product`) is still killed.
+- **Snapshot trigger:** it fills nothing for API roles. Direct inserts stay refused, as before C3-C1 (`T-LEGACY-STOCK` untyped-grants case: 16 of 17 probes refused (the 2 function probes find no function); the one allowed is the separately granted own-address insert).
+
+### 8.4 Workshop deviation
+
+- **Last-seat rule:** INV-2 ships as the `capacity` trigger on `Seat.left`. The workshop last-seat race (T-CONC-1) gives `['ok','23514']` and `left` ends at 0; the `[INV-2]` pgTAP cases pass.
+- **No `unique (seat, member)`:** plan E1 asked for it, but the draft cannot name the member column, which the server sets. This is not hidden:
+  - no rule, case or manifest entry claims "one seat per member";
+  - Build Check can only report INV-2, which is the last seat.
+- **Guard test:** `plan.test.ts`, "workshop: per-member uniqueness is not claimed, and takeSeat stays held without it", fails when someone adds the uniqueness or releases takeSeat. The uniqueness must exist before C3-D releases takeSeat.
+- `takeSeat` and `submitReview` stay held.
+
+### 8.5 Reconciliation deviation (§9.2)
+
+The plan asked for an in-app decision. C3-C1 ships instead a **manual, owner-run step**: two scripts plus a migration that refuses and says "NOT active". This is not a Go Ship product decision; the README and the refusal both say so. The scripts are:
+
+- **Idempotent:** a primary key on the ledger, so a second run is a notice.
+- **Safe against a wrong repeat:** running the other script afterwards changes nothing (the first choice stands). Running after activation is refused. Concurrent runs are serialised (share row exclusive lock).
+- **Never below zero:** a script that would take a counter below 0 is refused, and nothing is recorded.
+- **Access-controlled:** `goship_reconciliations` has RLS, and `public`, `anon` and `authenticated` are revoked. A caller can neither record a choice (so the preflight can't be skipped) nor read one. The migration still refuses afterwards.
+
+Tests (T-RECON-1, 7/7): the 5 earlier cases, plus "the other script run by mistake afterwards changes nothing" and "a caller cannot record a choice (or read one) to skip the check".
+
+### 8.6 Generated artifact differences (vs PR head `5afc846`)
+
+Every sample, untyped and typed, plus every grant fixture was emitted on all 3 stacks with stack targets and compared by hash, ignoring the compiler string:
+
+| Pack                                                                                            | Change                                                                                                                                                                                                                                                                                    |
+| ----------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `perfume` (untyped), all 3 stacks                                                               | placeOrder held. Supabase: no `place_order` (migration, contract and security tests). TS: `server/rules/place-order.ts` gone, `held-routes.json` gains it. Laravel: route, `PlaceOrderRule.php` and registry entry gone, `held-routes.json` gains it. Adopt and manifest list it as held. |
+| `perfume-typed`, `workshop-typed` (Supabase)                                                    | `security.test.sql`: counter fixture 1000 (§8.2)                                                                                                                                                                                                                                          |
+| `perfume-grants` (test fixture)                                                                 | now typed. It is a test fixture, not a shipped sample.                                                                                                                                                                                                                                    |
+| everything else, including `travel`, `travel-typed`, `workshop`, `perfume-typed` TS and Laravel | byte-identical                                                                                                                                                                                                                                                                            |
+
+No grant, policy, role or function is added. The only access change is removal (the untyped `place_order`).
+
+### 8.7 Remaining limitations
+
+- Already-deployed untyped apps oversell until their owner applies the new revision. Go Ship cannot patch them.
+- Releasing an untyped stock operation needs a new draft that types the rule. There is no in-app typing yet (C3-E).
+- Workshop per-member uniqueness is missing (§8.4).
+- Reconciliation is manual (§8.5).
+- Laravel and real pgTAP run only in CI, and Postgres 16 only in CI (locally 18.4).
+- `apps/mcp-server/test/host-mode.test.ts` fails on this machine, identically on `main`.
