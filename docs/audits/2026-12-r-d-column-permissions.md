@@ -242,24 +242,28 @@ A trial merge of this branch with `r-c-direct-rpc-oracle` in a scratch worktree 
 ### 9.8 Row scope × field scope, one role (2026-12-13)
 
 - **Contract** (`test-fixtures-scope.ts`): one role, Editor.
-  - editMyCard updates `title` on own cards; moderateCard updates `priority` on every card.
+  - editMyCard updates `title` on own cards; moderateCard updates `status` on every card.
   - noteMyCard inserts notes with `text` on own cards; flagCard inserts notes with `flag` on any card.
-- **Test** (`direct-columns-scope.db.test.ts`): runs on a real database as editor A, against A's card and editor B's card.
+- **Test** (`direct-columns-scope.db.test.ts`): runs on a real database as editor A, against A's card (KA) and editor B's card (KB).
 
-| State | Holds | Card UPDATE grant | own title | other's priority | other's title / both | note text on other's card / text+flag |
-|---|---|---|---|---|---|---|
-| own + every-row grants confirmed | editMyCard, moderateCard (`unresolved-permission`; C2: same-role grants with different fields) | none | refused (42501) | refused | refused | refused (RLS: own cards only) |
-| own grant widened to title+priority (changed) | same | none | refused | refused | refused | refused |
-| every-row grants revoked in a later revision | moderateCard, noteMyCard | `update (title)` | `rows:1` | refused (42501) | `rows:0` / refused | refused (42501) |
-| only own grants ever confirmed | same | `update (title)` | `rows:1` | refused | `rows:0` / refused | refused |
-| mutation: `update (title, priority)` + an every-row Editor policy | — | pooled | — | `rows:1` | **`rows:1`** | — |
-| control: one own grant for both fields | none on cards | `update (title, priority)` | `rows:1` | `rows:0` | `rows:0` | — |
+| State | Holds | Card UPDATE grant | own title | B's status | B's title | B's title+status | note text on B's card / text+flag |
+|---|---|---|---|---|---|---|---|
+| own + every-row grants confirmed | editMyCard, moderateCard (`unresolved-permission`) | none | refused (42501) | refused (42501) | refused | refused | refused (RLS) |
+| own grant changed to title+status | same | none | refused | refused | refused | refused | refused (RLS) |
+| every-row grants revoked in a later revision | moderateCard (`direct-fields-unenforced`), noteMyCard (`grant-fields-unenforced`) | `update (title)` | **`rows:1`** | refused (42501) | `rows:0` | refused (42501) | refused (42501) |
+| only own grants ever confirmed | same | `update (title)` | **`rows:1`** | refused | `rows:0` | refused | refused |
+| mutation: `update (title, status)` + an every-row Editor policy | — | pooled | — | `rows:1` | **`rows:1`** | **`rows:1`** | — |
+| control (plain field `priority`): one own grant for both fields | none on cards | `update (title, priority)` | `rows:1` (both fields) | `rows:0` | `rows:0` | — | — |
 
-- **How it is enforced:** an operation carries no row scope; only grants do. On Supabase, own-rows and every-row grants for the same database role can be compiled together only when they allow the same fields. In that case the every-row grant already authorizes every field on every row, so it is no bypass. When the fields differ, C2's rule holds the direct operations (they need a database function), and R-D's columns never pool them.
-- **Default rules:** containment (C0) writes are only ever own or tenant rows, and an entity has a single owner path, so the default rules cannot add an every-row write beside an own-rows grant.
-- **The literal `status` field:** Go Ship treats a field named `status` as server-set. It is never column-granted, and a direct write is refused on every row (tested).
-- **What stays unexpressed:** the requested split (own title, every row's priority) is held, not live. Making it live needs database functions, which are out of R-D's scope.
-- **Generator change:** none, and every emitted pack is unchanged.
+- **The split cannot be supported safely through the table:**
+  - "Own title" plus "every row's status" is not supported by direct table writes, for two reasons. First, `status` is server-set: Go Ship's mass-assignment rule removes it from what callers send, and statuses move only through state transitions or functions. Second, PostgreSQL permissive policies are OR'd per command, not per column.
+  - So outcome 2 (A changes B's status) is **held, not live**, and outcome 1 (own title) is live only where no every-row grant for the same role disagrees on fields.
+  - Outcomes 3–5 hold in every state.
+- **Two mechanisms enforce this:**
+  - **C2 (existing):** same-role grants with different fields hold the direct operations.
+  - **R-D (this gate):** a direct update left with no field it may set is now held, `direct-fields-unenforced`. Before this, after revocation moderateCard was *live* (`grant-enforced`) but could only ever be refused.
+- **Shipped samples:** no shipped contract (12 apps × 2 states, plus 5 grant fixtures) has such an operation, so every emitted pack is unchanged.
+- **Default rules:** containment (C0) writes are only own or tenant rows, and an entity has one owner path, so the default rules cannot add an every-row write beside an own-rows grant.
 
 ## 10. Appendix — every changed grant, per emitted pack (main → R-D)
 

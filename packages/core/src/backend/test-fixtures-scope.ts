@@ -6,7 +6,7 @@ import type { GrantFixture } from './test-fixtures-grants';
 /*
  * R-D row-scope × field-scope fixture (tests only): ONE role, two direct operations per write on
  * the same table, each with its own rows and its own field. Editors retitle their own cards and
- * moderate (priority) every card; they write notes (text) on their own cards and flag any card's
+ * moderate (status) every card; they write notes (text) on their own cards and flag any card's
  * notes. On Supabase both operations are the one database role `authenticated`.
  */
 
@@ -21,7 +21,7 @@ export const pad: Sample = {
   blueprint: bp('Editors keep their own cards and moderate everyone’s.', ['Edit a card']),
   spec: spec(
     [
-      entity('Card', [f('title', 'string', 'optional'), f('priority', 'string', 'optional')]),
+      entity('Card', [f('title', 'string', 'optional'), f('status', 'string', 'optional')]),
       entity('Note', [
         f('card', 'Card id'),
         f('text', 'string', 'optional'),
@@ -36,16 +36,7 @@ export const pad: Sample = {
       op('listCards', 'query', 'authenticated', 'Card', 'Editor', '', 'none', 'read'),
       op('listNotes', 'query', 'authenticated', 'Note', 'Editor', '', 'none', 'read'),
       op('editMyCard', 'command', 'authenticated', 'Card', 'Editor', 'title', 'none', 'update'),
-      op(
-        'moderateCard',
-        'command',
-        'authenticated',
-        'Card',
-        'Editor',
-        'priority',
-        'none',
-        'update',
-      ),
+      op('moderateCard', 'command', 'authenticated', 'Card', 'Editor', 'status', 'none', 'update'),
       op(
         'noteMyCard',
         'command',
@@ -108,7 +99,7 @@ const decide =
             principal: editor,
             entity: 'Card',
             action: 'update',
-            fields: list('Card', 'priority'),
+            fields: list('Card', 'status'),
           }),
           grant({
             principal: editor,
@@ -120,7 +111,7 @@ const decide =
       : []),
   ];
 
-/** Both scopes confirmed: own rows for title/text, every row for priority/flag. */
+/** Both scopes confirmed: own rows for title/text, every row for status/flag. */
 export const padBoth: GrantFixture = {
   name: 'pad-both',
   sample: pad,
@@ -132,11 +123,11 @@ export const padRevoked: GrantFixture = {
   name: 'pad-revoked',
   keep: (g) => g.scope.kind !== 'all' || g.action === 'read',
 };
-/** Changed: the own-rows grant widened to title and priority (still own rows). */
+/** Changed: the own-rows grant widened to title and status (still own rows). */
 export const padChanged: GrantFixture = {
   name: 'pad-changed',
   sample: pad,
-  decide: decide(['title', 'priority'], true),
+  decide: decide(['title', 'status'], true),
 };
 /** Only the own-rows grants were ever confirmed. */
 export const padOwn: GrantFixture = {
@@ -145,18 +136,13 @@ export const padOwn: GrantFixture = {
   decide: decide(['title'], false),
 };
 
-/** Positive control: one own-rows grant covers both card fields, so both operations are live. */
+/**
+ * Positive control on a plain field: `status` is server-set in Go Ship (the caller never sends it),
+ * so the control renames it `priority`; one own-rows grant covering both fields keeps both live.
+ */
+const plain = <T>(x: T): T => JSON.parse(JSON.stringify(x).replace(/status/g, 'priority')) as T;
 export const padOwnBoth: GrantFixture = {
   name: 'pad-own-both',
-  sample: pad,
+  sample: plain({ ...pad, name: 'pad-own-both' }),
   decide: decide(['title', 'priority'], false),
-};
-
-/** The gate's literal wording: the moderated field named `status` (Go Ship treats it as server-set). */
-const rename = (x: string) => x.replace(/priority/g, 'status');
-export const padStatus: GrantFixture = {
-  name: 'pad-status',
-  sample: JSON.parse(rename(JSON.stringify({ ...pad, name: 'pad-status' }))) as Sample,
-  decide: (c) =>
-    decide(['title'], true)(c).map((g) => JSON.parse(rename(JSON.stringify(g))) as Grant),
 };

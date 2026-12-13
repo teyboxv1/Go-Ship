@@ -2,21 +2,14 @@ import type { BackendContractContent } from '@go-ship/schemas';
 import { describe, expect, it } from 'vitest';
 import { compileSample } from '../test-compile';
 import { withConfirmedGrants, type GrantFixture } from '../test-fixtures-grants';
-import {
-  padBoth,
-  padChanged,
-  padOwn,
-  padOwnBoth,
-  padRevoked,
-  padStatus,
-} from '../test-fixtures-scope';
+import { padBoth, padChanged, padOwn, padOwnBoth, padRevoked } from '../test-fixtures-scope';
 import { operationBlocks, withoutHeld } from '../validate/holds';
 import { asUser, freshDb, sqlOf, testEngine, uid, type Db } from './test-db';
 import { columnRights } from './test-direct-db';
 
 /*
  * R-D row scope × field scope on a real database (PGlite locally, Postgres 16 in CI): ONE role,
- * Editor, edits the title of its own cards (editMyCard) and the priority of every card
+ * Editor, edits the title of its own cards (editMyCard) and the status of every card
  * (moderateCard), writes notes with text on its own cards (noteMyCard) and flags on any card
  * (flagCard). Both are the one database role `authenticated`, and permissive row policies are
  * OR'd per command, not per column: a pooled column grant under "own OR all" would let an editor
@@ -34,9 +27,9 @@ const note = (k: string, cols: string, vals: string) =>
   `insert into public.notes (card_id, ${cols}) values ('${k}', ${vals}) returning id`;
 const PROBES = {
   ownTitle: set(KA, `title = 'new'`),
-  otherPriority: set(KB, `priority = 'high'`),
+  otherStatus: set(KB, `status = 'high'`),
   otherTitle: set(KB, `title = 'new'`),
-  otherBoth: set(KB, `title = 'new', priority = 'high'`),
+  otherBoth: set(KB, `title = 'new', status = 'high'`),
   ownText: note(KA, 'text', `'t'`),
   otherText: note(KB, 'text', `'t'`),
   otherFlag: note(KB, 'flag', `'f'`),
@@ -51,7 +44,7 @@ const holds = (c: C) =>
     .map((f) => `${f.subject}:${f.code}`)
     .sort();
 
-async function deployed(c: C, extra = '', field = 'priority'): Promise<Db> {
+async function deployed(c: C, extra = '', field = 'status'): Promise<Db> {
   const db = await freshDb();
   await db.exec(sqlOf(withoutHeld(c)).migration);
   await db.exec(`insert into auth.users (id) values ('${A}'), ('${B}');
@@ -75,7 +68,7 @@ const DENIED = (t: string) => `permission denied for table ${t}`;
 // other users'), so nothing on cards is writable; notes stay under the C0 default (own cards).
 const HELD_CARDS = {
   ownTitle: DENIED('cards'),
-  otherPriority: DENIED('cards'),
+  otherStatus: DENIED('cards'),
   otherTitle: DENIED('cards'),
   otherBoth: DENIED('cards'),
   ownText: 'rows:1',
@@ -87,7 +80,7 @@ const HELD_CARDS = {
 // noteMyCard held, flagCard under the C0 default (own cards).
 const OWN_ONLY = {
   ownTitle: 'rows:1',
-  otherPriority: DENIED('cards'),
+  otherStatus: DENIED('cards'),
   otherTitle: 'rows:0',
   otherBoth: DENIED('cards'),
   ownText: DENIED('notes'),
@@ -110,13 +103,13 @@ const CASES: [GrantFixture, string[], Record<string, string>, [string, string[]]
   ],
   [
     padRevoked,
-    ['moderateCard:unresolved-permission', 'noteMyCard:grant-fields-unenforced'],
+    ['moderateCard:direct-fields-unenforced', 'noteMyCard:grant-fields-unenforced'],
     OWN_ONLY,
     [['cards', ['title']]],
   ],
   [
     padOwn,
-    ['moderateCard:unresolved-permission', 'noteMyCard:grant-fields-unenforced'],
+    ['moderateCard:direct-fields-unenforced', 'noteMyCard:grant-fields-unenforced'],
     OWN_ONLY,
     [['cards', ['title']]],
   ],
@@ -136,33 +129,26 @@ describe(`R-D row scope × field scope, one role (${testEngine()})`, () => {
     }, 120_000);
 
   it('mutation: the pooled grant under "own OR all" rows lets an editor retitle others\' cards', async () => {
-    const unsafe = `grant update ("title", "priority") on public.cards to authenticated;
+    const unsafe = `grant update ("title", "status") on public.cards to authenticated;
       create policy zz_all on public.cards for update to authenticated
         using (public.has_role('Editor')) with check (public.has_role('Editor'));`;
     const db = await deployed(confirmed(padBoth), unsafe);
     const m = await matrix(db);
-    expect([m.otherTitle, m.otherBoth, m.otherPriority]).toEqual(['rows:1', 'rows:1', 'rows:1']);
+    expect([m.otherTitle, m.otherBoth, m.otherStatus]).toEqual(['rows:1', 'rows:1', 'rows:1']);
     await db.close();
   }, 120_000);
 
   it('control: one own-rows grant for both fields keeps both live, on own rows only', async () => {
     const c = confirmed(padOwnBoth);
     expect(holds(c).filter((h) => /^(editMyCard|moderateCard):/.test(h))).toEqual([]);
-    const db = await deployed(c);
+    const db = await deployed(c, '', 'priority');
     const own = rows(await asUser(db, A, set(KA, `title = 'n', priority = 'high'`)));
     expect(own).toBe('rows:1');
-    const m = await matrix(db);
-    expect([m.otherTitle, m.otherPriority, m.otherBoth]).toEqual(['rows:0', 'rows:0', 'rows:0']);
-    await db.close();
-  }, 120_000);
-
-  it('the literal `status` field: a direct write to it is refused for every row', async () => {
-    const db = await deployed(confirmed(padStatus), '', 'status');
-    expect((await columnRights(db, 'authenticated', 'UPDATE')).get('cards') ?? []).not.toContain(
-      'status',
-    );
-    for (const k of [KA, KB])
-      expect(refused(rows(await asUser(db, A, set(k, `status = 'x'`)))), k).toBe(true);
+    const other = async (cols: string) => rows(await asUser(db, A, set(KB, cols)));
+    expect([await other(`title = 'n'`), await other(`priority = 'h'`)]).toEqual([
+      'rows:0',
+      'rows:0',
+    ]);
     await db.close();
   }, 120_000);
 });
