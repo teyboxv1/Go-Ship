@@ -12,6 +12,13 @@ export interface KnownGaps {
   cases: string[];
   /** Assertions of the pack's own pgTAP suite (test.sql) that fail for the same reason. */
   tests?: string[];
+  /**
+   * R-D: former gaps Supabase can no longer run at all, because the direct write they probed is
+   * no longer granted (no non-held operation writes that table directly). They are not verified
+   * and not fixed: each must stay generated as `unsupported` with exactly this reason until a
+   * real path (a released operation) makes it executable again.
+   */
+  notExecuted?: { id: string; reason: string }[];
 }
 
 export const KNOWN_SECURITY_GAPS: Record<string, KnownGaps> = {
@@ -31,10 +38,16 @@ export const KNOWN_SECURITY_GAPS: Record<string, KnownGaps> = {
       'P-Task.create.Member.own/allowed',
       'P-Task.update.Member.own/direct-rpc',
       'P-Task.delete.Member.own/allowed',
-      'P-Review.create.Member.own/allowed',
       'P-Review.read.Member.own/allowed',
       'P-Invoice.read.Member.own/allowed',
       'P-InvoiceLine.read.Member.own/allowed',
+    ],
+    notExecuted: [
+      {
+        // submitReview, the only operation that creates a Review, is held (effect-unsupported).
+        id: 'P-Review.create.Member.own/allowed',
+        reason: 'a new row needs task_id, verdict, which this caller may not set',
+      },
     ],
     tests: [
       'the owner sees their own tasks',

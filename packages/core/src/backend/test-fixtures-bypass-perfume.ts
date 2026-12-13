@@ -93,13 +93,13 @@ export const PERFUME = {
       U1,
       `delete from public.orders where id = '${O1}' returning id`,
     ),
-    // The confirmed Address grant: one's own address alone (no order; nothing of anyone else's).
+    // R-D: the confirmed Address grant is used only by placeOrder (a function), so no direct
+    // insert remains; an address alone is refused by the column grant (was allowed before R-D).
     p(
       'placeOrder',
-      'own address alone (grant allows it)',
+      'own address alone (no direct path since R-D)',
       U1,
       `insert into public.addresses (city, street) values ('C', 'S') returning customer_id`,
-      true,
     ),
     p(
       'placeOrder',

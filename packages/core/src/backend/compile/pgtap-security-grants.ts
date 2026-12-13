@@ -134,7 +134,16 @@ function statementOf(x: Ctx, k: PlannedCase, n: number): Statement | string {
     const f = e.fields.find((y) => y.column === k.column)!;
     t.set = { ...t.set, [k.column]: jsonValue(e, f, n, (r) => world.row(r, 'base')) };
   }
-  return tableStatement(c, world, e, action, { ...t, clear: k.kind === 'allowed' }, k.column);
+  return tableStatement(
+    c,
+    world,
+    e,
+    action,
+    { ...t, clear: k.kind === 'allowed' },
+    k.column,
+    false,
+    k.expect === 'deny',
+  );
 }
 
 /** The probe of one grant case, or why Supabase cannot run it. */

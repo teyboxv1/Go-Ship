@@ -61,7 +61,10 @@ const MUTANTS: Mutant[] = [
     mutate: noTrigger('goship_pre_reviews_inv_5_api'),
     holds: async (m) => {
       const insert = `insert into public.reviews (manuscript_id, verdict, score) values ('${M}', 'accept', 5)`;
-      const r = await asUser(await deployed(base, '', m), R1, insert);
+      // R-D: submitReview is a function, so reviews takes no direct insert; main's grant is
+      // re-added here (test database only) so the trigger, not the privilege, is what is tested.
+      const back = `grant insert (manuscript_id, verdict, score) on public.reviews to authenticated`;
+      const r = await asUser(await deployed(base, back, m), R1, insert);
       return /goship:INV-5: reviews rows are created only through their operation/.test(err(r));
     },
   },

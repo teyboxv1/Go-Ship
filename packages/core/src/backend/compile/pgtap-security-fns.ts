@@ -62,7 +62,16 @@ export function functionProbe(x: Ctx, k: PlannedCase, n: number): Probe | Catalo
       // A held table operation: the table must refuse what it served, unless a grant still allows it.
       if (k.expect === 'allow')
         return 'other grants still allow this access on the table; the hold itself is checked on the runtimes';
-      const s = tableStatement(x.c, x.world, e, k.action as Action, { row: 'base', n });
+      const s = tableStatement(
+        x.c,
+        x.world,
+        e,
+        k.action as Action,
+        { row: 'base', n },
+        undefined,
+        false,
+        true,
+      );
       return typeof s === 'string'
         ? s
         : { who: whoOf(k), ...s, expect: EXPECT.denyTable, needs: need(x, s.action) };

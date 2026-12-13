@@ -32,8 +32,10 @@ const SURVIVOR_REASONS = {
     'every linked row (barbers, flights, doctors) is readable by every caller: the link check cannot refuse',
   anonStillRefused:
     'every widened rule still needs a role or an owner a signed-out visitor cannot have (has_role is not executable by anon)',
-  rlsMasksColumns:
-    'the widened tables (customers, menu_items, order_lines) have no write policy: row-level security still refuses every write',
+  noDirectLinkWrite:
+    'R-D: no API role may write the linking table directly (its only operation is held), so the removed WITH CHECK is unreachable (an equivalent mutant)',
+  hiddenColumnUnprobed:
+    'R-D: no write grant is left to widen, only the read grant; the generated suite never reads the hidden cost_price column (a detection gap that was already there, masked on main by the write widening)',
   noReadableListing:
     'no caller may read any listing (browseListings is held), so the shop branch of the offer rule can never hold',
   unfinished:
@@ -52,7 +54,7 @@ const SURVIVORS: Record<string, Record<string, string>> = {
     perfume:
       'place_order is held (untyped stock rule): its tables keep refusing signed-out visitors',
   },
-  'field-restriction': { coffee: SURVIVOR_REASONS.rlsMasksColumns },
+  'field-restriction': { perfume: SURVIVOR_REASONS.hiddenColumnUnprobed },
   'rpc-guard': {
     barber: SURVIVOR_REASONS.unreachableGuard,
     travel: SURVIVOR_REASONS.unfinished,
@@ -66,6 +68,10 @@ const SURVIVORS: Record<string, Record<string, string>> = {
     barber: SURVIVOR_REASONS.readableLinks,
     travel: SURVIVOR_REASONS.readableLinks,
     clinic: SURVIVOR_REASONS.readableLinks,
+    marketplace: SURVIVOR_REASONS.noDirectLinkWrite,
+    'marketplace-grants': SURVIVOR_REASONS.noDirectLinkWrite,
+    'marketplace-sellers': SURVIVOR_REASONS.noDirectLinkWrite,
+    perfume: SURVIVOR_REASONS.noDirectLinkWrite,
   },
 };
 
