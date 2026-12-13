@@ -6,7 +6,7 @@ involved. C3-D2/D3 are not started.
 
 Inputs:
 
-- C3-D1 (PR #19, head `a6bec63`, not merged). It added the typed Supabase security suites to CI
+- C3-D1 (PR #19, head `a6bec63`, merged into `main` at `0d8e043` on 2026-12-13). It added the typed Supabase security suites to CI
   and records 14 failing assertions in an exact known-gap ledger
   (`packages/core/src/backend/security/known-gaps.ts`).
 - The ledger stays exactly as it is in D1. Each entry below is retired only by its own
@@ -325,16 +325,119 @@ Each PR is opened separately, CI-green, and **not merged without explicit approv
      - TS/Laravel are unchanged and green;
      - the release note covers the client contract change.
 
-Order: R-C first, since it is independent and touches no SQL. R-B and R-A can follow in either
-order. None of the three releases a hold, confirms a grant, adds a SELECT grant, or starts
-C3-D2/D3.
+4. **R-D — column writes outside the grant's fields (§11).**
+   - Scope: Supabase column-grant emitter (`compile/grant-columns.ts` / `compile/rls.ts`), the
+     new `field-write` cases under containment, tests.
+   - Accept when the §11.4 matrix is green and the §6 diff shows only narrowed
+     `grant insert/update (…)` lines.
+
+Order, as approved on 2026-12-13: R-C, then R-B, then R-A, then R-D, each its own reviewed PR.
+
+Two interactions (§11.3) constrain this order:
+
+- **R-B** makes `tasks` rows visible to their owner. Under containment that also makes
+  `tasks.project_id` directly writable. So R-B must include the R-D narrowing for every table
+  whose rows it makes visible, or it must not merge before R-D.
+- **R-A** revokes table `update` on `site_accesses`/`inspections`, which closes the `site_id`
+  path for those two tables by itself. R-D still covers every other table.
+
+None of the four releases a hold, confirms a grant, adds a SELECT grant, or starts C3-D2/D3.
 
 ## 10. Out of scope (recorded, not fixed here)
 
-- Column grants include tenant/link keys beyond the grant's fields, for example
-  `update ("note", "site_id")` while G-39cbfda0 lists only `note`.
-  - The `with check` stops moving a row to a site the caller is not a member of. It does not
-    stop moving it between two sites the caller manages.
-  - This is a separate finding for its own plan.
 - Untyped `facility` has no Supabase security run in CI. It has the same policies, so R-A's
   tests should cover both variants.
+
+## 11. Priority finding: direct column writes outside the grant's fields
+
+Question: can a user change fields outside their explicitly approved grants, and does it
+affect other entities or stacks?
+
+Evidence was gathered on 2026-12-13 against `main` at `0d8e043`, with scratch probes on PGlite.
+Each probe was a direct `update` on the table as the holder, through the generated
+`gs_test.probe`.
+
+### 11.1 With confirmed grants: no
+
+- After a person confirms the grants (C2-C activation), the Supabase column grants equal the
+  confirmed grants' fields exactly. Every probe below is refused with `42501`.
+- A static check of all 12 fixtures, with every grant confirmed, found **no create/update
+  policy whose column grant exceeds its confirmed fields**. For example:
+  - SiteAccess update → `note`;
+  - Inspection update → `result, notes`;
+  - Reservation update → none;
+  - Visit update → `reason`;
+  - Task update → `title`.
+
+### 11.2 Under containment (grants still `proposed`): yes, on Supabase only
+
+Before any grant is confirmed, which is the state of every fixture and of any app whose grants
+no person has confirmed, C2-C keeps C0/C1 containment. The column grants are then
+`writableColumns(e)`: every caller-settable column, regardless of the proposed grant's field
+list (`grant-columns.ts`: "Without grant fields, nothing changes").
+
+Where a write policy exists and the row is visible to the caller, the Supabase API accepts
+writes that no operation exposes and no proposed grant lists:
+
+| Pack     | Table           | Column(s) written directly             | Proposed grant fields | Today                       | If fixed via A2/B2  |
+| -------- | --------------- | -------------------------------------- | --------------------- | --------------------------- | ------------------- |
+| facility | `reservations`  | `starts_at`, `ends_at`, `equipment_id` | `status`              | **rows:1 (allowed)**        | —                   |
+| clinic   | `visits`        | `starts_at`, `ends_at`, `clinic_id`    | `reason`              | **rows:1 (allowed)**        | —                   |
+| facility | `site_accesses` | `site_id`                              | `note`                | rows:0 (blocked by cause A) | rows:1              |
+| facility | `inspections`   | `site_id`                              | `result`, `notes`     | rows:0 (blocked by cause A) | rows:1 (same shape) |
+| workshop | `tasks`         | `project_id`                           | `title`, `status`     | rows:0 (blocked by cause B) | rows:1              |
+
+- **Bounds:** the policy's `with check` still bounds where a row can move. A `site_id`/`clinic_id`
+  must still satisfy the scope and link checks, so a row cannot be moved to a site or project the
+  caller has no right to. Within that scope, though, fields the operation never writes are
+  changeable, for example rescheduling or reassigning a reservation without
+  `cancelReservation`'s rules.
+- **Not shown:** these probes do not show whether C3-C1 database triggers (capacity, derived
+  values) still constrain such writes. R-D must test it.
+- **Other stacks:** TypeScript and Laravel are **not affected**.
+  - Their handlers write only an operation's declared inputs: `inputValues` in
+    `runtime/write.ts` and `Engine::valuesOf` in Laravel.
+  - All 17 non-held create/update operations across the fixtures have inputs within their grant's
+    fields.
+  - So this is a Supabase-only divergence. TS/Laravel reach each column only through the
+    operations.
+- **Severity:** a priority security issue under containment. It is a direct-API write path wider
+  than the proposed grant and wider than the other stacks. It is not a cross-tenant or
+  cross-owner leak: the row scope still holds. Existing apps generated from `main` without
+  confirmed grants have it.
+
+### 11.3 Interaction with R-A and R-B
+
+- **A2** (rejected) would open `site_accesses.site_id`. **A1** revokes the table update and closes
+  it.
+- **B1** (recommended) also makes `tasks` rows visible to their owner, so under containment it
+  opens `tasks.project_id`, as B2 would. Hence the constraint in §9.
+
+### 11.4 Proposed minimal change R-D (not implemented)
+
+- **Containment:** column grants come from what the stack already serves, not from every
+  settable column. Each table gets the union of the inputs of its **non-held, table-transport**
+  operations for that action, intersected with `writableColumns(e)`.
+  - RPC operations need no column grant: they are `security definer`.
+  - A table with no table-transport operation for an action gets no column grant for it.
+  - This brings Supabase to exactly what TS/Laravel accept.
+- **Confirmed grants:** unchanged. The narrowing to the confirmed fields is already correct
+  (§11.1).
+- **Never wider:** the result must never be wider than today's grant for any table. It can only
+  narrow.
+- **Tests (each probed both under containment and with grants confirmed):**
+  - **Authorized success:** each table-transport operation's input columns are writable by the
+    holder.
+  - **Unauthorized denial:** every other settable column, including each link/tenant key
+    (`site_id`, `clinic_id`, `project_id`, `equipment_id`), is refused with `42501` for the
+    holder, and the other negative callers stay denied.
+  - **New `field-write` cases under containment:** today they are generated only when grant
+    fields are active (`security/cases.ts`).
+  - **Triggers:** C3-C1 triggers still fire for the allowed columns.
+  - **Historical migrations:** a new revision applied on top of a previous revision's database
+    narrows the grants (`revoke insert, update` then `grant … (cols)` is already the emitted
+    pattern), keeps rows, and passes the reconcile test.
+  - **Cross-stack:** TS/Laravel packs unchanged and green. A parity table per operation shows
+    that the columns writable on Supabase equal the operation inputs on TS/Laravel.
+- **Client impact:** a generated client that wrote such a column directly breaks by design. The
+  generated clients write only operation inputs, which the PR must confirm.
