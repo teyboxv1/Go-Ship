@@ -5,7 +5,7 @@ on:
   push:
     branches: [main]
   pull_request:
-    branches: [main]
+    branches: [main, ci-test/base] # TEMPORARY test harness, never merged
   workflow_dispatch:
 
 # One run per PR: a new commit cancels that PR's older run. Main and manual runs get a group of
