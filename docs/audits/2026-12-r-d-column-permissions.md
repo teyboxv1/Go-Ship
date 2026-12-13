@@ -432,3 +432,28 @@ A trial merge of this branch with `r-c-direct-rpc-oracle` in a scratch worktree 
 | workshop-typed | `seats` | insert | project_id | none |
 | workshop-typed | `seats` | update | project_id | none |
 | workshop-typed | `tasks` | update | project_id, title | title |
+
+## 11. Closure (2026-12-13)
+
+- **Merged:** [PR #23](https://github.com/teyboxv1/Go-Ship/pull/23), approved head `8137c3d`, merge commit `c74e0682976e3b54f0f99af7245beb71e917754c` (parents `0d8e043`, `8137c3d`). Main's tree equals the approved head (`eca7485622b64eb5ce66d319a440e2361ee2f7d9`).
+- **CI:**
+  - approved head: push 49102705788 and pull request 49102708409, all four jobs green;
+  - post-merge main: push 49104600571, all four jobs green (postgres on PG16, typescript, laravel, check).
+- **No deployment:** the only workflow (`ci.yml`) has no deploy step and uses no secrets; its migrations run on throwaway CI databases. No production migration was applied.
+- **Known gaps preserved:** every unresolved entry in `security/known-gaps.ts` stays. The workshop `P-Review.create.Member.own/allowed` entry moved to `notExecuted` (unsupported with an exact reason, never counted as passed). Nothing was retired.
+- **Intentional fail-closed limitation, `direct-fields-unenforced`:** on Supabase, a direct table operation is held when the shared column grant cannot give it exactly its own fields. Two cases trigger it:
+  - roles (or one role under different row scopes) that write the same rows accept different fields;
+  - a direct update is left with no field the table grants, for example `status` outside a state machine.
+
+  The hold is not a defect to work around by widening grants. Releasing such an operation needs a database function that checks fields and rows itself (separately reviewed).
+- **Permanent regressions** (CI, PostgreSQL 16):
+  - `direct-columns-scope.db.test.ts`: same role, different row scopes (own title, every card's status; own-card note text, any-card flags), in confirmed, changed, revoked and own-only states, plus the widening mutation ("own OR all" policy with a pooled grant lets an editor retitle another's card);
+  - `direct-columns-actors.db.test.ts`: cross-role, with its union-grant mutation;
+  - `direct-columns-legacy.db.test.ts`: main's own pre-R-D migrations upgraded, rolled back and revised, checking effective privileges;
+  - `direct-columns-matrix.db.test.ts`, `direct-columns-mutation.db.test.ts` and `direct-columns-probes.db.test.ts`.
+- **Open after R-D:**
+  - [PR #22](https://github.com/teyboxv1/Go-Ship/pull/22) must be reconciled with this main and its CI re-run before merge;
+  - workshop and facility policy remediation goes in separate PRs;
+  - the hidden `perfumes.cost_price` SELECT-denial test is a tracked task;
+  - C3-D2 and C3-D3 stay blocked pending approval.
+
