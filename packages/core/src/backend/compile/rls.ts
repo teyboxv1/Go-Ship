@@ -213,3 +213,5 @@ export function accessSql(c: C): string {
     ]),
   ].join('\n\n');
 }
+
+// ci-test C: comment-only compiler change (disposable)
