@@ -106,7 +106,7 @@ To read the facility and workshop declared writes as success (`rows:1`), the pro
 
 ## 5. Generated security cases that change
 
-The negative cases and their statements are unchanged. Eleven allow-expected cases can no longer be generated, because the only path they used was a direct write that R-D closes. They become `unsupported`, with the reason "a new row needs …, which this caller may not set":
+The negative cases and their statements are unchanged. Ten allow-expected cases can no longer be generated, because the only path they used was a direct write that R-D closes. They become `unsupported`, with the reason "a new row needs …, which this caller may not set":
 
 | Pack | Case | Why it existed on main |
 |---|---|---|
