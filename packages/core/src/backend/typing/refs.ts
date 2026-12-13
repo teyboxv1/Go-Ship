@@ -16,7 +16,7 @@ import { isMiss, resolveColumn, resolveEntity } from '../resolve';
 
 export type C = Pick<
   BackendContractContent,
-  'entities' | 'operations' | 'stateMachines' | 'roles' | 'grants'
+  'entities' | 'operations' | 'stateMachines' | 'roles' | 'grants' | 'policies' | 'validation'
 >;
 export type Got<T> = { ok: T } | { miss: string };
 

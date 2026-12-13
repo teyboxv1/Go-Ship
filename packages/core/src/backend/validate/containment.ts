@@ -47,7 +47,10 @@ export const containment: Pass = (c) => {
   const out: ValidationFinding[] = [];
   for (const [op, lines] of first.holds)
     out.push(finding(4, 'unresolved-permission', 'failed', lines.join(' '), op));
-  const rules = unenforcedRules({ ...c, policies: first.policies }, first.ruleHeld);
+  const found = unenforcedRules({ ...c, policies: first.policies }, first.ruleHeld);
+  // C3-D2: rules a shipped C3-B artifact enforces are evidence (ok), never a failure or a hold.
+  const rules = found.filter((f) => f.status === 'failed');
+  const compiled = found.filter((f) => f.status !== 'failed');
   // Held operations add no policy: access is derived again without them (their sentences stay).
   const held = new Set([
     ...first.holds.keys(),
@@ -71,11 +74,14 @@ export const containment: Pass = (c) => {
   out.push(...rules, ...publicReads(contract));
   return {
     contract,
-    findings: okIfEmpty(
-      4,
-      'containment',
-      'Every operation is scoped by its tables: own rows, tenant rows or the public catalog.',
-      out,
-    ),
+    findings: [
+      ...okIfEmpty(
+        4,
+        'containment',
+        'Every operation is scoped by its tables: own rows, tenant rows or the public catalog.',
+        out,
+      ),
+      ...compiled,
+    ],
   };
 };

@@ -1,0 +1,212 @@
+{
+  "_source": "main 1b9a346 (before C3-D2): contractBlocked and operationBlocks of every CI sample run",
+  "runs": {
+    "barber": {
+      "blocked": [],
+      "held": {
+        "confirmAppointment": ["unresolved-permission"]
+      },
+      "free": ["listBarbers", "createAppointment"]
+    },
+    "travel": {
+      "blocked": [],
+      "held": {},
+      "free": ["searchFlights", "createBooking", "handlePaymentWebhook"]
+    },
+    "perfume": {
+      "blocked": [],
+      "held": {
+        "getSalesTotals": ["unresolved-permission"],
+        "placeOrder": ["critical-rule-unenforced"]
+      },
+      "free": ["browsePerfumes", "getMyProfile"]
+    },
+    "marketplace": {
+      "blocked": [],
+      "held": {
+        "browseListings": ["unresolved-permission"],
+        "makeOffer": ["linked-row-unreadable"]
+      },
+      "free": []
+    },
+    "coffee": {
+      "blocked": [],
+      "held": {},
+      "free": ["listMenu", "placeOrder"]
+    },
+    "clinic": {
+      "blocked": [],
+      "held": {
+        "finishVisit": ["unresolved-permission"]
+      },
+      "free": ["listClinics", "listMyVisits", "bookVisit", "changeVisitReason", "addReview"]
+    },
+    "marketplace-sellers": {
+      "blocked": [],
+      "held": {
+        "browseListings": ["unresolved-permission"],
+        "makeOffer": ["linked-row-unreadable"]
+      },
+      "free": [
+        "createListing",
+        "updateListing",
+        "markSold",
+        "updateStore",
+        "listStoreOffers",
+        "listStoreListings"
+      ]
+    },
+    "barber-grants": {
+      "blocked": [],
+      "held": {},
+      "free": ["listBarbers", "createAppointment", "confirmAppointment"]
+    },
+    "perfume-grants": {
+      "blocked": [],
+      "held": {
+        "getSalesTotals": ["unresolved-permission"]
+      },
+      "free": ["browsePerfumes", "getMyProfile", "placeOrder"]
+    },
+    "marketplace-grants": {
+      "blocked": [],
+      "held": {
+        "browseListings": ["unresolved-permission"],
+        "makeOffer": ["linked-row-unreadable"]
+      },
+      "free": [
+        "createListing",
+        "updateListing",
+        "markSold",
+        "updateStore",
+        "listStoreOffers",
+        "listStoreListings"
+      ]
+    },
+    "barber-revoked": {
+      "blocked": [],
+      "held": {
+        "confirmAppointment": ["unresolved-permission"],
+        "createAppointment": ["grant-revoked"],
+        "listBarbers": ["grant-revoked"]
+      },
+      "free": []
+    },
+    "barber-partial": {
+      "blocked": [],
+      "held": {},
+      "free": ["listBarbers", "createAppointment", "confirmAppointment"]
+    },
+    "barber-typed": {
+      "blocked": [],
+      "held": {
+        "confirmAppointment": ["unresolved-permission"]
+      },
+      "free": ["listBarbers", "createAppointment"]
+    },
+    "travel-typed": {
+      "blocked": [],
+      "held": {},
+      "free": ["searchFlights", "createBooking", "handlePaymentWebhook"]
+    },
+    "perfume-typed": {
+      "blocked": [],
+      "held": {
+        "getSalesTotals": ["unresolved-permission"]
+      },
+      "free": ["browsePerfumes", "getMyProfile", "placeOrder"]
+    },
+    "marketplace-typed": {
+      "blocked": [],
+      "held": {
+        "browseListings": ["unresolved-permission"],
+        "makeOffer": ["linked-row-unreadable"]
+      },
+      "free": []
+    },
+    "coffee-typed": {
+      "blocked": [],
+      "held": {},
+      "free": ["listMenu", "placeOrder"]
+    },
+    "clinic-typed": {
+      "blocked": [],
+      "held": {
+        "finishVisit": ["unresolved-permission"]
+      },
+      "free": ["listClinics", "listMyVisits", "bookVisit", "changeVisitReason", "addReview"]
+    },
+    "review-typed": {
+      "blocked": [],
+      "held": {
+        "assignReviewer": ["effect-unsupported", "unresolved-permission"],
+        "decideManuscript": ["critical-rule-unenforced", "unresolved-permission"],
+        "listAssigned": ["unresolved-permission"],
+        "submitReview": ["critical-rule-unenforced", "linked-row-unreadable"]
+      },
+      "free": ["submitManuscript", "listMyManuscripts"]
+    },
+    "huddle-typed": {
+      "blocked": ["invariant-unenforced:INV-3"],
+      "held": {
+        "joinSession": ["unresolved-permission"],
+        "listSignals": ["critical-rule-unenforced", "unresolved-permission"],
+        "openSession": ["unresolved-permission"],
+        "sendSignal": ["critical-rule-unenforced", "unresolved-permission"]
+      },
+      "free": ["closeExpiredSessions"]
+    },
+    "workflow-typed": {
+      "blocked": [
+        "invariant-unenforced:INV-1",
+        "invariant-unenforced:INV-2",
+        "invariant-unenforced:INV-4"
+      ],
+      "held": {
+        "approveVersion": ["critical-rule-unenforced", "unresolved-permission"],
+        "defineState": ["critical-rule-unenforced", "unresolved-permission"],
+        "listDocuments": ["unresolved-permission"],
+        "moveDocument": ["critical-rule-unenforced", "unresolved-permission"],
+        "saveVersion": ["critical-rule-unenforced", "unresolved-permission"]
+      },
+      "free": []
+    },
+    "grove-typed": {
+      "blocked": ["invariant-unenforced:INV-1"],
+      "held": {
+        "listSaplings": ["unresolved-permission"],
+        "pledgeSapling": ["critical-rule-unenforced", "unresolved-permission"]
+      },
+      "free": []
+    },
+    "facility-typed": {
+      "blocked": [],
+      "held": {},
+      "free": [
+        "listEquipment",
+        "reserveEquipment",
+        "cancelReservation",
+        "grantAccess",
+        "recordInspection",
+        "sendInspectionReminders"
+      ]
+    },
+    "workshop-typed": {
+      "blocked": [],
+      "held": {
+        "submitReview": ["effect-unsupported"],
+        "takeSeat": ["linked-row-unreadable"]
+      },
+      "free": [
+        "listTasks",
+        "createTask",
+        "renameTask",
+        "removeTask",
+        "completeTask",
+        "createInvoice",
+        "openInvoice",
+        "frobTask"
+      ]
+    }
+  }
+}
