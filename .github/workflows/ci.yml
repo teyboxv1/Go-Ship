@@ -1,10 +1,70 @@
 name: CI
+# Architecture and rules: docs/ci.md. `ci-gate` is the one check to require on main.
 on:
+  # Pushes run only on main; a PR commit runs once, as pull_request (no duplicate push run).
   push:
+    branches: [main]
   pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+# One run per PR: a new commit cancels that PR's older run. Main and manual runs get a group of
+# their own per commit/run, so they never cancel (or queue-replace) anything. Other workflows
+# (deploys) are never in these groups.
+concurrency:
+  group: >-
+    ci-${{ github.event_name == 'pull_request' && format('pr-{0}', github.event.pull_request.number)
+    || format('{0}-{1}-{2}', github.event_name, github.ref_name, github.run_id) }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+permissions:
+  contents: read
+  pull-requests: read # dorny/paths-filter lists the PR's files through the API
+
+env:
+  # PGlite shards for the *.db.test.ts files. The pglite matrix below must list 1..DB_SHARD_COUNT
+  # (each shard checks strategy.job-total against it; ci-gate checks every shard reported).
+  DB_SHARD_COUNT: 4
+
 jobs:
-  check:
+  # Path-aware classification, fail-closed (scripts/ci/classify.mjs): full | marketing | docs.
+  changes:
     runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      mode: ${{ steps.classify.outputs.mode }}
+      classifier_ok: ${{ steps.classify.outputs.classifier_ok }}
+      docs_changed: ${{ steps.classify.outputs.docs_changed }}
+      docs_files: ${{ steps.classify.outputs.docs_files }}
+    steps:
+      - uses: actions/checkout@v4
+        with: { sparse-checkout: scripts/ci }
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - name: List the PR's changed files
+        id: filter
+        if: github.event_name == 'pull_request'
+        continue-on-error: true # a failure here classifies as full and fails ci-gate
+        uses: dorny/paths-filter@ceb8a2b8f2d89434be7ff52d3de7ec3738c5cc9d # v4.0.3
+        with:
+          list-files: json
+          filters: |
+            changed:
+              - '**'
+      - name: Classify
+        id: classify
+        env:
+          EVENT: ${{ github.event_name }}
+          FILTER_OUTCOME: ${{ steps.filter.outcome }}
+          CHANGED_FILES: ${{ steps.filter.outputs.changed_files }}
+        run: node scripts/ci/classify.mjs
+
+  # Typecheck, lint, every Vitest file except *.db.test.ts, and the web build.
+  fast:
+    needs: changes
+    if: ${{ !cancelled() && (needs.changes.result != 'success' || needs.changes.outputs.mode == 'full') }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
       - uses: pnpm/action-setup@v4
@@ -13,12 +73,104 @@ jobs:
       - run: pnpm install --frozen-lockfile
       - run: pnpm typecheck
       - run: pnpm lint
-      - run: pnpm test
+      - name: Collect every Vitest file (ci-gate proves each runs exactly once)
+        run: npx vitest list --filesOnly --json=vitest-out/expected-files.json
+      - name: Unit tests (all but *.db.test.ts, which run in the pglite shards)
+        run: >-
+          npx vitest run --exclude '**/*.db.test.ts'
+          --reporter=default --reporter=json --outputFile.json=vitest-out/report.json
       - run: pnpm --filter @go-ship/web build
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: vitest-fast, path: vitest-out/, retention-days: 7, if-no-files-found: warn }
+
+  # Every *.db.test.ts on PGlite, split by a deterministic, duration-weighted plan
+  # (scripts/ci/db-shards.mjs). No TEST_DATABASE_URL here, exactly as in `pnpm test`.
+  pglite:
+    needs: changes
+    if: ${{ !cancelled() && (needs.changes.result != 'success' || needs.changes.outputs.mode == 'full') }}
+    name: pglite (${{ matrix.shard }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3, 4]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: pnpm }
+      - run: pnpm install --frozen-lockfile
+      - name: Plan this shard
+        run: |
+          test "${{ strategy.job-total }}" = "$DB_SHARD_COUNT"
+          npx vitest list --filesOnly --json=vitest-out/collected.json
+          node scripts/ci/db-shards.mjs vitest-out/collected.json "$DB_SHARD_COUNT" "${{ matrix.shard }}" vitest-out/planned.json > vitest-out/files.txt
+          cat vitest-out/files.txt
+      - name: DB tests on PGlite (this shard's files)
+        run: |
+          mapfile -t files < vitest-out/files.txt
+          test "${#files[@]}" -gt 0
+          npx vitest run --reporter=default --reporter=json --outputFile.json=vitest-out/report.json "${files[@]}"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          {
+            name: 'vitest-pglite-${{ matrix.shard }}',
+            path: vitest-out/,
+            retention-days: 7,
+            if-no-files-found: warn,
+          }
+
+  # Marketing site checks (apps/marketing). A no-op while the app does not exist.
+  marketing:
+    needs: changes
+    if: ${{ !cancelled() && (needs.changes.result != 'success' || needs.changes.outputs.mode != 'docs') }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - name: Is there a marketing app?
+        id: app
+        run: |
+          if [ -f apps/marketing/package.json ]; then echo "present=true" >> "$GITHUB_OUTPUT"
+          else echo "present=false" >> "$GITHUB_OUTPUT"; echo "No apps/marketing on this commit: nothing to check."; fi
+      - if: steps.app.outputs.present == 'true'
+        uses: pnpm/action-setup@v4
+      - if: steps.app.outputs.present == 'true'
+        uses: actions/setup-node@v4
+        with: { node-version: 22, cache: pnpm }
+      - if: steps.app.outputs.present == 'true'
+        run: pnpm install --frozen-lockfile
+      - if: steps.app.outputs.present == 'true'
+        name: Lint, typecheck, test and build the marketing app
+        run: |
+          npx eslint apps/marketing
+          pnpm --filter ./apps/marketing run --if-present typecheck
+          pnpm --filter ./apps/marketing run --if-present lint
+          pnpm --filter ./apps/marketing run --if-present test
+          pnpm --filter ./apps/marketing run --if-present build
+
+  # Light validation of changed, allow-listed docs (UTF-8, no conflict markers, relative links).
+  docs:
+    needs: changes
+    if: ${{ !cancelled() && needs.changes.outputs.docs_changed == 'true' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - env:
+          DOCS_FILES: ${{ needs.changes.outputs.docs_files }}
+        run: node scripts/ci/docs-check.mjs
 
   # Phase 2 (backend generation): compiled SQL and pgTAP tests run against a real Postgres here.
   # The same files also run in PGlite inside `pnpm test`; this job adds Postgres 16 + real pgTAP.
   postgres:
+    needs: changes
+    if: ${{ !cancelled() && (needs.changes.result != 'success' || needs.changes.outputs.mode == 'full') }}
     runs-on: ubuntu-latest
     services:
       postgres:
@@ -72,6 +224,8 @@ jobs:
   # Phase 2, TypeScript stack: each sample's generated Hono + Drizzle + Better Auth server runs its
   # own generated test suite against Postgres 16 (the same suites run on PGlite in `pnpm test`).
   typescript:
+    needs: changes
+    if: ${{ !cancelled() && (needs.changes.result != 'success' || needs.changes.outputs.mode == 'full') }}
     runs-on: ubuntu-latest
     services:
       postgres:
@@ -201,6 +355,8 @@ jobs:
   # (PHP 8.4, Sanctum, Pest), migrated twice on Postgres 16, and its generated Pest suite runs.
   # Ends with a mutation check: a leaking owner scope must fail the suite.
   laravel:
+    needs: changes
+    if: ${{ !cancelled() && (needs.changes.result != 'success' || needs.changes.outputs.mode == 'full') }}
     runs-on: ubuntu-latest
     services:
       postgres:
@@ -270,3 +426,26 @@ jobs:
         run: |
           npx tsx scripts/backend-samples/emit-laravel-chain.ts .tmp-laravel/chain
           bash scripts/backend-samples/run-laravel-chain.sh .tmp-laravel/skeleton .tmp-laravel/chain
+
+  # The one required check. Fails unless every job the classification requires succeeded (a
+  # skipped job passes only when the classification did not require it), the classifier itself
+  # succeeded, all DB shards reported, and every Vitest file ran exactly once (scripts/ci/gate.mjs).
+  ci-gate:
+    if: always()
+    needs: [changes, fast, pglite, postgres, typescript, laravel, marketing, docs]
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with: { sparse-checkout: scripts/ci }
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - uses: actions/download-artifact@v4
+        continue-on-error: true # a missing report is judged by the gate script, not here
+        with: { pattern: vitest-*, path: reports }
+      - name: Gate
+        env:
+          NEEDS: ${{ toJSON(needs) }}
+          WORKSPACE: ${{ github.workspace }}
+          REPORTS_DIR: reports
+        run: node scripts/ci/gate.mjs
