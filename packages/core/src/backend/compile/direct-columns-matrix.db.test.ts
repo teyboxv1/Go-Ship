@@ -1,4 +1,7 @@
 import { describe, expect, it } from 'vitest';
+import { compileSample } from '../test-compile';
+import { deskBoth, deskSolo, deskWriters } from '../test-fixtures-desk';
+import { withConfirmedGrants } from '../test-fixtures-grants';
 import type { Rev } from '../migrate/types';
 import { ownerColumn } from '../resolve';
 import { emitterFor } from '../stacks';
@@ -41,6 +44,17 @@ describe(`R-D access matrix (${testEngine()})`, () => {
         }
         await db.close();
       }, 120_000);
+
+  // Several roles writing one table directly (the cross-actor fixtures), all confirmed.
+  for (const fx of [deskBoth, deskSolo, deskWriters])
+    it(`${fx.name}: each actor's columns only (catalog = per-actor rule)`, async () => {
+      const c = withConfirmedGrants(fx, compileSample(fx.sample));
+      const db = await migrated(c);
+      expect((await surface(db, c)).filter((r) => r.granted.join() !== r.expected.join())).toEqual(
+        [],
+      );
+      await db.close();
+    }, 120_000);
 
   it('an existing application keeps no wider grant after its next revision (r1 → r2 delta)', async () => {
     for (const name of ['facility', 'clinic', 'workshop']) {

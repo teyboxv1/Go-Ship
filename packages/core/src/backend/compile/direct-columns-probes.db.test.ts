@@ -89,8 +89,14 @@ describe(`R-D direct writes, both grant states (${testEngine()})`, () => {
       const t = await baseRow(db, 'tasks');
       expect(await asUser(db, upd('tasks', 'project_id = project_id', t))).toMatch(REFUSED);
       expect(await asUser(db, upd('tasks', 'title = title', t))).toBe('rows:0'); // known gap B
-      const held = await db.query(`select 1 from pg_proc where proname = 'take_seat'`);
-      expect(held.rows).toHaveLength(0);
+      // takeSeat and submitReview are held: no function, and their tables take no direct insert.
+      for (const fn of ['take_seat', 'submit_review'])
+        expect(
+          (await db.query(`select 1 from pg_proc where proname = '${fn}'`)).rows,
+          fn,
+        ).toHaveLength(0);
+      const review = `insert into public.reviews (task_id, verdict) values ('${t}', 'ok')`;
+      expect(await asUser(db, review)).toMatch(REFUSED);
       const seat = `insert into public.seat_takings (seat_id) select id from public.seats limit 1`;
       expect(await asUser(db, seat)).toMatch(REFUSED);
       // A capacity counter (C3-C1 trigger-maintained) is never writable directly.

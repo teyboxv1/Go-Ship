@@ -19,6 +19,8 @@ const OPERATION_SCOPED = new Set([
   'grant-denied',
   // C2 remediation: depends on a business rule nothing Go Ship generates enforces yet.
   'critical-rule-unenforced',
+  // R-D: a direct write the shared column grant cannot keep to each role's own fields.
+  'direct-fields-unenforced',
 ]);
 
 const operationScoped = (c: BackendContractContent, f: ValidationFinding) =>

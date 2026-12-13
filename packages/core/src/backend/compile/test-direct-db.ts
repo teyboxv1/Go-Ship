@@ -51,15 +51,49 @@ export async function migrated(c: C, extra = ''): Promise<Db> {
   return db;
 }
 
+/** The security suite's cast and fixture rows for `c` (no assertions), as SQL. */
+export function castSql(c: C): string {
+  const all = compileSecurityTap(c)
+    .sql.replace('create extension if not exists pgtap;', '')
+    .split('\n');
+  const first = all.findIndex((l) => l.startsWith('select ok('));
+  return all
+    .slice(0, first)
+    .filter((l) => !/^(begin;|rollback;|select plan)/.test(l))
+    .join('\n');
+}
+
 /** The same, with the security suite's cast and fixture rows (no assertions run). */
 export async function seeded(c: C, extra = ''): Promise<Db> {
   const db = await migrated(c, extra);
-  const lines = compileSecurityTap(c).sql.replace('create extension if not exists pgtap;', '');
-  const all = lines.split('\n');
-  const first = all.findIndex((l) => l.startsWith('select ok('));
-  const prelude = all.slice(0, first).filter((l) => !/^(begin;|rollback;|select plan)/.test(l));
-  await db.exec(prelude.join('\n'));
+  await db.exec(castSql(c));
   return db;
+}
+
+/** Effective privileges (column, table-level, PUBLIC and inherited roles), per table. */
+export async function effectiveRights(db: Db, role: string, privilege: 'INSERT' | 'UPDATE') {
+  const r = await db.query<{ t: string; c: string }>(
+    `select table_name as t, column_name as c from information_schema.columns
+      where table_schema = 'public'
+        and has_column_privilege('${role}', format('public.%I', table_name), column_name, '${privilege}')
+      order by 1, 2`,
+  );
+  const out = new Map<string, string[]>();
+  for (const { t, c } of r.rows) out.set(t, [...(out.get(t) ?? []), c]);
+  return out;
+}
+
+/** Any INSERT/UPDATE granted to PUBLIC on a public table or column (should be none). */
+export async function publicWrites(db: Db): Promise<string[]> {
+  const r = await db.query<{ x: string }>(
+    `select c.relname || coalesce('.' || a.attname, '') || ':' || x.privilege_type as x
+       from pg_class c join pg_namespace n on n.oid = c.relnamespace
+       left join pg_attribute a on a.attrelid = c.oid and a.attnum > 0 and a.attacl is not null
+       cross join lateral aclexplode(coalesce(a.attacl, c.relacl)) x
+      where n.nspname = 'public' and c.relkind = 'r' and x.grantee = 0
+        and x.privilege_type in ('INSERT', 'UPDATE')`,
+  );
+  return r.rows.map((x) => x.x);
 }
 
 /** The holder's (lowest-id) row of a table. */
@@ -103,7 +137,8 @@ export async function tableRights(db: Db, role: string, privilege: 'INSERT' | 'U
 /*
  * The R-D rule, stated from the contract (not from the compiler under test): the inputs of the
  * non-held operations that write a table directly, within confirmed grant fields, never an id,
- * owner, server-only or server-controlled column.
+ * owner, server-only or server-controlled column, and only where every role a write policy
+ * admits has its own such operation for the column (one shared database role: per actor).
  */
 type Act = 'create' | 'update';
 const PRIV: Record<Act, 'INSERT' | 'UPDATE'> = { create: 'INSERT', update: 'UPDATE' };
@@ -117,10 +152,18 @@ function column(e: ContractEntity, key: string) {
 /** The columns `authenticated` may write on `e` directly, by the R-D rule. */
 export function expectedColumns(c: C, e: ContractEntity, action: Act): string[] {
   const held = heldOperations(c);
-  const inputs = c.operations
+  const direct = c.operations
     .filter((o) => o.transport === 'table' && o.effect === action && o.target.entity === e.name)
-    .filter((o) => !held.has(o.id))
-    .flatMap((o) => o.input.map((k) => column(e, k)));
+    .filter((o) => !held.has(o.id));
+  const inputs = direct.flatMap((o) => o.input.map((k) => column(e, k)));
+  // Per actor: every role a write policy admits needs its own direct operation for the column.
+  const writers = c.policies.filter(
+    (p) => p.entity === e.name && p.action === action && p.condition !== 'none',
+  );
+  const everyActor = (col: string) =>
+    writers.every((p) =>
+      direct.some((o) => o.roles.includes(p.role) && o.input.some((k) => column(e, k) === col)),
+    );
   const confirmed = c.policies.filter((p) => p.entity === e.name && p.action === action && p.grant);
   const fields = confirmed.some((p) => p.fields)
     ? new Set(confirmed.flatMap((p) => p.fields ?? []))
@@ -133,6 +176,7 @@ export function expectedColumns(c: C, e: ContractEntity, action: Act): string[] 
     (e.owner.via === 'self' && col === ownerColumn(e));
   return [...new Set(inputs)]
     .filter((col): col is string => !!col && !never(col) && (!fields || fields.has(col)))
+    .filter(everyActor)
     .sort();
 }
 

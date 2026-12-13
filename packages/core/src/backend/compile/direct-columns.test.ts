@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { activateGrants } from '../grants/activate';
 import { confirming } from '../grants/test-grants';
 import { compileSample } from '../test-compile';
+import { deskBoth, deskSolo } from '../test-fixtures-desk';
 import { GRANT_FIXTURES, withConfirmedGrants } from '../test-fixtures-grants';
 import { typedSample } from '../test-fixtures-typed';
 import { directWriteColumns } from './direct-columns';
@@ -64,5 +65,13 @@ describe('directWriteColumns (R-D)', () => {
     for (const e of c.entities)
       for (const a of ['create', 'update'] as const)
         expect(directWriteColumns(c, e, a)).toEqual([]);
+  });
+
+  it("per actor: one role never gets another role's fields on a shared table", () => {
+    const both = withConfirmedGrants(deskBoth, compileSample(deskBoth.sample));
+    const solo = withConfirmedGrants(deskSolo, compileSample(deskSolo.sample));
+    for (const a of ['create', 'update'] as const) expect(cols(both, 'Card', a)).toEqual([]);
+    expect(cols(solo, 'Card', 'update')).toEqual(['title', 'label']);
+    expect(cols(solo, 'Card', 'create')).toEqual(['board_id', 'title', 'label']);
   });
 });

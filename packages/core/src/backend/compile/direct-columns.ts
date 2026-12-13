@@ -11,6 +11,12 @@ import { writeColumns } from './grant-columns';
  * definer`) and need no column grant; edge functions run server-side. So a column no direct
  * operation accepts is never granted, whatever a proposed grant or the contract's containment
  * allows, and never more than the confirmed grants' fields (`writeColumns`).
+ *
+ * Per actor, never the union: every signed-in user is the one database role `authenticated`, so a
+ * column grant reaches everyone a write policy of the table admits. A column is granted only when
+ * every such policy's role has a direct operation of its own that accepts it; otherwise one role
+ * could set another role's fields (a writer changing a tagger's label). An operation whose inputs
+ * are then not all granted is held (`validate/direct-fields.ts`), never left live and refused.
  */
 
 type Effect = 'create' | 'update';
@@ -27,6 +33,9 @@ function inputColumnsOf(e: ContractEntity, op: Pick<Operation, 'input'>): string
     .filter((col): col is string => !!col && col !== 'id');
 }
 
+/** The table columns an operation's inputs name, exported for the hold that uses the same map. */
+export const operationColumns = inputColumnsOf;
+
 /** Operations that write `e` on the table itself with `effect`, held ones left out. */
 export function directOperations(c: BackendContractContent, e: ContractEntity, effect: Effect) {
   const held = heldOperations(c);
@@ -39,12 +48,29 @@ export function directOperations(c: BackendContractContent, e: ContractEntity, e
   );
 }
 
-/** Columns a direct insert (`create`) or update may set: grant columns ∩ direct operation inputs. */
+/** Write policies of `e` for `action`: who the shared column grant actually reaches. */
+const admitted = (c: BackendContractContent, e: ContractEntity, action: Effect) =>
+  c.policies.filter((p) => p.entity === e.name && p.action === action && p.condition !== 'none');
+
+/**
+ * Columns a direct insert (`create`) or update may set: grant columns ∩ direct operation inputs,
+ * kept only where every admitted policy's role has its own direct operation accepting the column.
+ */
 export function directWriteColumns(
   c: BackendContractContent,
   e: ContractEntity,
   action: Effect,
 ): string[] {
-  const accepted = new Set(directOperations(c, e, action).flatMap((o) => inputColumnsOf(e, o)));
-  return writeColumns(c, e, action).filter((col) => accepted.has(col));
+  const ops = directOperations(c, e, action);
+  const acceptedBy = (role: string | null) =>
+    new Set(
+      ops
+        .filter((o) => role === null || o.roles.includes(role))
+        .flatMap((o) => inputColumnsOf(e, o)),
+    );
+  const any = acceptedBy(null);
+  const actors = admitted(c, e, action).map((p) => acceptedBy(p.role));
+  return writeColumns(c, e, action).filter(
+    (col) => any.has(col) && actors.every((mine) => mine.has(col)),
+  );
 }
