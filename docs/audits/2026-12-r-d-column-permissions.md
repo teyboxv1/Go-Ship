@@ -190,7 +190,7 @@ Each of these tests asserted that a direct table write **succeeded** through a p
 
 ### 9.3 Known gaps and the not-executed entry
 
-- **Ledger:** 13 executed known-gap entries plus 1 `notExecuted` entry (workshop `P-Review.create.Member.own/allowed`).
+- **Ledger:** 9 executed known-gap case ids (13 `KNOWN GAP` pgTAP assertion lines in the Postgres 16 job, since some cases assert more than once: 11 workshop, 2 facility) plus 1 `notExecuted` case id (workshop `P-Review.create.Member.own/allowed`). Before R-D: 10 executed case ids.
 - **Evidence:** that case's status is `unsupported` with `tests: []`, category `not-applicable`. It is never executed-passed: the evidence script counts unsupported separately.
 - **Held operation and bypasses:** submitReview is held. `submit_review` does not exist, and no generated function writes `reviews`. A direct insert into `reviews` is refused by privilege: the containment INSERT policy remains, but no column is granted. Both are asserted in the probe test.
 - **Status changes are detected:** a test asserts the case is still unsupported with exactly the recorded reason. Altering the recorded reason makes the workshop suite fail (demonstrated, then reverted). If the case were generated again and failed, the exact-match ledger would report an unexpected failure.
