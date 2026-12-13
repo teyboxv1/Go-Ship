@@ -1,6 +1,6 @@
 # C3-D1: prerequisites (runtime isolation, multiple targets, typed security suites)
 
-Status: **implemented, CI green on all four jobs (run 49073342195), awaiting independent acceptance**. Branch `c3-d1-prerequisites` from `main` at `a76c277`. Not merged. Nothing was deployed, no production database or migration was touched, no paid AI call was made, and no historical revision was rewritten.
+Status: **complete. Accepted and merged into `main` at `0d8e043` on 2026-12-13** (PR #19, approved head `a6bec63`, merge commit). See §9. Nothing was deployed, no production database or migration was touched, no paid AI call was made, and no historical revision was rewritten.
 
 Plan: `2026-12-c3d-plan.md`, approved with binding amendments (§9). D1 scope is §9.8. D2 and D3 have not started.
 
@@ -93,7 +93,7 @@ Locally, both TS runtime mutants were applied to the generated `review-precondit
 
 Regression fixes (the payloads now name `to`; no behaviour change otherwise): `test-world.ts`, `critical-hold-upgrade.db.test.ts`, `synthetic.db.test.ts`, the pgTAP precondition payloads, and `plan.test.ts`. Also, `reachability.test.ts` gets a 60 s timeout; it took about 6 s under load, over the 5 s default.
 
-## 5. Known Supabase policy gaps (decision needed; not D1)
+## 5. Known Supabase policy gaps (kept as an exact ledger; remediation planned separately, see §9)
 
 | Pack           | Cases                                                                                                                                                                                                                   | Cause                                                                                                                                                                                                                                                     |
 | -------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -146,3 +146,44 @@ Local runs on 2026-12-13 used PGlite and a scratch PostgreSQL **18** cluster. Th
 - The typed TS/Laravel packs remain perfume-typed and travel-typed, as before. The plan's typed-suite item covers the Supabase sample run.
 - The isolation cases run on single requests. The two-connection race cases are C3-C2's (`count-matrix`, `concurrency`) and are unchanged.
 - The §5 gaps keep facility-typed and workshop-typed rules unverified on Supabase.
+
+## 9. Closure
+
+### 9.1 Pre-merge checks
+
+The final checks on 2026-12-13, before the merge:
+
+- The PR head was still the approved `a6bec63`, and the merge was pinned to it with `--match-head-commit`.
+- All four jobs were green on both the push run 49074815583 and the pull_request run 49074842537.
+- The PR was `MERGEABLE` / `CLEAN`, with no commits or reviews after approval.
+- No held operation, contract, policy or grant was released or widened:
+  - `validate/holds.ts` and the policy and grant compilers are unchanged;
+  - the Supabase pack diff is limited to the TEST-ONLY `review-preconditions` pack (§6).
+- The ledger still has exactly 14 entries.
+- `ci.yml` is the only workflow, and it has no deploy or production step.
+
+### 9.2 Merge
+
+Merge commit `0d8e043` has parents `a76c277` (main) and `a6bec63`. Its tree, `3dbebb4`, is identical to the approved head's tree.
+
+### 9.3 Post-merge CI
+
+Run 49077459094 on `main` at `0d8e043`: all four jobs green (check, postgres, typescript, laravel). **postgres**: 48 pgTAP suites PASS, 0 FAIL, and exactly the 14 ledger entries reported as `KNOWN GAP` (facility 2, workshop 8 + 4); `.db.test.ts` 43 files passed.
+
+### 9.4 The 14 known-gap entries stay
+
+The 14 entries in `security/known-gaps.ts` remain, unchanged. Each leaves the ledger only in the reviewed PR whose tests make it pass. Root causes and the remediation are in `docs/audits/2026-12-c3-policy-remediation-plan.md` (PR #20). That analysis corrects §5:
+
+- `P-Task.update.Member.own/direct-rpc` is a test-generator defect. The expectation ignores the row scope, and the function correctly refuses a non-owner. It does not share the owner-chain cause.
+- The other 13 entries are two separate policy-generator causes.
+
+### 9.5 Next work (separate, not D1)
+
+The approved order is four separate reviewed PRs:
+
+1. The direct-rpc test oracle.
+2. Workshop ownership checks without wider `projects` visibility.
+3. Facility updates without unconfirmed SELECT access.
+4. Column writes outside the grant's fields under containment, including `site_id` (plan §11).
+
+C3-D2 and C3-D3 are not started.
