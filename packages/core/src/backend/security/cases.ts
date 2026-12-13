@@ -44,8 +44,9 @@ export function hiddenTarget(c: C, target: string): RowKind | null {
 function fieldCases(c: C, e: ContractEntity, action: Action, cols: string[] | null) {
   const out: { kind: SecurityCaseKind; column: string }[] = [];
   const isOwner = (col: string) => col === ownerColumn(e) || col === 'id';
-  if (action === 'read' && cols) {
-    const hidden = [...hiddenColumns(c, e)].find((x) => !cols.includes(x));
+  // A read rule without fields still returns no hidden column (staff-only ones, say): probe one.
+  if (action === 'read') {
+    const hidden = [...hiddenColumns(c, e)].find((x) => !(cols ?? []).includes(x));
     if (hidden) out.push({ kind: 'field-read', column: hidden });
   }
   if (action === 'create' || action === 'update') {
