@@ -124,7 +124,6 @@ grant select on public."barbers" to anon, authenticated;
 revoke truncate, references, trigger on public."barbers" from public, anon, authenticated;
 revoke insert, update on public."barbers" from anon, authenticated;
 revoke delete on public."barbers" from anon, authenticated;
-grant insert ("name"), update ("name") on public."barbers" to authenticated;
 
 drop policy if exists "barbers_read_authenticated" on public."barbers";
 create policy "barbers_read_authenticated" on public."barbers"
@@ -139,7 +138,6 @@ grant select on public."appointments" to anon, authenticated;
 revoke truncate, references, trigger on public."appointments" from public, anon, authenticated;
 revoke insert, update on public."appointments" from anon, authenticated;
 revoke delete on public."appointments" from anon, authenticated;
-grant insert ("barber_id", "starts_at", "ends_at"), update ("barber_id", "starts_at", "ends_at") on public."appointments" to authenticated;
 
 drop policy if exists "appointments_create_authenticated" on public."appointments";
 create policy "appointments_create_authenticated" on public."appointments"
@@ -406,7 +404,6 @@ grant select on public."barbers" to anon, authenticated;
 revoke truncate, references, trigger on public."barbers" from public, anon, authenticated;
 revoke insert, update on public."barbers" from anon, authenticated;
 revoke delete on public."barbers" from anon, authenticated;
-grant insert ("name"), update ("name") on public."barbers" to authenticated;
 
 drop policy if exists "barbers_read_authenticated" on public."barbers";
 create policy "barbers_read_authenticated" on public."barbers"
@@ -421,7 +418,6 @@ grant select on public."appointments" to anon, authenticated;
 revoke truncate, references, trigger on public."appointments" from public, anon, authenticated;
 revoke insert, update on public."appointments" from anon, authenticated;
 revoke delete on public."appointments" from anon, authenticated;
-grant insert ("barber_id", "starts_at", "ends_at"), update ("barber_id", "starts_at", "ends_at") on public."appointments" to authenticated;
 
 drop policy if exists "appointments_create_authenticated" on public."appointments";
 create policy "appointments_create_authenticated" on public."appointments"
@@ -713,7 +709,6 @@ grant select on public."clinics" to anon, authenticated;
 revoke truncate, references, trigger on public."clinics" from public, anon, authenticated;
 revoke insert, update on public."clinics" from anon, authenticated;
 revoke delete on public."clinics" from anon, authenticated;
-grant insert ("name"), update ("name") on public."clinics" to authenticated;
 
 drop policy if exists "clinics_read_authenticated" on public."clinics";
 create policy "clinics_read_authenticated" on public."clinics"
@@ -728,7 +723,7 @@ grant select on public."visits" to anon, authenticated;
 revoke truncate, references, trigger on public."visits" from public, anon, authenticated;
 revoke insert, update on public."visits" from anon, authenticated;
 revoke delete on public."visits" from anon, authenticated;
-grant insert ("clinic_id", "starts_at", "ends_at", "reason"), update ("clinic_id", "starts_at", "ends_at", "reason") on public."visits" to authenticated;
+grant update ("reason") on public."visits" to authenticated;
 
 drop policy if exists "visits_read_authenticated" on public."visits";
 create policy "visits_read_authenticated" on public."visits"
@@ -747,7 +742,7 @@ grant select on public."reviews" to anon, authenticated;
 revoke truncate, references, trigger on public."reviews" from public, anon, authenticated;
 revoke insert, update on public."reviews" from anon, authenticated;
 revoke delete on public."reviews" from anon, authenticated;
-grant insert ("visit_id", "stars", "comment"), update ("visit_id", "stars", "comment") on public."reviews" to authenticated;
+grant insert ("visit_id", "stars", "comment") on public."reviews" to authenticated;
 
 drop policy if exists "reviews_create_authenticated" on public."reviews";
 create policy "reviews_create_authenticated" on public."reviews"
@@ -1077,7 +1072,6 @@ grant select on public."clinics" to anon, authenticated;
 revoke truncate, references, trigger on public."clinics" from public, anon, authenticated;
 revoke insert, update on public."clinics" from anon, authenticated;
 revoke delete on public."clinics" from anon, authenticated;
-grant insert ("name"), update ("name") on public."clinics" to authenticated;
 
 drop policy if exists "clinics_read_authenticated" on public."clinics";
 create policy "clinics_read_authenticated" on public."clinics"
@@ -1092,7 +1086,7 @@ grant select on public."visits" to anon, authenticated;
 revoke truncate, references, trigger on public."visits" from public, anon, authenticated;
 revoke insert, update on public."visits" from anon, authenticated;
 revoke delete on public."visits" from anon, authenticated;
-grant insert ("clinic_id", "starts_at", "ends_at", "reason"), update ("clinic_id", "starts_at", "ends_at", "reason") on public."visits" to authenticated;
+grant update ("reason") on public."visits" to authenticated;
 
 drop policy if exists "visits_read_authenticated" on public."visits";
 create policy "visits_read_authenticated" on public."visits"
@@ -1111,7 +1105,7 @@ grant select on public."reviews" to anon, authenticated;
 revoke truncate, references, trigger on public."reviews" from public, anon, authenticated;
 revoke insert, update on public."reviews" from anon, authenticated;
 revoke delete on public."reviews" from anon, authenticated;
-grant insert ("visit_id", "stars", "comment"), update ("visit_id", "stars", "comment") on public."reviews" to authenticated;
+grant insert ("visit_id", "stars", "comment") on public."reviews" to authenticated;
 
 drop policy if exists "reviews_create_authenticated" on public."reviews";
 create policy "reviews_create_authenticated" on public."reviews"
@@ -1452,14 +1446,12 @@ grant select on public."customers" to anon, authenticated;
 revoke truncate, references, trigger on public."customers" from public, anon, authenticated;
 revoke insert, update on public."customers" from anon, authenticated;
 revoke delete on public."customers" from anon, authenticated;
-grant insert ("name", "email"), update ("name", "email") on public."customers" to authenticated;
 
 alter table public."menu_items" enable row level security;
 grant select on public."menu_items" to anon, authenticated;
 revoke truncate, references, trigger on public."menu_items" from public, anon, authenticated;
 revoke insert, update on public."menu_items" from anon, authenticated;
 revoke delete on public."menu_items" from anon, authenticated;
-grant insert ("name", "price", "category"), update ("name", "price", "category") on public."menu_items" to authenticated;
 
 drop policy if exists "menu_items_read_authenticated" on public."menu_items";
 create policy "menu_items_read_authenticated" on public."menu_items"
@@ -1488,7 +1480,6 @@ grant select on public."order_lines" to anon, authenticated;
 revoke truncate, references, trigger on public."order_lines" from public, anon, authenticated;
 revoke insert, update on public."order_lines" from anon, authenticated;
 revoke delete on public."order_lines" from anon, authenticated;
-grant insert ("order_id", "menu_item_id", "quantity"), update ("order_id", "menu_item_id", "quantity") on public."order_lines" to authenticated;
 
 -- placeOrder: placeOrder
 create or replace function public."place_order"(payload jsonb, idempotency_key text default null)
@@ -1828,14 +1819,12 @@ grant select on public."customers" to anon, authenticated;
 revoke truncate, references, trigger on public."customers" from public, anon, authenticated;
 revoke insert, update on public."customers" from anon, authenticated;
 revoke delete on public."customers" from anon, authenticated;
-grant insert ("name", "email"), update ("name", "email") on public."customers" to authenticated;
 
 alter table public."menu_items" enable row level security;
 grant select on public."menu_items" to anon, authenticated;
 revoke truncate, references, trigger on public."menu_items" from public, anon, authenticated;
 revoke insert, update on public."menu_items" from anon, authenticated;
 revoke delete on public."menu_items" from anon, authenticated;
-grant insert ("name", "price", "category"), update ("name", "price", "category") on public."menu_items" to authenticated;
 
 drop policy if exists "menu_items_read_authenticated" on public."menu_items";
 create policy "menu_items_read_authenticated" on public."menu_items"
@@ -1864,7 +1853,6 @@ grant select on public."order_lines" to anon, authenticated;
 revoke truncate, references, trigger on public."order_lines" from public, anon, authenticated;
 revoke insert, update on public."order_lines" from anon, authenticated;
 revoke delete on public."order_lines" from anon, authenticated;
-grant insert ("order_id", "menu_item_id", "quantity"), update ("order_id", "menu_item_id", "quantity") on public."order_lines" to authenticated;
 
 -- placeOrder: placeOrder
 create or replace function public."place_order"(payload jsonb, idempotency_key text default null)
@@ -2157,21 +2145,18 @@ grant select on public."stores" to anon, authenticated;
 revoke truncate, references, trigger on public."stores" from public, anon, authenticated;
 revoke insert, update on public."stores" from anon, authenticated;
 revoke delete on public."stores" from anon, authenticated;
-grant insert ("name"), update ("name") on public."stores" to authenticated;
 
 alter table public."listings" enable row level security;
 grant select on public."listings" to anon, authenticated;
 revoke truncate, references, trigger on public."listings" from public, anon, authenticated;
 revoke insert, update on public."listings" from anon, authenticated;
 revoke delete on public."listings" from anon, authenticated;
-grant insert ("title", "price", "store_id"), update ("title", "price", "store_id") on public."listings" to authenticated;
 
 alter table public."offers" enable row level security;
 grant select on public."offers" to anon, authenticated;
 revoke truncate, references, trigger on public."offers" from public, anon, authenticated;
 revoke insert, update on public."offers" from anon, authenticated;
 revoke delete on public."offers" from anon, authenticated;
-grant insert ("listing_id", "amount"), update ("listing_id", "amount") on public."offers" to authenticated;
 
 drop policy if exists "offers_create_authenticated" on public."offers";
 create policy "offers_create_authenticated" on public."offers"
@@ -2429,21 +2414,18 @@ grant select on public."stores" to anon, authenticated;
 revoke truncate, references, trigger on public."stores" from public, anon, authenticated;
 revoke insert, update on public."stores" from anon, authenticated;
 revoke delete on public."stores" from anon, authenticated;
-grant insert ("name"), update ("name") on public."stores" to authenticated;
 
 alter table public."listings" enable row level security;
 grant select on public."listings" to anon, authenticated;
 revoke truncate, references, trigger on public."listings" from public, anon, authenticated;
 revoke insert, update on public."listings" from anon, authenticated;
 revoke delete on public."listings" from anon, authenticated;
-grant insert ("title", "price", "store_id"), update ("title", "price", "store_id") on public."listings" to authenticated;
 
 alter table public."offers" enable row level security;
 grant select on public."offers" to anon, authenticated;
 revoke truncate, references, trigger on public."offers" from public, anon, authenticated;
 revoke insert, update on public."offers" from anon, authenticated;
 revoke delete on public."offers" from anon, authenticated;
-grant insert ("listing_id", "amount"), update ("listing_id", "amount") on public."offers" to authenticated;
 
 drop policy if exists "offers_create_authenticated" on public."offers";
 create policy "offers_create_authenticated" on public."offers"
@@ -2773,7 +2755,6 @@ grant select ("id", "name", "price", "stock", "published", "created_at", "update
 revoke truncate, references, trigger on public."perfumes" from public, anon, authenticated;
 revoke insert, update on public."perfumes" from anon, authenticated;
 revoke delete on public."perfumes" from anon, authenticated;
-grant insert ("name", "price", "stock", "published", "cost_price"), update ("name", "price", "stock", "published", "cost_price") on public."perfumes" to authenticated;
 
 drop policy if exists "perfumes_read_authenticated" on public."perfumes";
 create policy "perfumes_read_authenticated" on public."perfumes"
@@ -2788,7 +2769,6 @@ grant select on public."tags" to anon, authenticated;
 revoke truncate, references, trigger on public."tags" from public, anon, authenticated;
 revoke insert, update on public."tags" from anon, authenticated;
 revoke delete on public."tags" from anon, authenticated;
-grant insert ("label"), update ("label") on public."tags" to authenticated;
 
 drop policy if exists "tags_read_authenticated" on public."tags";
 create policy "tags_read_authenticated" on public."tags"
@@ -2803,7 +2783,6 @@ grant select on public."customers" to anon, authenticated;
 revoke truncate, references, trigger on public."customers" from public, anon, authenticated;
 revoke insert, update on public."customers" from anon, authenticated;
 revoke delete on public."customers" from anon, authenticated;
-grant insert ("full_name", "email", "mobile"), update ("full_name", "email", "mobile") on public."customers" to authenticated;
 
 drop policy if exists "customers_read_authenticated" on public."customers";
 create policy "customers_read_authenticated" on public."customers"
@@ -2814,7 +2793,6 @@ grant select on public."addresses" to anon, authenticated;
 revoke truncate, references, trigger on public."addresses" from public, anon, authenticated;
 revoke insert, update on public."addresses" from anon, authenticated;
 revoke delete on public."addresses" from anon, authenticated;
-grant insert ("city", "street"), update ("city", "street") on public."addresses" to authenticated;
 
 drop policy if exists "addresses_create_authenticated" on public."addresses";
 create policy "addresses_create_authenticated" on public."addresses"
@@ -2829,7 +2807,6 @@ grant select on public."orders" to anon, authenticated;
 revoke truncate, references, trigger on public."orders" from public, anon, authenticated;
 revoke insert, update on public."orders" from anon, authenticated;
 revoke delete on public."orders" from anon, authenticated;
-grant insert ("address_id"), update ("address_id") on public."orders" to authenticated;
 
 drop policy if exists "orders_create_authenticated" on public."orders";
 create policy "orders_create_authenticated" on public."orders"
@@ -2844,7 +2821,6 @@ grant select on public."order_items" to anon, authenticated;
 revoke truncate, references, trigger on public."order_items" from public, anon, authenticated;
 revoke insert, update on public."order_items" from anon, authenticated;
 revoke delete on public."order_items" from anon, authenticated;
-grant insert ("order_id", "perfume_id", "quantity"), update ("order_id", "perfume_id", "quantity") on public."order_items" to authenticated;
 
 drop policy if exists "order_items_create_authenticated" on public."order_items";
 create policy "order_items_create_authenticated" on public."order_items"
@@ -2859,7 +2835,6 @@ grant select on public."perfume_tags" to anon, authenticated;
 revoke truncate, references, trigger on public."perfume_tags" from public, anon, authenticated;
 revoke insert, update on public."perfume_tags" from anon, authenticated;
 revoke delete on public."perfume_tags" from anon, authenticated;
-grant insert ("perfume_id", "tag_id"), update ("perfume_id", "tag_id") on public."perfume_tags" to authenticated;
 
 drop policy if exists "perfume_tags_read" on public."perfume_tags";
 create policy "perfume_tags_read" on public."perfume_tags"
@@ -3305,7 +3280,6 @@ grant select ("id", "name", "price", "stock", "published", "created_at", "update
 revoke truncate, references, trigger on public."perfumes" from public, anon, authenticated;
 revoke insert, update on public."perfumes" from anon, authenticated;
 revoke delete on public."perfumes" from anon, authenticated;
-grant insert ("name", "price", "stock", "published", "cost_price"), update ("name", "price", "stock", "published", "cost_price") on public."perfumes" to authenticated;
 
 drop policy if exists "perfumes_read_authenticated" on public."perfumes";
 create policy "perfumes_read_authenticated" on public."perfumes"
@@ -3320,7 +3294,6 @@ grant select on public."tags" to anon, authenticated;
 revoke truncate, references, trigger on public."tags" from public, anon, authenticated;
 revoke insert, update on public."tags" from anon, authenticated;
 revoke delete on public."tags" from anon, authenticated;
-grant insert ("label"), update ("label") on public."tags" to authenticated;
 
 drop policy if exists "tags_read_authenticated" on public."tags";
 create policy "tags_read_authenticated" on public."tags"
@@ -3335,7 +3308,6 @@ grant select on public."customers" to anon, authenticated;
 revoke truncate, references, trigger on public."customers" from public, anon, authenticated;
 revoke insert, update on public."customers" from anon, authenticated;
 revoke delete on public."customers" from anon, authenticated;
-grant insert ("full_name", "email", "mobile"), update ("full_name", "email", "mobile") on public."customers" to authenticated;
 
 drop policy if exists "customers_read_authenticated" on public."customers";
 create policy "customers_read_authenticated" on public."customers"
@@ -3346,7 +3318,6 @@ grant select on public."addresses" to anon, authenticated;
 revoke truncate, references, trigger on public."addresses" from public, anon, authenticated;
 revoke insert, update on public."addresses" from anon, authenticated;
 revoke delete on public."addresses" from anon, authenticated;
-grant insert ("city", "street"), update ("city", "street") on public."addresses" to authenticated;
 
 drop policy if exists "addresses_create_authenticated" on public."addresses";
 create policy "addresses_create_authenticated" on public."addresses"
@@ -3361,7 +3332,6 @@ grant select on public."orders" to anon, authenticated;
 revoke truncate, references, trigger on public."orders" from public, anon, authenticated;
 revoke insert, update on public."orders" from anon, authenticated;
 revoke delete on public."orders" from anon, authenticated;
-grant insert ("address_id"), update ("address_id") on public."orders" to authenticated;
 
 drop policy if exists "orders_create_authenticated" on public."orders";
 create policy "orders_create_authenticated" on public."orders"
@@ -3376,7 +3346,6 @@ grant select on public."order_items" to anon, authenticated;
 revoke truncate, references, trigger on public."order_items" from public, anon, authenticated;
 revoke insert, update on public."order_items" from anon, authenticated;
 revoke delete on public."order_items" from anon, authenticated;
-grant insert ("order_id", "perfume_id", "quantity"), update ("order_id", "perfume_id", "quantity") on public."order_items" to authenticated;
 
 drop policy if exists "order_items_create_authenticated" on public."order_items";
 create policy "order_items_create_authenticated" on public."order_items"
@@ -3391,7 +3360,6 @@ grant select on public."perfume_tags" to anon, authenticated;
 revoke truncate, references, trigger on public."perfume_tags" from public, anon, authenticated;
 revoke insert, update on public."perfume_tags" from anon, authenticated;
 revoke delete on public."perfume_tags" from anon, authenticated;
-grant insert ("perfume_id", "tag_id"), update ("perfume_id", "tag_id") on public."perfume_tags" to authenticated;
 
 drop policy if exists "perfume_tags_read" on public."perfume_tags";
 create policy "perfume_tags_read" on public."perfume_tags"
@@ -3688,7 +3656,6 @@ grant select on public."flights" to anon, authenticated;
 revoke truncate, references, trigger on public."flights" from public, anon, authenticated;
 revoke insert, update on public."flights" from anon, authenticated;
 revoke delete on public."flights" from anon, authenticated;
-grant insert ("origin", "destination", "depart_date", "price", "seats_left"), update ("origin", "destination", "depart_date", "price", "seats_left") on public."flights" to authenticated;
 
 drop policy if exists "flights_read_authenticated" on public."flights";
 create policy "flights_read_authenticated" on public."flights"
@@ -3703,7 +3670,6 @@ grant select on public."bookings" to anon, authenticated;
 revoke truncate, references, trigger on public."bookings" from public, anon, authenticated;
 revoke insert, update on public."bookings" from anon, authenticated;
 revoke delete on public."bookings" from anon, authenticated;
-grant insert ("flight_id", "email"), update ("flight_id", "email") on public."bookings" to authenticated;
 
 drop policy if exists "bookings_create_authenticated" on public."bookings";
 create policy "bookings_create_authenticated" on public."bookings"
@@ -3969,7 +3935,6 @@ grant select on public."flights" to anon, authenticated;
 revoke truncate, references, trigger on public."flights" from public, anon, authenticated;
 revoke insert, update on public."flights" from anon, authenticated;
 revoke delete on public."flights" from anon, authenticated;
-grant insert ("origin", "destination", "depart_date", "price", "seats_left"), update ("origin", "destination", "depart_date", "price", "seats_left") on public."flights" to authenticated;
 
 drop policy if exists "flights_read_authenticated" on public."flights";
 create policy "flights_read_authenticated" on public."flights"
@@ -3984,7 +3949,6 @@ grant select on public."bookings" to anon, authenticated;
 revoke truncate, references, trigger on public."bookings" from public, anon, authenticated;
 revoke insert, update on public."bookings" from anon, authenticated;
 revoke delete on public."bookings" from anon, authenticated;
-grant insert ("flight_id", "email"), update ("flight_id", "email") on public."bookings" to authenticated;
 
 drop policy if exists "bookings_create_authenticated" on public."bookings";
 create policy "bookings_create_authenticated" on public."bookings"

@@ -102,8 +102,11 @@ describe(`C2 gate: legacy live operations cannot break their uncompiled rule (${
     expect((await db.query(`select body from public.posts where id = '${P}'`)).rows[0]).toEqual({
       body: "B's post",
     });
-    // Positive control: a member posts with a plain insert and reads its own posts.
-    expect(ok(await asUser(db, A, `insert into public.posts (body) values ('mine')`))).toBe(true);
+    // Positive control: create_post above. R-D: createPost is a function, so a plain insert
+    // (allowed before R-D) is refused by privilege; a member still reads its own posts.
+    expect(await asUser(db, A, `insert into public.posts (body) values ('mine')`)).toEqual({
+      error: 'permission denied for table posts',
+    });
     expect(ok(await asUser(db, B, `select * from public.posts where id = '${P}'`))).toBe(true);
     await db.close();
   }, 60_000);

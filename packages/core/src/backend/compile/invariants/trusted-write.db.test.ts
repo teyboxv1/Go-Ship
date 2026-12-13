@@ -60,6 +60,11 @@ describe(`T-TRUSTED-WRITE: direct paths of the stock and price triggers (${testE
         expect(await as(`${order(P, 2)}; ${stock}`)).toMatchObject({ rows: [{ stock: 3 }] });
 
         // A shopper cannot write a line directly (with or without the price the trigger copies).
+        // R-D: placeOrder is a function, so order_items takes no direct insert (privilege).
+        expect(err(await as(line))).toBe('permission denied for table order_items');
+        expect(err(await as(fullLine))).toBe('permission denied for table order_items');
+        // Behind the grant, the trigger still refuses it: main's grant re-added (this test only).
+        await db.exec('grant insert (perfume_id, quantity) on public.order_items to authenticated');
         const api = /^goship:INV-1: order_items rows are created only through their operation$/;
         expect(err(await as(line))).toMatch(api);
         expect(err(await as(fullLine))).toMatch(/permission denied|only through their operation/);

@@ -1,6 +1,7 @@
 import type { BackendContractContent, Grant } from '@go-ship/schemas';
 import { describe, expect, it } from 'vitest';
 import { compileRpcs } from '../compile';
+import { writeColumns } from '../compile/grant-columns';
 import { accessSql } from '../compile/rls';
 import { compiledModel } from '../migrate/versions';
 import { runtimeContract } from '../stacks/typescript/runtime-contract';
@@ -134,14 +135,15 @@ describe('fields and conditions', () => {
     expect(accessSql(compileSample(perfume))).not.toContain('grant select ("id", "full_name")');
   });
 
-  it('narrows direct writes to the grant fields (C0 allowed every caller-settable column)', () => {
+  it('narrows the grant-level write surface to the grant fields (C0 allowed every caller-settable column)', () => {
     const c = active(marketplaceGrants);
-    expect(accessSql(c)).toContain(
-      'grant insert ("listing_id", "amount") on public."offers" to authenticated;',
-    );
-    expect(accessSql(compileSample(marketplaceGrants.sample))).toMatch(
-      /grant insert \("listing_id", "amount", "note"\)/,
-    );
+    const offers = (x: typeof c) => x.entities.find((e) => e.table === 'offers')!;
+    expect(writeColumns(c, offers(c), 'create')).toEqual(['listing_id', 'amount']);
+    const c0 = compileSample(marketplaceGrants.sample);
+    expect(writeColumns(c0, offers(c0), 'create')).toEqual(['listing_id', 'amount', 'note']);
+    // R-D: makeOffer is held, so neither state grants a direct insert into offers at all.
+    for (const x of [c, c0])
+      expect(accessSql(x)).not.toMatch(/grant insert \([^)]*\) on public\."offers"/);
   });
 
   it('checks each nested row of a transactional create against its grants', () => {

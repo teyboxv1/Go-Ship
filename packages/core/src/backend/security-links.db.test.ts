@@ -49,6 +49,15 @@ const check = async (d: Db, who: string, sql: string, ok: boolean) => {
   expect({ sql, ok: ok ? allowed(r) : refused(r), r }).toMatchObject({ sql, ok: true });
 };
 
+/** R-D: no direct path; refused by privilege before any row check. */
+const denied = async (d: Db, sql: string) =>
+  expect(await asUser(d, U1, sql)).toEqual({
+    error: expect.stringMatching(/^permission denied for table/),
+  });
+/** The column grant main gave (before R-D), re-added in a test database only. */
+const GRANT_BACK = (table: string, cols: string) =>
+  `grant insert (${cols}) on public."${table}" to authenticated;`;
+
 describe(`C2-D linked rows (${testEngine()})`, () => {
   it("another shop's equipment: refused through the function and the table", async () => {
     const d = await db(
@@ -63,6 +72,10 @@ describe(`C2-D linked rows (${testEngine()})`, () => {
       `insert into public.reservations (equipment_id, starts_at, ends_at) values ('${e}', '2030-02-0${day}T10:00:00Z', '2030-02-0${day}T11:00:00Z') returning id`;
     await check(d, U1, reserve(E1, 1), true);
     await check(d, U1, reserve(E2, 2), false);
+    // R-D: reserveEquipment is a function, so the table takes no direct insert at all.
+    for (const e of [E1, E2]) await denied(d, direct(e, 3));
+    // The linked-row check behind the grant still holds (main's grant, test database only).
+    await d.exec(GRANT_BACK('reservations', 'equipment_id, starts_at, ends_at'));
     await check(d, U1, direct(E1, 3), true);
     await check(d, U1, direct(E2, 4), false);
     await check(d, U2, reserve(E2, 5), true);
@@ -76,6 +89,9 @@ describe(`C2-D linked rows (${testEngine()})`, () => {
     );
     const order = (a: string) =>
       `insert into public.orders (address_id) values ('${a}') returning id`;
+    // R-D: placeOrder is a function, so the table takes no direct insert at all.
+    for (const a of [A1, A2]) await denied(d, order(a));
+    await d.exec(GRANT_BACK('orders', 'address_id'));
     await check(d, U1, order(A1), true);
     await check(d, U1, order(A2), false);
     await d.close();

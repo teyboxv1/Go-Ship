@@ -66,19 +66,21 @@ describe(`C2-C RPC / direct-table bypass (${testEngine()})`, () => {
         expect({ probe: o.probe, ok: o.ok, result: o.result }).toMatchObject({ ok: true });
     }, 180_000);
 
-  it('the table insert sets what the function sets (pending, the caller as owner, draft)', async () => {
-    const { out } = await run(
-      barberGrants,
-      BARBER.seed,
-      BARBER.probes.filter((p) => p.name === 'table insert as the function would'),
-    );
-    expect(out[0]!.result).toMatchObject({ rows: [{ status: 'pending', customer_id: USERS[1] }] });
-    const listing = await run(
-      marketplaceGrants,
-      MARKETPLACE.seed,
-      MARKETPLACE.probes.filter((p) => p.name === 'table insert as the function would'),
-    );
-    expect(listing.out[0]!.result).toMatchObject({ rows: [{ status: 'draft' }] });
+  it('a function-only create has no direct table path (R-D; before, the table insert set what the function sets)', async () => {
+    for (const [fx, cases] of [
+      [barberGrants, BARBER],
+      [marketplaceGrants, MARKETPLACE],
+    ] as const) {
+      const { out } = await run(
+        fx,
+        cases.seed,
+        cases.probes.filter((p) => p.name === 'table insert as the function would'),
+      );
+      expect(out).toHaveLength(1);
+      expect(out[0]!.result).toEqual({
+        error: expect.stringMatching(/^permission denied for table/),
+      });
+    }
   }, 120_000);
 
   it('a snapshot is copied only from a row the caller may read (published perfumes)', async () => {

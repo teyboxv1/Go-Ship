@@ -116,9 +116,17 @@ describe(`C2-C marketplace grants (${testEngine()})`, () => {
   const draftOffer = `insert into public.offers (listing_id, amount) values ('${L2}', 90) returning id`;
 
   it('writes only the grant fields directly, and only with the role', async () => {
+    // R-D: makeOffer is held (C2-D), so no operation writes offers directly and the generated
+    // migration grants no column of it: every direct offer is refused by privilege. The C2 row
+    // checks are still emitted behind the grant; GRANT_BACK adds, in this test database only,
+    // the grant main gave, to show those checks still hold (defence in depth).
+    const GRANT_BACK = (cols: string) =>
+      `grant insert (${cols}) on public.offers to authenticated;`;
     const d = await db(activated(marketplaceGrants), SEED);
-    expect(refused(await asUser(d, BUYER, offer('', '')))).toBe(true);
     await d.exec(BUYERS_SEE_LIVE);
+    for (const sql of [offer('', ''), draftOffer, offer(', note', ", 'call me'")])
+      expect(await asUser(d, BUYER, sql)).toEqual({ error: 'permission denied for table offers' });
+    await d.exec(GRANT_BACK('listing_id, amount'));
     expect(allowed(await asUser(d, BUYER, offer('', '')))).toBe(true);
     expect(refused(await asUser(d, BUYER, draftOffer))).toBe(true);
     expect(refused(await asUser(d, BUYER, offer(', note', ", 'call me'")))).toBe(true);
@@ -126,6 +134,10 @@ describe(`C2-C marketplace grants (${testEngine()})`, () => {
     await d.close();
     const c0 = await db(compileSample(marketplaceGrants.sample), SEED);
     await c0.exec(BUYERS_SEE_LIVE);
+    expect(await asUser(c0, BUYER, offer(', note', ", 'call me'"))).toEqual({
+      error: 'permission denied for table offers',
+    });
+    await c0.exec(GRANT_BACK('listing_id, amount, note'));
     expect(allowed(await asUser(c0, BUYER, offer(', note', ", 'call me'")))).toBe(true);
     expect(refused(await asUser(c0, BUYER, draftOffer))).toBe(true);
     await c0.close();
