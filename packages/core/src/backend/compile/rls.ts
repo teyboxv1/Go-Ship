@@ -2,7 +2,7 @@ import type { BackendContractContent, ContractEntity, Policy } from '@go-ship/sc
 import { pgRoleOf, policyChecksRole, SIGNED_IN } from '../access/roles';
 import { ANON } from '../access/needs';
 import { tenantEntity, tenantPath } from '../access/tenant-path';
-import { ownerColumn, ownerParent } from '../resolve';
+import { ownerColumn } from '../resolve';
 import { sqlLiteral } from '../grants/condition-sql';
 import { directWriteColumns } from './direct-columns';
 import { hiddenColumns, writableColumns } from './grant-columns';
@@ -10,25 +10,13 @@ import { HAS_ROLE, noTableDdl, tenantSql } from './helpers-sql';
 import { serverControlledColumns } from './invariants/server-columns';
 import { linkCheckSql, withLinkCheck } from './linked-rows';
 import { lit, q } from './sql';
+import { ownExpr } from './own-expr';
+import { ownerHelpersSql, policyOwnExpr } from './owner-helpers';
 
 type C = BackendContractContent;
 type PgRole = 'anon' | 'authenticated';
 
-export { ownerColumn, writableColumns };
-
-/**
- * SQL that is true when the signed-in user owns the row. Ownership through parents nests one
- * subquery per level (order line → order → customer), each with its own alias.
- */
-export function ownExpr(c: C, e: ContractEntity, depth = 0, row = q(e.table)): string {
-  if (e.owner.via === 'self') return `${row}.${q(ownerColumn(e))} = auth.uid()`;
-  if (e.owner.via !== 'relation' || depth > 2) return 'false';
-  const fk = ownerColumn(e);
-  const parent = ownerParent(c.entities, e);
-  if (!parent || !fk) return 'false';
-  const alias = `p${depth + 1}`;
-  return `exists (select 1 from public.${q(parent.table)} ${alias} where ${alias}.id = ${row}.${q(fk)} and ${ownExpr(c, parent, depth + 1, alias)})`;
-}
+export { ownExpr, ownerColumn, writableColumns };
 
 /**
  * SQL that is true when the signed-in user is a member of the row's tenant (C0 task 6): the
@@ -151,7 +139,8 @@ function policiesFor(c: C, e: ContractEntity): string[] {
     const role = pgRole(c, p.role);
     if (!role) continue;
     const g = guard(c, p);
-    const cond = condition(c, e, p);
+    // R-B: own-scope policies through an unreadable owner table use the ownership helper.
+    const cond = p.condition === 'own' ? policyOwnExpr(c, e) : condition(c, e, p);
     const expr = g
       ? cond === 'true'
         ? g
@@ -207,6 +196,7 @@ export function accessSql(c: C): string {
     'grant usage on schema public to anon, authenticated;',
     ...(c.roles.length || tenant ? [HAS_ROLE] : []),
     ...(tenant ? [tenantSql(tenant)] : []),
+    ...ownerHelpersSql(c),
     ...c.entities.flatMap((e) => [
       grantsFor(c, e),
       ...(e.kind === 'junction' ? junctionPolicies(c, e) : policiesFor(c, e)),

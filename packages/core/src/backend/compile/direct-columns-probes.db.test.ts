@@ -88,7 +88,8 @@ describe(`R-D direct writes, both grant states (${testEngine()})`, () => {
     await each('workshop', '', async (db) => {
       const t = await baseRow(db, 'tasks');
       expect(await asUser(db, upd('tasks', 'project_id = project_id', t))).toMatch(REFUSED);
-      expect(await asUser(db, upd('tasks', 'title = title', t))).toBe('rows:0'); // known gap B
+      // R-B: the owner's declared write now reaches its row (was known gap B: rows:0).
+      expect(await asUser(db, upd('tasks', 'title = title', t))).toBe('rows:1');
       // takeSeat and submitReview are held: no function, and their tables take no direct insert.
       for (const fn of ['take_seat', 'submit_review'])
         expect(
