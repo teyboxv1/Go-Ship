@@ -239,6 +239,28 @@ Not changed in R-D. The generated suite never reads `perfumes.cost_price`, so hi
 
 A trial merge of this branch with `r-c-direct-rpc-oracle` in a scratch worktree merges automatically. The combined ledger keeps #22's retirement (`P-Task.update.Member.own/direct-rpc`) and R-D's `notExecuted` entry. On that merged tree, the security plan, ledger, evidence and direct-rpc tests (`security/`), the generated pgTAP suites against the ledger, the security mutations and every R-D test pass: 19 files, 141 tests, on PGlite and on PostgreSQL 18. Whichever PR lands second should re-run CI on its rebased head.
 
+### 9.8 Row scope × field scope, one role (2026-12-13)
+
+- **Contract** (`test-fixtures-scope.ts`): one role, Editor.
+  - editMyCard updates `title` on own cards; moderateCard updates `priority` on every card.
+  - noteMyCard inserts notes with `text` on own cards; flagCard inserts notes with `flag` on any card.
+- **Test** (`direct-columns-scope.db.test.ts`): runs on a real database as editor A, against A's card and editor B's card.
+
+| State | Holds | Card UPDATE grant | own title | other's priority | other's title / both | note text on other's card / text+flag |
+|---|---|---|---|---|---|---|
+| own + every-row grants confirmed | editMyCard, moderateCard (`unresolved-permission`; C2: same-role grants with different fields) | none | refused (42501) | refused | refused | refused (RLS: own cards only) |
+| own grant widened to title+priority (changed) | same | none | refused | refused | refused | refused |
+| every-row grants revoked in a later revision | moderateCard, noteMyCard | `update (title)` | `rows:1` | refused (42501) | `rows:0` / refused | refused (42501) |
+| only own grants ever confirmed | same | `update (title)` | `rows:1` | refused | `rows:0` / refused | refused |
+| mutation: `update (title, priority)` + an every-row Editor policy | — | pooled | — | `rows:1` | **`rows:1`** | — |
+| control: one own grant for both fields | none on cards | `update (title, priority)` | `rows:1` | `rows:0` | `rows:0` | — |
+
+- **How it is enforced:** an operation carries no row scope; only grants do. On Supabase, own-rows and every-row grants for the same database role can be compiled together only when they allow the same fields. In that case the every-row grant already authorizes every field on every row, so it is no bypass. When the fields differ, C2's rule holds the direct operations (they need a database function), and R-D's columns never pool them.
+- **Default rules:** containment (C0) writes are only ever own or tenant rows, and an entity has a single owner path, so the default rules cannot add an every-row write beside an own-rows grant.
+- **The literal `status` field:** Go Ship treats a field named `status` as server-set. It is never column-granted, and a direct write is refused on every row (tested).
+- **What stays unexpressed:** the requested split (own title, every row's priority) is held, not live. Making it live needs database functions, which are out of R-D's scope.
+- **Generator change:** none, and every emitted pack is unchanged.
+
 ## 10. Appendix — every changed grant, per emitted pack (main → R-D)
 
 | pack | table | privilege | main | R-D |
