@@ -407,3 +407,5 @@ Goal: prove the generated packs work on real apps, end to end, and log every gap
 ## Next step
 
 Write the detailed requirements for **Stage 1 (Project Input)**: field specs, extraction prompt, JSON schema, confirmation-screen UX, and the sample-idea test set.
+
+<!-- ci-test A: docs-only change (disposable) -->
