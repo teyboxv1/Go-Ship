@@ -1,6 +1,6 @@
 # Remediation R-C — direct-rpc test oracle (`P-Task.update.Member.own/direct-rpc`)
 
-Status: **implemented, awaiting CI and review. Not merged.**
+Status: **implemented, CI green on all four jobs (§6), awaiting review. Not merged.**
 
 - Branch `r-c-direct-rpc-oracle`, from `main` at `0d8e043`.
 - Plan: `docs/audits/2026-12-c3-policy-remediation-plan.md` (PR #20), §2 cause C, §3 C, §8 W3, §9 R-C.
@@ -89,13 +89,13 @@ no function is emitted for either.
 
 ## 6. Results
 
-| Check                                                                   | Result                                                                             |
-| ----------------------------------------------------------------------- | ---------------------------------------------------------------------------------- |
-| typecheck, lint (0 errors; 7 pre-existing max-lines warnings), prettier | pass                                                                               |
-| `pgtap-security.db.test.ts` + mutation + `security/*` on PGlite         | pass                                                                               |
-| the same on PostgreSQL 18 (local)                                       | 13 files, 85 tests passed                                                          |
-| core and content test suites (PGlite)                                   | core 120 files, 1577 passed, 54 skipped (Postgres-only); content 2/2 (root config) |
-| CI (Postgres 16): check, postgres, typescript, laravel                  | CI_RESULT                                                                          |
+| Check                                                                   | Result                                                                                                                                                                                                                 |
+| ----------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| typecheck, lint (0 errors; 7 pre-existing max-lines warnings), prettier | pass                                                                                                                                                                                                                   |
+| `pgtap-security.db.test.ts` + mutation + `security/*` on PGlite         | pass                                                                                                                                                                                                                   |
+| the same on PostgreSQL 18 (local)                                       | 13 files, 85 tests passed                                                                                                                                                                                              |
+| core and content test suites (PGlite)                                   | core 120 files, 1577 passed, 54 skipped (Postgres-only); content 2/2 (root config)                                                                                                                                     |
+| CI (Postgres 16): check, postgres, typescript, laravel                  | runs 49081003549 (push) and 49081041676 (pull_request) at `105d263`: all four jobs green. postgres: 48 pgTAP suites PASS, 0 FAIL, exactly 13 `KNOWN GAP`; `.db.test.ts` 44 files passed, including both mutation tests |
 
 ## 7. Still open
 
