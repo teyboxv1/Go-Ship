@@ -29,7 +29,7 @@ export function requiredJobs(changes) {
   const mode = ok ? changes.outputs.mode : 'full';
   if (!ok)
     reasons.push(
-      `classifier did not succeed (result ${changes?.result ?? 'missing'}): full set required, gate fails`,
+      `classifier did not succeed (job ${changes?.result ?? 'missing'}, classifier_ok ${changes?.outputs?.classifier_ok ?? 'missing'}): full set required, gate fails`,
     );
   const required = new Set(['changes']);
   if (mode === 'full') FULL_JOBS.forEach((j) => required.add(j));

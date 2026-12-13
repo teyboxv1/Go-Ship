@@ -67,3 +67,15 @@ security evidence and Vitest results are never cached.
 - **Rebalance**: download the `vitest-pglite-*` artifacts of a green `main` run and run
   `node scripts/ci/db-weights.mjs "run <id>" reports/vitest-pglite-*/report.json`.
 - **Branch protection**: require only `ci-gate` on `main` (the old `check` job no longer exists).
+
+## Measured (December 2026, PR #27)
+
+|                   | before (one `check` job + 3)                   | after                                        |
+| ----------------- | ---------------------------------------------- | -------------------------------------------- |
+| full PR wall time | 11.4–14.8 min, run twice (push + pull_request) | 3.7–4.5 min, run once                        |
+| docs-only PR      | full suite, twice                              | ~0.5 min (`changes`, `docs`, `ci-gate`)      |
+| marketing-only PR | full suite, twice                              | ~0.7 min (`changes`, `marketing`, `ci-gate`) |
+| PGlite DB tests   | ~8.6 min serial inside `check`                 | 4 shards, ~2.5–3.5 min each (job)            |
+
+The critical path of a full run is now the unchanged `postgres` job (~3–3.8 min); the shards and
+`fast` finish around it. Faster would need splitting the postgres job, which is out of scope.
