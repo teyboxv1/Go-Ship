@@ -3,7 +3,9 @@
  * Supabase policies, recorded here and not fixed in D1 (a fix changes shipped policies; it needs
  * its own review). Each one fails closed: the caller the rule names is refused, and nobody else
  * gains access. The ledger is exact both ways: any other failure still fails CI, and a gap that
- * starts passing must be taken out of this list. Audit: docs/audits/2026-12-c3d1-checkpoint.md §5.
+ * starts passing must be taken out of this list. Audit: docs/audits/2026-12-c3d1-checkpoint.md §5;
+ * remediation plan and retirements: docs/audits/2026-12-c3-policy-remediation-plan.md (R-C retired
+ * workshop P-Task.update.Member.own/direct-rpc, a test-oracle defect, not a policy gap).
  */
 
 export interface KnownGaps {
@@ -29,7 +31,6 @@ export const KNOWN_SECURITY_GAPS: Record<string, KnownGaps> = {
     cases: [
       'P-Task.read.Member.own/allowed',
       'P-Task.create.Member.own/allowed',
-      'P-Task.update.Member.own/direct-rpc',
       'P-Task.delete.Member.own/allowed',
       'P-Review.create.Member.own/allowed',
       'P-Review.read.Member.own/allowed',
