@@ -1,7 +1,9 @@
 name: CI
+# Manual only (owner decision, 2026-12-13): backend-engine verification runs locally with
+# `pnpm ci:local --full` (docs/local-testing.md). This hosted run starts only when the owner asks
+# for independent verification (Actions → CI → Run workflow). Every job below is unchanged.
 on:
-  push:
-  pull_request:
+  workflow_dispatch:
 jobs:
   check:
     runs-on: ubuntu-latest
