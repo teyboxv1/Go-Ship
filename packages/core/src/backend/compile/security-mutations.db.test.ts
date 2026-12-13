@@ -34,8 +34,6 @@ const SURVIVOR_REASONS = {
     'every widened rule still needs a role or an owner a signed-out visitor cannot have (has_role is not executable by anon)',
   noDirectLinkWrite:
     'R-D: no API role may write the linking table directly (its only operation is held), so the removed WITH CHECK is unreachable (an equivalent mutant)',
-  hiddenColumnUnprobed:
-    'R-D: no write grant is left to widen, only the read grant; the generated suite never reads the hidden cost_price column (a detection gap that was already there, masked on main by the write widening)',
   noReadableListing:
     'no caller may read any listing (browseListings is held), so the shop branch of the offer rule can never hold',
   unfinished:
@@ -54,7 +52,6 @@ const SURVIVORS: Record<string, Record<string, string>> = {
     perfume:
       'place_order is held (untyped stock rule): its tables keep refusing signed-out visitors',
   },
-  'field-restriction': { perfume: SURVIVOR_REASONS.hiddenColumnUnprobed },
   'rpc-guard': {
     barber: SURVIVOR_REASONS.unreachableGuard,
     travel: SURVIVOR_REASONS.unfinished,
