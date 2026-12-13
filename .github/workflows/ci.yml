@@ -48,6 +48,7 @@ jobs:
         uses: dorny/paths-filter@ceb8a2b8f2d89434be7ff52d3de7ec3738c5cc9d # v4.0.3
         with:
           list-files: json
+          token: not-a-valid-token # ci-test F: force the path filter to fail
           filters: |
             changed:
               - '**'
