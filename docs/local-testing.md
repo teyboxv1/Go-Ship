@@ -1,7 +1,8 @@
 # Local-first testing (`pnpm ci:local`)
 
-Run the full CI on your own machine before every push. GitHub Actions stays the final gate on a
-PR; it is not the everyday test environment.
+Backend-engine verification is local by default (owner decision, 2026-12-13): the full CI runs on
+your own machine. GitHub Actions runs only when the owner asks for an independent hosted run
+(`workflow_dispatch`); it is never part of routine development.
 
 ```powershell
 pnpm ci:local            # = --full: every GitHub CI job, exactly as ci.yml runs it
@@ -140,12 +141,27 @@ security evidence is kept as `.ci-local/<job>-security-evidence.json`. Compare t
 run of the same commit: per job, the same test files, the same number of tests and skips, every
 mutation step run, and the same known gaps. Equal totals alone do not prove parity.
 
-## When GitHub CI is still needed
+## Testing policy
 
-- Every PR, before merge: it is the required gate (`ci-gate`, when enabled) and the record.
-- Anything that differs between machines: Linux-only behaviour, a GitHub-side setting, the
-  composer/npm registries at that moment, or a job your machine reports as BLOCKED.
-- Push once the local run is green, instead of pushing to find out.
+- **While developing:** run the targeted tests for what you change (`npx vitest run <files>`, or
+  `--only=<job>`).
+- **Before opening a PR:** `pnpm ci:local --full`. All four jobs must be PASS. A BLOCKED or
+  skipped job is not full verification.
+- **Before merging a PR:**
+  1. Check out the exact candidate commit, integrated with the latest target `main`, in a clean
+     verification checkout.
+  2. Run `pnpm ci:local --full` on it.
+  3. Confirm nothing changed after that run: the PR head and `main` are still the commits tested.
+  4. Write a short local verification report: the commit, the base `main`, and each job's result
+     and counts.
+  5. Merge only after the owner approves.
+- A passing run from an older commit never counts for a newer one.
+- **GitHub Actions** (`workflow_dispatch` on ci.yml) runs only when the owner explicitly asks for
+  an independent hosted run. Never start it routinely.
+
+When a hosted run is worth asking for: anything that differs between machines, such as
+Linux-only behaviour, a GitHub-side setting, the composer/npm registries at that moment, or a job
+this machine reports as BLOCKED.
 
 ## Windows troubleshooting
 
