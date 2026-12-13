@@ -5,7 +5,8 @@
  * gains access. The ledger is exact both ways: any other failure still fails CI, and a gap that
  * starts passing must be taken out of this list. Audit: docs/audits/2026-12-c3d1-checkpoint.md §5;
  * remediation plan and retirements: docs/audits/2026-12-c3-policy-remediation-plan.md (R-C retired
- * workshop P-Task.update.Member.own/direct-rpc, a test-oracle defect, not a policy gap).
+ * workshop P-Task.update.Member.own/direct-rpc, a test-oracle defect, not a policy gap; R-B retired
+ * the six workshop owner-chain gaps: docs/audits/2026-12-r-b-workshop-design.md).
  */
 
 export interface KnownGaps {
@@ -33,28 +34,16 @@ export const KNOWN_SECURITY_GAPS: Record<string, KnownGaps> = {
     ],
   },
   'workshop-typed': {
-    reason:
-      'the owner-chain policies of tasks, reviews, invoices and invoice lines read public.projects, which has no policy for the caller (deny-all under row-level security), so the owner is never found',
-    cases: [
-      'P-Task.read.Member.own/allowed',
-      'P-Task.create.Member.own/allowed',
-      'P-Task.delete.Member.own/allowed',
-      'P-Review.read.Member.own/allowed',
-      'P-Invoice.read.Member.own/allowed',
-      'P-InvoiceLine.read.Member.own/allowed',
-    ],
+    // R-B retired the six owner-chain gaps (ownership helpers in goship_private; see
+    // docs/audits/2026-12-r-b-workshop-design.md). Only the not-executed Review.create remains.
+    reason: 'no executed workshop case is a known gap since R-B',
+    cases: [],
     notExecuted: [
       {
         // submitReview, the only operation that creates a Review, is held (effect-unsupported).
         id: 'P-Review.create.Member.own/allowed',
         reason: 'a new row needs task_id, verdict, which this caller may not set',
       },
-    ],
-    tests: [
-      'the owner sees their own tasks',
-      'the owner sees their own reviews',
-      'the owner sees their own invoices',
-      'the owner sees their own invoice_lines',
     ],
   },
 };
