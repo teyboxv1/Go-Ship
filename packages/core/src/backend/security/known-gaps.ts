@@ -8,7 +8,10 @@
 
 export interface KnownGaps {
   reason: string;
+  /** Security-suite case ids (`[P-…]`). */
   cases: string[];
+  /** Assertions of the pack's own pgTAP suite (test.sql) that fail for the same reason. */
+  tests?: string[];
 }
 
 export const KNOWN_SECURITY_GAPS: Record<string, KnownGaps> = {
@@ -32,6 +35,12 @@ export const KNOWN_SECURITY_GAPS: Record<string, KnownGaps> = {
       'P-Review.read.Member.own/allowed',
       'P-Invoice.read.Member.own/allowed',
       'P-InvoiceLine.read.Member.own/allowed',
+    ],
+    tests: [
+      'the owner sees their own tasks',
+      'the owner sees their own reviews',
+      'the owner sees their own invoices',
+      'the owner sees their own invoice_lines',
     ],
   },
 };

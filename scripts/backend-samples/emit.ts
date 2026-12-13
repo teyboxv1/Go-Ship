@@ -61,8 +61,17 @@ for (const s of RUNS) {
   // C2-D: the generated security tests (T-SEC-2 grants, T-SEC-4 functions, held operations).
   writeFileSync(join(out, `${s.name}.security.test.sql`), compileSecurityTap(contract).sql);
   // C3-D1: the documented Supabase policy gaps this suite is known to fail (run.sh: exact match).
-  const gaps = KNOWN_SECURITY_GAPS[s.name]?.cases ?? [];
-  if (gaps.length) writeFileSync(join(out, `${s.name}.known-gaps.txt`), `${gaps.join('\n')}\n`);
+  const known = KNOWN_SECURITY_GAPS[s.name];
+  if (known?.cases.length)
+    writeFileSync(
+      join(out, `${s.name}.security.test.known-gaps.txt`),
+      `${known.cases.map((x) => `[${x}]`).join('\n')}\n`,
+    );
+  if (known?.tests?.length)
+    writeFileSync(
+      join(out, `${s.name}.test.known-gaps.txt`),
+      `${known.tests.map((x) => `- ${x}`).join('\n')}\n`,
+    );
   const manifest = securityManifest(contract, 'supabase', 1, CONTRACT_COMPILER_VERSION);
   writeFileSync(join(out, `${s.name}.security-manifest.json`), JSON.stringify(manifest, null, 2));
   console.log(

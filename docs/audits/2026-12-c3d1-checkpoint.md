@@ -69,6 +69,8 @@ There were 24 suites, and 3 failed before this work. All were allowed-probes tha
   - This deviates from the plan's mitigation ("only the fixture rows change, and the probes stay as they are"): the fixture row is right, and the probe was wrong.
 - **facility-typed and workshop-typed: defects in the shipped Supabase policies, not in fixtures** (§5). These are not fixed in D1, because a fix changes shipped policies and would make operations work on Supabase that do not work today. That needs its own review. They are listed in an **exact ledger**, `packages/core/src/backend/security/known-gaps.ts`, used by the core test, `run.sh` and `security-evidence.ts`. Any other failure still fails CI, a listed gap that starts passing fails CI until it is removed, and the evidence file still records each one as `executed-failed`.
 
+The same workshop defect fails 4 owner-read assertions of workshop-typed's own pgTAP suite (`test.sql`), the reason C3-B left workshop out. The first CI run of this branch (49072468252) showed it. These 4 are in the same ledger (`tests`), with the same exact matching in `run.sh`.
+
 **Consequence (plan §4):** a rule on these Supabase cases does not count as verified on Supabase while its case is in the ledger.
 
 ## 4. Mutations and regression
@@ -93,10 +95,10 @@ Regression fixes (the payloads now name `to`; no behaviour change otherwise): `t
 
 ## 5. Known Supabase policy gaps (decision needed; not D1)
 
-| Pack           | Cases                                                                                                       | Cause                                                                                                                                                                                                                                                     |
-| -------------- | ----------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| facility-typed | `P-SiteAccess.update.SiteManager.tenant/allowed`, `P-Inspection.update.Technician.tenant/allowed`           | grantAccess and recordInspection write the table directly. `site_accesses` and `inspections` have an update policy but no select policy, and Postgres applies select policies to `UPDATE … WHERE`, so the update matches no row. TS and Laravel allow it. |
-| workshop-typed | Task read/create/delete and direct RPC update, Review create/read, Invoice read, InvoiceLine read (8 cases) | The owner-chain policies read `public.projects`, which has no policy for the caller (deny-all under RLS), so the owner is never found.                                                                                                                    |
+| Pack           | Cases                                                                                                                                                                                                                   | Cause                                                                                                                                                                                                                                                     |
+| -------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| facility-typed | `P-SiteAccess.update.SiteManager.tenant/allowed`, `P-Inspection.update.Technician.tenant/allowed`                                                                                                                       | grantAccess and recordInspection write the table directly. `site_accesses` and `inspections` have an update policy but no select policy, and Postgres applies select policies to `UPDATE … WHERE`, so the update matches no row. TS and Laravel allow it. |
+| workshop-typed | Task read/create/delete and direct RPC update, Review create/read, Invoice read, InvoiceLine read (8 security cases), and the pack's own pgTAP owner-read assertions for tasks, reviews, invoices and invoice lines (4) | The owner-chain policies read `public.projects`, which has no policy for the caller (deny-all under RLS), so the owner is never found.                                                                                                                    |
 
 Each gap is fail-closed: the named caller is refused and nobody else gains access. Options:
 
@@ -110,7 +112,7 @@ Every pack of the three emitters was generated at `a76c277` and on this branch, 
 
 - **Supabase**:
   - no existing file differs: every migration, pgTAP suite, security suite and manifest is byte-identical;
-  - **added:** the security suite and manifest of each of the 12 `-typed` packs (11 before, plus workshop), workshop-typed's migration and pgTAP suite (new to the run), and the two `known-gaps.txt` ledgers.
+  - **added:** the security suite and manifest of each of the 12 `-typed` packs (11 before, plus workshop), workshop-typed's migration and pgTAP suite (new to the run), and three ledger files (`facility-typed.security.test.known-gaps.txt`, `workshop-typed.security.test.known-gaps.txt`, `workshop-typed.test.known-gaps.txt`).
 - **TypeScript**, the shared runtime, in all 16 packs:
   - changed: `server/runtime/handlers.ts`, `server/runtime/preconditions.ts`, `tests/backend.test.ts`, `tests/helpers.ts`, `tests/precondition-cases.ts` and `tests/precondition-world.ts`;
   - added: `server/runtime/moves.ts`, `tests/target-cases.ts` and `tests/isolation-cases.ts`.
