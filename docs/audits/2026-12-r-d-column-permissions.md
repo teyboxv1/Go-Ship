@@ -106,7 +106,7 @@ To read the facility and workshop declared writes as success (`rows:1`), the pro
 
 ## 5. Generated security cases that change
 
-The negative cases and their statements are unchanged. Eleven allow-expected cases can no longer be generated, because the only path they used was a direct write that R-D closes. They become `unsupported`, with the reason "a new row needs …, which this caller may not set":
+The negative cases and their statements are unchanged. Ten allow-expected cases can no longer be generated, because the only path they used was a direct write that R-D closes. They become `unsupported`, with the reason "a new row needs …, which this caller may not set":
 
 | Pack | Case | Why it existed on main |
 |---|---|---|
@@ -190,7 +190,7 @@ Each of these tests asserted that a direct table write **succeeded** through a p
 
 ### 9.3 Known gaps and the not-executed entry
 
-- **Ledger:** 13 executed known-gap entries plus 1 `notExecuted` entry (workshop `P-Review.create.Member.own/allowed`).
+- **Ledger:** 9 executed known-gap case ids (13 `KNOWN GAP` pgTAP assertion lines in the Postgres 16 job, since some cases assert more than once: 11 workshop, 2 facility) plus 1 `notExecuted` case id (workshop `P-Review.create.Member.own/allowed`). Before R-D: 10 executed case ids.
 - **Evidence:** that case's status is `unsupported` with `tests: []`, category `not-applicable`. It is never executed-passed: the evidence script counts unsupported separately.
 - **Held operation and bypasses:** submitReview is held. `submit_review` does not exist, and no generated function writes `reviews`. A direct insert into `reviews` is refused by privilege: the containment INSERT policy remains, but no column is granted. Both are asserted in the probe test.
 - **Status changes are detected:** a test asserts the case is still unsupported with exactly the recorded reason. Altering the recorded reason makes the workshop suite fail (demonstrated, then reverted). If the case were generated again and failed, the exact-match ledger would report an unexpected failure.
@@ -432,3 +432,39 @@ A trial merge of this branch with `r-c-direct-rpc-oracle` in a scratch worktree 
 | workshop-typed | `seats` | insert | project_id | none |
 | workshop-typed | `seats` | update | project_id | none |
 | workshop-typed | `tasks` | update | project_id, title | title |
+
+## 11. Closure (2026-12-13)
+
+- **Merged:** [PR #23](https://github.com/teyboxv1/Go-Ship/pull/23), approved head `8137c3d`, merge commit `c74e0682976e3b54f0f99af7245beb71e917754c` (parents `0d8e043`, `8137c3d`). Main's tree equals the approved head (`eca7485622b64eb5ce66d319a440e2361ee2f7d9`).
+- **CI:**
+  - approved head: push 49102705788 and pull request 49102708409, all four jobs green;
+  - post-merge main: push 49104600571, all four jobs green (postgres on PG16, typescript, laravel, check).
+- **No deployment:** the only workflow (`ci.yml`) has no deploy step and uses no secrets; its migrations run on throwaway CI databases. No production migration was applied.
+- **Known gaps preserved:** every unresolved entry in `security/known-gaps.ts` stays. The workshop `P-Review.create.Member.own/allowed` entry moved to `notExecuted` (unsupported with an exact reason, never counted as passed). Nothing was retired.
+- **Intentional fail-closed limitation, `direct-fields-unenforced`:** on Supabase, a direct table operation is held when the shared column grant cannot give it exactly its own fields. Two cases trigger it:
+  - roles (or one role under different row scopes) that write the same rows accept different fields;
+  - a direct update is left with no field the table grants, for example `status` outside a state machine.
+
+  The hold is not a defect to work around by widening grants. Releasing such an operation needs a database function that checks fields and rows itself (separately reviewed).
+- **Permanent regressions** (CI, PostgreSQL 16):
+  - `direct-columns-scope.db.test.ts`: same role, different row scopes (own title, every card's status; own-card note text, any-card flags), in confirmed, changed, revoked and own-only states, plus the widening mutation ("own OR all" policy with a pooled grant lets an editor retitle another's card);
+  - `direct-columns-actors.db.test.ts`: cross-role, with its union-grant mutation;
+  - `direct-columns-legacy.db.test.ts`: main's own pre-R-D migrations upgraded, rolled back and revised, checking effective privileges;
+  - `direct-columns-matrix.db.test.ts`, `direct-columns-mutation.db.test.ts` and `direct-columns-probes.db.test.ts`.
+- **R-C merged after R-D:** [PR #22](https://github.com/teyboxv1/Go-Ship/pull/22), approved head `48fe7ea` (main `c74e068` merged in), merge commit `bb63ffda1892d1ad87ae20ffe4968ec45328c7f0`. Main's tree equals that head (`04e6c6235be95dcb0ef524785a7ee7b433e84313`).
+  - CI: the head's push 49107355642 and pull request 49107360512, then post-merge 49109919164; all four jobs green.
+  - The diff against `c74e068` is R-C's 5 files only. Generated output differs only in the one workshop case (Supabase security test, manifest and known-gaps text). Migrations, grants, policies and holds are unchanged; TypeScript and Laravel differ in 0 files.
+  - The ownership-bypass mutant (`direct-rpc-mutation.db.test.ts`) and every R-D regression pass on Postgres 16.
+- **Ledger counts.** A case id can appear on several pgTAP assertion lines, so the two counts differ:
+
+| | before R-D (`0d8e043`) | after R-D (`c74e068`) | after R-C (`bb63ffd`) |
+|---|---|---|---|
+| executed known-gap case ids | 10 | 9 | 8 |
+| not-executed case ids | 0 | 1 | 1 |
+| `KNOWN GAP` pgTAP assertion lines (Postgres 16 job) | 14 | 13 | 12 (10 workshop, 2 facility) |
+
+- **Open after R-D and R-C:**
+  - workshop and facility policy remediation, in separately reviewed PRs;
+  - the hidden `perfumes.cost_price` SELECT-denial test (tracked security-testing task);
+  - C3-D2 and C3-D3 stay blocked pending separate approval.
+- **CI reliability (for the CI-performance audit):** `compile/test-only/isolation.test.ts` repeatedly times out in local full-suite runs under load (about 7.9 s against vitest's 5 s default). It passes on its own (3/3 and 5/5) and in CI. It scans the source tree, so its runtime grows with the repository.
