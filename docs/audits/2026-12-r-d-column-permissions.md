@@ -451,9 +451,20 @@ A trial merge of this branch with `r-c-direct-rpc-oracle` in a scratch worktree 
   - `direct-columns-actors.db.test.ts`: cross-role, with its union-grant mutation;
   - `direct-columns-legacy.db.test.ts`: main's own pre-R-D migrations upgraded, rolled back and revised, checking effective privileges;
   - `direct-columns-matrix.db.test.ts`, `direct-columns-mutation.db.test.ts` and `direct-columns-probes.db.test.ts`.
-- **Open after R-D:**
-  - [PR #22](https://github.com/teyboxv1/Go-Ship/pull/22) must be reconciled with this main and its CI re-run before merge;
-  - workshop and facility policy remediation goes in separate PRs;
-  - the hidden `perfumes.cost_price` SELECT-denial test is a tracked task;
-  - C3-D2 and C3-D3 stay blocked pending approval.
+- **R-C merged after R-D:** [PR #22](https://github.com/teyboxv1/Go-Ship/pull/22), approved head `48fe7ea` (main `c74e068` merged in), merge commit `bb63ffda1892d1ad87ae20ffe4968ec45328c7f0`. Main's tree equals that head (`04e6c6235be95dcb0ef524785a7ee7b433e84313`).
+  - CI: the head's push 49107355642 and pull request 49107360512, then post-merge 49109919164; all four jobs green.
+  - The diff against `c74e068` is R-C's 5 files only. Generated output differs only in the one workshop case (Supabase security test, manifest and known-gaps text). Migrations, grants, policies and holds are unchanged; TypeScript and Laravel differ in 0 files.
+  - The ownership-bypass mutant (`direct-rpc-mutation.db.test.ts`) and every R-D regression pass on Postgres 16.
+- **Ledger counts.** A case id can appear on several pgTAP assertion lines, so the two counts differ:
 
+| | before R-D (`0d8e043`) | after R-D (`c74e068`) | after R-C (`bb63ffd`) |
+|---|---|---|---|
+| executed known-gap case ids | 10 | 9 | 8 |
+| not-executed case ids | 0 | 1 | 1 |
+| `KNOWN GAP` pgTAP assertion lines (Postgres 16 job) | 14 | 13 | 12 (10 workshop, 2 facility) |
+
+- **Open after R-D and R-C:**
+  - workshop and facility policy remediation, in separately reviewed PRs;
+  - the hidden `perfumes.cost_price` SELECT-denial test (tracked security-testing task);
+  - C3-D2 and C3-D3 stay blocked pending separate approval.
+- **CI reliability (for the CI-performance audit):** `compile/test-only/isolation.test.ts` repeatedly times out in local full-suite runs under load (about 7.9 s against vitest's 5 s default). It passes on its own (3/3 and 5/5) and in CI. It scans the source tree, so its runtime grows with the repository.
