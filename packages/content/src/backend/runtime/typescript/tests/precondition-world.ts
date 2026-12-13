@@ -1,6 +1,7 @@
 import { sql } from 'drizzle-orm';
 import { contract } from '../server/app';
 import { ident, rows, type Db, type Row } from '../server/runtime/db';
+import { targetsOf } from '../server/runtime/moves';
 import type { Operation, PreconditionRule } from '../server/runtime/types';
 import { seed } from './helpers';
 
@@ -15,6 +16,13 @@ type Path = Extract<Pre, { form: 'actor' | 'linked' }>;
 
 export const preconditionsOf = (op: Operation) =>
   (contract.rules?.preconditions ?? []).filter((p) => p.operation === op.id);
+
+/** C3-D1: what a request that names no target runs (the generic cases get the first declared). */
+export function defaultPres(op: Operation) {
+  const targets = targetsOf(op);
+  const all = preconditionsOf(op);
+  return targets.length > 1 ? all.filter((p) => !p.move || p.move.to === targets[0]) : all;
+}
 
 const entityOfTable = (table: string) =>
   Object.entries(contract.entities).find(([, e]) => e.table === table)?.[0];
@@ -90,8 +98,9 @@ export async function arrange(
   other: string,
   at: { id?: string; body?: Row; table: string },
   truth = true,
+  pres: Pre[] = defaultPres(op),
 ): Promise<boolean> {
-  for (const p of preconditionsOf(op)) {
+  for (const p of pres) {
     if (p.form === 'count') {
       const k = countFor(p, truth);
       if (k === null || !at.id) return false;

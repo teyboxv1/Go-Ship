@@ -1,9 +1,12 @@
 import { describe, expect, it } from 'vitest';
 import { compileSample } from '../test-compile';
-import { perfume, SAMPLES } from '../test-fixtures';
+import { SAMPLES } from '../test-fixtures';
 import { GRANT_FIXTURES, withConfirmedGrants } from '../test-fixtures-grants';
 import { marketplaceSellers } from '../test-fixtures-seller';
+import { workshop } from '../test-fixtures-effects';
 import { typedSample } from '../test-fixtures-typed';
+import { UNFAMILIAR } from '../test-fixtures-unfamiliar';
+import { againstKnownGaps } from '../security/known-gaps';
 import { withoutHeld } from '../validate/holds';
 import { compileSecurityTap } from './pgtap-security';
 import { freshDb, sqlOf, tap, testEngine } from './test-db';
@@ -16,8 +19,12 @@ import { freshDb, sqlOf, tap, testEngine } from './test-db';
 
 const CONTRACTS = [
   ...[...SAMPLES, marketplaceSellers].map((s) => ({ name: s.name, c: compileSample(s) })),
-  // C3-C1: the shipped stock and price triggers under the generated security suite.
-  { name: 'perfume-typed', c: compileSample(typedSample(perfume)) },
+  // C3-D1 (plan §4, §9.8): every typed fixture, and workshop, under its generated security suite
+  // (the Supabase policy gaps of facility and workshop are an exact ledger: security/known-gaps).
+  ...[...SAMPLES, ...UNFAMILIAR, workshop].map((s) => ({
+    name: `${s.name}-typed`,
+    c: compileSample(typedSample(s)),
+  })),
   ...GRANT_FIXTURES.map((fx) => ({
     name: fx.name,
     c: withConfirmedGrants(fx, compileSample(fx.sample)),
@@ -31,8 +38,13 @@ describe(`C2-D generated security tests (${testEngine()})`, () => {
       await db.exec(sqlOf(withoutHeld(c)).migration);
       const suite = compileSecurityTap(c);
       const lines = await tap(db, suite.sql.replace('create extension if not exists pgtap;', ''));
-      expect(lines.filter((l) => !l.startsWith('ok'))).toEqual([]);
-      expect(lines).toHaveLength(suite.assertions);
+      // The shim's finish() repeats each failed line: one result per assertion.
+      const results = [...new Set(lines.filter((l) => /^(not )?ok\b/.test(l)))];
+      const failed = results
+        .filter((l) => !l.startsWith('ok'))
+        .map((l) => /\[([^\]]+)\]/.exec(l)?.[1] ?? l);
+      expect(againstKnownGaps(name, failed)).toEqual({ unexpected: [], missing: [] });
+      expect(results).toHaveLength(suite.assertions);
       // Every generated case has its own tagged assertion.
       for (const k of suite.cases.filter((x) => x.status === 'generated'))
         expect(lines.some((l) => l.includes(`[${k.id}]`))).toBe(true);

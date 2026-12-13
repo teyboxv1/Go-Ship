@@ -3,6 +3,7 @@
 namespace Tests\Support;
 
 use App\GoShip\Contract;
+use App\GoShip\Moves;
 use App\Models\User;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Testing\TestResponse;
@@ -161,7 +162,31 @@ final class GoShip
             $test->actingAs($as, 'sanctum');
         }
 
-        return $method === 'GET' ? $test->getJson($path, $headers) : $test->postJson($path, $body, $headers);
+        return $method === 'GET' ? $test->getJson($path, $headers) : $test->postJson($path, self::withTarget($path, $body), $headers);
+    }
+
+    /**
+     * C3-D1: a move with several targets needs the request to name one. The generic cases do not
+     * know about targets, so they get the first declared one, explicitly; a case that sets `to`
+     * itself (even to null, to leave it out) is sent as it is.
+     *
+     * @param  array<string, mixed>  $body
+     * @return array<string, mixed>
+     */
+    private static function withTarget(string $path, array $body): array
+    {
+        if (array_key_exists('to', $body)) {
+            return $body;
+        }
+        foreach (Contract::get()['operations'] as $op) {
+            $targets = $op['kind'] === 'transition' ? Moves::targets($op) : [];
+            $pattern = '#^'.str_replace(preg_quote(':id', '#'), '[^/?]+', preg_quote($op['path'], '#')).'([?]|$)#';
+            if (count($targets) > 1 && preg_match($pattern, $path) === 1) {
+                return [...$body, 'to' => $targets[0]];
+            }
+        }
+
+        return $body;
     }
 
     /**

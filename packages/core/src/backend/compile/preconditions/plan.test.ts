@@ -62,12 +62,30 @@ describe('C3-C2 precondition planner', () => {
     expect(reason(c, 'INV-5')).toMatch(/request body/);
   });
 
-  it('refuses another target than the one the operation makes (multiple targets: C3-D)', () => {
-    const c = withPrecondition(base, 'INV-2', {
-      ...countSpec('>=', 2),
+  it('C3-D1: a rule guards the target it names; a target the operation never makes is refused', () => {
+    const rejected = withPrecondition(base, 'INV-2', {
+      ...countSpec('<', 2),
       move: { from: 'in_review', to: 'rejected' },
     });
-    expect(reason(c, 'INV-2')).toMatch(/only ever moves to accepted/);
+    expect(preconditionPlan(rejected).compiled.find((a) => a.id === 'INV-2')?.move).toEqual({
+      column: 'status',
+      from: 'in_review',
+      to: 'rejected',
+    });
+    const never = withPrecondition(base, 'INV-2', {
+      ...countSpec('>=', 2),
+      move: { from: 'in_review', to: 'withdrawn' },
+    });
+    expect(reason(never, 'INV-2')).toMatch(
+      /never moves to withdrawn \(it moves to accepted, rejected\)/,
+    );
+  });
+
+  it('C3-D1: with several targets, a rule that names no move is not compiled (never all, never a default)', () => {
+    const c = withPrecondition(base, 'INV-2', { ...countSpec('>=', 2), move: null });
+    expect(reason(c, 'INV-2')).toMatch(
+      /moves to accepted or rejected; the rule must name the move/,
+    );
   });
 
   it('refuses a path that does not start at the operation entity or does not link', () => {

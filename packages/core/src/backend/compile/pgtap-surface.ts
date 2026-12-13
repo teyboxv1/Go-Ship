@@ -4,6 +4,7 @@ import { isAccountTable } from '../ownership';
 import { ownerColumn, ownerParent } from '../resolve';
 import type { RowKind } from '../security/oracle';
 import { writeColumns } from './grant-columns';
+import { collisionPrep } from './pgtap-collisions';
 import { payloadOf, rowValues, type Json, type Refs } from './pgtap-payload';
 import { rowId } from './pgtap-fixtures';
 import type { World } from './pgtap-world';
@@ -31,6 +32,8 @@ export interface Target {
   set?: Record<string, Json>;
   /** entity → row kind its references point at (defaults to the target's own kind). */
   links?: Record<string, RowKind>;
+  /** C3-D1: an allowed create first clears fixture rows it would collide with on a unique key. */
+  clear?: boolean;
 }
 
 const freshId = (n: number) => rowId(n, 9);
@@ -95,6 +98,7 @@ export function tableStatement(
     if (absent.length) return `no row to link for ${absent.join(', ')}`;
     const list = Object.keys(values).map(q).join(', ');
     return {
+      prep: t.clear ? collisionPrep(c, e, values) : undefined,
       action: `insert into ${table} (${list}) select ${list} from jsonb_populate_record(null::${table}, ${lit(JSON.stringify(values))}::jsonb)`,
     };
   }

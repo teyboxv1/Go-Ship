@@ -12,6 +12,7 @@ import { existsSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { SecurityManifestSchema, SecurityStackSchema } from '../packages/schemas/src';
 import {
+  againstKnownGaps,
   evidenceCounts,
   parseJunit,
   parseTap,
@@ -51,15 +52,26 @@ const all = samples.map((s) => {
   const merged = withEvidence(manifest, stack, results);
   const counts = evidenceCounts(merged);
   console.log(`${stack} ${s.name}: ${JSON.stringify(counts)}`);
+  const failed: string[] = [];
   for (const k of merged.cases)
     for (const e of k.evidence.filter(
       (x) => x.status === 'executed-failed' || x.status === 'not-executed',
     )) {
-      bad++;
+      if (e.status === 'executed-failed') failed.push(k.id);
+      else bad++;
       console.log(
         `  ${e.status.toUpperCase()} ${k.id} (${k.expect}: ${k.probe}) tests=${JSON.stringify(e.tests)}`,
       );
     }
+  // C3-D1: a documented Supabase policy gap (security/known-gaps) is still recorded as failed in
+  // the evidence; any other failure, or a known gap that no longer fails, fails the run.
+  const gaps =
+    stack === 'supabase' ? againstKnownGaps(s.name, failed) : { unexpected: failed, missing: [] };
+  bad += gaps.unexpected.length + gaps.missing.length;
+  for (const id of failed.filter((x) => !gaps.unexpected.includes(x)))
+    console.log(`  KNOWN GAP ${id} (docs/audits/2026-12-c3d1-checkpoint.md §5)`);
+  for (const id of gaps.missing)
+    console.log(`  KNOWN GAP NO LONGER FAILS ${id}: update the ledger`);
   return { sample: s.name, manifest: merged };
 });
 // C2-E: why the unsupported cases have no test, in the three kinds a person can act on.

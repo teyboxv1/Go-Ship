@@ -53,8 +53,8 @@ export interface PreArtifact {
   table: string;
   effect: 'create' | 'transition';
   /**
-   * A state move's column and target (the operation always moves to `to`); `from` set: only that
-   * move is guarded. Null on a create.
+   * A state move's column and the target it guards (C3-D1: the operation's only target, or the
+   * one the rule names when it declares several); `from` set: only that move. Null on a create.
    */
   move: { column: string; from: string | null; to: string } | null;
   test: PreTest;

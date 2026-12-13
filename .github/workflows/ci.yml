@@ -154,6 +154,7 @@ jobs:
         working-directory: .tmp-ts/review-preconditions
         run: |
           f=server/runtime/handlers.ts
+          cp "$f" "$RUNNER_TEMP/handlers.ts"
           test "$(grep -c 'await checkPreconditions(' "$f")" = 2
           sed -i 's/await checkPreconditions(/void (async (..._skipped: unknown[]) => undefined)(/' "$f"
           if grep -q 'await checkPreconditions(' "$f"; then exit 1; fi
@@ -161,8 +162,40 @@ jobs:
             echo "The suite passed without the precondition evaluator: the tests do not protect it." >&2
             exit 1
           fi
-          grep -q "\[INV-2\] decideManuscript: refused (422 rule_broken)" mutation.log
+          grep -q "\[INV-2\] decideManuscript → accepted: refused (422 rule_broken)" mutation.log
+          grep -q "\[INV-6\] decideManuscript → rejected: refused (422 rule_broken)" mutation.log
           grep -q "\[INV-5\] submitReview: refused (422 rule_broken)" mutation.log
+          cp "$RUNNER_TEMP/handlers.ts" "$f"
+      # C3-D1 (TEST ONLY pack): a move with several targets that silently takes the first one when
+      # the request names none must fail the [TARGET] cases (fresh copy of the runtime file).
+      - name: Mutation check (review-preconditions, missing target defaults to the first)
+        working-directory: .tmp-ts/review-preconditions
+        run: |
+          f=server/runtime/moves.ts
+          cp "$f" "$RUNNER_TEMP/moves.ts"
+          test "$(grep -c 'const to = targets.length > 1 ? input.to : targets\[0\];' "$f")" = 1
+          sed -i 's/const to = targets.length > 1 ? input.to : targets\[0\];/const to = targets.length > 1 ? (input.to ?? targets[0]) : targets[0];/' "$f"
+          if npx vitest run > mutation.log 2>&1; then
+            echo "The suite passed with a default target: the tests do not protect it." >&2
+            exit 1
+          fi
+          grep -q "\[TARGET\] decideManuscript: a missing, unsupported or forged target is refused" mutation.log
+          cp "$RUNNER_TEMP/moves.ts" "$f"
+      # C3-D1: with the REPEATABLE READ refusal of parent-locked counts removed, the [ISOLATION]
+      # case run through the real route at that level must fail.
+      - name: Mutation check (review-preconditions, repeatable read guard removed)
+        working-directory: .tmp-ts/review-preconditions
+        run: |
+          f=server/runtime/preconditions.ts
+          cp "$f" "$RUNNER_TEMP/preconditions.ts"
+          test "$(grep -c "if (lvl?.v === 'repeatable read')" "$f")" = 1
+          sed -i "s/if (lvl?.v === 'repeatable read')/if (lvl?.v === 'never')/" "$f"
+          if npx vitest run > mutation.log 2>&1; then
+            echo "The suite passed without the isolation guard: the tests do not protect it." >&2
+            exit 1
+          fi
+          grep -q "\[ISOLATION\] \[INV-6\] decideManuscript → rejected at repeatable read" mutation.log
+          cp "$RUNNER_TEMP/preconditions.ts" "$f"
 
   # Phase 2, Laravel stack: each sample's generated backend is copied over a fresh Laravel 13 app
   # (PHP 8.4, Sanctum, Pest), migrated twice on Postgres 16, and its generated Pest suite runs.

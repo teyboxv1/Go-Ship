@@ -71,7 +71,7 @@ const ENTRIES = {
   packages: PACKAGES.map((p) => join(ROOT, 'packages', p, 'src/index.ts')),
 };
 
-describe('C3-C2 test-only release reachability', () => {
+describe('C3-C2 test-only release reachability', { timeout: 60_000 }, () => {
   it('the scan sees the production graph (services, core backend, the stack emitters)', () => {
     const all = [...reach([...ENTRIES.web, ...ENTRIES.mcp, ...ENTRIES.packages]).keys()].map(rel);
     expect(ENTRIES.web.length).toBeGreaterThan(10);

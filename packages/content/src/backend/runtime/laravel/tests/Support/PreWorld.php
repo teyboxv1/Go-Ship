@@ -3,6 +3,7 @@
 namespace Tests\Support;
 
 use App\GoShip\Contract;
+use App\GoShip\Moves;
 use Illuminate\Support\Facades\DB;
 
 /**
@@ -18,6 +19,46 @@ final class PreWorld
             Contract::get()['rules']['preconditions'] ?? [],
             fn (array $p): bool => $p['operation'] === $op['id'],
         ));
+    }
+
+    /**
+     * C3-D1: what a request that names no target runs (the generic cases get the first declared).
+     *
+     * @return list<array<string, mixed>>
+     */
+    public static function defaultPres(array $op): array
+    {
+        $targets = $op['kind'] === 'transition' ? Moves::targets($op) : [];
+
+        return count($targets) > 1 ? self::forTarget($op, $targets[0]) : self::of($op);
+    }
+
+    /** @return list<array<string, mixed>> the preconditions of one target of `$op` */
+    public static function forTarget(array $op, string $to): array
+    {
+        return array_values(array_filter(self::of($op), fn (array $p): bool => ($p['move'] ?? null) === null || $p['move']['to'] === $to));
+    }
+
+    /**
+     * C3-D1: each target of a move that declares several, with only its own preconditions.
+     *
+     * @return list<array{to: ?string, pres: list<array<string, mixed>>}>
+     */
+    public static function groups(array $op): array
+    {
+        $targets = $op['kind'] === 'transition' ? Moves::targets($op) : [];
+        if (count($targets) < 2) {
+            return [['to' => null, 'pres' => self::of($op)]];
+        }
+        $out = [];
+        foreach ($targets as $to) {
+            $pres = self::forTarget($op, $to);
+            if ($pres !== []) {
+                $out[] = ['to' => $to, 'pres' => $pres];
+            }
+        }
+
+        return $out;
     }
 
     private static function entityOfTable(string $table): ?string
@@ -84,9 +125,9 @@ final class PreWorld
      * Makes every precondition of `$op` true (or false) for `$caller`, on the row `$id` (moves) or
      * the rows `$body` links to (creates). False when a path is too long to build.
      */
-    public static function arrange(array $op, string $caller, string $other, ?string $id, array $body, string $table, bool $truth = true): bool
+    public static function arrange(array $op, string $caller, string $other, ?string $id, array $body, string $table, bool $truth = true, ?array $pres = null): bool
     {
-        foreach (self::of($op) as $p) {
+        foreach ($pres ?? self::defaultPres($op) as $p) {
             if ($p['form'] === 'count') {
                 $k = self::countFor($p, $truth);
                 if ($k === null || $id === null) {

@@ -1,4 +1,5 @@
 import type { BackendContractContent, ContractEntity } from '@go-ship/schemas';
+import { movesOf, multiTarget, TARGET_KEY } from '../moves';
 import { snake } from '../../names';
 import { direct, lives, throws } from '../invariants/tap';
 import { asUser, copyRow, rowId, USER_A, USER_B, value } from '../pgtap-fixtures';
@@ -84,9 +85,12 @@ function cases(c: C, a: PreArtifact, w: World): string[] {
   // The row the path starts at: a fresh target (moves) or a fresh parent the create links to.
   const parent = t.form !== 'count' && t.start.key ? byTable(w, t.steps[0]!.table) : null;
   const start = w.fresh();
+  // C3-D1: the move this rule guards (its target's first source state, unless it names one).
   const from =
     a.move?.from ??
-    c.stateMachines.flatMap((m) => m.transitions).find((x) => x.operation === op.id)?.from;
+    c.stateMachines
+      .flatMap((m) => m.transitions)
+      .find((x) => x.operation === op.id && x.to === a.move?.to)?.from;
   const made = parent
     ? copyRow(parent, w.ids.get(parent.name)!, start, {})
     : copyRow(e, w.ids.get(e.name)!, start, a.move && from ? { [a.move.column]: lit(from) } : {});
@@ -94,7 +98,9 @@ function cases(c: C, a: PreArtifact, w: World): string[] {
     ? `jsonb_build_object(${inputColumns(e, op)
         .map((i) => `${lit(i.key)}, ${i.key === startKey ? lit(start) : value(e, i.field, w.ids)}`)
         .join(', ')})`
-    : `jsonb_build_object('id', ${lit(start)})`;
+    : multiTarget(movesOf(c, op))
+      ? `jsonb_build_object('id', ${lit(start)}, ${lit(TARGET_KEY)}, ${lit(a.move!.to)})`
+      : `jsonb_build_object('id', ${lit(start)})`;
   const call = `select ${fn}(${payload})`;
   const arrange = (truth: boolean) => {
     if (t.form === 'count') return setCount(w, t, start, countFor(t, truth));

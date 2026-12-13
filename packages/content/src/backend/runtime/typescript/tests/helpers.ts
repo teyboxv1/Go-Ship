@@ -8,9 +8,11 @@ import { drizzle as drizzlePostgres } from 'drizzle-orm/postgres-js';
 import postgres from 'postgres';
 import { contract, createApp } from '../server/app';
 import { ident, rows, type Db, type Row } from '../server/runtime/db';
+import { targetsOf } from '../server/runtime/moves';
 import type { Column, Entity, Operation } from '../server/runtime/types';
 
 export const ORIGIN = 'http://localhost:3000';
+export const SECRET = 'test-secret-'.padEnd(48, 'x');
 const MIGRATIONS = join(import.meta.dirname, '..', 'server', 'db', 'migrations');
 
 /**
@@ -40,11 +42,29 @@ export async function setup() {
     db = drizzlePglite(pg) as unknown as Db;
     close = () => pg.close();
   }
-  const { app } = createApp({ db, secret: 'test-secret-'.padEnd(48, 'x'), baseURL: ORIGIN });
+  const { app } = createApp({ db, secret: SECRET, baseURL: ORIGIN });
   return { app, db, close };
 }
 
 type App = Awaited<ReturnType<typeof setup>>['app'];
+
+/**
+ * C3-D1: a move with several targets needs the request to name one. The generic cases do not know
+ * about targets, so they get the first declared one, explicitly; a case that sets `to` itself (even
+ * to undefined, to leave it out) is sent as it is.
+ */
+function withTarget(method: string, path: string, body: unknown) {
+  if (method !== 'POST' || (body !== undefined && (typeof body !== 'object' || body === null)))
+    return body;
+  if (body && 'to' in body) return body;
+  const op = contract.operations.find(
+    (o) =>
+      o.kind === 'transition' &&
+      new RegExp(`^${o.path.replace(':id', '[^/?]+')}([?]|$)`).test(path),
+  );
+  const targets = op ? targetsOf(op) : [];
+  return targets.length > 1 ? { ...(body as Row | undefined), to: targets[0] } : body;
+}
 
 export async function call(
   app: App,
@@ -52,6 +72,7 @@ export async function call(
   path: string,
   opts: { cookie?: string; body?: unknown; headers?: Record<string, string> } = {},
 ) {
+  opts = { ...opts, body: withTarget(method, path, opts.body) };
   const res = await app.request(ORIGIN + path, {
     method,
     headers: {

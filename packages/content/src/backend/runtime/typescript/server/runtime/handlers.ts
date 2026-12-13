@@ -3,6 +3,7 @@ import type { Rule } from '../rules/types';
 import { ident, rows, type Db, type Row } from './db';
 import { HttpError } from './errors';
 import { remember, replay } from './idempotency';
+import { chosenMove } from './moves';
 import { checkPreconditions } from './preconditions';
 import { scope } from './policy';
 import { inputSchema } from './validate';
@@ -78,21 +79,24 @@ export async function create(x: Ctx, body: unknown, key: string | undefined) {
 
 /** Move a status, only along the allowed moves and only by the roles (or owners) allowed. */
 export async function transition(x: Ctx, id: string, body: unknown) {
-  const moves = x.op.transitions;
-  const to = moves[0]!.to;
-  const field = moves[0]!.field;
-  const froms = moves.filter((m) => m.to === to).map((m) => m.from);
+  const input = (body ?? {}) as Record<string, unknown>;
+  // Any role that may make one of the moves (as before), then (C3-D1) the target the request
+  // names when there are several, then the roles allowed to make that one move.
+  const any = new Set(x.op.transitions.map((m) => m.by));
+  if (!scope(x.c, x.op.entity, 'update', x.viewer, any))
+    throw new HttpError(403, 'not_allowed', 'Not allowed.');
+  const { to, field, froms, by } = chosenMove(x.op, input);
   // The roles allowed to make this move, each within its own update scope (never a whole table).
-  const allowed = scope(x.c, x.op.entity, 'update', x.viewer, new Set(moves.map((m) => m.by)));
+  const allowed = scope(x.c, x.op.entity, 'update', x.viewer, by);
   if (!allowed) throw new HttpError(403, 'not_allowed', 'Not allowed.');
   const guards: SQL[] = [allowed];
   const refused = () =>
     new HttpError(409, 'not_allowed_now', 'This cannot change to ' + to + ' now, or not by you.');
   return x.db.transaction(async (tx) => {
-    const input = (body ?? {}) as Record<string, unknown>;
     // C3-C2: the caller's scope first, then the preconditions of this move, before the write.
     await checkPreconditions(x.c, tx, x.op, x.viewer, {
       id,
+      to,
       values: {},
       scope: sql.join(guards, sql` or `),
       denied: refused,
