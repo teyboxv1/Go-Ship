@@ -65,10 +65,10 @@ describe(`hidden column perfumes.cost_price (${testEngine()})`, () => {
 
     it(`${name}: the generated suite fails when the select grant includes cost_price`, async () => {
       const db = await loaded(widened(sqlOf(withoutHeld(c)).migration));
-      // The widened grant really leaks the column…
-      expect(await asUser(db, SHOPPER, `select cost_price from public.perfumes`)).toMatchObject({
-        rows: [{ cost_price: 120 }],
-      });
+      // The widened grant really leaks the column… (as text: Postgres returns numeric as a string,
+      // PGlite as a number).
+      const leak = `select cost_price::text as cost_price from public.perfumes`;
+      expect(await asUser(db, SHOPPER, leak)).toMatchObject({ rows: [{ cost_price: '120' }] });
       // …and the generated field-read probe of cost_price is what catches it.
       const sql = compileSecurityTap(c).sql.replace('create extension if not exists pgtap;', '');
       const failed = [...new Set((await tap(db, sql)).filter((l) => l.startsWith('not ok')))];
