@@ -10,6 +10,7 @@ See [`docs/PLAN.md`](docs/PLAN.md) for the staged plan and architecture rules, a
 pnpm install
 cp .env.example .env          # add ANTHROPIC_API_KEY — Go Ship needs AI (no offline mode)
 pnpm check                    # typecheck + lint (incl. layer boundaries) + tests
+pnpm ci:local                 # the full GitHub CI on this machine, before every push (docs/local-testing.md)
 pnpm dev                      # web app on http://localhost:3000 (sign in with any email + name)
 pnpm mcp                      # MCP server on stdio
 ```

@@ -1,0 +1,135 @@
+# Local-first testing (`pnpm ci:local`)
+
+Run the full CI on your own machine before every push. GitHub Actions stays the final gate on a
+PR; it is not the everyday test environment.
+
+```powershell
+pnpm ci:local            # = --full: every GitHub CI job, exactly as ci.yml runs it
+pnpm ci:local --quick    # typecheck, lint, unit tests (no database server) — about a minute
+```
+
+Other options: `--only=check,typescript` (a subset of jobs), `--pg-any` (allow a PostgreSQL other
+than 16, which is **not** parity), `--keep` (keep the snapshot folder for debugging).
+
+## How it works
+
+`scripts/ci-local/` reads `.github/workflows/ci.yml` and runs each job's script steps, in GitHub's
+order, with bash (Git Bash on Windows). Nothing is copied out of the workflow, so a step added to
+ci.yml (a new mutation check, say) runs locally from then on. The runner refuses to guess: an
+unknown `if:`, a `${{ … }}` expression in a script, or an environment variable that points at
+GitHub's database service is an error that names the step.
+
+1. **Snapshot.** The code is copied to a temporary git worktree, built from `HEAD` plus your
+   uncommitted and untracked (not ignored) files, through a temporary index. Your index, branches,
+   stash and git config are untouched. The copy has **LF line endings**, as on GitHub: Git for
+   Windows sets `core.autocrlf=true`, and with CRLF files a test that parses a prompt template
+   (`apps/mcp-server/test/host-mode.test.ts`) fails and the bash scripts break. The snapshot is
+   deleted after the run.
+2. **`pnpm install --frozen-lockfile`** in the snapshot (from the pnpm store; fast).
+3. **One disposable PostgreSQL server** for the run (below); each job gets its own fresh
+   database, `goship_test_<job>`, and the job's `TEST_DATABASE_URL`, `PG*` and `DB_*` variables are
+   pointed at it.
+4. **The four jobs**, one after another: `check`, `postgres`, `typescript`, `laravel`. A failing
+   step stops its job, except steps marked `if: always()` (the security-evidence steps), as on
+   GitHub. The next job still runs.
+5. **Summary** with per-job status, time and counts (vitest files/tests/skips, pgTAP suites, known
+   gaps, Pest tests); logs and `summary.json` are in `.ci-local/` (git-ignored).
+
+Exit code: 0 only when every job passed. A job whose tools are missing is **BLOCKED** (nonzero
+exit) with what is missing; it is never skipped silently.
+
+### Steps that do not run locally
+
+Only these, each replaced by an equivalent check (see `GITHUB_ONLY` in `scripts/ci-local/jobs.ts`):
+
+| ci.yml step                                | Locally                                                    |
+| ------------------------------------------ | ---------------------------------------------------------- |
+| `pnpm install --frozen-lockfile` (per job) | run once, in the snapshot                                  |
+| Install pgTAP in the Postgres container    | the server must already have pgTAP; checked before the job |
+| Composer cache folder                      | GitHub cache setup only                                    |
+
+`actions/*` steps (checkout, setup-node, upload-artifact, cache) and `setup-php` are GitHub
+plumbing; the evidence JSON files they upload stay in the snapshot's output folders.
+
+## What each job covers
+
+| Job          | What runs                                                                                                                                                                                                           | Needs                                      |
+| ------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------ |
+| `check`      | `pnpm typecheck`, `pnpm lint`, `pnpm test` (every unit test and every `*.db.test.ts` on PGlite), `pnpm --filter @go-ship/web build`                                                                                 | Node 22+, pnpm                             |
+| `postgres`   | compile every sample; apply each migration twice and run its pgTAP + security suites (known-gap ledger matched exactly); Supabase security evidence; the C0 database tests (`.db.test.ts`) on PostgreSQL 16         | PostgreSQL 16 with pgTAP, `psql`           |
+| `typescript` | generate every sample's TypeScript backend and run its suite on PostgreSQL; TypeScript security evidence; the six mutation checks (tenant leak, snapshot scope, capacity trigger, preconditions, target, isolation) | PostgreSQL 16                              |
+| `laravel`    | create a Laravel 13 + Sanctum + Pest app; generate every sample's Laravel backend; migrate twice and run each Pest suite; the Laravel mutation checks; the r1 → r2 → r3 migration chain with rollback               | PostgreSQL 16, `psql`, PHP 8.4, Composer 2 |
+
+`--quick` runs `pnpm typecheck`, `pnpm lint` and vitest without `*.db.test.ts` files. It is for
+fast feedback while you work, not before a push.
+
+## The PostgreSQL test server
+
+Chosen in this order:
+
+1. **`GO_SHIP_LOCAL_PG_URL`**, e.g. `postgres://postgres:postgres@127.0.0.1:5432/postgres`: a
+   server you run. It must be on this machine (any other host is refused). The runner creates and
+   drops databases on it (`goship_test_*`, `sample_*` and the C0 tests' per-test databases), so
+   never point it at a server whose data you care about.
+2. **Docker** (when `docker info` works): `docker/test-postgres/compose.yml` builds `postgres:16`
+   with `postgresql-16-pgtap` (the same packages GitHub installs), publishes it on
+   `127.0.0.1:54316` (`GO_SHIP_LOCAL_PG_PORT`), keeps its data in tmpfs, and is removed with
+   `docker compose down -v` after the run. The password `postgres` exists only in that container.
+3. **Local binaries**: `PG_BIN`, or the newest `C:\Program Files\PostgreSQL\<n>\bin`. A throwaway
+   cluster is created with `initdb` in the temp folder on a free port (trust auth, `127.0.0.1`
+   only), then stopped and deleted. An installed PostgreSQL service and its data are never touched.
+
+PostgreSQL 16 is required for parity (GitHub runs `postgres:16`). With another major version a
+job is BLOCKED unless you pass `--pg-any`; the C0 tests then record that version
+(`GO_SHIP_REQUIRE_PG`), and the result is not CI parity.
+
+## Installing the prerequisites (Windows)
+
+| Tool                                                                            | Install                                                                                                                                                                                                                                                                              |
+| ------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Node 22+ and pnpm 10                                                            | `winget install OpenJS.NodeJS.LTS`, then `corepack enable`                                                                                                                                                                                                                           |
+| Git for Windows (bash)                                                          | `winget install Git.Git`                                                                                                                                                                                                                                                             |
+| **Docker Desktop** (recommended: gives PostgreSQL 16 + pgTAP with nothing else) | `winget install Docker.DockerDesktop` (needs WSL 2: `wsl --install`, then a reboot)                                                                                                                                                                                                  |
+| or PostgreSQL 16 natively                                                       | `winget install PostgreSQL.PostgreSQL.16`, or the EDB zip binaries with `PG_BIN` pointing at their `bin`. pgTAP: download the release from pgxn.org/dist/pgtap and copy `pgtap.control` and the generated `pgtap--<version>.sql` into `share\extension` (the extension is plain SQL) |
+| PHP 8.4                                                                         | `winget install PHP.PHP.8.4` (or the windows.php.net zip). In `php.ini` enable `extension=pdo_pgsql`, `pgsql`, `openssl`, `mbstring`, `fileinfo`, `curl`, `zip`                                                                                                                      |
+| Composer 2                                                                      | `winget install Composer.Composer` (or getcomposer.org)                                                                                                                                                                                                                              |
+
+Check with `docker info`, `psql --version`, `php -m` (lists `pdo_pgsql`) and `composer --version`.
+
+## Reading a failure
+
+- `BLOCKED <job> … missing: …`: install what is named, or (PostgreSQL only) set
+  `GO_SHIP_LOCAL_PG_URL` / `PG_BIN`. The run still exits nonzero.
+- `FAIL <job> … <step>`: the step's output is in `.ci-local/<job>.log`, under `$ <script>`.
+- `KNOWN GAP NO LONGER FAILS …` (postgres job): a documented policy gap now passes; update
+  `packages/core/src/security/known-gaps.ts` (the ledger) and its audit doc, never the test.
+- A mutation step that fails with "the tests do not protect it" means the suite still passed with
+  the protection removed: a test lost its teeth.
+- `local CI could not run: …` (exit 2): the runner itself could not start (no bash, git error,
+  PostgreSQL failed to start); nothing was tested.
+
+## Checking the security coverage
+
+After a full run, `.ci-local/postgres.log` lists every `PASS <sample> (security.test, n
+assertions)` and each `KNOWN GAP` line (the ledger: currently the two facility cases), and
+`.ci-local/typescript.log` shows every mutation step. Compare the summary with the latest GitHub
+run of the same commit: per job, the same test files, the same number of tests and skips, every
+mutation step run, and the same known gaps. Equal totals alone do not prove parity.
+
+## When GitHub CI is still needed
+
+- Every PR, before merge: it is the required gate (`ci-gate`, when enabled) and the record.
+- Anything that differs between machines: Linux-only behaviour, a GitHub-side setting, the
+  composer/npm registries at that moment, or a job your machine reports as BLOCKED.
+- Push once the local run is green, instead of pushing to find out.
+
+## Windows troubleshooting
+
+- `bash not found`: install Git for Windows, or set `GO_SHIP_BASH` to its `bin\bash.exe`. The
+  `C:\Windows\System32\bash.exe` stub (WSL) is never used.
+- Odd failures only on Windows: they must not come from line endings, because the snapshot is LF.
+  Run with `--keep` and look in the snapshot folder printed at the start.
+- `initdb` errors: the temp folder path must be writable; set `TEMP` to a short path.
+- Docker `--wait` timeout: start Docker Desktop first; `docker compose -p goship-ci-<pid> down -v`
+  removes a container left by an interrupted run.
+- A stale snapshot after a crash: `git worktree prune`.

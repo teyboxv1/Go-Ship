@@ -1,0 +1,15 @@
+# Disposable PostgreSQL 16 + pgTAP for `pnpm ci:local` (scripts/ci-local). Data lives in tmpfs and
+# the container is removed after the run (`docker compose down -v`). Local machine only; no
+# production credentials. Port: GO_SHIP_LOCAL_PG_PORT (default 54316).
+services:
+  postgres:
+    build: .
+    environment:
+      POSTGRES_PASSWORD: postgres
+    ports: ['127.0.0.1:${GO_SHIP_LOCAL_PG_PORT:-54316}:5432']
+    tmpfs: [/var/lib/postgresql/data]
+    healthcheck:
+      test: ['CMD-SHELL', 'pg_isready -U postgres']
+      interval: 2s
+      timeout: 5s
+      retries: 30
