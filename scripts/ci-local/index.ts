@@ -4,15 +4,14 @@
 // every job and reports BLOCKED, with a nonzero exit, for a job whose tools are missing.
 import { execSync } from 'node:child_process';
 import { mkdirSync, rmSync, writeFileSync } from 'node:fs';
-import { tmpdir } from 'node:os';
-import { delimiter, join, resolve } from 'node:path';
+import { join, resolve } from 'node:path';
 import postgres from 'postgres';
-import { findBash, onPath, runScript } from './exec';
-import { JOBS, OUTPUTS, QUICK, localEnv, skipReason, type LocalDb, type Need } from './jobs';
-import { startPostgres, urlFor, type Pg } from './postgres';
+import { findBash, runScript } from './exec';
+import { JOBS, QUICK } from './jobs';
+import { startPostgres, urlFor } from './postgres';
 import { report, type Result } from './report';
 import { createSnapshot } from './snapshot';
-import { jobEnv, jobSteps } from './workflow';
+import { runJob } from './run-job';
 
 const home = resolve(__dirname, '../..');
 const args = process.argv.slice(2);
@@ -37,80 +36,7 @@ for (const sig of ['SIGINT', 'SIGTERM'] as const)
     process.exit(130);
   });
 
-const withPgPath = (env: NodeJS.ProcessEnv, pg: Pg | null): NodeJS.ProcessEnv =>
-  pg?.binDir ? { ...env, PATH: `${pg.binDir}${delimiter}${env.PATH ?? env.Path ?? ''}` } : env;
-
-/** Why a job cannot run here, or null. */
-function missing(needs: Need[], pg: Pg | null, pgtap: boolean): string | null {
-  const why: string[] = [];
-  const db = needs.includes('postgres');
-  if (db && !pg) why.push('PostgreSQL 16 (Docker Desktop, PG_BIN or GO_SHIP_LOCAL_PG_URL)');
-  if (db && pg && pg.major !== 16 && !anyMajor)
-    why.push(`PostgreSQL 16 (found ${pg.major}; --pg-any runs on it, without parity)`);
-  if (pg && needs.includes('pgtap') && !pgtap) why.push('the pgTAP extension on the test server');
-  if (needs.includes('psql') && !onPath('psql', ['--version'], withPgPath(process.env, pg)))
-    why.push('psql');
-  if (needs.includes('php') && !onPath('php', ['-v'])) why.push('PHP 8.4 (pdo_pgsql, pgsql)');
-  if (needs.includes('composer') && !onPath('composer')) why.push('Composer 2');
-  return why.length ? `missing: ${why.join('; ')}` : null;
-}
-
-async function runJob(
-  root: string,
-  need: (typeof JOBS)[number],
-  pg: Pg | null,
-  admin: Sql | null,
-  pgtap: boolean,
-) {
-  const { job, needs } = need;
-  const log = join(logs, `${job}.log`);
-  writeFileSync(log, `# job ${job}\n`);
-  const why = missing(needs, pg, pgtap);
-  if (why) return results.push({ job, status: 'BLOCKED', why, secs: 0, log });
-  for (const o of OUTPUTS[job] ?? []) rmSync(join(root, o), { recursive: true, force: true });
-  let db: LocalDb | null = null;
-  if (needs.includes('postgres') && pg && admin) {
-    const name = `goship_test_${job}`; // generated suites wipe only a database named *test*
-    await admin.unsafe(`drop database if exists ${name} with (force)`);
-    await admin.unsafe(`create database ${name}`);
-    db = { ...pg, name, url: urlFor(pg, name) };
-  }
-  const runnerTemp = join(tmpdir(), `goship-ci-${job}-${process.pid}`).replace(/\\/g, '/');
-  mkdirSync(runnerTemp, { recursive: true });
-  const t = Date.now();
-  const failed: string[] = [];
-  const base = withPgPath({ ...process.env, RUNNER_TEMP: runnerTemp, CI: 'true' }, pg);
-  for (const step of jobSteps(root, job)) {
-    const label = step.name ?? step.run ?? step.uses ?? '';
-    if (!step.run || (failed.length && !step.always)) continue;
-    const skip = skipReason(step);
-    if (skip) {
-      console.log(`\n· [${job}] not run here: "${label}" (${skip})`);
-      continue;
-    }
-    if (step.run.includes('${{'))
-      throw new Error(`ci.yml step "${label}" uses a GitHub expression`);
-    console.log(`\n▶ [${job}] ${label}`);
-    const vars = { ...jobEnv(root, job), ...step.env };
-    const env = { ...base, ...(db ? localEnv(vars, db, pg?.major ?? null) : vars) };
-    const code = await runScript(bash!, step.run, { cwd: join(root, step.cwd ?? '.'), env, log });
-    if (code) {
-      failed.push(label);
-      console.log(`✖ [${job}] failed: ${label}`);
-    }
-  }
-  rmSync(runnerTemp, { recursive: true, force: true });
-  const status = failed.length ? 'FAIL' : 'PASS';
-  results.push({
-    job,
-    status,
-    secs: (Date.now() - t) / 1000,
-    log,
-    why: failed.join('; ') || undefined,
-  });
-}
-
-async function runAll(root: string) {
+async function runAll(root: string, commit: string) {
   if (quick) {
     for (const q of QUICK) {
       const log = join(logs, `quick-${q.label.split(' ')[0]}.log`);
@@ -127,6 +53,11 @@ async function runAll(root: string) {
     return;
   }
   const jobs = JOBS.filter((j) => !only || only.includes(j.job));
+  const unknown = (only ?? []).filter((n) => !JOBS.some((j) => j.job === n));
+  if (unknown.length || (only && !jobs.length))
+    throw new Error(
+      `--only: unknown job "${unknown.join('", "')}" (jobs: ${JOBS.map((j) => j.job).join(', ')}; in PowerShell quote the list: '--only=a,b')`,
+    );
   const pg = jobs.some((j) => j.needs.includes('postgres'))
     ? await startPostgres(root, { anyMajor })
     : null;
@@ -144,7 +75,12 @@ async function runAll(root: string) {
         `PostgreSQL ${pg.major} via ${pg.kind}; pgTAP ${pgtap ? 'available' : 'missing'}`,
       );
     }
-    for (const j of jobs) await runJob(root, j, pg, admin, pgtap);
+    const owe = (fn: () => void) => {
+      owed.add(fn);
+      return () => settle(fn);
+    };
+    const ctx = { root, commit, logs, bash: bash!, pg, admin, pgtap, anyMajor, owe };
+    for (const j of jobs) results.push(await runJob(ctx, j.job, j.needs));
   } finally {
     await admin?.end();
     if (pg) settle(stopPg);
@@ -172,7 +108,7 @@ async function main() {
       cwd: snap.dir,
       stdio: 'inherit',
     });
-    await runAll(snap.dir);
+    await runAll(snap.dir, snap.commit);
   } catch (e) {
     console.error(`\n✖ local CI could not run: ${(e as Error).message}`);
     process.exitCode = 2;

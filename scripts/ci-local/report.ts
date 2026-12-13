@@ -26,7 +26,9 @@ export function report(results: Result[], meta: Record<string, unknown>, logs: s
           `${c.vitestTests} tests passed, ${c.vitestFailed} failed, ${c.vitestSkipped} skipped, ${c.vitestTodo} todo`,
       );
     if (c.pestPassed || c.pestFailed)
-      console.log(`        Pest: ${c.pestPassed} tests passed, ${c.pestFailed} failed`);
+      console.log(
+        `        Pest: ${c.pestPassed} tests passed, ${c.pestFailed} failed, ${c.pestTodo} todo`,
+      );
     if (c.pgtapPass || c.pgtapFail)
       console.log(
         `        pgTAP: ${c.pgtapPass} suites passed, ${c.pgtapFail} failed; ` +

@@ -24,6 +24,13 @@ export const OUTPUTS: Record<string, string[]> = {
   laravel: ['.tmp-laravel'],
 };
 
+/** The security evidence each job writes (ci.yml uploads it); kept in .ci-local/. */
+export const EVIDENCE: Record<string, string> = {
+  postgres: 'backend-samples-out/security-evidence.json',
+  typescript: '.tmp-ts/security-evidence.json',
+  laravel: '.tmp-laravel/run/security-evidence.json',
+};
+
 /** Jobs in GitHub order, with their local needs. */
 export type Need = 'postgres' | 'pgtap' | 'psql' | 'bash' | 'php' | 'composer';
 

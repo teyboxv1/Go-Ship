@@ -10,6 +10,7 @@ import { existsSync, mkdtempSync, readdirSync, rmSync } from 'node:fs';
 import { createServer } from 'node:net';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { findDocker } from './docker';
 
 export interface Pg {
   kind: string;
@@ -19,6 +20,8 @@ export interface Pg {
   user: string;
   password: string;
   binDir?: string;
+  /** Docker only: the network a job container joins, and the server's address on it. */
+  docker?: { bin: string; network: string; host: string; port: number };
   stop(): void;
 }
 
@@ -34,9 +37,6 @@ const freePort = () =>
     });
     s.on('error', fail);
   });
-
-const has = (cmd: string, args = ['--version']) =>
-  spawnSync(cmd, args, { stdio: 'ignore' }).status === 0;
 
 /** Candidate bin folders: PG_BIN first, then installed versions (newest first). */
 function binDirs(): string[] {
@@ -90,21 +90,31 @@ async function fromBinaries(want: number, anyMajor: boolean): Promise<Pg | null>
   };
 }
 
-function fromDocker(root: string): Pg | null {
-  if (!has('docker', ['info'])) return null;
+async function fromDocker(root: string): Promise<Pg | null> {
+  const bin = findDocker();
+  if (!bin) return null;
   const file = join(root, 'docker/test-postgres/compose.yml');
   const project = `goship-ci-${process.pid}`;
+  const port = Number(process.env.GO_SHIP_LOCAL_PG_PORT ?? (await freePort()));
+  const env = { ...process.env, GO_SHIP_LOCAL_PG_PORT: String(port) };
   const dc = (...a: string[]) =>
-    execFileSync('docker', ['compose', '-p', project, '-f', file, ...a], { stdio: 'inherit' });
-  dc('up', '-d', '--build', '--wait');
+    execFileSync(bin, ['compose', '-p', project, '-f', file, ...a], { stdio: 'inherit', env });
+  const stop = () => dc('down', '-v', '--remove-orphans');
+  try {
+    dc('up', '-d', '--build', '--wait');
+  } catch (e) {
+    stop();
+    throw e;
+  }
   return {
-    kind: 'Docker (postgres:16 + pgTAP, tmpfs)',
+    kind: `Docker (postgres:16 + pgTAP, tmpfs, 127.0.0.1:${port})`,
     major: 16,
     host: '127.0.0.1',
-    port: Number(process.env.GO_SHIP_LOCAL_PG_PORT ?? 54316),
+    port,
     user: 'postgres',
     password: 'postgres',
-    stop: () => dc('down', '-v', '--remove-orphans'),
+    docker: { bin, network: `${project}_default`, host: 'postgres', port: 5432 },
+    stop,
   };
 }
 
@@ -130,7 +140,7 @@ export async function startPostgres(
 ): Promise<Pg | null> {
   const pg = process.env.GO_SHIP_LOCAL_PG_URL
     ? fromUrl(process.env.GO_SHIP_LOCAL_PG_URL)
-    : (fromDocker(root) ?? (await fromBinaries(want, anyMajor)));
+    : ((await fromDocker(root)) ?? (await fromBinaries(want, anyMajor)));
   // psql (the client) of any local install works against the server; put it on PATH.
   if (pg && !pg.binDir) pg.binDir = binDirs()[0];
   return pg;

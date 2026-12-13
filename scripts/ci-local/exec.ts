@@ -21,15 +21,26 @@ export const onPath = (cmd: string, args = ['--version'], env: NodeJS.ProcessEnv
     : spawnSync(cmd, args, { stdio: 'ignore', env })
   ).status === 0;
 
+export interface RunOpts {
+  cwd: string;
+  env: NodeJS.ProcessEnv;
+  log: string;
+}
+
 /** Run `script` with bash; resolves to the exit code. Output goes to the console and `log`. */
-export function runScript(
-  bash: string,
-  script: string,
-  { cwd, env, log }: { cwd: string; env: NodeJS.ProcessEnv; log: string },
+export function runScript(bash: string, script: string, opts: RunOpts): Promise<number> {
+  appendFileSync(opts.log, `\n$ ${script.split('\n').join('\n  ')}\n`);
+  return runProcess(bash, ['-eo', 'pipefail', '-c', script], opts);
+}
+
+/** Run a program; resolves to the exit code. Output goes to the console and `log`. */
+export function runProcess(
+  file: string,
+  args: string[],
+  { cwd, env, log }: RunOpts,
 ): Promise<number> {
   return new Promise((done) => {
-    appendFileSync(log, `\n$ ${script.split('\n').join('\n  ')}\n`);
-    const p = spawn(bash, ['-eo', 'pipefail', '-c', script], {
+    const p = spawn(file, args, {
       cwd,
       env,
       stdio: ['ignore', 'pipe', 'pipe'],
@@ -64,6 +75,7 @@ export function countsFrom(text: string) {
     vitestTodo: sum(/^\s*Tests\s+.*?(\d+) todo/gm),
     pestPassed: sum(/^\s*Tests:\s+.*?(\d+) passed/gm),
     pestFailed: sum(/^\s*Tests:\s+(\d+) failed/gm),
+    pestTodo: sum(/^\s*Tests:\s+.*?(\d+) todo/gm),
     pgtapPass: (t.match(/^PASS \S+ \(/gm) ?? []).length,
     pgtapFail: (t.match(/^FAIL \S+ \(/gm) ?? []).length,
     knownGaps: (t.match(/^KNOWN GAP (?!NO LONGER)/gm) ?? []).length,

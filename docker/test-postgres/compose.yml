@@ -4,6 +4,7 @@
 services:
   postgres:
     build: .
+    image: goship-ci-postgres:16
     environment:
       POSTGRES_PASSWORD: postgres
     ports: ['127.0.0.1:${GO_SHIP_LOCAL_PG_PORT:-54316}:5432']
