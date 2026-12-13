@@ -6,7 +6,7 @@ import { marketplaceSellers } from '../test-fixtures-seller';
 import { workshop } from '../test-fixtures-effects';
 import { typedSample } from '../test-fixtures-typed';
 import { UNFAMILIAR } from '../test-fixtures-unfamiliar';
-import { againstKnownGaps } from '../security/known-gaps';
+import { againstKnownGaps, KNOWN_SECURITY_GAPS } from '../security/known-gaps';
 import { withoutHeld } from '../validate/holds';
 import { compileSecurityTap } from './pgtap-security';
 import { freshDb, sqlOf, tap, testEngine } from './test-db';
@@ -48,6 +48,11 @@ describe(`C2-D generated security tests (${testEngine()})`, () => {
       // Every generated case has its own tagged assertion.
       for (const k of suite.cases.filter((x) => x.status === 'generated'))
         expect(lines.some((l) => l.includes(`[${k.id}]`))).toBe(true);
+      // R-D: a former gap Supabase cannot run stays unsupported, for exactly its recorded reason.
+      for (const gone of KNOWN_SECURITY_GAPS[name]?.notExecuted ?? []) {
+        const k = suite.cases.find((x) => x.id === gone.id);
+        expect([k?.status, k?.reason]).toEqual(['unsupported', gone.reason]);
+      }
       await db.close();
     }, 120_000);
 });

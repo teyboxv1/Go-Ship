@@ -67,7 +67,8 @@ export const BARBER = {
       `select public.create_appointment('{"barber": "${B1}", "startsAt": "2030-01-02T10:00Z", "endsAt": "2030-01-02T11:00Z"}'::jsonb)`,
       true,
     ),
-    p('createAppointment', 'table insert as the function would', U2, book(), true),
+    // R-D: createAppointment is a function; its table takes no direct insert (allowed before R-D).
+    p('createAppointment', 'table insert as the function would', U2, book()),
     p('createAppointment', 'server-set status', U2, book(', status', ", 'confirmed'")),
     p('createAppointment', 'for another customer', U2, book(', customer_id', `, '${U1}'`)),
     p(
@@ -145,7 +146,8 @@ export const MARKETPLACE = {
       `select public.create_listing('{"store": "${S1}", "title": "x", "price": "1"}'::jsonb)`,
       true,
     ),
-    p('createListing', 'table insert as the function would', U1, listing(), true),
+    // R-D: createListing is a function; its table takes no direct insert (allowed before R-D).
+    p('createListing', 'table insert as the function would', U1, listing()),
     p('createListing', 'server-set status', U1, listing(', status', ", 'sold'")),
     p('createListing', "another shop's store", U1, listing('', '', S2)),
     p(

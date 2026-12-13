@@ -142,10 +142,16 @@ describe(
       }
     });
 
-    it('a direct insert cannot skip the check (the table grants insert to reviewers, §8.5)', async () => {
+    it('a direct insert cannot skip the check (no table grant since R-D; the trigger still guards, §8.5)', async () => {
       const db = await deployed(c);
       try {
         const own = `insert into public.reviews (manuscript_id, verdict, score) values ('${M}', 'accept', 5) returning id`;
+        // R-D: submitReview is a function, so the table takes no direct insert (privilege).
+        expect(err(await asUser(db, R1, own))).toBe('permission denied for table reviews');
+        // Behind the grant main gave (re-added in this test database only), the trigger refuses.
+        await db.exec(
+          'grant insert (manuscript_id, verdict, score) on public.reviews to authenticated',
+        );
         expect(err(await asUser(db, AUTHOR, own))).toBe(
           'goship:INV-5: reviews rows are created only through their operation',
         );

@@ -5,6 +5,7 @@ import { massAssignment, objectAccess } from './access';
 import { containment } from './containment';
 import { concurrency, money, stateMachines } from './domain';
 import { effects } from './effects';
+import { directFieldHolds } from './direct-fields';
 import { linkHolds } from './links';
 import type { Pass } from './finding';
 import { enforceable, guestConflicts, refsResolve, traceable } from './refs';
@@ -88,7 +89,16 @@ export function validateContract(
   // C3-C1: a transaction rule on an operation counts as enforced only by a shipped database
   // artifact (never by a row lock): otherwise the operation is held. Typing can only hold here,
   // never release (a hold above is kept whatever the typed kind).
-  return { ...typed, validation: [...typed.validation, ...unenforcedTransactionHolds(typed)] };
+  const transaction = {
+    ...typed,
+    validation: [...typed.validation, ...unenforcedTransactionHolds(typed)],
+  };
+  // R-D: last, on the final policies and holds: a direct write one shared column grant cannot keep
+  // to each role's own fields is held (holding only narrows).
+  return {
+    ...transaction,
+    validation: [...transaction.validation, ...directFieldHolds(transaction)],
+  };
 }
 
 export { contractBlocked, heldOperations, operationBlocks, withoutHeld } from './holds';

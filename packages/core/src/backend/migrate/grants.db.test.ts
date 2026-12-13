@@ -125,10 +125,11 @@ describe(`C2-C revocation through C1 deltas (${testEngine()})`, () => {
     }
     // Columns: customer books (RPC), no-role books (RPC), customer inserts (table), no-role
     // inserts (table), barber confirms (RPC), barber updates status (table), guest lists barbers,
-    // signed-in no-role user lists barbers.
+    // signed-in no-role user lists barbers. R-D: booking is a function, so no revision grants a
+    // direct table insert (columns 3 and 4 were Y in r1, r2, r7 and r8 before R-D).
     expect(seen).toEqual([
-      'r1 C0: YYYY--YY fns=create_appointment model=2',
-      'r2 grants confirmed: Y-Y-Y-YY fns=confirm_appointment,create_appointment model=3',
+      'r1 C0: YY----YY fns=create_appointment model=2',
+      'r2 grants confirmed: Y---Y-YY fns=confirm_appointment,create_appointment model=3',
       // A narrower grant no longer covers the public list: held (fail closed), not widened.
       // C2-D: no customer may read a barber then, so booking (which names one) is held too.
       'r3 list narrowed to signed-in: ----Y--- fns=confirm_appointment model=3',
@@ -136,8 +137,8 @@ describe(`C2-C revocation through C1 deltas (${testEngine()})`, () => {
       // Before the C2-C correction this revision was C0 again: YYYY--YY.
       'r5 every grant removed: -------- fns=none model=3',
       'r6 a proposed grant added: -------- fns=none model=3',
-      'r7 booking reconfirmed: Y-Y---YY fns=create_appointment model=3',
-      'r8 recompiled: Y-Y---YY fns=create_appointment model=3',
+      'r7 booking reconfirmed: Y-----YY fns=create_appointment model=3',
+      'r8 recompiled: Y-----YY fns=create_appointment model=3',
       'r9 history stripped: -------- fns=none model=3',
     ]);
     await db.close();

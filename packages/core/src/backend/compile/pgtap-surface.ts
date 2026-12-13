@@ -3,6 +3,7 @@ import { tenantPath } from '../access/tenant-path';
 import { isAccountTable } from '../ownership';
 import { ownerColumn, ownerParent } from '../resolve';
 import type { RowKind } from '../security/oracle';
+import { directWriteColumns } from './direct-columns';
 import { writeColumns } from './grant-columns';
 import { collisionPrep } from './pgtap-collisions';
 import { payloadOf, rowValues, type Json, type Refs } from './pgtap-payload';
@@ -77,13 +78,20 @@ export function tableStatement(
   column?: string,
   /** Name every required column too (a bypass attempt: any refusal is the answer). */
   whole = false,
+  /**
+   * R-D: a statement that must be refused writes what the grants name (`writeColumns`), as
+   * before; one that must succeed writes only what a direct operation accepts (direct-columns).
+   */
+  attempt = whole,
 ): Statement | string {
   const table = `public.${q(e.table)}`;
+  const writable = (a: 'create' | 'update') =>
+    attempt ? writeColumns(c, e, a) : directWriteColumns(c, e, a);
   if (action === 'create') {
     if (isAccountTable(e)) return 'rows of this table are made by the sign-up trigger';
     const cols = [
       ...new Set([
-        ...writeColumns(c, e, 'create'),
+        ...writable('create'),
         ...(whole ? required(e) : []),
         ...Object.keys(t.set ?? {}),
       ]),
@@ -112,8 +120,7 @@ export function tableStatement(
   if (action === 'read')
     return { action: `select ${column ? q(column) : '1'} from ${table} where id = ${lit(id)}` };
   const set = t.set ?? {};
-  const col =
-    column ?? writeColumns(c, e, 'update').find((x) => x !== 'id' && x !== ownerColumn(e));
+  const col = column ?? writable('update').find((x) => x !== 'id' && x !== ownerColumn(e));
   if (!col && !Object.keys(set).length) return 'no column a direct update may set';
   const sets = Object.keys(set).length
     ? Object.entries(set).map(([k, v]) => `${q(k)} = ${v === null ? 'null' : lit(String(v))}`)

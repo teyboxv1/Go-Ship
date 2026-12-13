@@ -4,7 +4,8 @@ import { ANON } from '../access/needs';
 import { tenantEntity, tenantPath } from '../access/tenant-path';
 import { ownerColumn, ownerParent } from '../resolve';
 import { sqlLiteral } from '../grants/condition-sql';
-import { hiddenColumns, writableColumns, writeColumns } from './grant-columns';
+import { directWriteColumns } from './direct-columns';
+import { hiddenColumns, writableColumns } from './grant-columns';
 import { HAS_ROLE, noTableDdl, tenantSql } from './helpers-sql';
 import { serverControlledColumns } from './invariants/server-columns';
 import { linkCheckSql, withLinkCheck } from './linked-rows';
@@ -115,8 +116,9 @@ function readGrants(c: C, e: ContractEntity): string[] {
 function grantsFor(c: C, e: ContractEntity): string {
   // C3-C1: a capacity counter or a derived value is never granted to API roles (plan §9.1).
   const server = serverControlledColumns(c, e.table);
+  // R-D: only what a non-held direct operation accepts, within the grants (direct-columns.ts).
   const granted = (action: 'create' | 'update') =>
-    writeColumns(c, e, action).filter((col) => !server.has(col));
+    directWriteColumns(c, e, action).filter((col) => !server.has(col));
   const ins = granted('create').map(q).join(', ');
   const upd = granted('update').map(q).join(', ');
   // Delete only where a policy allows it: a stale delete policy from an older revision then has

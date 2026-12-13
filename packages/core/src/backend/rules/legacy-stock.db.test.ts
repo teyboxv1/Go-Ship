@@ -171,8 +171,9 @@ describe(`T-LEGACY-STOCK: stored untyped perfume, upgraded (${testEngine()})`, (
       );
       const allowed: string[] = [];
       for (const p of PERFUME.probes) if (ok(await asUser(db, p.who, p.sql))) allowed.push(p.name);
-      // Only the shopper's own address, which its own confirmed Address grant allows (C2).
-      expect(allowed).toEqual(['own address alone (grant allows it)']);
+      // Nothing. Before R-D the shopper's own address alone was allowed by its confirmed Address
+      // grant; R-D grants a table only to a non-held operation that writes it directly.
+      expect(allowed).toEqual([]);
     } finally {
       await db.close();
     }

@@ -155,7 +155,9 @@ describe(`C2 remediation: existing apps get a security revision that removes uns
       rewritten ||= ok(await asUser(db, w, rewrite));
       jumped ||= ok(await asUser(db, w, jump));
     }
-    expect({ rewritten, jumped }).toEqual({ rewritten: true, jumped: true });
+    // R-D: r1 no longer grants documents.state directly (moveDocument is a function), so the jump
+    // is already refused by privilege; the rewrite (a table operation's own column) is not.
+    expect({ rewritten, jumped }).toEqual({ rewritten: true, jumped: false });
 
     await upgrade(db, r1, r2);
     for (const fn of ['move_document', 'save_version'])
