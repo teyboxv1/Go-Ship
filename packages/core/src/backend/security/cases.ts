@@ -149,15 +149,20 @@ export function ruleCases(c: C, r: Rule): PlannedCase[] {
       ),
       expect: 'deny',
     });
-    out.push({
-      ...make(
-        'direct-rpc',
-        'norole',
-        'base',
-        'the function called directly by a caller the rule does not name',
-      ),
-      expect: r.principal === 'signed-in' ? 'allow' : 'deny',
-    });
+    const direct = make(
+      'direct-rpc',
+      'norole',
+      'base',
+      'the function called directly by a caller the rule does not name',
+    );
+    // A create makes the caller's own new row: the principal alone decides. An update or delete
+    // acts on the holder's existing row, so the contract decides from the caller, the row's
+    // owner and shop, and the rule's scope (oracle.ts), never from the function's own answer.
+    out.push(
+      r.action === 'create'
+        ? { ...direct, expect: r.principal === 'signed-in' ? 'allow' : 'deny' }
+        : direct,
+    );
   }
   return out;
 }
