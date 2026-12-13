@@ -216,3 +216,4 @@ export function accessSql(c: C): string {
 
 // ci-test C: comment-only compiler change (disposable)
 // ci-test C: second commit (cancellation)
+// ci-test C: third commit (cancels commit 2 run)
