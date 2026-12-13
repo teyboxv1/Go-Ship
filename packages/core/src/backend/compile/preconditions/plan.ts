@@ -3,6 +3,7 @@ import { heldOperations } from '../../validate/holds';
 import { inputColumns } from '../rpc-parts';
 import { ident } from '../invariants/names';
 import { col, entityOf, where, type Spec } from '../invariants/types';
+import { movesOf } from '../moves';
 import type { PathStep, PreArtifact, PrePlan, PreTest } from './types';
 
 /*
@@ -21,15 +22,10 @@ export const preconditionRules = (c: Pick<C, 'invariants'>) =>
     (v): v is Pre => v.typing?.state === 'typed' && v.spec?.kind === 'precondition',
   );
 
-/** The state move the operation makes (it always moves to its first target, plan §8.6). */
-function opMove(c: C, op: Operation) {
-  const m = c.stateMachines.find(
-    (x) => x.entity === op.entities[0] && x.transitions.some((t) => t.operation === op.id),
-  );
-  const e = entityOf(c, op.entities[0] ?? '');
-  const column = e?.fields.find((f) => f.name === m?.field || f.column === m?.field)?.column;
-  const to = m?.transitions.find((t) => t.operation === op.id)?.to;
-  return column && to ? { column, to } : null;
+/** The state moves the operation makes, by target (C3-D1: one or more). */
+function opMoves(c: C, op: Operation) {
+  const m = movesOf(c, op);
+  return m && m.targets.length ? { column: m.column, targets: m.targets.map((t) => t.to) } : null;
 }
 
 /** Each field of the chain but the last must link to the next field's entity. */
@@ -123,11 +119,15 @@ function artifactOf(c: C, v: Pre): PreArtifact | string {
     return `${op.id} writes its table directly; a precondition needs its function`;
   if (op.effect !== 'create' && op.effect !== 'transition')
     return `C3-C2 compiles preconditions on creates and state moves, not on ${op.effect}`;
-  const made = op.effect === 'transition' ? opMove(c, op) : null;
-  if (op.effect === 'transition' && !made) return `${op.id} has no state move`;
-  if (s.move && !made) return 'it guards a state move, and the operation makes none';
-  if (s.move && made && s.move.to !== made.to)
-    return `${op.id} only ever moves to ${made.to} (multiple targets are not generated yet)`;
+  const moves = op.effect === 'transition' ? opMoves(c, op) : null;
+  if (op.effect === 'transition' && !moves) return `${op.id} has no state move`;
+  if (s.move && !moves) return 'it guards a state move, and the operation makes none';
+  if (s.move && moves && !moves.targets.includes(s.move.to))
+    return `${op.id} never moves to ${s.move.to} (it moves to ${moves.targets.join(', ')})`;
+  // C3-D1: with several targets, a rule guards the one move it names (never all, never a default).
+  if (!s.move && moves && moves.targets.length > 1)
+    return `${op.id} moves to ${moves.targets.join(' or ')}; the rule must name the move it guards`;
+  const made = moves ? { column: moves.column, to: s.move?.to ?? moves.targets[0]! } : null;
   const test = s.test.form === 'count' ? countTest(c, op, s) : pathTest(c, op, s);
   if (typeof test === 'string') return test;
   const other = directWriter(c, op, made?.to ?? null);

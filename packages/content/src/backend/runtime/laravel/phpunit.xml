@@ -8,6 +8,10 @@
         <testsuite name="Feature">
             <directory>tests/Feature</directory>
         </testsuite>
+        <!-- C3-D1: outside the rolled-back test transaction (each case commits its own rows), so last. -->
+        <testsuite name="Isolation">
+            <directory>tests/Isolation</directory>
+        </testsuite>
     </testsuites>
     <source>
         <include>

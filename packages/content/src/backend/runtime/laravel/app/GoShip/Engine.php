@@ -206,17 +206,15 @@ final class Engine
      */
     public function transition(array $op, string $id, array $input): array
     {
-        $moves = $op['transitions'];
-        $to = $moves[0]['to'];
-        $field = $moves[0]['field'];
-        $froms = [];
-        foreach ($moves as $m) {
-            if ($m['to'] === $to) {
-                $froms[] = $m['from'];
-            }
+        // Any role that may make one of the moves (as before), then (C3-D1) the target the request
+        // names when there are several, then the roles allowed to make that one move.
+        $any = array_values(array_unique(array_column($op['transitions'], 'by')));
+        if (Access::scope($op['entity'], 'update', $this->viewer, $any) === null) {
+            throw new HttpError(403, 'not_allowed', 'Not allowed.');
         }
+        ['to' => $to, 'field' => $field, 'froms' => $froms, 'by' => $by] = Moves::chosen($op, $input);
         // The roles allowed to make this move, each within its own update scope (never a whole table).
-        $allowed = Access::scope($op['entity'], 'update', $this->viewer, array_values(array_unique(array_column($moves, 'by'))));
+        $allowed = Access::scope($op['entity'], 'update', $this->viewer, $by);
         if ($allowed === null) {
             throw new HttpError(403, 'not_allowed', 'Not allowed.');
         }
@@ -228,7 +226,7 @@ final class Engine
 
         return DB::transaction(function () use ($op, $id, $input, $field, $to, $froms, $guards, $bindings, $class, $refused): array {
             // C3-C2: the caller's scope first, then the preconditions of this move, before the write.
-            Preconditions::check($op, $this->viewer, $id, [], ['('.implode(' or ', $guards).')', $bindings], $refused);
+            Preconditions::check($op, $this->viewer, $id, [], ['('.implode(' or ', $guards).')', $bindings], $refused, $to);
             RuleRunner::run($op['id'], new RuleContext($this->viewer, $input, [$field => $to], $id, $op));
             $model = $class::query()->whereKey($id)->whereIn($field, $froms)
                 ->whereRaw('('.implode(' or ', $guards).')', $bindings)

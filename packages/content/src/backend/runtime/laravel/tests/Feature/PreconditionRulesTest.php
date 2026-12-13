@@ -25,29 +25,53 @@ function goshipPreAllow(array $op, string $userId): void
     }
 }
 
-/** @return array{0: ?string, 1: array<string, mixed>} the row to move, or the body to create */
-function goshipPreTarget(array $op, string $caller, string $owner): array
+/**
+ * The row to move (in its target's source state), or the body to create. C3-D1: a move with
+ * several targets is told which one.
+ *
+ * @return array{0: ?string, 1: array<string, mixed>}
+ */
+function goshipPreTarget(array $op, string $caller, string $owner, ?string $to = null): array
 {
     if ($op['kind'] === 'create') {
         return [null, GoShip::payload($op, $caller)];
     }
-    $t = $op['transitions'][0];
+    $t = goshipPreMove($op, $to);
 
-    return [(string) GoShip::seed($op['entity'], $owner, [$t['field'] => $t['from']])['id'], []];
+    return [(string) GoShip::seed($op['entity'], $owner, [$t['field'] => $t['from']])['id'], $to === null ? [] : ['to' => $to]];
+}
+
+/** @return array<string, mixed> the first declared move to `$to` (any target when null) */
+function goshipPreMove(array $op, ?string $to): array
+{
+    foreach ($op['transitions'] as $m) {
+        if ($to === null || $m['to'] === $to) {
+            return $m;
+        }
+    }
+
+    return $op['transitions'][0];
 }
 
 foreach (Contract::get()['operations'] as $op) {
-    $pre = PreWorld::of($op);
-    if ($pre === []) {
+    if (PreWorld::of($op) === []) {
         continue;
     }
+    foreach (PreWorld::groups($op) as $g) {
+        goshipPreCases($op, $g['pres'], $g['to']);
+    }
+}
+
+function goshipPreCases(array $op, array $pre, ?string $to): void
+{
     $tag = implode(' ', array_map(fn ($i) => "[$i]", array_merge(...array_map(fn ($p) => $p['rules'], $pre))));
+    $name = $to === null ? $op['id'] : "{$op['id']} → $to";
     $table = Contract::entity($op['entity'])['table'];
 
-    it("$tag {$op['id']}: refused (422 rule_broken) when false, nothing written; allowed when true", function () use ($op, $table) {
+    it("$tag $name: refused (422 rule_broken) when false, nothing written; allowed when true", function () use ($op, $table, $pre, $to) {
         goshipPreAllow($op, $this->a->id);
-        [$id, $body] = goshipPreTarget($op, $this->a->id, $this->b->id);
-        expect(PreWorld::arrange($op, $this->a->id, $this->b->id, $id, $body, $table, false))->toBeTrue();
+        [$id, $body] = goshipPreTarget($op, $this->a->id, $this->b->id, $to);
+        expect(PreWorld::arrange($op, $this->a->id, $this->b->id, $id, $body, $table, false, $pre))->toBeTrue();
         $before = DB::table($table)->count();
         $no = GoShip::call($this, 'POST', GoShip::path($op, $id ?? ''), $this->a, $body);
         expect($no->status())->toBe(422, $no->content());
@@ -55,19 +79,19 @@ foreach (Contract::get()['operations'] as $op) {
         expect($no->content())->not->toMatch('/goship:|[0-9a-f]{8}-[0-9a-f]{4}|\d/');
         expect(DB::table($table)->count())->toBe($before);
         if ($id !== null) {
-            $t = $op['transitions'][0];
+            $t = goshipPreMove($op, $to);
             expect(DB::table($table)->where('id', $id)->value($t['field']))->toBe($t['from']);
         }
-        expect(PreWorld::arrange($op, $this->a->id, $this->b->id, $id, $body, $table, true))->toBeTrue();
+        expect(PreWorld::arrange($op, $this->a->id, $this->b->id, $id, $body, $table, true, $pre))->toBeTrue();
         $yes = GoShip::call($this, 'POST', GoShip::path($op, $id ?? ''), $this->a, $body);
         expect($yes->status())->toBeIn([200, 201], $yes->content());
     });
 
     if ($op['kind'] === 'create') {
-        it("$tag {$op['id']}: forged identity or stored values in the request never count", function () use ($op, $table) {
+        it("$tag $name: forged identity or stored values in the request never count", function () use ($op, $table, $pre, $to) {
             goshipPreAllow($op, $this->a->id);
-            [, $body] = goshipPreTarget($op, $this->a->id, $this->b->id);
-            expect(PreWorld::arrange($op, $this->a->id, $this->b->id, null, $body, $table, false))->toBeTrue();
+            [, $body] = goshipPreTarget($op, $this->a->id, $this->b->id, $to);
+            expect(PreWorld::arrange($op, $this->a->id, $this->b->id, null, $body, $table, false, $pre))->toBeTrue();
             foreach (['authorId', 'author_id', 'ownerId', 'owner_id', 'userId', 'user_id'] as $k) {
                 $body[$k] = $this->b->id;
             }

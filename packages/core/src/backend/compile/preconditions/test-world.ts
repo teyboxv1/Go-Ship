@@ -17,7 +17,9 @@ export type R = Awaited<ReturnType<typeof asUser>>;
 export const ok = (r: R) => !('error' in r) && Math.max(r.count, r.rows.length) > 0;
 export const err = (r: R) => ('error' in r ? r.error : '');
 
-export const decide = (id = M) => `select public.decide_manuscript('{"id": "${id}"}'::jsonb)`;
+/** decideManuscript moves to accepted or rejected (C3-D1): the target is always named. */
+export const decide = (id = M, to = 'accepted') =>
+  `select public.decide_manuscript('{"id": "${id}", "to": "${to}"}'::jsonb)`;
 export const submit = (body: Record<string, unknown>) =>
   `select public.submit_review('${JSON.stringify({ verdict: 'accept', score: 4, comments: 'ok', ...body })}'::jsonb)`;
 

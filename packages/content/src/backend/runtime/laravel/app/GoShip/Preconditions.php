@@ -19,8 +19,9 @@ final class Preconditions
      * @param  array<string, mixed>  $values  A create's column values (its links already checked).
      * @param  array{0: string, 1: list<mixed>}|null  $scope  The caller's scope on the row (moves).
      * @param  Closure(): HttpError|null  $denied  The operation's error for a row out of scope.
+     * @param  string|null  $to  The target of the move being made (C3-D1).
      */
-    public static function check(array $op, Viewer $viewer, ?string $id, array $values, ?array $scope = null, ?Closure $denied = null): void
+    public static function check(array $op, Viewer $viewer, ?string $id, array $values, ?array $scope = null, ?Closure $denied = null, ?string $to = null): void
     {
         $list = array_values(array_filter(
             Contract::get()['rules']['preconditions'] ?? [],
@@ -38,6 +39,10 @@ final class Preconditions
             }
         }
         foreach ($list as $p) {
+            // C3-D1: each target of a move runs only its own preconditions.
+            if ($to !== null && ($p['move'] ?? null) !== null && $p['move']['to'] !== $to) {
+                continue;
+            }
             if (($p['move']['from'] ?? null) !== null && $id !== null) {
                 $state = DB::selectOne('select '.self::q($p['move']['column']).'::text as v from '.self::q($table).' where id = ?::uuid', [$id]);
                 if ($state === null || $state->v !== $p['move']['from']) {

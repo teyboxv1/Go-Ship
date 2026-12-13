@@ -23,7 +23,7 @@ import { typedSample } from '../../packages/core/src/backend/test-fixtures-typed
 import { facility } from '../../packages/core/src/backend/test-fixtures-workflows';
 import {
   REVIEW_TEST_ONLY,
-  reviewTestOnly,
+  reviewTargets,
 } from '../../packages/core/src/backend/test-fixtures-preconditions';
 
 // The seller sample adds tenant-owned operations (shop isolation) and a held operation.
@@ -46,7 +46,7 @@ const RUNS = [
 ];
 // C3-C2 TEST ONLY: review with its two guarded operations generated anyway (Go Ship ships them
 // held), so the precondition evaluator and its [INV-n] cases run. Never a shipped pack.
-const TEST_ONLY = [{ name: REVIEW_TEST_ONLY, contract: reviewTestOnly('laravel') }];
+const TEST_ONLY = [{ name: REVIEW_TEST_ONLY, contract: reviewTargets('laravel') }];
 for (const t of TEST_ONLY.filter((x) => !only || x.name === only)) {
   const dir = join(out, t.name);
   rmSync(dir, { recursive: true, force: true });

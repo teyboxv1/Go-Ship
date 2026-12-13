@@ -7,7 +7,8 @@ import type {
 import { heldOperations } from '../validate/holds';
 import { camel, snake } from '../names';
 import { executeGrants } from './helpers-sql';
-import { deny, guards, moveGuard, newRowCheck, rowGuard } from './rpc-guards';
+import { deny, guards, newRowCheck, rowGuard } from './rpc-guards';
+import { transitionBody } from './rpc-transition';
 import { deleteBody } from './rpc-delete';
 import { nestedSql } from './rpc-nested';
 import { linkChecks, snapshotSql } from './rpc-snapshots';
@@ -58,38 +59,7 @@ function body(c: C, op: Operation, e: ContractEntity) {
         : `  -- TODO: lock the contested ${name} row before changing it.`;
     });
 
-  if (machine) {
-    const moves = machine.transitions.filter((t) => t.operation === op.id);
-    const to = moves[0]!.to;
-    const same = moves.filter((t) => t.to === to);
-    const by = [...new Set(same.map((t) => t.by))];
-    const pre = preconditionSql(c, op);
-    return {
-      kind: 'transition' as const,
-      complete: true,
-      inputs: [],
-      declare: pre.length ? PRE_DECLARE : [],
-      lines: [
-        ...locks,
-        // Out of scope first (42501, as RLS would refuse it), then the state check (P0001).
-        `  if not exists (select 1 from public.${q(e.table)} where id = (payload->>'id')::uuid and (${moveGuard(c, e, by)})) then`,
-        ...deny(`Not found or not yours`),
-        `  end if;`,
-        // C3-C2: preconditions, on stored rows only, before the move.
-        ...pre,
-        `  update public.${q(e.table)} set ${q(machine.field)} = ${lit(to)}`,
-        `   where id = (payload->>'id')::uuid`,
-        `     and ${q(machine.field)} in (${same.map((t) => lit(t.from)).join(', ')})`,
-        `     and (${moveGuard(c, e, by)})`,
-        `   returning to_jsonb(${q(e.table)}.*) into result;`,
-        `  if result is null then`,
-        ...deny(`Not allowed: this ${e.name} cannot move to ${to} now`, 'P0001'),
-        `  end if;`,
-        ...newRowCheck(c, e, by, 'update', true, false),
-        ...todos,
-      ],
-    };
-  }
+  if (machine) return transitionBody(c, op, e, machine, locks, todos);
 
   if (op.effect === 'delete') return deleteBody(c, e, op, locks, todos);
 

@@ -153,7 +153,8 @@ describe(`T-PRE synthetic linked and actor forms (${testEngine()})`, { timeout: 
   it('actor is manuscript author (decideManuscript, stored row): only the author; null fails closed', async () => {
     const c = withPrecondition(base, 'INV-2', {
       operation: 'decideManuscript',
-      move: null,
+      // C3-D1: decideManuscript declares two targets, so the rule names the move it guards.
+      move: { from: 'in_review', to: 'accepted' },
       test: { form: 'actor', path: [{ entity: 'Manuscript', field: 'authorId' }], test: 'is' },
     });
     const db = await deployed(c, `insert into public.user_roles values ('${AUTHOR}', 'Editor')`);

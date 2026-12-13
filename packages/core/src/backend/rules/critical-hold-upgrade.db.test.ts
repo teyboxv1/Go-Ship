@@ -107,7 +107,7 @@ describe(`C2 remediation: existing apps get a security revision that removes uns
     // comment in decide_manuscript, not a check).
     expect((await db.query(`select 1 from pg_proc where proname = 'decide_manuscript'`)).rows).toHaveLength(1);
     // (Each attempt runs in a transaction that is rolled back: the answer shows what it did.)
-    const accepted = await asUser(db, B, `select public.decide_manuscript('{"id": "${M}"}'::jsonb) as m`);
+    const accepted = await asUser(db, B, `select public.decide_manuscript('{"id": "${M}", "to": "accepted"}'::jsonb) as m`);
     expect(ok(accepted)).toBe(true);
     expect(JSON.stringify(accepted)).toContain('"status":"accepted"');
 
@@ -118,7 +118,7 @@ describe(`C2 remediation: existing apps get a security revision that removes uns
         ok(await asUser(db, who, `update public.manuscripts set status = 'accepted' where id = '${M2}'`)),
       ).toBe(false);
       expect(
-        ok(await asUser(db, who, `select public.decide_manuscript('{"id": "${M2}"}'::jsonb)`)),
+        ok(await asUser(db, who, `select public.decide_manuscript('{"id": "${M2}", "to": "accepted"}'::jsonb)`)),
       ).toBe(false);
     }
     // Every row is kept (the earlier acceptance is history, not undone by a migration).

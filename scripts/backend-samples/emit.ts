@@ -22,8 +22,10 @@ import {
 } from '../../packages/core/src/backend/test-fixtures-grants';
 import { SAMPLES } from '../../packages/core/src/backend/test-fixtures';
 import { marketplaceSellers } from '../../packages/core/src/backend/test-fixtures-seller';
+import { workshop } from '../../packages/core/src/backend/test-fixtures-effects';
 import { typedSample } from '../../packages/core/src/backend/test-fixtures-typed';
 import { UNFAMILIAR } from '../../packages/core/src/backend/test-fixtures-unfamiliar';
+import { KNOWN_SECURITY_GAPS } from '../../packages/core/src/backend/security/known-gaps';
 
 const out = process.argv[2] ?? 'backend-samples-out';
 
@@ -34,8 +36,8 @@ const RUNS = [
   ...[...SAMPLES, marketplaceSellers].map((s) => ({ name: s.name, sample: s, fx: null })),
   ...GRANT_FIXTURES.map((fx) => ({ name: fx.name, sample: fx.sample, fx })),
   // C3-B: drafts that type their rules, so every typed database rule's [INV-n] pgTAP cases run on
-  // real pgTAP (workshop is left out: its fixture fails owner reads on main; T-INV-3 covers it).
-  ...[...SAMPLES, ...UNFAMILIAR].map((s) => ({
+  // real pgTAP. C3-D1: with their generated security suites, workshop included (plan §4, §9.8).
+  ...[...SAMPLES, ...UNFAMILIAR, workshop].map((s) => ({
     name: `${s.name}-typed`,
     sample: typedSample(s),
     fx: null,
@@ -56,10 +58,20 @@ for (const s of RUNS) {
   const [migration, tests] = compileBackendFiles(contract);
   writeFileSync(join(out, `${s.name}.migration.sql`), migration!.content);
   writeFileSync(join(out, `${s.name}.test.sql`), tests!.content);
-  // C3-B typed runs: their own pgTAP only (review and facility fail allowed-probes on main too).
-  if (s.name.endsWith('-typed')) continue;
   // C2-D: the generated security tests (T-SEC-2 grants, T-SEC-4 functions, held operations).
   writeFileSync(join(out, `${s.name}.security.test.sql`), compileSecurityTap(contract).sql);
+  // C3-D1: the documented Supabase policy gaps this suite is known to fail (run.sh: exact match).
+  const known = KNOWN_SECURITY_GAPS[s.name];
+  if (known?.cases.length)
+    writeFileSync(
+      join(out, `${s.name}.security.test.known-gaps.txt`),
+      `${known.cases.map((x) => `[${x}]`).join('\n')}\n`,
+    );
+  if (known?.tests?.length)
+    writeFileSync(
+      join(out, `${s.name}.test.known-gaps.txt`),
+      `${known.tests.map((x) => `- ${x}`).join('\n')}\n`,
+    );
   const manifest = securityManifest(contract, 'supabase', 1, CONTRACT_COMPILER_VERSION);
   writeFileSync(join(out, `${s.name}.security-manifest.json`), JSON.stringify(manifest, null, 2));
   console.log(

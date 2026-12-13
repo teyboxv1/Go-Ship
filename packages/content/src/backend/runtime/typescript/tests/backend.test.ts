@@ -22,6 +22,8 @@ import {
 } from './helpers';
 import { capacityCases, derivedCases } from './capacity-cases';
 import { preconditionCases } from './precondition-cases';
+import { targetCases } from './target-cases';
+import { isolationCases } from './isolation-cases';
 import { arrange } from './precondition-world';
 
 /*
@@ -853,7 +855,12 @@ const cases = {
 capacityCases(cases);
 derivedCases(cases);
 // C3-C2: preconditions the runtime checks before an operation's write.
-preconditionCases({ ...cases, other: () => b });
+const fresh = (op: Operation) => shopUser(op, `case-${crypto.randomUUID().slice(0, 8)}`);
+preconditionCases({ ...cases, other: () => b, fresh });
+// C3-D1: a move with several targets (the request names one, checked against the declared ones).
+targetCases({ ...cases, other: () => b, fresh });
+// C3-D1: the guarded operations at each isolation level, on the handler's own transaction.
+isolationCases({ ...cases, other: () => b, fresh });
 
 // Held operations (C0): Go Ship did not generate them, so no route may serve them, even to a
 // user with every role. The list comes from goship/held-routes.json (generated with this suite).

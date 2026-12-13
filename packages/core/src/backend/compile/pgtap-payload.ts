@@ -4,6 +4,7 @@ import type {
   ContractField,
   Operation,
 } from '@go-ship/schemas';
+import { movesOf, multiTarget, TARGET_KEY } from './moves';
 import { inputColumns } from './rpc-parts';
 
 /*
@@ -72,6 +73,9 @@ export function rowValues(e: ContractEntity, columns: string[], n: number, refs:
 export function payloadOf(c: C, op: Operation, n: number, refs: Refs, id?: string) {
   const e = c.entities.find((x) => x.name === op.entities[0])!;
   const out: Record<string, Json> = id ? { id } : {};
+  // C3-D1: a move with several targets is told which (the generated cases use the first declared).
+  const moves = movesOf(c, op);
+  if (id && multiTarget(moves)) out[TARGET_KEY] = moves.targets[0]!.to;
   for (const i of inputColumns(e, op)) out[i.key] = jsonValue(e, i.field, n, refs);
   for (const nest of op.nested) {
     const ne = c.entities.find((x) => x.name === nest.entity);

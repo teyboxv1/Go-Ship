@@ -79,6 +79,8 @@ function passes(p: Path, v: string | null, viewer: Viewer): boolean {
 export interface PreAt {
   /** The operation's row (state moves); null on a create. */
   id: string | null;
+  /** C3-D1: the target of the move being made (each target runs only its own preconditions). */
+  to?: string;
   /** A create's column values (its links already checked visible). */
   values: Row;
   /** The caller's scope on the row (state moves): checked before any rule result. */
@@ -105,6 +107,7 @@ export async function checkPreconditions(
     if (!mine.length) throw at.denied?.() ?? new HttpError(404, 'not_found', 'Not found.');
   }
   for (const p of list) {
+    if (p.move && at.to !== undefined && p.move.to !== at.to) continue;
     if (p.move?.from && at.id !== null) {
       const [state] = await rows(
         tx,

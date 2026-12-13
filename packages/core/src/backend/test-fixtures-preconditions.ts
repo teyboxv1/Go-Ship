@@ -1,4 +1,4 @@
-import type { ContractTarget, Policy } from '@go-ship/schemas';
+import type { BackendContractContent, ContractTarget, Invariant, Policy } from '@go-ship/schemas';
 import { testOnlyRelease, type TestRelease } from './compile/test-only/release';
 import { compileSample } from './test-compile';
 import { typedSample } from './test-fixtures-typed';
@@ -33,9 +33,34 @@ export const REVIEW_RELEASE: TestRelease = {
 
 export const REVIEW_TEST_ONLY = 'review-preconditions';
 
+/**
+ * C3-D1 TEST ONLY: a guard on decideManuscript's other target (in_review > rejected), the opposite
+ * of INV-2, so each target has a rule of its own and a rule never runs for the other target. Its
+ * count compares with `<`, so it also exercises the parent lock on every stack.
+ */
+function withRejectGuard(c: BackendContractContent): BackendContractContent {
+  const inv2 = c.invariants.find((v) => v.id === 'INV-2')!;
+  const inv6: Invariant = {
+    ...inv2,
+    id: 'INV-6',
+    source: 'TEST-ONLY',
+    statement: 'TEST ONLY: reject only while fewer than two reviews accept',
+    spec: {
+      kind: 'precondition',
+      ...countSpec('<', 2),
+      move: { from: 'in_review', to: 'rejected' },
+    },
+  };
+  return { ...c, invariants: [...c.invariants, inv6] };
+}
+
 /** Review, compiled for `target`, with its guarded operations generated (tests only). */
 export const reviewTestOnly = (target: ContractTarget = 'supabase') =>
   testOnlyRelease(compileSample(typedSample(review), target), REVIEW_RELEASE);
+
+/** C3-D1: the test-only review with a guard on each of decideManuscript's two targets. */
+export const reviewTargets = (target: ContractTarget = 'supabase') =>
+  withRejectGuard(reviewTestOnly(target));
 
 type C = ReturnType<typeof reviewTestOnly>;
 type PreTest = Extract<NonNullable<C['invariants'][number]['spec']>, { kind: 'precondition' }>;

@@ -18,7 +18,20 @@ for migration in "$dir"/*.migration.sql; do
     # C2-D: the TAP output is kept, so the security manifest records what actually ran.
     echo "$out" > "$dir/$name.$suite.tap"
     passed="$(grep -c '^ok ' <<<"$out" || true)"
-    if grep -qE '^not ok|^# Looks like' <<<"$out" || [ "$passed" -eq 0 ]; then
+    # C3-D1: documented Supabase policy gaps (core security/known-gaps.ts) are matched exactly:
+    # each listed case must still fail, and no other may.
+    failing="$(grep -E '^not ok' <<<"$out" || true)"
+    gaps="$dir/$name.$suite.known-gaps.txt"
+    if [ -f "$gaps" ]; then
+      while IFS= read -r id; do
+        if ! grep -qF -- "$id" <<<"$failing"; then
+          echo "KNOWN GAP NO LONGER FAILS $name ($suite): $id (update the ledger)"; status=1
+        fi
+        failing="$(grep -vF -- "$id" <<<"$failing" || true)"
+        echo "KNOWN GAP $name ($suite): $id"
+      done < "$gaps"
+    fi
+    if [ -n "$failing" ] || grep -qE '^# Looks like you(r test| planned)' <<<"$out" || [ "$passed" -eq 0 ]; then
       echo "FAIL $name ($suite)"; grep -E '^not ok|^#' <<<"$out" || true; status=1
     else
       echo "PASS $name ($suite, $passed assertions)"

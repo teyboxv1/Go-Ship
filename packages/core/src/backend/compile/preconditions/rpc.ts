@@ -93,8 +93,9 @@ function checkLines(c: C, op: Operation, a: PreArtifact): string[] {
 }
 
 /** The lines of every precondition of `op`, indented for its function body (none: []). */
-export function preconditionSql(c: C, op: Operation): string[] {
-  const pre = preconditionsOf(c, op.id);
+export function preconditionSql(c: C, op: Operation, to?: string): string[] {
+  // C3-D1: one target's preconditions only, when the operation declares several.
+  const pre = preconditionsOf(c, op.id).filter((a) => to === undefined || a.move?.to === to);
   if (!pre.length) return [];
   const table = pre[0]!.table;
   const lock =

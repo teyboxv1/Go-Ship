@@ -113,6 +113,44 @@ if (cd "$work/review-preconditions" && ./vendor/bin/pest --log-junit mutation.xm
 fi
 failed="$(cd "$work/review-preconditions" && php -r 'foreach (simplexml_load_file("mutation.xml")->xpath("//testcase[failure or error]") as $t) echo $t["name"], PHP_EOL;')"
 echo "$failed"
-grep -q "\[INV-2\] decideManuscript: refused (422 rule_broken)" <<< "$failed"
+grep -q "\[INV-2\] decideManuscript → accepted: refused (422 rule_broken)" <<< "$failed"
+grep -q "\[INV-6\] decideManuscript → rejected: refused (422 rule_broken)" <<< "$failed"
 grep -q "\[INV-5\] submitReview: refused (422 rule_broken)" <<< "$failed"
+echo "::endgroup::"
+
+# The names of the failed cases of a mutation run (from its JUnit report).
+failed_cases() {
+  (cd "$work/$1" && php -r 'foreach (simplexml_load_file("mutation.xml")->xpath("//testcase[failure or error]") as $t) echo $t["name"], PHP_EOL;')
+}
+
+# C3-D1 (TEST ONLY pack): a move with several targets that silently takes the first one when the
+# request names none must fail the [TARGET] cases.
+echo "::group::mutation check (review-preconditions, missing target defaults to the first)"
+prepare review-preconditions
+moves="$work/review-preconditions/app/GoShip/Moves.php"
+test "$(grep -c "(\$input\['to'\] ?? null)" "$moves")" = 1
+sed -i "s/(\$input\['to'\] ?? null)/(\$input['to'] ?? \$targets[0])/" "$moves"
+if (cd "$work/review-preconditions" && ./vendor/bin/pest --log-junit mutation.xml > mutation.log 2>&1); then
+  echo "The suite passed with a default target: the tests do not protect it." >&2
+  exit 1
+fi
+failed="$(failed_cases review-preconditions)"
+echo "$failed"
+grep -q "\[TARGET\] decideManuscript: a missing, unsupported or forged target is refused" <<< "$failed"
+echo "::endgroup::"
+
+# C3-D1: with the REPEATABLE READ refusal of parent-locked counts removed, the [ISOLATION] case
+# run through the real route at that level must fail.
+echo "::group::mutation check (review-preconditions, repeatable read guard removed)"
+prepare review-preconditions
+pre="$work/review-preconditions/app/GoShip/Preconditions.php"
+test "$(grep -c "=== 'repeatable read'" "$pre")" = 1
+sed -i "s/=== 'repeatable read'/=== 'never'/" "$pre"
+if (cd "$work/review-preconditions" && ./vendor/bin/pest --log-junit mutation.xml > mutation.log 2>&1); then
+  echo "The suite passed without the isolation guard: the tests do not protect it." >&2
+  exit 1
+fi
+failed="$(failed_cases review-preconditions)"
+echo "$failed"
+grep -q "\[ISOLATION\] \[INV-6\] decideManuscript → rejected at repeatable read" <<< "$failed"
 echo "::endgroup::"
