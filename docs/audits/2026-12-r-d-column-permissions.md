@@ -26,6 +26,8 @@ Direct `insert`/`update` statements could therefore set fields that no operation
 2. It is **also** inside `writeColumns`, the confirmed-grant field list. A proposed grant never adds a field, and with no confirmed grant the containment default applies (it is narrowed by rule 1).
 3. It is not `id`, not server-only, not the self-owner column, and not server-controlled (`serverControlledColumns`: C3-C1 trigger-maintained counters and similar).
 
+4. **Per actor, never the union.** Every role that a write policy of the table admits must have its own direct operation accepting the column. Every signed-in user is the one database role `authenticated`, so a column grant reaches everyone the row policies admit. A union of inputs would let one role set another role's fields. A direct operation whose own inputs then cannot all be granted is **held** with `direct-fields-unenforced` (`validate/direct-fields.ts`, the last validation step, Supabase only), never left live and refused. This complements the C2 rule (`grant-fields-unenforced`), which compares *grant fields*. This rule compares *operation inputs*, which differ even when the grants agree. No shipped pack is affected (§9.1).
+
 Operations that use the `rpc` (security definer function), `edge` or `http` transport need no column grant, so they open nothing directly. A revoked grant leaves the operation held, so it opens nothing either.
 
 Only `grantsFor` in `compile/rls.ts` uses the new rule. Policy SQL, `linkCheckSql`, the security oracle and the C2 grant activation still use `writeColumns`, so **no policy, function, trigger or revoke statement changes**. The migration keeps:
@@ -157,7 +159,87 @@ Each of these tests asserted that a direct table write **succeeded** through a p
 - **linked-row:** marketplace, marketplace-grants, marketplace-sellers and perfume now survive. Their only link checks are `WITH CHECK` conditions on tables that no API role may write any more (the linking operation is held). The removed condition is unreachable, so these are equivalent mutants.
 - **field-restriction:** coffee is no longer applicable (it has no column grant left to widen). Perfume now survives: only the `grant select (…)` widening still applies, and the generated suite never reads the hidden `cost_price` column. **This detection gap was already there**: on main it was masked because the write widening killed the mutant. It is recorded as a survivor with that reason and proposed as a follow-up, not fixed here.
 
-## 9. Appendix — every changed grant, per emitted pack (main → R-D)
+## 9. Final acceptance gate (2026-12-13)
+
+### 9.1 Cross-operation column authorization: found and fixed
+
+- **Found:** on a synthetic contract (`test-fixtures-desk.ts`), Writer sets `Card.title` (retitleCard, addCard) and Tagger sets `Card.label` (labelCard, fileCard). Both see every card, and both have confirmed grants for every field, so the C2 grant-field rule lets them through. Before this fix, the migration granted `insert (board_id, title, label), update (title, label)` to `authenticated`, and the UPDATE policy admitted `has_role('Writer') or has_role('Tagger')`. A writer could change the label, and a tagger the title, by borrowing the other operation's column grant.
+- **Fixed:** the per-actor rule (§2 point 4).
+- **Tests** (`direct-columns-actors.db.test.ts`, real database, as each role, UPDATE and INSERT):
+
+| State | Holds | Grant on `cards` | Writer | Tagger / no role |
+|---|---|---|---|---|
+| both confirmed, every field | the 4 write ops: `direct-fields-unenforced` | none | every write refused (42501) | refused |
+| mutation: union grant restored | — | `insert (board_id,title,label), update (title,label)` | **can set label** (`rows:1`) | **tagger can set title** |
+| proposed only | the 4 write ops: `unresolved-permission` | none | refused | refused |
+| taggers' grants revoked in a later revision | labelCard, fileCard (and addCard: board list unreadable) | `update (title)` | title `rows:1`; label, both, inserts refused | `rows:0` or refused |
+| taggers never confirmed | same | `update (title)` | same | same |
+| control: one role owns both ops | none | `insert (board_id,title,label), update (title,label)` | every write `rows:1` | `rows:0` / RLS |
+
+- **Behaviour vs main:** the matrix test now states the per-actor rule independently and checks the catalog for the desk fixtures as well. The grant matrix for all 12 apps is byte-identical to before the fix, and so is every emitted Supabase, TypeScript and Laravel pack.
+
+### 9.2 Legacy migration safety
+
+- **Source database:** main's own r1 migrations, emitted from a clean worktree at `0d8e043` (`__fixtures__/r-d-main`, with SHA-256 checksums; that emit equals an independent emit of the same tree).
+- **Test** (`direct-columns-legacy.db.test.ts`, run for facility, clinic and workshop):
+  - Install main's r1 and the fixture rows. The broad grant is present: `reservations.starts_at`, `visits.clinic_id` and `tasks.project_id` are writable.
+  - Apply the generated r1 → r2 delta. Effective privileges equal the R-D surface, row counts are unchanged, and the declared writes succeed.
+  - Apply the r2 rollback. The ledger returns to r1 and the privileges stay narrow (the rollback never re-creates a grant).
+  - Re-apply r2, then apply r3 (every grant confirmed). The privileges equal the confirmed surface, and the historical column is still not writable.
+- **What "effective" covers:** `has_column_privilege` reflects column grants, table grants, PUBLIC and inherited roles. An explicit ACL scan also shows no INSERT/UPDATE to PUBLIC, and `anon` has none. No historical migration is rewritten.
+
+### 9.3 Known gaps and the not-executed entry
+
+- **Ledger:** 13 executed known-gap entries plus 1 `notExecuted` entry (workshop `P-Review.create.Member.own/allowed`).
+- **Evidence:** that case's status is `unsupported` with `tests: []`, category `not-applicable`. It is never executed-passed: the evidence script counts unsupported separately.
+- **Held operation and bypasses:** submitReview is held. `submit_review` does not exist, and no generated function writes `reviews`. A direct insert into `reviews` is refused by privilege: the containment INSERT policy remains, but no column is granted. Both are asserted in the probe test.
+- **Status changes are detected:** a test asserts the case is still unsupported with exactly the recorded reason. Altering the recorded reason makes the workshop suite fail (demonstrated, then reverted). If the case were generated again and failed, the exact-match ledger would report an unexpected failure.
+- **Negatives:** all 399 deny-expected cases generated on main are still generated. The only status changes are the 10 allow-expected cases in §5.
+- **Linked-row mutation survivors, each individually:**
+
+| Pack | Rule (`WITH CHECK`) | Reachable by an executable path? |
+|---|---|---|
+| barber, barber-grants, barber-partial | `appointments.barber_id` → barbers (insert) | No direct column grant. createAppointment is a function with no link-check raise. Survives on main too (barbers readable by all). |
+| travel | `bookings.flight_id` → flights (insert) | No grant; create_booking has TODO lines. Survives on main too (flights readable). |
+| clinic | `visits.clinic_id` → clinics (insert, update) | No grant (bookVisit is a function; `clinic_id` is no longer updatable). Survives on main too. |
+| marketplace | `offers.listing_id` → listings (insert) | No grant (makeOffer held); no function in the pack. **New.** |
+| marketplace-grants, marketplace-sellers | `offers.listing_id` → listings (insert) | No grant (makeOffer held). create_listing and mark_sold carry no "Not found" link check. **New.** |
+| perfume | `orders.address_id` → addresses, `order_items.perfume_id` → perfumes (insert) | No grant (placeOrder held untyped); no function in the pack. **New.** |
+
+These are equivalent mutants: no API role holds the column privilege the rule guards. The rules stay in the migration as defence in depth, and the trusted-write, review and linked-row tests re-add main's grant in a test database to show they still refuse.
+
+### 9.4 Proposed, confirmed and revoked
+
+| State | Who is admitted (row policy) | Columns (shared grant) |
+|---|---|---|
+| proposed (containment) | C0/C1 containment policies (own/tenant rows) | inputs of live direct ops that every admitted role has, within writable columns. **A proposed grant adds nothing** (desk: all held, no grant; clinic: `reason` only, not the proposed `clinic_id`, `starts_at`, `ends_at`). |
+| confirmed | the confirmed grants' policies | the same, also within the confirmed grant fields |
+| revoked | the operation is held; others keep theirs | nothing for the held operation (barber-revoked: zero write privileges; desk: tagger columns gone) |
+
+An operation declaration is never treated as authorization: it narrows columns and never admits a row or a role. New apps (the matrix, 12 apps × 2 states) and upgraded apps (the legacy chain, including an r3 that confirms grants) end on the same surface.
+
+### 9.5 Hidden cost field
+
+Not changed in R-D. The generated suite never reads `perfumes.cost_price`, so hidden-column protection is **not mutation-verified**. R-D changed no SELECT grant (only `grant insert/update` lines differ), so it introduced no disclosure. The fix is a separate proposed task.
+
+### 9.6 Skipped, unsupported, not executed
+
+- **Unsupported Supabase cases:** 69 on main, 79 with R-D. The +10 are §5, all with the reason "a new row needs …, which this caller may not set": the direct path is closed. The other 69 keep their main reasons:
+  - TODO lines in create_booking, place_order, create_invoice and open_invoice (40);
+  - rows written only inside a function (7);
+  - open to visitors by design (4);
+  - no hidden row could be built (7);
+  - a function sets the reference itself (3);
+  - holds checked on the runtimes (2);
+  - a direct path already closed on main (6).
+- **Not executed:** the one ledger entry above.
+- **Skipped (vitest):** the database tests that need `TEST_DATABASE_URL` skip on PGlite runs; CI runs them on Postgres 16.
+
+### 9.7 PR #22 reconciliation
+
+A trial merge of this branch with `r-c-direct-rpc-oracle` in a scratch worktree merges automatically. The combined ledger keeps #22's retirement (`P-Task.update.Member.own/direct-rpc`) and R-D's `notExecuted` entry. On that merged tree, the security plan, ledger, evidence and direct-rpc tests (`security/`), the generated pgTAP suites against the ledger, the security mutations and every R-D test pass: 19 files, 141 tests, on PGlite and on PostgreSQL 18. Whichever PR lands second should re-run CI on its rebased head.
+
+## 10. Appendix — every changed grant, per emitted pack (main → R-D)
 
 | pack | table | privilege | main | R-D |
 |---|---|---|---|---|
