@@ -18,6 +18,24 @@ const LAYERS = {
   sqlite: { from: 'node:sqlite', message: 'Only packages/db may touch SQLite.' },
 };
 
+/** Marketing imports: an allow-list for @go-ship/*, plus the global SDK/SQLite bans. */
+const MARKETING_BASE = [
+  {
+    regex: '^@go-ship/(?!schemas$)',
+    message: 'The marketing site may import only @go-ship/schemas (and, from M5, @go-ship/services/waitlist).',
+  },
+  { group: ['**/apps/web/**', '**/web/src/**'], message: 'The marketing site never imports the product app.' },
+  { group: [LAYERS.sdk.from], message: LAYERS.sdk.message },
+  { group: [LAYERS.sqlite.from], message: LAYERS.sqlite.message },
+];
+/** Extra bans for code that can end up in the browser bundle. */
+const MARKETING_CLIENT_SAFE = [
+  { group: ['@/server', '@/server/**', 'server-only'], message: 'Only route handlers may use server code.' },
+];
+const marketingRestrict = (extra) => ({
+  'no-restricted-imports': ['error', { patterns: [...MARKETING_BASE, ...extra] }],
+});
+
 export default tseslint.config(
   { ignores: ['**/node_modules/**', '**/.next/**', '**/dist/**', '**/next-env.d.ts', '.tmp-ts/**', '.tmp-laravel/**'] },
   js.configs.recommended,
@@ -90,8 +108,25 @@ export default tseslint.config(
     files: ['apps/web/src/app/api/**', 'apps/web/src/server/**'],
     rules: restrict([LAYERS.db, LAYERS.ai, LAYERS.core, LAYERS.content, LAYERS.sdk, LAYERS.sqlite]),
   },
+  // Public marketing site (ADR-004, docs/plans/marketing-app-architecture.md §6.3): no Go Ship
+  // product code may reach it. Only @go-ship/schemas is allowed (M5 adds @go-ship/services/waitlist).
   {
-    files: ['**/*.test.ts', 'apps/mcp-server/test/**', 'tests/**'],
+    files: ['apps/marketing/src/**'],
+    rules: marketingRestrict([]),
+  },
+  {
+    files: [
+      'apps/marketing/src/components/**',
+      'apps/marketing/src/features/**',
+      'apps/marketing/src/content/**',
+      'apps/marketing/src/lib/**',
+      // Every App Router UI file (page, layout, not-found, error…); route handlers are .ts.
+      'apps/marketing/src/app/**/*.tsx',
+    ],
+    rules: marketingRestrict(MARKETING_CLIENT_SAFE),
+  },
+  {
+    files: ['**/*.test.ts', '**/*.test.tsx', 'apps/mcp-server/test/**', 'tests/**'],
     rules: { '@typescript-eslint/no-explicit-any': 'off', 'max-lines': 'off' },
   },
 );

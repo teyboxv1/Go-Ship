@@ -14,3 +14,4 @@ backend-samples-out/
 *.db-wal
 .tmp-ts/
 .tmp-laravel/
+apps/marketing/tsconfig.tsbuildinfo
