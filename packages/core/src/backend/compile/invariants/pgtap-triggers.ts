@@ -1,4 +1,4 @@
-import { copyRow } from '../pgtap-fixtures';
+import { apart, copyRow } from '../pgtap-fixtures';
 import { lit, q } from '../sql';
 import type { InvArtifact } from './plan';
 import { caseLives, casePgTap, caseThrows, type RuleCase } from './cases';
@@ -29,7 +29,7 @@ export function immutableTests(a: A<'immutable'>, x: Ctx): RuleCase[] {
     const tag = `[${r.id}]`;
     const frozen = r.after ? { [r.after.column]: lit(r.after.in[0]!) } : {};
     const row = x.fresh();
-    const make = copyRow(x.e, x.id, row, frozen);
+    const make = copyRow(x.e, x.id, row, { ...apart(x.e), ...frozen });
     const fields = r.columns.length
       ? x.e.fields.filter((f) => r.columns.includes(f.column))
       : x.e.fields.filter((f) => f.column !== 'id' && !f.derived).slice(0, 1);
@@ -67,7 +67,7 @@ export function immutableTests(a: A<'immutable'>, x: Ctx): RuleCase[] {
     const open = status?.enumValues?.find((s) => !r.after?.in.includes(s));
     if (r.after && open && f) {
       const loose = x.fresh();
-      const change = `${copyRow(x.e, x.id, loose, { [r.after.column]: lit(open) })}; update ${tbl(a)} set ${q(f.column)} = ${changed(f)} where id = ${lit(loose)}`;
+      const change = `${copyRow(x.e, x.id, loose, { ...apart(x.e), [r.after.column]: lit(open) })}; update ${tbl(a)} set ${q(f.column)} = ${changed(f)} where id = ${lit(loose)}`;
       out.push(caseLives(change, `${tag} a ${open} ${a.table} row can still change`));
     }
   }
@@ -78,7 +78,8 @@ export function transitionTests(a: A<'transition'>, x: Ctx): RuleCase[] {
   const out: RuleCase[] = [];
   const states = x.e.fields.find((f) => f.column === a.column)?.enumValues ?? [];
   const legal = (from: string, to: string) => a.legal.some((m) => m.from === from && m.to === to);
-  const at = (row: string, state: string) => copyRow(x.e, x.id, row, { [a.column]: lit(state) });
+  const at = (row: string, state: string) =>
+    copyRow(x.e, x.id, row, { ...apart(x.e), [a.column]: lit(state) });
   const move = (row: string, to: string) =>
     `update ${tbl(a)} set ${q(a.column)} = ${lit(to)} where id = ${lit(row)}`;
   for (const r of a.rules)

@@ -86,7 +86,7 @@ export function planInvariants(c: C, opts: { all?: boolean } = {}): InvariantPla
 }
 
 type Partial4 = Pick<BackendContractContent, 'entities'> &
-  Partial<Pick<BackendContractContent, 'invariants' | 'stateMachines' | 'operations'>>;
+  Partial<Pick<BackendContractContent, 'invariants' | 'stateMachines' | 'operations' | 'target'>>;
 
 /** The plan of any contract shape (a structure-only one has no typed rule, so no artifact). */
 export const invariantPlan = (c: Partial4, opts: { all?: boolean } = {}) =>
@@ -96,6 +96,7 @@ export const invariantPlan = (c: Partial4, opts: { all?: boolean } = {}) =>
       invariants: c.invariants ?? [],
       stateMachines: c.stateMachines ?? [],
       operations: c.operations ?? [],
+      ...(c.target ? { target: c.target } : {}),
     },
     opts,
   );

@@ -1,0 +1,648 @@
+{
+  "name": "home-services",
+  "summary": "Customers book home services (cleaning, plumbing) from independent providers at a set price; providers publish slots, confirm and complete jobs; customers review completed jobs.",
+  "features": [
+    "Providers list services with a fixed price and publish time slots",
+    "Customers book a slot; the price is fixed at booking",
+    "Providers confirm or decline; customers cancel up to 24 hours before",
+    "Customers review a completed appointment once",
+    "Email reminders the day before"
+  ],
+  "spec": {
+    "entities": [
+      {
+        "name": "Customer",
+        "description": "Customer",
+        "fields": [
+          {
+            "name": "id",
+            "type": "string",
+            "notes": ""
+          },
+          {
+            "name": "name",
+            "type": "string",
+            "notes": ""
+          },
+          {
+            "name": "email",
+            "type": "string",
+            "notes": ""
+          },
+          {
+            "name": "phone",
+            "type": "string",
+            "notes": ""
+          }
+        ],
+        "relations": [],
+        "sampleCount": 5,
+        "sampleExamples": []
+      },
+      {
+        "name": "Provider",
+        "description": "Provider",
+        "fields": [
+          {
+            "name": "id",
+            "type": "string",
+            "notes": ""
+          },
+          {
+            "name": "name",
+            "type": "string",
+            "notes": ""
+          },
+          {
+            "name": "bio",
+            "type": "text",
+            "notes": ""
+          },
+          {
+            "name": "userId",
+            "type": "string",
+            "notes": ""
+          }
+        ],
+        "relations": [],
+        "sampleCount": 5,
+        "sampleExamples": []
+      },
+      {
+        "name": "Service",
+        "description": "Service",
+        "fields": [
+          {
+            "name": "id",
+            "type": "string",
+            "notes": ""
+          },
+          {
+            "name": "providerId",
+            "type": "Provider id",
+            "notes": ""
+          },
+          {
+            "name": "title",
+            "type": "string",
+            "notes": ""
+          },
+          {
+            "name": "priceCents",
+            "type": "money",
+            "notes": ""
+          },
+          {
+            "name": "durationMinutes",
+            "type": "int",
+            "notes": ""
+          }
+        ],
+        "relations": [],
+        "sampleCount": 5,
+        "sampleExamples": []
+      },
+      {
+        "name": "Slot",
+        "description": "Slot",
+        "fields": [
+          {
+            "name": "id",
+            "type": "string",
+            "notes": ""
+          },
+          {
+            "name": "providerId",
+            "type": "Provider id",
+            "notes": ""
+          },
+          {
+            "name": "startsAt",
+            "type": "date time",
+            "notes": ""
+          },
+          {
+            "name": "endsAt",
+            "type": "date time",
+            "notes": ""
+          }
+        ],
+        "relations": [],
+        "sampleCount": 5,
+        "sampleExamples": []
+      },
+      {
+        "name": "Appointment",
+        "description": "Appointment",
+        "fields": [
+          {
+            "name": "id",
+            "type": "string",
+            "notes": ""
+          },
+          {
+            "name": "customerId",
+            "type": "Customer id",
+            "notes": ""
+          },
+          {
+            "name": "providerId",
+            "type": "Provider id",
+            "notes": ""
+          },
+          {
+            "name": "serviceId",
+            "type": "Service id",
+            "notes": ""
+          },
+          {
+            "name": "slotId",
+            "type": "Slot id",
+            "notes": ""
+          },
+          {
+            "name": "priceCents",
+            "type": "money",
+            "notes": ""
+          },
+          {
+            "name": "address",
+            "type": "text",
+            "notes": ""
+          },
+          {
+            "name": "status",
+            "type": "enum(requested|confirmed|declined|cancelled|completed)",
+            "notes": ""
+          }
+        ],
+        "relations": [],
+        "sampleCount": 5,
+        "sampleExamples": []
+      },
+      {
+        "name": "Review",
+        "description": "Review",
+        "fields": [
+          {
+            "name": "id",
+            "type": "string",
+            "notes": ""
+          },
+          {
+            "name": "appointmentId",
+            "type": "Appointment id",
+            "notes": ""
+          },
+          {
+            "name": "customerId",
+            "type": "Customer id",
+            "notes": ""
+          },
+          {
+            "name": "rating",
+            "type": "int",
+            "notes": ""
+          },
+          {
+            "name": "comment",
+            "type": "text",
+            "notes": ""
+          }
+        ],
+        "relations": [],
+        "sampleCount": 5,
+        "sampleExamples": []
+      }
+    ],
+    "roles": [
+      {
+        "name": "Customer",
+        "description": "Customer",
+        "can": [],
+        "cannot": []
+      },
+      {
+        "name": "Provider",
+        "description": "Provider",
+        "can": [],
+        "cannot": []
+      }
+    ],
+    "screens": [],
+    "rules": [
+      {
+        "id": "R1",
+        "feature": "Booking",
+        "given": "Booking",
+        "when": "the user acts",
+        "then": "A slot can hold only one active appointment",
+        "edgeCases": [],
+        "source": "user",
+        "screens": []
+      },
+      {
+        "id": "R2",
+        "feature": "Booking",
+        "given": "Booking",
+        "when": "the user acts",
+        "then": "The price is copied from the service when booking",
+        "edgeCases": [],
+        "source": "user",
+        "screens": []
+      },
+      {
+        "id": "R3",
+        "feature": "Privacy",
+        "given": "Privacy",
+        "when": "the user acts",
+        "then": "An appointment (and its address) is visible only to its customer and its provider",
+        "edgeCases": [],
+        "source": "user",
+        "screens": []
+      },
+      {
+        "id": "R4",
+        "feature": "Workflow",
+        "given": "Workflow",
+        "when": "the user acts",
+        "then": "Only requested appointments can be confirmed or declined, by the provider",
+        "edgeCases": [],
+        "source": "user",
+        "screens": []
+      },
+      {
+        "id": "R5",
+        "feature": "Workflow",
+        "given": "Workflow",
+        "when": "the user acts",
+        "then": "Customers cancel only more than 24 hours before the slot",
+        "edgeCases": [],
+        "source": "user",
+        "screens": []
+      },
+      {
+        "id": "R6",
+        "feature": "Reviews",
+        "given": "Reviews",
+        "when": "the user acts",
+        "then": "One review per completed appointment, by its customer, rating 1..5",
+        "edgeCases": [],
+        "source": "user",
+        "screens": []
+      },
+      {
+        "id": "R7",
+        "feature": "Reminders",
+        "given": "Reminders",
+        "when": "the user acts",
+        "then": "Email reminder the day before",
+        "edgeCases": [],
+        "source": "user",
+        "screens": []
+      },
+      {
+        "id": "R8",
+        "feature": "Catalog",
+        "given": "Catalog",
+        "when": "the user acts",
+        "then": "Providers manage only their own services and slots",
+        "edgeCases": [],
+        "source": "user",
+        "screens": []
+      }
+    ]
+  },
+  "draft": {
+    "operations": [
+      {
+        "name": "browseServices",
+        "source": "browseServices",
+        "kind": "query",
+        "exposure": "public",
+        "entities": "Service, Provider",
+        "roles": "anyone",
+        "writes": "",
+        "concurrency": "none",
+        "effect": "read"
+      },
+      {
+        "name": "listOpenSlots",
+        "source": "listOpenSlots",
+        "kind": "query",
+        "exposure": "public",
+        "entities": "Slot",
+        "roles": "anyone",
+        "writes": "",
+        "concurrency": "none",
+        "effect": "read"
+      },
+      {
+        "name": "createService",
+        "source": "createService",
+        "kind": "command",
+        "exposure": "authenticated",
+        "entities": "Service",
+        "roles": "Provider",
+        "writes": "title, priceCents, durationMinutes",
+        "concurrency": "none",
+        "effect": "create"
+      },
+      {
+        "name": "publishSlot",
+        "source": "publishSlot",
+        "kind": "command",
+        "exposure": "authenticated",
+        "entities": "Slot",
+        "roles": "Provider",
+        "writes": "startsAt, endsAt",
+        "concurrency": "none",
+        "effect": "create"
+      },
+      {
+        "name": "bookAppointment",
+        "source": "bookAppointment",
+        "kind": "command",
+        "exposure": "authenticated",
+        "entities": "Appointment, Service, Slot",
+        "roles": "Customer",
+        "writes": "serviceId, slotId, address",
+        "concurrency": "unique:Appointment(slotId)",
+        "effect": "create"
+      },
+      {
+        "name": "listMyAppointments",
+        "source": "listMyAppointments",
+        "kind": "query",
+        "exposure": "authenticated",
+        "entities": "Appointment",
+        "roles": "Customer",
+        "writes": "",
+        "concurrency": "none",
+        "effect": "read"
+      },
+      {
+        "name": "listProviderAppointments",
+        "source": "listProviderAppointments",
+        "kind": "query",
+        "exposure": "authenticated",
+        "entities": "Appointment",
+        "roles": "Provider",
+        "writes": "",
+        "concurrency": "none",
+        "effect": "read"
+      },
+      {
+        "name": "confirmAppointment",
+        "source": "confirmAppointment",
+        "kind": "command",
+        "exposure": "authenticated",
+        "entities": "Appointment",
+        "roles": "Provider",
+        "writes": "",
+        "concurrency": "none",
+        "effect": "transition"
+      },
+      {
+        "name": "declineAppointment",
+        "source": "declineAppointment",
+        "kind": "command",
+        "exposure": "authenticated",
+        "entities": "Appointment",
+        "roles": "Provider",
+        "writes": "",
+        "concurrency": "none",
+        "effect": "transition"
+      },
+      {
+        "name": "cancelAppointment",
+        "source": "cancelAppointment",
+        "kind": "command",
+        "exposure": "authenticated",
+        "entities": "Appointment",
+        "roles": "Customer",
+        "writes": "",
+        "concurrency": "none",
+        "effect": "transition"
+      },
+      {
+        "name": "completeAppointment",
+        "source": "completeAppointment",
+        "kind": "command",
+        "exposure": "authenticated",
+        "entities": "Appointment",
+        "roles": "Provider",
+        "writes": "",
+        "concurrency": "none",
+        "effect": "transition"
+      },
+      {
+        "name": "leaveReview",
+        "source": "leaveReview",
+        "kind": "command",
+        "exposure": "authenticated",
+        "entities": "Review, Appointment",
+        "roles": "Customer",
+        "writes": "appointmentId, rating, comment",
+        "concurrency": "unique:Review(appointmentId)",
+        "effect": "create"
+      },
+      {
+        "name": "sendReminders",
+        "source": "sendReminders",
+        "kind": "command",
+        "exposure": "internal",
+        "entities": "Appointment, Customer",
+        "roles": "server",
+        "writes": "",
+        "concurrency": "none",
+        "effect": "update"
+      }
+    ],
+    "invariants": [
+      {
+        "rule": "R1",
+        "statement": "One active appointment per slot.",
+        "enforcement": "constraint",
+        "location": "Appointment(slotId)",
+        "kind": "unique",
+        "spec": "Appointment(slotId) where status in requested,confirmed,completed",
+        "critical": true
+      },
+      {
+        "rule": "R2",
+        "statement": "Appointment price is copied from the service at booking.",
+        "enforcement": "constraint",
+        "location": "Appointment(priceCents)",
+        "kind": "derived",
+        "spec": "Appointment.priceCents = serviceId.priceCents",
+        "critical": true
+      },
+      {
+        "rule": "R3",
+        "statement": "An appointment is readable only by its customer and its provider.",
+        "enforcement": "rls",
+        "location": "Appointment(customerId,providerId)",
+        "kind": "grant",
+        "spec": "Appointment read own",
+        "critical": true
+      },
+      {
+        "rule": "R4",
+        "statement": "Only requested appointments can be confirmed or declined.",
+        "enforcement": "constraint",
+        "location": "Appointment(status)",
+        "kind": "transition",
+        "spec": "Appointment.status requested>confirmed, requested>declined",
+        "critical": true
+      },
+      {
+        "rule": "R5",
+        "statement": "A customer cancels only more than 24 hours before the slot starts.",
+        "enforcement": "service",
+        "location": "cancelAppointment",
+        "kind": "service",
+        "spec": "cancelAppointment: refuse when slotId.startsAt - now() <= 24 hours",
+        "critical": true
+      },
+      {
+        "rule": "R6",
+        "statement": "One review per completed appointment, by its customer, rating 1..5.",
+        "enforcement": "service",
+        "location": "leaveReview",
+        "kind": "service",
+        "spec": "leaveReview: appointmentId.status = completed and appointmentId.customerId = current customer",
+        "critical": true
+      },
+      {
+        "rule": "R7",
+        "statement": "Email reminders go out the day before.",
+        "enforcement": "job",
+        "location": "sendReminders",
+        "kind": "job",
+        "spec": "sendReminders: daily, appointments confirmed for tomorrow",
+        "critical": false
+      },
+      {
+        "rule": "R8",
+        "statement": "Providers create only their own services and slots.",
+        "enforcement": "rls",
+        "location": "Service(providerId)",
+        "kind": "grant",
+        "spec": "Service, Slot create member",
+        "critical": true
+      }
+    ],
+    "stateMachines": [
+      "Appointment.status: requested>confirmed by Provider via confirmAppointment; requested>declined by Provider via declineAppointment; requested>cancelled by Customer via cancelAppointment; confirmed>cancelled by Customer via cancelAppointment; confirmed>completed by Provider via completeAppointment"
+    ],
+    "queryPatterns": [
+      "Service: filter providerId, title; sort title; by browseServices",
+      "Slot: filter providerId, startsAt; sort startsAt; by listOpenSlots",
+      "Appointment: filter customerId, status; sort createdAt; by listMyAppointments",
+      "Appointment: filter providerId, status; sort createdAt; by listProviderAppointments"
+    ],
+    "ownership": [
+      "Customer: id",
+      "Provider: userId",
+      "Service: tenant Provider",
+      "Slot: tenant Provider",
+      "Appointment: customerId",
+      "Review: customerId"
+    ],
+    "checks": ["Review.rating: 1..5", "Service.priceCents: 0..10000000", "Slot: startsAt < endsAt"],
+    "derived": [
+      "Appointment.priceCents = Service.priceCents (copied from serviceId at bookAppointment)"
+    ],
+    "permissions": [
+      {
+        "role": "anyone",
+        "entity": "Service",
+        "actions": "read",
+        "scope": "all",
+        "via": "",
+        "fields": "",
+        "where": "",
+        "reason": "Public catalog.",
+        "critical": false
+      },
+      {
+        "role": "anyone",
+        "entity": "Slot",
+        "actions": "read",
+        "scope": "all",
+        "via": "",
+        "fields": "startsAt, endsAt, providerId",
+        "where": "",
+        "reason": "Open slots are public.",
+        "critical": false
+      },
+      {
+        "role": "Provider",
+        "entity": "Service",
+        "actions": "create, update",
+        "scope": "member",
+        "via": "providerId",
+        "fields": "title, priceCents, durationMinutes",
+        "where": "",
+        "reason": "Providers manage their own services (R8).",
+        "critical": true
+      },
+      {
+        "role": "Provider",
+        "entity": "Slot",
+        "actions": "create",
+        "scope": "member",
+        "via": "providerId",
+        "fields": "startsAt, endsAt",
+        "where": "",
+        "reason": "Providers publish their own slots (R8).",
+        "critical": true
+      },
+      {
+        "role": "Customer",
+        "entity": "Appointment",
+        "actions": "create, read",
+        "scope": "own",
+        "via": "customerId",
+        "fields": "",
+        "where": "",
+        "reason": "Customers book and see their appointments (R3).",
+        "critical": true
+      },
+      {
+        "role": "Customer",
+        "entity": "Appointment",
+        "actions": "update",
+        "scope": "own",
+        "via": "customerId",
+        "fields": "status",
+        "where": "",
+        "reason": "Customers cancel (R5).",
+        "critical": true
+      },
+      {
+        "role": "Provider",
+        "entity": "Appointment",
+        "actions": "read, update",
+        "scope": "member",
+        "via": "providerId",
+        "fields": "status",
+        "where": "",
+        "reason": "Providers confirm, decline and complete (R4).",
+        "critical": true
+      },
+      {
+        "role": "Customer",
+        "entity": "Review",
+        "actions": "create",
+        "scope": "own",
+        "via": "customerId",
+        "fields": "appointmentId, rating, comment",
+        "where": "",
+        "reason": "Reviews (R6).",
+        "critical": true
+      }
+    ]
+  }
+}

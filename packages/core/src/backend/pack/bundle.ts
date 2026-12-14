@@ -20,6 +20,7 @@ export function backendBundle(
     path: `backend-phases/${phaseFileName(i + 1, pack.phases.length, p.title)}`,
     content: `${p.markdown}\n`,
   }));
+  const baseline = pack.files.find((f) => /_baseline\.sql$/.test(f.path))?.path;
   const readme = [
     `# ${projectName} — backend`,
     '',
@@ -30,9 +31,15 @@ export function backendBundle(
     '',
     'The phases include the security rules (OWASP ASVS / API Top 10) for this stack, and `.claude/skills/` holds the backend skills for your coding agent.',
     '',
+    // V1 (C5): one starting point. Listing every delta made a new project apply upgrades it does
+    // not need; phase 1 says which migration to apply.
     '## Before backend phase 1',
-    'Copy these into your project, keeping the folders:',
-    ...pack.files.map((f) => `- \`${f.path}\``),
+    `Copy every folder of this ZIP except \`backend-phases/\` into the root of your project (the one built from the \`${promptFolderName(projectName)}\` phases), keeping the paths.`,
+    ...(baseline
+      ? [
+          `A new database applies only \`${baseline}\`. The numbered migrations and \`goship/preflight\`, \`rollback\` and \`recovery\` upgrade a database built from an earlier revision of this backend.`,
+        ]
+      : []),
     '',
     '## Then',
     ...phases.map(

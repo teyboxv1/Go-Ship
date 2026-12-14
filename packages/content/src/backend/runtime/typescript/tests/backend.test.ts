@@ -50,6 +50,24 @@ const ownRead = (entity: string) =>
   contract.policies.some(
     (p) => p.entity === entity && p.action === 'read' && p.condition === 'own',
   );
+/** V1 (C5): someone may read every row of the entity (a directory of names): no "own rows only". */
+const everyRowRead = (entity: string) =>
+  contract.policies.some(
+    (p) => p.entity === entity && p.action === 'read' && p.condition === 'all',
+  );
+/**
+ * V1 (C5): every role of a move changes only rows that are its own (or where it is the named
+ * party). A role granted from the database is then not staff for this move.
+ */
+const ownMove = (op: Operation) =>
+  op.roles.length > 0 &&
+  op.roles.every((r) =>
+    contract.policies.some(
+      (p) =>
+        p.entity === op.entity && p.action === 'update' && p.role === r && p.condition === 'own',
+    ),
+  );
+const staffMove = (op: Operation) => isStaffOnly(op) && !ownMove(op);
 /** C2 P2: a policy of the entity that admits every user of the row's shop for this action. */
 const shopWide = (entity: string, action: string) =>
   contract.policies.some(
@@ -359,7 +377,8 @@ for (const op of contract.operations.filter((o) => o.exposure !== 'internal')) {
       (e.owner === 'self' || e.owner === 'relation') &&
       op.checkRoles &&
       !e.tenantSql &&
-      ownRead(op.entity)
+      ownRead(op.entity) &&
+      !everyRowRead(op.entity)
     )
       it("a role holder sees its own rows, never another user's", async () => {
         const mine = await shopUser(op, 'own');
@@ -732,12 +751,12 @@ for (const op of contract.operations.filter((o) => o.exposure !== 'internal')) {
     if (op.kind === 'transition' && op.transitions.length)
       it('a move sets only its own field, and never from the request', async () => {
         const move = op.transitions[0]!;
-        const staffMove = isStaffOnly(op);
-        const mover = staffMove ? staff : await shopUser(op, 'frozen');
+        const byStaff = staffMove(op);
+        const mover = byStaff ? staff : await shopUser(op, 'frozen');
         const field = e.columns.find((c) => c.column === move.field)!;
         // One request per forged column (a fresh row each), so no other check can mask it.
         for (const col of [...frozenColumns(op), null]) {
-          const row = await seed(ctx.db, op.entity, staffMove ? a.id : mover.id, {
+          const row = await seed(ctx.db, op.entity, byStaff ? a.id : mover.id, {
             [move.field]: move.from,
           });
           await joinShops(mover.id, op.entity, row);
@@ -810,7 +829,7 @@ for (const op of contract.operations.filter((o) => o.exposure !== 'internal')) {
         expect(ok.status, JSON.stringify(ok.body)).toBe(200);
       });
 
-    if (op.kind === 'transition' && !isStaffOnly(op))
+    if (op.kind === 'transition' && !staffMove(op))
       it('refuses moves by someone who may not make them', async () => {
         const row = await seed(ctx.db, op.entity, a.id);
         const r = await call(ctx.app, 'POST', path(op, String(row.id)), {
@@ -820,7 +839,25 @@ for (const op of contract.operations.filter((o) => o.exposure !== 'internal')) {
         expect([403, 409]).toContain(r.status);
       });
 
-    if (op.kind === 'transition' && isStaffOnly(op))
+    // V1 (C5): a role holder who is not on the row cannot move it (own and party moves).
+    if (op.kind === 'transition' && op.transitions.length && ownMove(op) && op.checkRoles)
+      it('a role holder who is not on the row cannot make the move', async () => {
+        const move = op.transitions[0]!;
+        const row = await seed(ctx.db, op.entity, a.id, { [move.field]: move.from });
+        const stranger = await shopUser(op, 'stranger');
+        const r = await call(ctx.app, 'POST', path(op, String(row.id)), {
+          cookie: stranger.cookie,
+          body: {},
+        });
+        expect([403, 404, 409]).toContain(r.status);
+        const [still] = await rows(
+          ctx.db,
+          sql`select ${ident(move.field)} as v from ${ident(e.table)} where id = ${String(row.id)}::uuid`,
+        );
+        expect(still?.v).toBe(move.from);
+      });
+
+    if (op.kind === 'transition' && staffMove(op))
       it('lets staff make the move, and refuses others (403)', async () => {
         const row = await seed(ctx.db, op.entity, a.id, {
           [op.transitions[0]!.field]: op.transitions[0]!.from,
@@ -851,6 +888,8 @@ for (const [name, e] of Object.entries(contract.entities))
         o.kind === 'create' &&
         o.entity === name &&
         !stubbed(o) &&
+        // V1 (C5): a create whose rule file must still fill a column is a todo (see its tests).
+        !(unfilled(o).length && pending.has(o.id)) &&
         [x.resource, x.start].every((c) => o.inputs.some((i) => i.column === c)),
     );
     if (!op) continue;

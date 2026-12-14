@@ -1,5 +1,6 @@
 import type { CheckTest } from '@go-ship/schemas';
 import { lit, q } from '../sql';
+import { rangeSql } from '../range';
 import type { InvArtifact, Where } from './plan';
 
 /*
@@ -39,7 +40,7 @@ export function brokenSql(a: InvArtifact): string {
     return `select 1 from ${t(a)} where not (${checkBody(a.column, a.test, a.other)})`;
   if (a.kind === 'exclusion') {
     const on = (x: string) => (a.active ? ` and ${inList(a.active, x)}` : '');
-    const r = (x: string) => `tstzrange(${x}.${q(a.start)}, ${x}.${q(a.end)})`;
+    const r = (x: string) => rangeSql(a.dates, `${x}.${q(a.start)}`, `${x}.${q(a.end)}`);
     return `select 1 from ${t(a)} x join ${t(a)} y on x.ctid < y.ctid and x.${q(a.resource)} = y.${q(a.resource)} and ${r('x')} && ${r('y')}${on('x')}${on('y')}`;
   }
   if (a.kind === 'reference')

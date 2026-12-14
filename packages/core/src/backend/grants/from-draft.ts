@@ -71,7 +71,9 @@ function scopeOf(
 ): { scope: GrantScope; reason?: string } {
   if (p.scope === 'all' || p.scope === 'none') return { scope: { kind: p.scope } };
   if (p.scope === 'own') {
-    const path = p.via.trim() ? hops(x, e, p.via)?.path : e.owner.path;
+    // V1 (C5): `via` naming the table's own owner column (a user id, not a link) is its owner path.
+    const own = e.owner.path.length === 1 && e.owner.path[0]!.field === p.via.trim();
+    const path = p.via.trim() && !own ? hops(x, e, p.via)?.path : e.owner.path;
     return path?.length
       ? { scope: { kind: 'own', path } }
       : {

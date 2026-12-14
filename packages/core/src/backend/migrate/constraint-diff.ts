@@ -2,6 +2,7 @@ import type { BackendContractContent, ContractEntity, Exclusion } from '@go-ship
 import { planIndexes } from '../compile/indexes';
 import { checkSql, exclusionSql } from '../compile/integrity-sql';
 import { q, uniqueName } from '../compile/sql';
+import { dateRange, rangeSql } from '../compile/range';
 import { uniqueColumns } from '../resolve';
 import { guard } from './column-diff';
 import { qt, type Step } from './steps';
@@ -36,11 +37,13 @@ const dropConstraint = (table: string, name: string) =>
 
 function overlapCount(e: ContractEntity, x: Exclusion): string {
   const t = qt(e.table);
+  const r = (s: string) =>
+    rangeSql(dateRange(e, x.start), `${s}.${q(x.start)}`, `${s}.${q(x.end)}`);
   const skip =
     x.statusColumn && x.ignoreStatuses.length
       ? ` and a.${q(x.statusColumn)} not in (${x.ignoreStatuses.map((s) => `'${s.replace(/'/g, "''")}'`).join(', ')}) and b.${q(x.statusColumn)} not in (${x.ignoreStatuses.map((s) => `'${s.replace(/'/g, "''")}'`).join(', ')})`
       : '';
-  return `select count(*) from ${t} a join ${t} b on a.ctid < b.ctid and a.${q(x.resource)} = b.${q(x.resource)} and tstzrange(a.${q(x.start)}, a.${q(x.end)}) && tstzrange(b.${q(x.start)}, b.${q(x.end)})${skip}`;
+  return `select count(*) from ${t} a join ${t} b on a.ctid < b.ctid and a.${q(x.resource)} = b.${q(x.resource)} and ${r('a')} && ${r('b')}${skip}`;
 }
 
 export function constraintSteps(a: ContractEntity, b: ContractEntity): Step[] {

@@ -42,10 +42,12 @@ foreach ($contract['operations'] as $op) {
     }
     $e = $contract['entities'][$op['entity']];
     $staffOnly = GoShip::isStaffOnly($op);
+    // V1 (C5): a move by a role that changes only its own rows is not a staff move.
+    $staffMove = $staffOnly && ! GoShip::ownMove($op);
     $owned = $e['owner'] === 'self' || $e['owner'] === 'relation';
     $checkRoles = ($op['checkRoles'] ?? true) === true;
 
-    describe($op['id'], function () use ($op, $e, $staffOnly, $owned, $checkRoles) {
+    describe($op['id'], function () use ($op, $e, $staffOnly, $staffMove, $owned, $checkRoles) {
         if ($op['exposure'] === 'authenticated') {
             it('refuses guests (401)', function () use ($op) {
                 $r = GoShip::call($this, $op['method'], GoShip::path($op, (string) Str::uuid()));
@@ -129,7 +131,7 @@ foreach ($contract['operations'] as $op) {
 
         // C2 remediation: a role holder reading its own rows (a profile) sees them, never another
         // role holder's, even when it asks for that row by id. (Shop rows: the shop tests.)
-        if ($op['kind'] === 'list' && $owned && $checkRoles && empty($e['tenantSql']) && GoShip::ownRead($op['entity'])) {
+        if ($op['kind'] === 'list' && $owned && $checkRoles && empty($e['tenantSql']) && GoShip::ownRead($op['entity']) && ! GoShip::everyRowRead($op['entity'])) {
             it("a role holder sees its own rows, never another user's", function () use ($op) {
                 $mine = GoShip::shopUser($op, 'own');
                 $other = GoShip::shopUser($op, 'peer');
@@ -465,13 +467,13 @@ foreach ($contract['operations'] as $op) {
         // names (another shop's link, another barber, new dates) and a forged value for the field
         // itself are never taken.
         if ($op['kind'] === 'transition' && $op['transitions']) {
-            it('a move sets only its own field, and never from the request', function () use ($op, $e, $staffOnly) {
+            it('a move sets only its own field, and never from the request', function () use ($op, $e, $staffMove) {
                 $move = $op['transitions'][0];
-                $mover = $staffOnly ? $this->staff : GoShip::shopUser($op, 'frozen');
+                $mover = $staffMove ? $this->staff : GoShip::shopUser($op, 'frozen');
                 $field = GoShip::column($e, $move['field']);
                 // One request per forged column (a fresh row each), so no other check can mask it.
                 foreach ([...GoShip::frozenColumns($op), null] as $col) {
-                    $row = GoShip::seed($op['entity'], $staffOnly ? $this->a->id : $mover->id, [$move['field'] => $move['from']]);
+                    $row = GoShip::seed($op['entity'], $staffMove ? $this->a->id : $mover->id, [$move['field'] => $move['from']]);
                     GoShip::joinShops($mover->id, $op['entity'], $row);
                     $body = [$field['name'] => $move['from'], $field['column'] => $move['from']];
                     if ($col !== null) {
@@ -522,7 +524,7 @@ foreach ($contract['operations'] as $op) {
             });
         }
 
-        if ($op['kind'] === 'transition' && ! $staffOnly) {
+        if ($op['kind'] === 'transition' && ! $staffMove) {
             it('refuses moves by someone who may not make them', function () use ($op) {
                 $row = GoShip::seed($op['entity'], $this->a->id);
                 $r = GoShip::call($this, 'POST', GoShip::path($op, (string) $row['id']), $this->b);
@@ -530,7 +532,20 @@ foreach ($contract['operations'] as $op) {
             });
         }
 
-        if ($op['kind'] === 'transition' && $staffOnly) {
+        // V1 (C5): a role holder who is not on the row cannot move it (own and party moves).
+        if ($op['kind'] === 'transition' && $op['transitions'] && GoShip::ownMove($op) && $checkRoles) {
+            it('a role holder who is not on the row cannot make the move', function () use ($op, $e) {
+                $move = $op['transitions'][0];
+                $row = GoShip::seed($op['entity'], $this->a->id, [$move['field'] => $move['from']]);
+                $stranger = GoShip::shopUser($op, 'stranger');
+                $r = GoShip::call($this, 'POST', GoShip::path($op, (string) $row['id']), $stranger);
+                expect($r->status())->toBeIn([403, 404, 409]);
+                $still = DB::table($e['table'])->where('id', $row['id'])->value($move['field']);
+                expect($still)->toBe($move['from']);
+            });
+        }
+
+        if ($op['kind'] === 'transition' && $staffMove) {
             it('lets staff make the move, and refuses others (403)', function () use ($op) {
                 $move = $op['transitions'][0];
                 $row = GoShip::seed($op['entity'], $this->a->id, [$move['field'] => $move['from']]);
@@ -555,7 +570,9 @@ foreach ($contract['entities'] as $name => $e) {
             $cols = array_column($o['inputs'], 'column');
             // V1: a stubbed create is refused (501) until its rules are done (the database still
             // refuses the overlap: TriggerRules/db rules prove it there).
-            if ($op === null && $o['kind'] === 'create' && $o['entity'] === $name && ! GoShip::stubbed($o)
+            // V1 (C5): a create whose rule file must still fill a column is a todo (see its tests).
+            $todo = GoShip::unfilled($o) && in_array($o['id'], \App\GoShip\RuleRunner::pending(), true);
+            if ($op === null && $o['kind'] === 'create' && $o['entity'] === $name && ! GoShip::stubbed($o) && ! $todo
                 && in_array($x['resource'], $cols, true) && in_array($x['start'], $cols, true)) {
                 $op = $o;
             }

@@ -28,6 +28,11 @@ export function fieldFromSpec(f: SpecField, entities: string[]): ContractField {
       /optional|nullable|\?$/.test(`${lower} ${f.notes.toLowerCase()}`) ||
       // Set only sometimes: "unique if set", "when scope is product", "either email or mobile".
       /\b(if (set|given|provided|any)|when|either|only (for|if|when)|unless)\b/i.test(f.notes) ||
+      // V1 (C5): a time a later step records ("set on approve/decline", "set by the borrower"):
+      // empty until then, so a new row can be created without inventing it.
+      (/date|time/.test(lower) &&
+        /\bset (on|by|after|when|once|at)\b/i.test(f.notes) &&
+        !/\b(server|system)\b/i.test(f.notes)) ||
       // The target of a scoped choice ("all products" has none): Offer.targetId next to Offer.scope.
       /^target/i.test(name) ||
       /(notes?|comment|description|bio|image|photo|avatar|logo|url|website|middle_?name|reason|cancel)/i.test(

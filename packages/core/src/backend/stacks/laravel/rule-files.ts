@@ -1,5 +1,6 @@
 import type { BackendContractContent } from '@go-ship/schemas';
 import { unfilledForCreate } from '../typescript/files';
+import { fillHint } from '../typescript/rule-templates';
 import { line, q, studly } from './php';
 import { laravelContract } from './runtime-contract';
 import { requiredNote } from '../required-note';
@@ -44,8 +45,8 @@ export function laravelRuleFiles(c: BackendContractContent) {
           : []),
         ...missing.map(({ group, f }) =>
           group
-            ? `        // TODO set '${f.column}' (${line(f.name)}) on every row of $ctx->nested['${group}'], e.g. from database prices.`
-            : `        // TODO set $ctx->values['${f.column}'] (${line(f.name)}) on the server, e.g. from database prices.`,
+            ? `        // TODO set '${f.column}' (${line(f.name)}) on every row of $ctx->nested['${group}']${fillHint(f.type)}.`
+            : `        // TODO set $ctx->values['${f.column}'] (${line(f.name)}) on the server${fillHint(f.type)}.`,
         ),
         '    }',
         '}',

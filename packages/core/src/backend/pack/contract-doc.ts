@@ -8,6 +8,12 @@ import { ownerPathText } from '../versions/field-refs';
 import { controlLine, selectControls } from './controls';
 import { rulesDoc } from './rules-doc';
 
+const TEST_TOOL: Partial<Record<BackendContractContent['target'], string>> = {
+  supabase: 'pgTAP',
+  typescript: 'Vitest',
+  laravel: 'Pest',
+};
+
 type C = BackendContractContent;
 const cell = (s: string) => s.replace(/\|/g, '\\|').replace(/\n/g, ' ');
 const table = (head: string[], rows: string[][]) =>
@@ -140,18 +146,17 @@ export function contractDoc(
         )
       : ['_None._']),
     '',
-    '## Business rules (every rule has an enforcement and a test)',
+    // V1 (C5): the test tool of this stack; each rule's status is in goship/ASSURANCE.md.
+    "## Business rules (each rule's status and tests: `goship/ASSURANCE.md`)",
     table(
-      ['Id', 'Rule', 'Statement', 'Enforced by', 'Where', 'Verified by', 'Test', 'Status'],
+      ['Id', 'Rule', 'Statement', 'Enforced by', 'Where', 'Verified by'],
       c.invariants.map((v) => [
         v.id,
         v.source,
         `${v.statement}${v.needsReview ? ' (review)' : ''}`,
         v.enforcement,
         v.location || '—',
-        v.verification,
-        v.testId,
-        v.status,
+        v.verification === 'pgtap' ? (TEST_TOOL[c.target] ?? v.verification) : v.verification,
       ]),
     ),
     '',

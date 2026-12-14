@@ -17,7 +17,8 @@ export const ARTIFACT_KINDS = [...DB_KINDS, ...TRIGGER_SERVER_KINDS];
 export type C = Pick<
   BackendContractContent,
   'entities' | 'invariants' | 'stateMachines' | 'operations'
->;
+> &
+  Partial<Pick<BackendContractContent, 'target'>>;
 export type Spec<K extends RuleSpec['kind']> = Extract<RuleSpec, { kind: K }>;
 export interface Where {
   column: string;
@@ -38,7 +39,15 @@ export type InvArtifact = Base &
   (
     | { kind: 'unique'; columns: string[]; where: Where | null }
     | { kind: 'check'; column: string; test: CheckTest; other: string | null }
-    | { kind: 'exclusion'; resource: string; start: string; end: string; active: Where | null }
+    | {
+        kind: 'exclusion';
+        resource: string;
+        start: string;
+        end: string;
+        active: Where | null;
+        /** V1 (C5): date columns compare a `daterange`. */
+        dates: boolean;
+      }
     | { kind: 'reference'; column: string; to: string }
     | { kind: 'immutable'; rules: { id: string; columns: string[]; after: Where | null }[] }
     | {

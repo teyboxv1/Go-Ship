@@ -50,7 +50,7 @@ export function dependedRules(c: C, op: Operation, out: Out = shippedOutput(c)):
 }
 
 /** Why `v` is not proven enforced for `op` in the shipped pack, or null when it is. */
-export function ruleGap(c: C, op: Operation, v: Invariant, out: Out): string | null {
+export function ruleGap(c: C, op: Operation | null, v: Invariant, out: Out): string | null {
   if (v.typing?.state !== 'typed' || !v.spec) return `${v.id} is not typed`;
   const kind = v.spec.kind;
   if (!TRIGGER_SERVER_KINDS.includes(kind)) return `${v.id} is ${kind}, not enforced by a trigger`;
@@ -58,8 +58,8 @@ export function ruleGap(c: C, op: Operation, v: Invariant, out: Out): string | n
   if (out.plan.withheld.some((w) => w.id === v.id)) return `${v.id} is withheld from the pack`;
   const a = out.plan.artifacts.find((x) => x.ids.includes(v.id));
   if (!a || a.kind !== kind) return `no ${kind} artifact ships for ${v.id}`;
-  if (a.kind === 'capacity' && !a.operations.includes(op.id))
-    return `${a.name} does not govern ${op.id}`;
+  if (a.kind === 'capacity' && (!op || !a.operations.includes(op.id)))
+    return `${a.name} does not govern ${op?.id ?? 'this write'}`;
   if (!new RegExp(`goship:${v.id}( |'|$)`, 'm').test(markerSql(a, true)))
     return `${a.name} does not carry goship:${v.id}`;
   const tag = `[${v.id}]`;
@@ -67,6 +67,13 @@ export function ruleGap(c: C, op: Operation, v: Invariant, out: Out): string | n
     return `no bound ${tag} refusal case is generated for ${a.name}`;
   return null;
 }
+
+/**
+ * V1 (C5): a `derived` rule located on its table (as the draft prompt asks) is enforced by its
+ * shipped trigger for every write, with the same proof as a release (parts 1–4 above).
+ */
+export const derivedProof = (c: C, v: Invariant, out: Out = shippedOutput(c)) =>
+  v.spec?.kind === 'derived' ? ruleGap(c, null, v, out) : `${v.id} is not a derived rule`;
 
 const holdOf = (op: Operation, open: { v: Invariant; why: string }[]): ValidationFinding => {
   const hold = ruleHoldFinding(

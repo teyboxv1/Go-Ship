@@ -117,6 +117,44 @@ final class GoShip
         return str_replace(':id', $id, $op['path']);
     }
 
+    /** V1 (C5): someone may read every row of the entity (a directory of names). */
+    public static function everyRowRead(string $entity): bool
+    {
+        foreach (Contract::get()['policies'] as $p) {
+            if ($p['entity'] === $entity && $p['action'] === 'read' && $p['condition'] === 'all') {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    /**
+     * V1 (C5): every role of a move changes only rows that are its own (or where it is the named
+     * party). A role granted from the database is then not staff for this move.
+     *
+     * @param  array<string, mixed>  $op
+     */
+    public static function ownMove(array $op): bool
+    {
+        if (! $op['roles']) {
+            return false;
+        }
+        foreach ($op['roles'] as $r) {
+            $found = false;
+            foreach (Contract::get()['policies'] as $p) {
+                if ($p['entity'] === $op['entity'] && $p['action'] === 'update' && $p['role'] === $r && $p['condition'] === 'own') {
+                    $found = true;
+                }
+            }
+            if (! $found) {
+                return false;
+            }
+        }
+
+        return true;
+    }
+
     public static function ownRead(string $entity): bool
     {
         foreach (Contract::get()['policies'] as $p) {
@@ -334,7 +372,8 @@ final class GoShip
             'int', 'numeric' => $num(1),
             'money' => $num(1000),
             'bool' => false,
-            'date' => $end ? '2031-06-'.$day : '2031-05-'.$day,
+            // A one-day range, as Go Ship's own fixtures: copies a few days later never overlap.
+            'date' => '2031-05-'.($end ? str_pad((string) (11 + ($n % 18)), 2, '0', STR_PAD_LEFT) : $day),
             'timestamptz' => $end ? '2031-05-'.$day.'T11:00:00Z' : '2031-05-'.$day.'T10:00:00Z',
             'enum' => $col['enumValues'][0] ?? null,
             'jsonb' => [],

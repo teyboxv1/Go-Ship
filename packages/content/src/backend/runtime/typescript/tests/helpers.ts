@@ -104,7 +104,8 @@ export function validValue(e: Entity, col: Column, n = 0): unknown {
     case 'bool':
       return false;
     case 'date':
-      return isEnd(e, col) ? '2031-06-' + day : '2031-05-' + day;
+      // A one-day range, as Go Ship's own fixtures: copies a few days later never overlap.
+      return '2031-05-' + (isEnd(e, col) ? String(11 + (n % 18)).padStart(2, '0') : day);
     case 'timestamptz':
       return isEnd(e, col) ? '2031-05-' + day + 'T11:00:00Z' : '2031-05-' + day + 'T10:00:00Z';
     case 'enum':

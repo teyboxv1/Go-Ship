@@ -1,4 +1,5 @@
 import { lit, q } from '../sql';
+import { rangeSql } from '../range';
 import { brokenSql, checkBody, inList } from './broken';
 import { capacityDropSql, capacityMarkers, capacitySql } from './capacity-sql';
 import { derivedDropSql, derivedMarkers, derivedSql } from './derived-sql';
@@ -43,7 +44,7 @@ end $goship_inv$;`;
 }
 
 const exclusionDef = (a: A<'exclusion'>) =>
-  `exclude using gist (${q(a.resource)} with =, tstzrange(${q(a.start)}, ${q(a.end)}) with &&)${a.active ? ` where (${inList(a.active)})` : ''}`;
+  `exclude using gist (${q(a.resource)} with =, ${rangeSql(a.dates, q(a.start), q(a.end))} with &&)${a.active ? ` where (${inList(a.active)})` : ''}`;
 
 /** The SQL that creates the artifact (nothing for a reused structure constraint). */
 function createSql(a: InvArtifact, supabase: boolean): string {

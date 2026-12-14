@@ -9,7 +9,8 @@ import { OWNED_NAME, clone, finding, okIfEmpty, type Pass } from './finding';
  */
 const isRecord = (e: ContractEntity) =>
   OWNED_NAME.test(e.name) ||
-  /(line|item|entry)s?$/i.test(e.name) ||
+  // V1 (C5): a line of something (`OrderItem`, `LineItem`), never a bare `Item` catalog table.
+  /.(line|item|entry)s?$/i.test(e.name) ||
   e.fields.some((f) => f.type === 'ref' && /^Parent row/.test(f.notes));
 
 /** The parent field this column copies: `barber_name` / `perfume_name`, or on records `name` / `unit_price`. */

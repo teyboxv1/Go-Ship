@@ -11,6 +11,14 @@ const FOOTER = [
   '',
 ];
 
+/** V1 (C5): an example that fits the column (a price is read from the database, a time is now). */
+export const fillHint = (type: string) =>
+  type === 'money' || type === 'numeric'
+    ? ', e.g. from database prices'
+    : type === 'timestamptz' || type === 'date'
+      ? ', e.g. the current time'
+      : '';
+
 export function writeRule(op: RcOp, missing: ReturnType<typeof unfilledForCreate>) {
   return [
     "import type { Rule } from './types';",
@@ -21,8 +29,8 @@ export function writeRule(op: RcOp, missing: ReturnType<typeof unfilledForCreate
     ...op.rules.map((r) => `  // TODO ${r}`),
     ...missing.map(({ group, f }) =>
       group
-        ? `  // TODO set ${f.column} (${f.name}) on every row of nested.${group}, e.g. from database prices.`
-        : `  // TODO set values.${f.column} (${f.name}) on the server, e.g. from database prices.`,
+        ? `  // TODO set ${f.column} (${f.name}) on every row of nested.${group}${fillHint(f.type)}.`
+        : `  // TODO set values.${f.column} (${f.name}) on the server${fillHint(f.type)}.`,
     ),
     '  void tx;',
     '  void nested;',

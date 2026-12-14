@@ -81,6 +81,10 @@ function governed(c: C, a: InvArtifact): Operation[] {
 /** Why a server-kind artifact is withheld from the shipped pack, or null when it ships. */
 export function withheldReason(c: C, a: InvArtifact, fills: Fills = NONE): string | null {
   if (a.kind !== 'capacity' && a.kind !== 'derived') return null;
+  // V1 (C5): on the own-server stacks the operation's rule file fills those columns on the server,
+  // inside the runtime's transaction (a trusted path); until it does, the insert is refused by the
+  // database. The artifact ships, so the rule holds from the first row the finished code writes.
+  if (c.target === 'typescript' || c.target === 'laravel') return null;
   const closed = governed(c, a).filter((o) => unfilledColumns(c, o, fills).length);
   if (!closed.length) return null;
   return `${closed.map((o) => o.id).join(', ')} fails closed (a required column nothing fills); this artifact never releases it`;

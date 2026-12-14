@@ -1,6 +1,7 @@
 import type { BackendContractContent, Invariant, ValidationFinding } from '@go-ship/schemas';
 import { hasArtifact } from '../rules/artifact';
 import { c3bEvidence, shippedOutput } from '../rules/c3b-evidence';
+import { derivedProof } from '../rules/c3d3-evidence';
 import { c0Critical, databaseRule, locationOps } from '../rules/critical';
 import { typeRule } from '../typing';
 import { finding } from './finding';
@@ -30,6 +31,9 @@ const compiled = (v: Invariant, a: { kind: string; name: string; table: string }
     v.id,
   );
 
+const triggerOf = (id: string, out: ReturnType<typeof shippedOutput>) =>
+  out.plan.artifacts.find((a) => a.ids.includes(id)) ?? null;
+
 /**
  * Unenforced critical database rules (C0 task 10): a C0-critical `constraint` / `rls` rule with no
  * compiled artifact is `invariant-unenforced`. When the location names operations, those
@@ -56,17 +60,22 @@ export function unenforcedRules(
       return ops.map((o) =>
         finding(4, 'invariant-unenforced', 'failed', `${why(v)}, so ${o.id} is held.`, o.id),
       );
-    const proof = c3bEvidence(typed, typed.invariants.find((x) => x.id === v.id) ?? v, out);
+    const t = typed.invariants.find((x) => x.id === v.id) ?? v;
+    const proof = c3bEvidence(typed, t, out);
+    // V1 (C5): a table-located derived rule is proven by its shipped trigger (C3-D3 evidence).
+    const trigger = !proof.ok && !derivedProof(typed, t, out) ? triggerOf(t.id, out) : null;
     return [
-      proof.ok
-        ? compiled(v, proof.artifact)
-        : finding(
-            4,
-            'invariant-unenforced',
-            'failed',
-            `${why(v)}. Fix the rule before building.`,
-            v.id,
-          ),
+      trigger
+        ? compiled(v, trigger)
+        : proof.ok
+          ? compiled(v, proof.artifact)
+          : finding(
+              4,
+              'invariant-unenforced',
+              'failed',
+              `${why(v)}. Fix the rule before building.`,
+              v.id,
+            ),
     ];
   });
 }
@@ -86,7 +95,7 @@ export function shippedRuleHolds(
   const broken = claimed.flatMap((f) => {
     const v = shipped.invariants.find((x) => x.id === f.subject);
     const proof = v ? c3bEvidence(shipped, v, out) : { ok: false as const, reason: 'gone' };
-    if (proof.ok) return [];
+    if (proof.ok || (v && !derivedProof(shipped, v, out))) return [];
     const head = v ? why(v) : `${f.subject} is no longer in the contract`;
     const message = `${head} in the pack Go Ship ships (${proof.reason}). Fix the rule before building.`;
     return [finding(4, 'invariant-unenforced', 'failed', message, f.subject)];
