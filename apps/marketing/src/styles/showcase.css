@@ -1,0 +1,142 @@
+/* How it works: panel fade, step markers, menu icon and the comparison table (plan §5.2).
+   Booking mockups: booking-mock.css. */
+
+/* A short fade when a tab panel or a step appears. Off with reduced motion (globals.css). */
+.gs-fade:not([hidden]) {
+  animation: gs-fade 0.35s ease;
+}
+@keyframes gs-fade {
+  from {
+    opacity: 0;
+    translate: 0 6px;
+  }
+}
+
+/* Arrows that point along the reading direction. */
+[dir='rtl'] .gs-flip {
+  display: inline-block;
+  scale: -1 1;
+}
+
+/* Step number, filled when its step is selected. */
+.gs-step-n {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  border-radius: 50%;
+  border: 1px solid var(--line);
+  background: var(--card);
+  font-size: 13px;
+  font-weight: 600;
+  transition:
+    background 0.2s,
+    color 0.2s;
+}
+.gs-step[aria-selected='true'] .gs-step-n {
+  background: var(--acc);
+  border-color: var(--acc);
+  color: #fff;
+}
+
+/* Menu icon: three lines turn into a cross when the menu is open. */
+.gs-menu-icon path {
+  transition:
+    translate 0.2s,
+    rotate 0.2s,
+    opacity 0.2s;
+  transform-origin: center;
+  transform-box: fill-box;
+}
+[aria-expanded='true'] .gs-menu-icon path:nth-child(1) {
+  translate: 0 5px;
+  rotate: 45deg;
+}
+[aria-expanded='true'] .gs-menu-icon path:nth-child(2) {
+  opacity: 0;
+}
+[aria-expanded='true'] .gs-menu-icon path:nth-child(3) {
+  translate: 0 -5px;
+  rotate: -45deg;
+}
+
+/* Comparison table: three columns, stacked with visible labels below 720px. */
+.gs-req th,
+.gs-req td {
+  padding: 16px 22px;
+  border-top: 1px solid var(--line);
+  text-align: start;
+  vertical-align: top;
+}
+.gs-req thead th {
+  border-top: 0;
+  padding-block: 12px;
+  background: var(--bg2);
+  color: var(--ink3);
+  font-size: 13px;
+  font-weight: 500;
+}
+.gs-req tbody th {
+  width: 26%;
+  font-weight: 600;
+}
+.gs-req-d {
+  color: var(--ink3);
+}
+.gs-req-g::before {
+  content: '';
+  display: inline-block;
+  width: 7px;
+  height: 7px;
+  margin-inline-end: 8px;
+  border-radius: 50%;
+  background: var(--good);
+  vertical-align: 2px;
+}
+@media (max-width: 720px) {
+  .gs-req thead {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+  .gs-req tr,
+  .gs-req th,
+  .gs-req td {
+    display: block;
+    width: auto;
+  }
+  .gs-req tbody tr {
+    padding: 16px 20px;
+    border-top: 1px solid var(--line);
+  }
+  .gs-req tbody tr:first-child {
+    border-top: 0;
+  }
+  .gs-req tbody th,
+  .gs-req td {
+    width: auto;
+    padding: 0;
+    border: 0;
+  }
+  .gs-req td {
+    margin-top: 8px;
+  }
+  .gs-req td::after {
+    content: none;
+  }
+  .gs-req-d::before,
+  .gs-req-g::before {
+    content: attr(data-label) ': ';
+    display: inline;
+    width: auto;
+    height: auto;
+    margin: 0;
+    border-radius: 0;
+    background: none;
+    color: var(--ink3);
+    font-weight: 500;
+  }
+}

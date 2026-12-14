@@ -3,6 +3,7 @@ import { LogoMark } from '@/components/ui/icons';
 import { Wrap } from '@/components/ui/section';
 import type { SiteCopy } from '@/content/types';
 import { HeaderScroll } from './header-scroll';
+import { MobileNav } from './mobile-nav';
 import { ThemeToggle } from './theme-toggle';
 
 export function SiteHeader({ brandName, copy }: { brandName: string; copy: SiteCopy }) {
@@ -32,9 +33,15 @@ export function SiteHeader({ brandName, copy }: { brandName: string; copy: SiteC
         </nav>
         <div className="flex items-center gap-2">
           <ThemeToggle labels={copy.theme} />
-          <ButtonLink href={copy.headerCta.href} size="sm">
+          {/* Below 521px the header CTA moves into the menu (the hero CTA is right below). */}
+          <ButtonLink href={copy.headerCta.href} size="sm" className="max-[520px]:hidden">
             {copy.headerCta.label}
           </ButtonLink>
+          <MobileNav
+            items={copy.nav}
+            cta={copy.headerCta}
+            labels={{ navLabel: copy.navLabel, ...copy.menu }}
+          />
         </div>
       </Wrap>
     </HeaderScroll>

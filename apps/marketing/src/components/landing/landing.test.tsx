@@ -98,3 +98,49 @@ describe('early access shell (form disabled until M5)', () => {
     expect(form).toMatch(/role="status"[^>]*>The waitlist opens here soon\./);
   });
 });
+
+describe('how it works (tabs island)', () => {
+  it('has three tabs, the first selected, each controlling a panel', () => {
+    const tabs = [...html.matchAll(/<button[^>]*role="tab"[^>]*>/g)].map((m) => m[0]);
+    const outer = tabs.filter((t) => !t.includes('gs-step'));
+    expect(outer).toHaveLength(3);
+    expect(outer[0]).toContain('aria-selected="true"');
+    for (const tab of outer) {
+      const panel = /aria-controls="([^"]+)"/.exec(tab)![1];
+      expect(html).toContain(`id="${panel}"`);
+    }
+    expect(outer.filter((t) => t.includes('tabindex="0"'))).toHaveLength(1);
+  });
+
+  it('walks through four steps with exactly one selected', () => {
+    const steps = [...html.matchAll(/<button[^>]*role="tab"[^>]*gs-step[^>]*>/g)].map((m) => m[0]);
+    expect(steps).toHaveLength(4);
+    expect(steps.filter((s) => s.includes('aria-selected="true"'))).toHaveLength(1);
+  });
+
+  it('labels the examples as illustrative, not measured', () => {
+    expect(text).toMatch(/Illustrative example, not a real test result/);
+    expect(text).toMatch(/Illustrative mockups, not test results/);
+  });
+
+  it('compares the six areas the plan changes', () => {
+    for (const area of [
+      'Product requirements',
+      'User journeys',
+      'Business rules',
+      'Backend constraints',
+      'Permissions and access',
+      'Verification',
+    ])
+      expect(html).toMatch(new RegExp(`<th scope="row">${area}</th>`));
+  });
+});
+
+describe('technical proof', () => {
+  it('names a repository source and a check for every excerpt', () => {
+    const section = /<section id="proof"[\s\S]*?<\/section>/.exec(html)?.[0] ?? '';
+    expect(section.match(/<article/g)).toHaveLength(6);
+    expect(section.match(/<dt[^>]*>Source<\/dt>/g)).toHaveLength(6);
+    expect(section.match(/<dt[^>]*>Checked by<\/dt>/g)).toHaveLength(6);
+  });
+});
