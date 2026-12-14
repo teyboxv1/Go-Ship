@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import { BackendPhaseIdSchema } from './backend-content.schema';
 import { IdSchema } from './common.schema';
+import { ApplicationEvidenceSchema } from './backend-evidence.schema';
 
 /* Phase 2, B5: Build Check for backend phases. A test is "passed" only when its output was imported. */
 
@@ -65,6 +66,8 @@ export const BackendCheckSchema = z.object({
   summary: z.string(),
   /** The fix prompt, or the next backend phase when this one passed. */
   fixPrompt: z.string(),
+  /** C3-E: what the run shows per critical rule, and deployment readiness (absent on older checks). */
+  evidence: ApplicationEvidenceSchema.optional(),
 });
 export type BackendCheck = z.infer<typeof BackendCheckSchema>;
 

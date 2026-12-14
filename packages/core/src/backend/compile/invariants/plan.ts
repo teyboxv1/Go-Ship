@@ -3,7 +3,7 @@ import { checkArtifact, exclusionArtifact, referenceArtifact, uniqueArtifact } f
 import { capacityArtifact, derivedArtifact } from './plan-server';
 import { triggerArtifact } from './plan-triggers';
 import { ARTIFACT_KINDS, type C, type InvArtifact, type InvariantPlan } from './types';
-import { withheldReason } from './withheld';
+import { shippedFills, withheldReason } from './withheld';
 
 /*
  * C3-B: which database artifact enforces each typed database rule (`unique`, `check`,
@@ -67,13 +67,18 @@ export function planInvariants(c: C, opts: { all?: boolean } = {}): InvariantPla
         if (!same.legal.some((x) => x.from === m.from && x.to === m.to)) same.legal.push(m);
     }
   };
+  const compiled: [Invariant, InvArtifact][] = [];
   for (const v of dbRules(c)) {
     const got = artifactOf(c, v);
-    if (typeof got === 'string') {
-      uncompiled.push({ id: v.id, reason: got });
-      continue;
-    }
-    const why = withheldReason(c, got);
+    if (typeof got === 'string') uncompiled.push({ id: v.id, reason: got });
+    else compiled.push([v, got]);
+  }
+  const fills = shippedFills(
+    c,
+    compiled.map(([, a]) => a),
+  );
+  for (const [v, got] of compiled) {
+    const why = withheldReason(c, got, fills);
     if (why) withheld.push({ id: v.id, name: got.name, reason: why });
     if (!why || opts.all) add(got);
   }

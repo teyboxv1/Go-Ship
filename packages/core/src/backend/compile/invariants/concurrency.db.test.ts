@@ -5,8 +5,7 @@ import { perfume } from '../../test-fixtures-commerce';
 import { workshop } from '../../test-fixtures-effects';
 import { typedSample } from '../../test-fixtures-typed';
 import { heldOperations } from '../../validate';
-import { SUPABASE_IDENTITY } from '../identity';
-import { invariantPlan, invariantsSql } from '.';
+import { invariantPlan } from '.';
 import { asUser, race, twoConnections, USER_A, USER_B, type Conn } from './test-race';
 
 /*
@@ -42,13 +41,17 @@ const take = (seat: string) => (x: Conn, who: 'a' | 'b') =>
   ]);
 
 describe('T-CONC-1 capacity under two connections (C3-C1)', () => {
-  it('compiles: workshop seat capacity ships, takeSeat stays held; travel stays withheld', () => {
+  it('compiles: workshop seat capacity ships, takeSeat stays held; travel ships (C3-D3)', () => {
     expect(invariantPlan(ws).artifacts.map((a) => a.kind)).toContain('capacity');
     expect(heldOperations(ws).has('takeSeat')).toBe(true);
-    expect(invariantPlan(tr).artifacts.filter((a) => a.kind === 'capacity')).toEqual([]);
-    expect(invariantPlan(tr).withheld.map((w) => w.name)).toContain(
+    // C3-D3: the derived trigger fills `total`, so createBooking no longer fails closed and both
+    // travel artifacts ship (released, with evidence, in rules/c3d3-evidence.ts).
+    expect(invariantPlan(tr).artifacts.map((a) => a.name)).toEqual([
       'goship_capacity_bookings_flight_id',
-    );
+      'goship_derived_bookings_total',
+    ]);
+    expect(invariantPlan(tr).withheld).toEqual([]);
+    expect(heldOperations(tr).has('createBooking')).toBe(false);
   });
 
   it.skipIf(!url)(
@@ -137,31 +140,6 @@ describe('T-CONC-1 capacity under two connections (C3-C1)', () => {
         await a.unsafe('rollback');
         expect(await n(a, stock)).toBe(6);
       });
-    },
-    120_000,
-  );
-
-  it.skipIf(!url)(
-    'travel (test-only compile, never shipped): the last flight seat is taken once',
-    async () => {
-      const all = invariantsSql(tr, SUPABASE_IDENTITY, { all: true }).join('\n');
-      await twoConnections(
-        tr,
-        async (a, b, ids) => {
-          const flight = ids.get('Flight')!;
-          await a.unsafe(`update public.flights set seats_left = 1 where id = $1`, [flight]);
-          const book = (x: Conn) =>
-            x.unsafe(
-              `insert into public.bookings select (jsonb_populate_record(null::public.bookings, to_jsonb(b) || jsonb_build_object('id', gen_random_uuid()))).* from public.bookings b where b.id = $1`,
-              [ids.get('Booking')!],
-            );
-          expect(await race(a, b, book)).toEqual(['ok', '23514']);
-          expect(await n(a, `select seats_left from public.flights where id = '${flight}'`)).toBe(
-            0,
-          );
-        },
-        all,
-      );
     },
     120_000,
   );

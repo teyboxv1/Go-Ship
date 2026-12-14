@@ -4,6 +4,7 @@ import { deny, rowGuard } from './rpc-guards';
 import { snapshotSql } from './rpc-snapshots';
 import { ownerColumn } from './rls';
 import { lit, q } from './sql';
+import { filledExpr, triggerFills } from './invariants/fills';
 
 /*
  * Database-function SQL for rows a create writes with its main row (an order's lines, its address).
@@ -58,11 +59,17 @@ function rowCols(c: C, op: Operation, ne: ContractEntity, n: Nested, src: string
   const taken = cols.map((x) => x.col);
   const snapshots = snapshotSql(c, op, ne, inputs, taken, src, list);
   cols.push(...snapshots.cols);
-  const missing = ne.fields.filter(
-    (f) => !hasDefault(ne, f) && !cols.some((x) => x.col === f.column),
-  );
-  for (const f of missing)
-    cols.push({ col: f.column, expr: `null /* TODO: set ${f.name} on the server */` });
+  const fills = triggerFills(c);
+  const open = ne.fields.filter((f) => !hasDefault(ne, f) && !cols.some((x) => x.col === f.column));
+  // C3-D3: a column a shipped derived trigger fills is the trigger's, not a TODO.
+  const missing = open.filter((f) => !fills.has(`${ne.name}.${f.column}`));
+  for (const f of open) {
+    const t = fills.get(`${ne.name}.${f.column}`);
+    cols.push({
+      col: f.column,
+      expr: t ? filledExpr(t) : `null /* TODO: set ${f.name} on the server */`,
+    });
+  }
   return { cols, complete: missing.length === 0, checks: snapshots.checks };
 }
 

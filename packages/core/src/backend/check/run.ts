@@ -1,16 +1,22 @@
 import type {
+  ApplicationEvidence,
   BackendCheck,
   BackendCheckItem,
   BackendContractContent,
   BackendPhaseId,
   ProjectSnapshot,
+  TestManifest,
   VerificationStatus,
 } from '@go-ship/schemas';
 import type { BackendFile } from '../compile';
 import type { BackendPhase } from '../pack/backend-phases';
+import { applicationEvidence, type Artifacts } from '../evidence';
 import { emitterFor } from '../stacks';
+import { heldOperations } from '../validate/holds';
+import { evidenceItems } from './evidence-items';
+import { finalMessage } from './final-message';
 import type { ProbeInput } from './probes';
-import { unverifiedRuleItems, unverifiedRuleTitles } from './rules-item';
+import { unverifiedRuleItems } from './rules-item';
 import { parseTestOutput } from './test-output';
 
 const ORDER: BackendPhaseId[] = ['data', 'operations', 'flows', 'hardening', 'connect', 'deploy'];
@@ -36,6 +42,10 @@ export interface BackendCheckInput {
   phase: number;
   testOutput?: string;
   now: string;
+  /** C3-E: the pack's test manifest; without it, rules stay unverified as before C3-E. */
+  manifest?: TestManifest;
+  /** Whether this revision's generated SQL passed the SQL gate (deployment readiness). */
+  artifacts?: Artifacts;
 }
 
 /** What to run and what never to loosen, in the chosen stack's own words (S5 gap 32). */
@@ -49,24 +59,12 @@ function stackWords(target: BackendContractContent['target']) {
   };
 }
 
-/** The last phase is done: never "all pass" while critical rules are unverified (C0 task 10). */
-function finalMessage(i: BackendCheckInput): string {
-  const open = unverifiedRuleTitles(i.contract);
-  if (!open.length)
-    return `All ${i.phases.length} backend phases of ${i.projectName} pass Go Ship's checks. Try every journey with two different users and as a signed-out visitor.`;
-  return [
-    `The ${i.phases.length} backend phases of ${i.projectName} are built, but ${open.length} critical rule${open.length > 1 ? 's are' : ' is'} not verified:`,
-    ...open.map((t) => `- ${t}`),
-    '',
-    "On Go Ship's evidence the app is not ready to go live: test each of these rules by hand (two users at once, and the wrong user), and try every journey with two different users and as a signed-out visitor.",
-  ].join('\n');
-}
-
 function fixPrompt(
   i: BackendCheckInput,
   phase: BackendPhase,
   items: BackendCheckItem[],
   passed: boolean,
+  evidence: ApplicationEvidence | undefined,
 ) {
   if (passed) {
     const next = i.phases[i.phase];
@@ -76,7 +74,7 @@ function fixPrompt(
           '',
           next.markdown,
         ].join('\n')
-      : finalMessage(i);
+      : finalMessage(i, evidence);
   }
   const fix = items.filter((x) => x.status === 'failed');
   const words = stackWords(i.contract.target);
@@ -133,9 +131,21 @@ export function runBackendCheck(i: BackendCheckInput): BackendCheck {
     tests,
   };
   const included = new Set(i.phases.map((p) => p.id));
+  const evidence = i.manifest
+    ? applicationEvidence({
+        manifest: i.manifest,
+        snapshot: i.snapshot,
+        output: i.testOutput,
+        source: { kind: 'pasted' },
+        artifacts: i.artifacts ?? 'not_validated',
+        held: [...heldOperations(i.contract)],
+      })
+    : undefined;
   const all = [
     ...(emitterFor(i.contract.target)?.probes(probe) ?? []),
-    ...unverifiedRuleItems(i.contract, [...included]),
+    ...(evidence
+      ? evidenceItems(evidence, [...included])
+      : unverifiedRuleItems(i.contract, [...included])),
   ].filter((x) => included.has(x.phase));
   const items = all.map((x) =>
     ORDER.indexOf(x.phase) > current
@@ -174,7 +184,8 @@ export function runBackendCheck(i: BackendCheckInput): BackendCheck {
     counts,
     passed,
     summary,
-    fixPrompt: fixPrompt(i, phase, items, passed),
+    fixPrompt: fixPrompt(i, phase, items, passed, evidence),
+    ...(evidence ? { evidence } : {}),
   };
 }
 

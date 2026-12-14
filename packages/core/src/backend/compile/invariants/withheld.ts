@@ -5,10 +5,17 @@ import type { C, InvArtifact } from './types';
 
 /*
  * C3-C1 containment (plan §9.5). A capacity or derived artifact is NOT shipped when it governs an
- * operation whose generated write fails closed today: a required column nothing fills (travel
- * createBooking leaves `total` null, so every booking is refused). Shipping the trigger could make
- * that operation start working, which is a release; C3-D releases it explicitly. Such artifacts
+ * operation whose generated write fails closed: a required column nothing fills. Such artifacts
  * are still compiled and proven on a test-only compile (`planInvariants(c, { all: true })`).
+ *
+ * C3-D3 (plan §2.4, §9.7): a required column a compiled `derived` trigger fills on insert is filled
+ * by the server (travel createBooking: `total` is copied from the flight's price). Such a trigger
+ * fills only inside a trusted path (a Go Ship function or the own-server runtime), so a direct
+ * insert by an API role still leaves the column empty and is refused. A fill counts only while its
+ * own artifact ships (a fixpoint: an operation still failing closed for another column withholds
+ * every artifact governing it). Whether the operation may then run is decided by the holds, as for
+ * any operation: `critical-rule-unenforced` for an unshipped capacity rule, and the release
+ * evidence (`rules/c3d3-evidence.ts`) re-checked on the shipped pack.
  */
 
 /** Filled without the caller: an id, a default, a nullable or synced column, the owner, a snapshot. */
@@ -24,8 +31,16 @@ const filledByServer = (e: ContractEntity, f: ContractField) =>
 const named = (f: ContractField, key: string) =>
   f.name === key || camel(f.column) === key || camel(f.column) === `${key}Id`;
 
+/** `Entity.column` keys a shipped derived trigger fills on insert (C3-D3). */
+export type Fills = ReadonlySet<string>;
+const NONE: Fills = new Set();
+
 /** Required columns of `op`'s created rows that neither the input nor the server fills. */
-export function unfilledColumns(c: C, op: Operation): { entity: string; column: string }[] {
+export function unfilledColumns(
+  c: C,
+  op: Operation,
+  fills: Fills = NONE,
+): { entity: string; column: string }[] {
   if (op.effect !== 'create') return [];
   const main = c.entities.find((e) => e.name === op.entities[0]);
   if (!main) return [];
@@ -44,7 +59,10 @@ export function unfilledColumns(c: C, op: Operation): { entity: string; column: 
     e.fields
       .filter(
         (f) =>
-          !filledByServer(e, f) && !set.includes(f.column) && !input.some((key) => named(f, key)),
+          !filledByServer(e, f) &&
+          !fills.has(`${e.name}.${f.column}`) &&
+          !set.includes(f.column) &&
+          !input.some((key) => named(f, key)),
       )
       .map((f) => ({ entity: e.name, column: f.column })),
   );
@@ -61,9 +79,26 @@ function governed(c: C, a: InvArtifact): Operation[] {
 }
 
 /** Why a server-kind artifact is withheld from the shipped pack, or null when it ships. */
-export function withheldReason(c: C, a: InvArtifact): string | null {
+export function withheldReason(c: C, a: InvArtifact, fills: Fills = NONE): string | null {
   if (a.kind !== 'capacity' && a.kind !== 'derived') return null;
-  const closed = governed(c, a).filter((o) => unfilledColumns(c, o).length);
+  const closed = governed(c, a).filter((o) => unfilledColumns(c, o, fills).length);
   if (!closed.length) return null;
-  return `${closed.map((o) => o.id).join(', ')} fails closed today (a required column nothing fills); it is released in C3-D, never by this artifact`;
+  return `${closed.map((o) => o.id).join(', ')} fails closed (a required column nothing fills); this artifact never releases it`;
+}
+
+/** The column a derived snapshot trigger fills on insert, as an `Entity.column` key. */
+export const fillOf = (a: InvArtifact) =>
+  a.kind === 'derived' && a.source.as === 'snapshot' ? [`${a.entity}.${a.column}`] : [];
+
+/**
+ * C3-D3: the columns the shipped derived triggers fill. Starts from every compiled snapshot trigger
+ * and drops those withheld under the current fills until nothing changes (fills only shrink).
+ */
+export function shippedFills(c: C, compiled: InvArtifact[]): Fills {
+  let fills: Fills = new Set(compiled.flatMap(fillOf));
+  for (;;) {
+    const next = new Set(compiled.filter((a) => !withheldReason(c, a, fills)).flatMap(fillOf));
+    if (next.size === fills.size) return fills;
+    fills = next;
+  }
 }

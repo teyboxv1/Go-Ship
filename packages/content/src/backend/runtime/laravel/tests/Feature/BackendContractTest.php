@@ -23,7 +23,8 @@ beforeEach(function () {
     }
 });
 
-it('refuses to serve (503) when the database ledger is at another revision', function () use ($contract) {
+// C3-E: the name carries the revision ([goship rN]), so a run's output is bound to it.
+it("[goship r{$contract['revision']}] refuses to serve (503) when the database ledger is at another revision", function () use ($contract) {
     DB::table('goship_revisions')->update(['revision' => DB::raw('revision + 1000')]);
     foreach ($contract['operations'] as $op) {
         if ($op['exposure'] === 'internal') {

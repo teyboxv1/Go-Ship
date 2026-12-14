@@ -1,6 +1,7 @@
 # ADR-004 — SaaS launch architecture: marketing site, waitlist, hosted app
 
 - **Status:** Proposed (2026-12-13). This needs the owner's approval. The decisions marked _(owner)_ are open.
+- **Amended by:** `docs/adr/005-nestjs-api.md` (2026-12-14). Decision 2 is superseded: the waitlist backend runs in a NestJS app, `apps/api`, and the marketing app imports only `@go-ship/schemas`. Decision 4 is amended: PostgreSQL is the target database for the whole platform and SQLite is transitional. All other decisions stand.
 - **Plan:** `docs/plans/go-ship-saas-launch-master-plan.md`
 - **Baseline:** `main` @ `2d4aa8b`
 
@@ -25,12 +26,12 @@ We want a public waitlist soon, and then an invite-only beta of the real app.
    - `apps/web` (existing): authenticated.
    - Domains: `<root>` for marketing, `app.<root>` for the app, and `docs.<root>` later.
    - The brand name and all URLs come from environment/config (`SITE_URL`, `APP_URL`, brand strings in content), never hard-coded.
-2. **The marketing app may import only `@go-ship/schemas` and the waitlist subpaths.**
+2. _(Superseded by ADR-005: `apps/marketing` imports only `@go-ship/schemas` and calls `apps/api` over HTTPS. The waitlist subpaths are used by `apps/api`.)_ **The marketing app may import only `@go-ship/schemas` and the waitlist subpaths.**
    - The waitlist subpaths are `@go-ship/core/waitlist`, `@go-ship/services/waitlist` and `@go-ship/db/waitlist`.
    - An ESLint block enforces this, so held compiler features, the AI client and project data can't be bundled into the public site.
 3. **The waitlist has its own hosted Postgres database**, separate from the app database.
    - Only `packages/db/src/waitlist/*` touches it, which keeps the "only packages/db touches a DB" rule.
-4. **The app keeps SQLite for the beta**, on a single persistent host with a volume and continuous backup (Litestream to object storage).
+4. _(Amended by ADR-005: PostgreSQL is the target production database for the whole platform, in a database separate from the waitlist's. SQLite is transitional, stays operational until a future product-database track, and no new production persistence is designed around it.)_ **The app keeps SQLite for the beta**, on a single persistent host with a volume and continuous backup (Litestream to object storage).
    - A Postgres migration would turn 152 synchronous call sites async across services, for a beta of tens to hundreds of users on one instance. That's not justified now.
    - Revisit when the app needs more than one instance or more than one region.
 5. **Attachments move to S3-compatible object storage** behind the existing `FileStorage` interface (save and read only).

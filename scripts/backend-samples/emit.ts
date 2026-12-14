@@ -14,8 +14,11 @@ import {
   compileSecurityTap,
   CONTRACT_COMPILER_VERSION,
   securityManifest,
+  supabaseEmitter,
+  TEST_MANIFEST_PATH,
   validateContract,
 } from '../../packages/core/src';
+import { backendContent } from '../../packages/content/src';
 import {
   GRANT_FIXTURES,
   withConfirmedGrants,
@@ -74,6 +77,11 @@ for (const s of RUNS) {
     );
   const manifest = securityManifest(contract, 'supabase', 1, CONTRACT_COMPILER_VERSION);
   writeFileSync(join(out, `${s.name}.security-manifest.json`), JSON.stringify(manifest, null, 2));
+  // C3-E: the pack's test manifest, matched against this run's TAP by security-evidence.ts.
+  const tm = supabaseEmitter
+    .files(contract, 1, backendContent.runtime)
+    .find((f) => f.path === TEST_MANIFEST_PATH);
+  if (tm) writeFileSync(join(out, `${s.name}.test-manifest.json`), tm.content);
   console.log(
     `${s.name}: ${contract.entities.length} tables, ${contract.validation.length} checks`,
   );

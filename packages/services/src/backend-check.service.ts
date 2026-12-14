@@ -1,11 +1,13 @@
-import { DomainError, emitterFor, runBackendCheck } from '@go-ship/core';
+import { DomainError, emitterFor, runBackendCheck, TEST_MANIFEST_PATH } from '@go-ship/core';
 import { ScanError } from '@go-ship/ingest';
 import {
   CheckBackendInputSchema,
   ProjectIdInputSchema,
+  TestManifestSchema,
   type ProjectSnapshot,
 } from '@go-ship/schemas';
 import { latestBackendPack } from './backend-pack.service';
+import { validateSql } from './backend-sql-gate';
 import { assertAllowedRoot } from './build-check.service';
 import type { ServiceContext } from './context';
 import { logged, parseInput, requireProject } from './shared';
@@ -59,6 +61,12 @@ export function checkBackend(ctx: ServiceContext, raw: unknown) {
         ctx.content.toolProfiles.find((t) => t.id === (input.toolId ?? project.targetTool))?.name ??
         'your AI coding tool';
       const emitter = emitterFor(contract.target);
+      // C3-E: the manifest Go Ship computed for the stored revision (never the project's copy).
+      const shippedManifest = pack.files.find((f) => f.path === TEST_MANIFEST_PATH);
+      const manifest = shippedManifest
+        ? TestManifestSchema.parse(JSON.parse(shippedManifest.content))
+        : undefined;
+      const gate = await validateSql(ctx, contract);
       const testCommand = pack.stack.testCommand;
       const check = runBackendCheck({
         id: ctx.ids.next('bck'),
@@ -77,6 +85,8 @@ export function checkBackend(ctx: ServiceContext, raw: unknown) {
         phase,
         testOutput: input.testOutput,
         now: ctx.now(),
+        manifest,
+        artifacts: gate.status,
       });
       ctx.repos.backendChecks.insert(check);
       return {
