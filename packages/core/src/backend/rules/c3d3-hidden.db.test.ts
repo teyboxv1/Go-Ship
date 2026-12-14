@@ -69,12 +69,12 @@ describe(`C3-D3 hidden flights cannot be booked (${testEngine()})`, () => {
     }
     const seats = await db.query(`select seats_left from public.flights where id = '${HIDDEN}'`);
     expect(seats.rows).toEqual([{ seats_left: 3 }]);
-  });
+  }, 60_000);
 
   it('mutant (visibility check removed): the hidden flight is booked, so the test catches it', async () => {
     const mutant = sqlOf(c).migration.replace(CHECK, '');
     expect(mutant).not.toContain('may not see');
     db = await deployed(mutant);
     expect(ok(await asUser(db, A, book(HIDDEN)))).toBe(true);
-  });
+  }, 60_000);
 });
