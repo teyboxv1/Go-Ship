@@ -99,7 +99,9 @@ function exclusionTests(a: A<'exclusion'>, x: Ctx): RuleCase[] {
     // timestamp plus the day count `len` does not exist); an overlap is one day later.
     // (one-day fixture ranges: the overlapping copy starts the same day)
     const shift = a.dates ? `${days}` : `interval '${days} days ${minutes} minutes'`;
-    const start = `${q(a.start)} + ${shift}${after ? ` + ${len}` : ''}`;
+    // Back to back: inclusive dates start the day after the other ends.
+    const next = after ? ` + ${len}${a.inclusive ? ' + 1' : ''}` : '';
+    const start = `${q(a.start)} + ${shift}${next}`;
     return copyRow(x.e, x.id, x.fresh(), { ...on, [a.start]: start, [a.end]: `${start} + ${len}` });
   };
   const overlap = (d: number) => `${row(d, 0)}; ${row(d, 30)}`;

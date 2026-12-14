@@ -47,6 +47,8 @@ export type InvArtifact = Base &
         active: Where | null;
         /** V1 (C5): date columns compare a `daterange`. */
         dates: boolean;
+        /** V1 (C5): inclusive dates: the end day is booked too. */
+        inclusive: boolean;
       }
     | { kind: 'reference'; column: string; to: string }
     | { kind: 'immutable'; rules: { id: string; columns: string[]; after: Where | null }[] }

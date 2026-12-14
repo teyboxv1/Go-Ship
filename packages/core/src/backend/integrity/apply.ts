@@ -1,6 +1,7 @@
 import type { BuildSpecContent, ColumnCheck, ContractEntity } from '@go-ship/schemas';
 import type { Overlap } from '../draft-parse';
 import { isMiss, resolveColumn, resolveEntity, unresolvedIssue } from '../resolve';
+import { inclusiveRange } from '../compile/range';
 import { parseCheck, parseDerived } from './parse';
 
 const addCheck = (e: ContractEntity, c: ColumnCheck) => {
@@ -50,7 +51,9 @@ export function addExclusion(entities: ContractEntity[], o: Overlap, source: str
     ignoreStatuses: (status?.enumValues ?? []).filter((v) => INACTIVE.test(v)),
     source,
   });
-  addCheck(e, { kind: 'compare', column: o.start, op: '<', other: end, source });
+  // V1 (C5): inclusive dates may start and end on the same day.
+  const op = inclusiveRange(e, o.start, end) ? '<=' : '<';
+  addCheck(e, { kind: 'compare', column: o.start, op, other: end, source });
 }
 
 /** The AI's `checks` and `derived` lines → CHECK constraints and calculated columns. */
@@ -95,7 +98,13 @@ export function checksFromNotes(entities: ContractEntity[], spec: BuildSpecConte
       if (!sf.notes || !(LENGTH_NOTE.test(sf.notes) || RANGE_NOTE.test(sf.notes))) continue;
       const r = resolveColumn(e, sf.name);
       if (isMiss(r) || !r.field) {
-        issues.push(unresolvedIssue(`limit in the notes of ${se.name}.${sf.name}`, isMiss(r) ? r : null, e.name));
+        issues.push(
+          unresolvedIssue(
+            `limit in the notes of ${se.name}.${sf.name}`,
+            isMiss(r) ? r : null,
+            e.name,
+          ),
+        );
         continue;
       }
       const f = r.field;

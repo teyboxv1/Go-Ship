@@ -1,5 +1,5 @@
 import { uniqueColumns } from '../../resolve';
-import { dateRange } from '../range';
+import { dateRange, inclusiveRange } from '../range';
 import { checkSpec, exclusionSpec } from '../../typing/structure';
 import { uniqueName } from '../sql';
 import { ident } from './names';
@@ -72,6 +72,7 @@ export function exclusionArtifact(c: C, id: string, s: Spec<'exclusion'>): InvAr
     end,
     active,
     dates: dateRange(e, start),
+    inclusive: inclusiveRange(e, start, end),
     name,
     reused: !!x,
   };

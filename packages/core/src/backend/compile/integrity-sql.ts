@@ -6,7 +6,7 @@ import type {
 } from '@go-ship/schemas';
 import { noExecute } from './helpers-sql';
 import type { Identity } from './identity';
-import { dateRange, rangeSql } from './range';
+import { dateRange, inclusiveRange, rangeSql } from './range';
 
 const q = (id: string) => `"${id.replace(/"/g, '""')}"`;
 const lit = (s: string) => `'${s.replace(/'/g, "''")}'`;
@@ -40,7 +40,7 @@ export function exclusionSql(e: ContractEntity, x: Exclusion): string {
     x.statusColumn && x.ignoreStatuses.length
       ? ` where (${q(x.statusColumn)} not in (${x.ignoreStatuses.map(lit).join(', ')}))`
       : '';
-  return `  constraint ${q(exclusionName(e, x))} exclude using gist (${q(x.resource)} with =, ${rangeSql(dateRange(e, x.start), q(x.start), q(x.end))} with &&)${where}`;
+  return `  constraint ${q(exclusionName(e, x))} exclude using gist (${q(x.resource)} with =, ${rangeSql(dateRange(e, x.start), q(x.start), q(x.end), inclusiveRange(e, x.start, x.end))} with &&)${where}`;
 }
 
 /** Unique ignoring case (emails): `Ali@x.com` and `ali@x.com` are the same person. */
