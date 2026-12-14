@@ -15,6 +15,7 @@ export default defineConfig({
             'packages/*/src/**/*.test.ts',
             'apps/mcp-server/test/**/*.test.ts',
             'tests/**/*.test.ts',
+            'scripts/ci-local/*.test.ts',
           ],
         },
       },

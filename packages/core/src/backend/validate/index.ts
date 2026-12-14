@@ -14,7 +14,8 @@ import { indexes, migrationSafety } from './schema-checks';
 import { narrowedFindings } from './security-changes';
 import { ruleHoldFinding, unenforcedFor } from '../rules/unenforced';
 import { unenforcedTransactionHolds } from '../rules/transaction-holds';
-import { heldOperations } from './holds';
+import { heldOperations, withoutHeld } from './holds';
+import { shippedRuleHolds } from './invariants';
 import { carryCritical, typeRules } from '../typing';
 
 /** Rule holds of held operations not marked yet (activation marks the ones it holds itself). */
@@ -95,10 +96,13 @@ export function validateContract(
   };
   // R-D: last, on the final policies and holds: a direct write one shared column grant cannot keep
   // to each role's own fields is held (holding only narrows).
-  return {
+  const done = {
     ...transaction,
     validation: [...transaction.validation, ...directFieldHolds(transaction)],
   };
+  // C3-D2 (E1): a table rule C0 counted as enforced by a C3-B artifact must be enforced by the
+  // pack actually shipped (the final contract without its held operations); otherwise it blocks.
+  return shippedRuleHolds(done, withoutHeld(done));
 }
 
 export { contractBlocked, heldOperations, operationBlocks, withoutHeld } from './holds';

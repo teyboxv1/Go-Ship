@@ -15,3 +15,4 @@ backend-samples-out/
 .tmp-ts/
 .tmp-laravel/
 apps/marketing/tsconfig.tsbuildinfo
+.ci-local/

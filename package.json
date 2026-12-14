@@ -13,7 +13,8 @@
     "format:check": "prettier --check .",
     "check": "pnpm typecheck && pnpm lint && pnpm test",
     "mcp": "pnpm --filter @go-ship/mcp-server start",
-    "dev": "pnpm --filter @go-ship/web dev"
+    "dev": "pnpm --filter @go-ship/web dev",
+    "ci:local": "tsx scripts/ci-local/index.ts"
   },
   "devDependencies": {
     "@electric-sql/pglite": "0.5.13",

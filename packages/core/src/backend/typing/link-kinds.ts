@@ -1,4 +1,5 @@
 import type { Condition, Grant, RuleKind, RuleSpec } from '@go-ship/schemas';
+import { confirmedMeaning, grantGap } from './grant-evidence';
 import {
   csv,
   entityNamed,
@@ -20,7 +21,8 @@ import {
  * A grant link counts only through confirmed C2 grants that carry the rule's scope as typed data
  * (an own/member path, or a state condition for a slice). A table name, a policy that exists or a
  * sentence is never enough: without such a grant the rule stays unresolved and its operations
- * stay held. Whether the grant is enforceable on the stack is checked again on release (C3-D).
+ * stay held. C3-D2: the grant must also be confirmed for its current meaning and enforced, for
+ * every operation and role the rule governs (`grant-evidence.ts`).
  */
 
 type Spec<K extends RuleSpec['kind']> = Extract<RuleSpec, { kind: K }>;
@@ -28,8 +30,8 @@ type Spec<K extends RuleSpec['kind']> = Extract<RuleSpec, { kind: K }>;
 const GRANT =
   /^\s*([\w,\s]+?)\s+(read|create|update|delete)(?:\s+(own|member|all))?(?:\s+where\s+(\w+)\s+in\s+(.+?))?\s*$/i;
 
-const confirmed = (g: Grant) =>
-  g.status === 'confirmed' && !!g.confirmation && g.confirmation.choice !== 'denied';
+/** C3-D2: confirmed for exactly its current meaning (plan §9.3), never a stored flag alone. */
+const confirmed = confirmedMeaning;
 
 /** The grant's typed conditions keep rows to these states of the field. */
 function slices(g: Grant, field: string, values: string[]) {
@@ -80,6 +82,9 @@ export function grantLink(c: C, line: string): Got<Spec<'grant'>> {
       return miss(
         `no confirmed permission on ${e.ok.name} (${action}${scope ? ` ${scope}` : ''}${where.ok ? ` where ${where.ok.field.field} in ${where.ok.in.join(', ')}` : ''}) enforces it yet`,
       );
+    // C3-D2 (plan §2.3): enforced on this stack, for every operation and role the rule governs.
+    const gap = grantGap(c, e.ok.name, action, found);
+    if (gap) return miss(gap);
     entities.push(e.ok.name);
     for (const g of found) ids.add(g.id);
   }
