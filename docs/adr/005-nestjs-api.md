@@ -67,3 +67,14 @@
 
 - **Same-origin Vercel rewrite from marketing to the API.** The API would see the proxy's IP. Vercel can't add a secret header to an external rewrite, so the client-IP header can't be trusted for rate limiting. Kept for the product app, where the proxy is our own `apps/web` server.
 - **A Nest app per bounded context** (microservices). Out of scope.
+
+## Addendum: M3B toolchain spike result (2026-12-14)
+
+**Outcome: the proposed path holds; the SWC fallback is not needed.** Verified with NestJS 12.6.3, `@nestjs/platform-fastify` 12.6.3 (Fastify 5.12.8), `@nestjs/swagger` 12.1.3, esbuild 0.28.2, vitest 5.0.5 (rolldown/oxc transform) and Node 22+.
+
+- **Decorators:** `apps/api/tsconfig.json` sets `experimentalDecorators` without `emitDecoratorMetadata`. esbuild, tsx and vitest's oxc transform all read it and emit legacy decorators; none emits `design:paramtypes`.
+- **DI:** class providers (`@Inject(Class)`) and token providers (`@Inject(API_CONFIG)`) resolve under vitest and in the bundle (`explicit-inject.test.ts`).
+- **Spike finding:** without metadata, Nest does **not** fail on a missing `@Inject`. It silently passes `undefined`. The plan's "a missing `@Inject` fails the module tests" was therefore not automatic. `explicit-inject.test.ts` now walks every provider and controller of the running app and fails if a class has more constructor parameters than `@Inject` tokens. A fixture proves the check catches an omission.
+- **OpenAPI:** `@nestjs/swagger` builds the document without metadata when schemas are given explicitly (`@ZodBody`, `@ApiOkResponse({ schema })`, both from `z.toJSONSchema`). The document is served as JSON only; no Swagger UI or `@fastify/static`.
+- **Build:** `apps/api/build.mjs` bundles `src/main.ts` to `dist/public.js` (ESM; `@go-ship/*` bundled, other packages external) and writes `dist/public.meta.json`. The bundle boots and answers `GET /health` (`apps/api/scripts/smoke.mjs`).
+- **Fastify body parsing:** Nest's body parser is off (`bodyParser: false`), so Fastify's JSON parser enforces the 4 KB limit; the `text/plain` parser is removed. Parser errors reach the global exception filter.

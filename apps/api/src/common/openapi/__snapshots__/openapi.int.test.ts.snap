@@ -1,0 +1,53 @@
+// Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
+
+exports[`OpenAPI > serves the public profile document (snapshot) 1`] = `
+{
+  "components": {
+    "schemas": {},
+  },
+  "info": {
+    "contact": {},
+    "description": "Public profile: the only routes this deployment serves.",
+    "title": "Go Ship API",
+    "version": "1",
+  },
+  "openapi": "3.0.0",
+  "paths": {
+    "/health": {
+      "get": {
+        "operationId": "HealthController_check",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "status": {
+                      "enum": [
+                        "ok",
+                      ],
+                      "type": "string",
+                    },
+                  },
+                  "required": [
+                    "status",
+                  ],
+                  "type": "object",
+                },
+              },
+            },
+            "description": "The process is up.",
+          },
+        },
+        "tags": [
+          "health",
+        ],
+      },
+    },
+  },
+  "servers": [],
+  "tags": [],
+}
+`;
