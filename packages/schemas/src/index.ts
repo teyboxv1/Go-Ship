@@ -37,3 +37,5 @@ export * from './backend-contract-v4.schema';
 export * from './backend-stored-draft.schema';
 export * from './backend-content.schema';
 export * from './backend-check.schema';
+export * from './waitlist.schema';
+export * from './waitlist-requests.schema';

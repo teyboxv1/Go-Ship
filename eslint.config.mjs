@@ -62,6 +62,25 @@ export default tseslint.config(
       { from: 'node:*', message: 'core is pure — no Node I/O.' },
     ]),
   },
+  // @go-ship/core/waitlist is self-contained (ADR-004, marketing plan §6.3): only @go-ship/schemas
+  // and its own files. No other core module, no compiler or product code, no Node APIs.
+  {
+    files: ['packages/core/src/waitlist/**'],
+    ignores: ['**/*.test.ts'],
+    rules: {
+      'no-restricted-imports': [
+        'error',
+        {
+          patterns: [
+            { regex: '^\\.\\./', message: 'core/waitlist may not reach into the rest of core.' },
+            { regex: '^@go-ship/(?!schemas$)', message: 'core/waitlist may import only @go-ship/schemas.' },
+            { group: [LAYERS.sdk.from], message: LAYERS.sdk.message },
+            { group: ['node:*'], message: 'core is pure — no Node I/O.' },
+          ],
+        },
+      ],
+    },
+  },
   {
     files: ['packages/ai/src/**'],
     rules: restrict([LAYERS.services, LAYERS.db, LAYERS.core, LAYERS.content, LAYERS.sqlite]),
