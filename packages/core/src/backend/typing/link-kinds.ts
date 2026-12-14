@@ -30,6 +30,15 @@ type Spec<K extends RuleSpec['kind']> = Extract<RuleSpec, { kind: K }>;
 const GRANT =
   /^\s*([\w,\s]+?)\s+((?:read|create|update|delete)(?:\s*,\s*(?:read|create|update|delete))*)(?:\s+(own|member|all))?(?:\s+where\s+(\w+)\s+in\s+(.+?))?\s*$/i;
 
+/**
+ * V1: the actions a drafted permission rule names (`Tool create, update own` → create, update),
+ * or null when it is not a well-formed grant line. A rule naming no `read` limits writes only.
+ */
+export function grantActions(line: string): string[] | null {
+  const m = GRANT.exec(line);
+  return m ? csv(m[2]!).map((a) => a.toLowerCase()) : null;
+}
+
 /** C3-D2: confirmed for exactly its current meaning (plan §9.3), never a stored flag alone. */
 const confirmed = confirmedMeaning;
 

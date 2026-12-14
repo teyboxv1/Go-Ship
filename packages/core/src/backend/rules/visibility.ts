@@ -1,5 +1,6 @@
 import type { BackendContractContent, ContractEntity, Invariant, Policy } from '@go-ship/schemas';
 import { isMiss, resolveEntity, resolveLocation } from '../resolve';
+import { grantActions } from '../typing/link-kinds';
 import { locationOps } from './critical';
 
 /*
@@ -37,10 +38,20 @@ function ruleTables(c: C, v: Invariant): Array<{ entity: ContractEntity; columns
     .map((entity) => ({ entity, columns: [] }));
 }
 
+/**
+ * V1: an `rls` rule its draft writes as a permission on writes only (`Tool create, update own`)
+ * does not limit who sees rows. Any other rule (untyped, unparsable, or naming read) still does.
+ */
+function writeOnly(v: Invariant): boolean {
+  if (v.drafted?.kind !== 'grant') return false;
+  const actions = grantActions(v.drafted.spec);
+  return !!actions && !actions.includes('read');
+}
+
 /** Entity name → the `rls` rules that limit who sees its rows. */
 export function visibilityRules(c: C): Map<string, VisibilityRule[]> {
   const out = new Map<string, VisibilityRule[]>();
-  for (const v of c.invariants.filter((x) => x.enforcement === 'rls'))
+  for (const v of c.invariants.filter((x) => x.enforcement === 'rls' && !writeOnly(x)))
     for (const t of ruleTables(c, v))
       out.set(t.entity.name, [...(out.get(t.entity.name) ?? []), { rule: v, columns: t.columns }]);
   return out;
