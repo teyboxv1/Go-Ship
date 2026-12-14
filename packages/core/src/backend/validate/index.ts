@@ -16,6 +16,7 @@ import { ruleHoldFinding, unenforcedFor } from '../rules/unenforced';
 import { unenforcedTransactionHolds } from '../rules/transaction-holds';
 import { heldOperations, withoutHeld } from './holds';
 import { shippedRuleHolds } from './invariants';
+import { filledReleaseHolds } from '../rules/c3d3-evidence';
 import { carryCritical, typeRules } from '../typing';
 
 /** Rule holds of held operations not marked yet (activation marks the ones it holds itself). */
@@ -102,7 +103,10 @@ export function validateContract(
   };
   // C3-D2 (E1): a table rule C0 counted as enforced by a C3-B artifact must be enforced by the
   // pack actually shipped (the final contract without its held operations); otherwise it blocks.
-  return shippedRuleHolds(done, withoutHeld(done));
+  const proven = shippedRuleHolds(done, withoutHeld(done));
+  // C3-D3: an operation a shipped derived trigger makes runnable is held unless every rule it
+  // depends on is proven in the shipped pack (artifact, marker, bound refusal case).
+  return filledReleaseHolds(proven, withoutHeld(proven));
 }
 
 export { contractBlocked, heldOperations, operationBlocks, withoutHeld } from './holds';

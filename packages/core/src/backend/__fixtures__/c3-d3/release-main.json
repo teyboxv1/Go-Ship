@@ -1,0 +1,311 @@
+{
+  "barber": {
+    "artifacts": ["appointments_barber_id_starts_at_no_overlap"],
+    "withheld": [],
+    "state": {
+      "blocked": [],
+      "held": {
+        "confirmAppointment": ["unresolved-permission"]
+      },
+      "free": ["listBarbers", "createAppointment"]
+    }
+  },
+  "travel": {
+    "artifacts": [],
+    "withheld": [],
+    "state": {
+      "blocked": [],
+      "held": {},
+      "free": ["searchFlights", "createBooking", "handlePaymentWebhook"]
+    }
+  },
+  "perfume": {
+    "artifacts": [],
+    "withheld": [],
+    "state": {
+      "blocked": [],
+      "held": {
+        "getSalesTotals": ["unresolved-permission"],
+        "placeOrder": ["critical-rule-unenforced"]
+      },
+      "free": ["browsePerfumes", "getMyProfile"]
+    }
+  },
+  "marketplace": {
+    "artifacts": [],
+    "withheld": [],
+    "state": {
+      "blocked": [],
+      "held": {
+        "browseListings": ["unresolved-permission"],
+        "makeOffer": ["linked-row-unreadable"]
+      },
+      "free": []
+    }
+  },
+  "coffee": {
+    "artifacts": [],
+    "withheld": [],
+    "state": {
+      "blocked": [],
+      "held": {},
+      "free": ["listMenu", "placeOrder"]
+    }
+  },
+  "clinic": {
+    "artifacts": ["visits_clinic_id_starts_at_no_overlap", "reviews_stars_range"],
+    "withheld": [],
+    "state": {
+      "blocked": [],
+      "held": {
+        "finishVisit": ["unresolved-permission"]
+      },
+      "free": ["listClinics", "listMyVisits", "bookVisit", "changeVisitReason", "addReview"]
+    }
+  },
+  "marketplace-sellers": {
+    "artifacts": [],
+    "withheld": [],
+    "state": {
+      "blocked": [],
+      "held": {
+        "browseListings": ["unresolved-permission"],
+        "makeOffer": ["linked-row-unreadable"]
+      },
+      "free": [
+        "createListing",
+        "updateListing",
+        "markSold",
+        "updateStore",
+        "listStoreOffers",
+        "listStoreListings"
+      ]
+    }
+  },
+  "barber-grants": {
+    "artifacts": ["appointments_barber_id_starts_at_no_overlap"],
+    "withheld": [],
+    "state": {
+      "blocked": [],
+      "held": {},
+      "free": ["listBarbers", "createAppointment", "confirmAppointment"]
+    }
+  },
+  "perfume-grants": {
+    "artifacts": [
+      "goship_capacity_order_items_perfume_id",
+      "goship_derived_order_items_unit_price"
+    ],
+    "withheld": [],
+    "state": {
+      "blocked": [],
+      "held": {
+        "getSalesTotals": ["unresolved-permission"]
+      },
+      "free": ["browsePerfumes", "getMyProfile", "placeOrder"]
+    }
+  },
+  "marketplace-grants": {
+    "artifacts": [],
+    "withheld": [],
+    "state": {
+      "blocked": [],
+      "held": {
+        "browseListings": ["unresolved-permission"],
+        "makeOffer": ["linked-row-unreadable"]
+      },
+      "free": [
+        "createListing",
+        "updateListing",
+        "markSold",
+        "updateStore",
+        "listStoreOffers",
+        "listStoreListings"
+      ]
+    }
+  },
+  "barber-revoked": {
+    "artifacts": ["appointments_barber_id_starts_at_no_overlap"],
+    "withheld": [],
+    "state": {
+      "blocked": [],
+      "held": {
+        "confirmAppointment": ["unresolved-permission"],
+        "createAppointment": ["grant-revoked"],
+        "listBarbers": ["grant-revoked"]
+      },
+      "free": []
+    }
+  },
+  "barber-partial": {
+    "artifacts": ["appointments_barber_id_starts_at_no_overlap"],
+    "withheld": [],
+    "state": {
+      "blocked": [],
+      "held": {},
+      "free": ["listBarbers", "createAppointment", "confirmAppointment"]
+    }
+  },
+  "barber-typed": {
+    "artifacts": ["appointments_barber_id_starts_at_no_overlap"],
+    "withheld": [],
+    "state": {
+      "blocked": [],
+      "held": {
+        "confirmAppointment": ["unresolved-permission"]
+      },
+      "free": ["listBarbers", "createAppointment"]
+    }
+  },
+  "travel-typed": {
+    "artifacts": [],
+    "withheld": ["goship_capacity_bookings_flight_id", "goship_derived_bookings_total"],
+    "state": {
+      "blocked": [],
+      "held": {},
+      "free": ["searchFlights", "createBooking", "handlePaymentWebhook"]
+    }
+  },
+  "perfume-typed": {
+    "artifacts": [
+      "goship_capacity_order_items_perfume_id",
+      "goship_derived_order_items_unit_price"
+    ],
+    "withheld": [],
+    "state": {
+      "blocked": [],
+      "held": {
+        "getSalesTotals": ["unresolved-permission"]
+      },
+      "free": ["browsePerfumes", "getMyProfile", "placeOrder"]
+    }
+  },
+  "marketplace-typed": {
+    "artifacts": [],
+    "withheld": [],
+    "state": {
+      "blocked": [],
+      "held": {
+        "browseListings": ["unresolved-permission"],
+        "makeOffer": ["linked-row-unreadable"]
+      },
+      "free": []
+    }
+  },
+  "coffee-typed": {
+    "artifacts": [],
+    "withheld": [],
+    "state": {
+      "blocked": [],
+      "held": {},
+      "free": ["listMenu", "placeOrder"]
+    }
+  },
+  "clinic-typed": {
+    "artifacts": ["visits_clinic_id_starts_at_no_overlap", "reviews_stars_range"],
+    "withheld": [],
+    "state": {
+      "blocked": [],
+      "held": {
+        "finishVisit": ["unresolved-permission"]
+      },
+      "free": ["listClinics", "listMyVisits", "bookVisit", "changeVisitReason", "addReview"]
+    }
+  },
+  "review-typed": {
+    "artifacts": ["reviews_manuscript_id_reviewer_id_key", "reviews_score_range"],
+    "withheld": [],
+    "state": {
+      "blocked": [],
+      "held": {
+        "assignReviewer": ["effect-unsupported", "unresolved-permission"],
+        "decideManuscript": ["critical-rule-unenforced", "unresolved-permission"],
+        "listAssigned": ["unresolved-permission"],
+        "submitReview": ["critical-rule-unenforced", "linked-row-unreadable"]
+      },
+      "free": ["submitManuscript", "listMyManuscripts"]
+    }
+  },
+  "huddle-typed": {
+    "artifacts": ["presences_session_id_participant_id_key"],
+    "withheld": [],
+    "state": {
+      "blocked": ["invariant-unenforced:INV-3"],
+      "held": {
+        "joinSession": ["unresolved-permission"],
+        "listSignals": ["critical-rule-unenforced", "unresolved-permission"],
+        "openSession": ["unresolved-permission"],
+        "sendSignal": ["critical-rule-unenforced", "unresolved-permission"]
+      },
+      "free": ["closeExpiredSessions"]
+    }
+  },
+  "workflow-typed": {
+    "artifacts": [
+      "goship_immutable_document_versions",
+      "approvals_version_id_approver_rule_key",
+      "workflow_states_workflow_id_name_rule_key"
+    ],
+    "withheld": [],
+    "state": {
+      "blocked": [],
+      "held": {
+        "approveVersion": ["unresolved-permission"],
+        "defineState": ["unresolved-permission"],
+        "listDocuments": ["unresolved-permission"],
+        "moveDocument": ["critical-rule-unenforced", "unresolved-permission"],
+        "saveVersion": ["unresolved-permission"]
+      },
+      "free": []
+    }
+  },
+  "grove-typed": {
+    "artifacts": ["pledges_sapling_id_when_status_key", "saplings_species_length"],
+    "withheld": [],
+    "state": {
+      "blocked": [],
+      "held": {
+        "listSaplings": ["unresolved-permission"],
+        "pledgeSapling": ["unresolved-permission"]
+      },
+      "free": []
+    }
+  },
+  "facility-typed": {
+    "artifacts": ["reservations_equipment_id_starts_at_no_overlap"],
+    "withheld": [],
+    "state": {
+      "blocked": [],
+      "held": {},
+      "free": [
+        "listEquipment",
+        "reserveEquipment",
+        "cancelReservation",
+        "grantAccess",
+        "recordInspection",
+        "sendInspectionReminders"
+      ]
+    }
+  },
+  "workshop-typed": {
+    "artifacts": ["goship_transition_tasks_status", "goship_capacity_seat_takings_seat_id"],
+    "withheld": [],
+    "state": {
+      "blocked": [],
+      "held": {
+        "submitReview": ["effect-unsupported"],
+        "takeSeat": ["linked-row-unreadable"]
+      },
+      "free": [
+        "listTasks",
+        "createTask",
+        "renameTask",
+        "removeTask",
+        "completeTask",
+        "createInvoice",
+        "openInvoice",
+        "frobTask"
+      ]
+    }
+  }
+}
