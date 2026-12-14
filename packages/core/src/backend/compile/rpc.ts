@@ -18,6 +18,7 @@ import { ownerColumn } from './rls';
 import { PRE_DECLARE, preconditionSql } from './preconditions/rpc';
 import { idempotencyLines } from './rpc-idempotency';
 import { lit, q } from './sql';
+import { filledExpr, triggerFills } from './invariants/fills';
 
 type C = BackendContractContent;
 
@@ -106,11 +107,17 @@ function body(c: C, op: Operation, e: ContractEntity) {
     cols.map((x) => x.col),
   );
   cols.push(...snapshots.cols);
-  const missing = e.fields.filter(
-    (f) => !hasDefault(e, f) && !cols.some((x) => x.col === f.column),
-  );
-  for (const f of missing)
-    cols.push({ col: f.column, expr: `null /* TODO: set ${f.name} on the server */` });
+  const fills = triggerFills(c);
+  const open = e.fields.filter((f) => !hasDefault(e, f) && !cols.some((x) => x.col === f.column));
+  // C3-D3: a column a shipped derived trigger fills is the trigger's, not a TODO.
+  const missing = open.filter((f) => !fills.has(`${e.name}.${f.column}`));
+  for (const f of open) {
+    const t = fills.get(`${e.name}.${f.column}`);
+    cols.push({
+      col: f.column,
+      expr: t ? filledExpr(t) : `null /* TODO: set ${f.name} on the server */`,
+    });
+  }
   const pre = preconditionSql(c, op);
   return {
     kind: 'insert' as const,

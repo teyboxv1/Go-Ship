@@ -1,6 +1,7 @@
 import type { BackendContractContent, ContractEntity } from '@go-ship/schemas';
 import { camel, snake } from '../../names';
 import { ownerColumn } from '../../resolve';
+import { triggerFills } from '../../compile/invariants/fills';
 import { listRule, writeRule } from './rule-templates';
 import { runtimeContract } from './runtime-contract';
 
@@ -19,11 +20,16 @@ export const TS_DEPENDENCIES = {
   devDependencies: { vitest: '5.1.0', '@electric-sql/pglite': '0.5.13', tsx: '4.21.0' },
 };
 
-/** Required columns a create cannot fill from its inputs: a business rule must set them. */
+/**
+ * Required columns a create cannot fill from its inputs: a business rule must set them. C3-D3: a
+ * column a shipped derived trigger fills is not one (the trigger sets it on the runtime's write).
+ */
 export function unfilled(c: BackendContractContent, e: ContractEntity, inputs: string[]) {
   const owner = ownerColumn(e) || undefined;
+  const fills = triggerFills(c);
   return e.fields.filter(
     (f) =>
+      !fills.has(`${e.name}.${f.column}`) &&
       !f.nullable &&
       !f.derived &&
       !f.snapshotOf &&

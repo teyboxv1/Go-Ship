@@ -2,6 +2,7 @@ import type { BackendContractContent } from '@go-ship/schemas';
 import { CONTRACT_COMPILER_VERSION } from './contract';
 import { validateContract } from './validate';
 import { compilerSecurityNotes } from './upgrade-notes';
+import { releaseNotes } from './release-notes';
 import { finding } from './validate/finding';
 import { securityChanges } from './validate/security-changes';
 
@@ -41,6 +42,7 @@ export function upgradeContract(
   const changes = [
     ...securityChanges(stored, next),
     ...compilerSecurityNotes(stored.compilerVersion, next),
+    ...releaseNotes(stored.compilerVersion, next),
   ];
   // Narrowed policies are already pass-11 findings; newly held operations and the compiler's own
   // new protections (C2-D) are added so the stored revision alone carries its security update.
