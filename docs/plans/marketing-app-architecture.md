@@ -429,6 +429,18 @@ create table invite_claims (
 - Each returns the minimum needed (ids or states). **None returns a list of entries.**
 - This is the same pattern Go Ship's own generator uses (definer RPCs plus pgTAP).
 
+### 7.4a Domain rules fixed in M3 (`@go-ship/core/waitlist`)
+
+M4 functions and M5 services must follow these; the unit tests in `packages/core/src/waitlist` pin them.
+
+- **Email key:** trim, NFC, lowercase; no Gmail dot or `+tag` folding; the domain is stored in A-label (punycode) form via the WHATWG URL host parser, so `bücher.de` and `xn--bcher-kva.de` are one key; the local part must be ASCII. IP literals, single-label domains and trailing dots are rejected.
+- **Statuses:** `pending → verified → invited → joined` only. No other move, no way back. Deletion is not a status.
+- **Tokens:** 32 random bytes as 43-character base64url in links. A token is accepted only for its own purpose and only on the statuses its purpose allows (`verify`: pending; `manage`: verified, invited, joined; `delete`: any; `invite`: invited). Expiry is exclusive (`now >= expires_at` is expired). **One live token per entry and purpose:** issuing one marks every earlier one of that purpose used, which is also how `manage` is rotated.
+- **Registration:** a suppressed address stores and sends nothing. A new address is created pending with the submitted consent. A pending duplicate gets a fresh verify link if no email went to that entry in the last 10 minutes; its stored data and consent stay as they are. A verified, invited or joined duplicate changes nothing and gets no email. A pending entry 30 days old or more counts as gone and is replaced.
+- **Consent:** registering records `waitlist_notice`, plus `marketing_opt_in` only if ticked. After that, consent changes only with the `manage` token. Marketing goes only to confirmed, opted-in, unsuppressed entries; no email of any kind goes to a suppressed address.
+- **Email throttle:** one email per entry per 10 minutes, shared by verification resends and deletion links.
+- **Public answers:** register and deletion request always `{ ok: true }`; verify `verified` or `invalid` with no reason.
+
 ### 7.5 Migrations, backups and recovery
 
 - **Format:** forward-only SQL files `packages/db/src/waitlist/migrations/NNNN_*.sql`, applied by `scripts/waitlist/migrate.ts` with `gs_wl_owner` and tracked in `_wl_migrations`.
