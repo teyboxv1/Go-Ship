@@ -117,7 +117,7 @@ describe('runBackendCheck', () => {
     ).toBe('failed');
     expect(
       check(1, snap(), 'ok 1 - only one').items.find((x) => x.id === 'pgtap-results')!.status,
-    ).toBe('warning');
+    ).toBe('failed'); // C3-E: a short count (tests removed or not run) fails
     const bad = check(
       1,
       snap([

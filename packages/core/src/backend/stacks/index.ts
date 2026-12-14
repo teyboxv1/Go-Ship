@@ -1,6 +1,7 @@
 import type { BackendTarget } from '@go-ship/schemas';
 import { compileSecurityTap, SECURITY_TESTS_PATH } from '../compile/pgtap-security';
 import { CONTRACT_COMPILER_VERSION } from '../contract';
+import { TEST_MANIFEST_PATH, testManifest } from '../evidence/manifest';
 import { SECURITY_MANIFEST_PATH, securityManifest } from '../security/manifest';
 import { heldOperations, withoutHeld } from '../validate/holds';
 import { heldRoutesFile } from './held-routes';
@@ -18,25 +19,38 @@ const contained = (e: StackEmitter): StackEmitter => ({
   ...e,
   // Own-server stacks also list the held routes, so their tests prove nothing serves them.
   // Earlier revisions are contained the same way: no migration grants a held operation.
-  files: (c, revision, assets, m) => [
-    ...e.files(withoutHeld(c), revision, assets, {
-      history: (m?.history ?? []).map((h) => ({ ...h, contract: withoutHeld(h.contract) })),
-      held: [...heldOperations(c)],
-    }),
-    // C2-D: the generated security tests need the whole contract (its grants and held operations).
-    ...(e.id === 'supabase'
-      ? c.target === 'supabase'
-        ? [{ path: SECURITY_TESTS_PATH, content: compileSecurityTap(c).sql }]
-        : []
-      : [heldRoutesFile(c)]),
-    // C3-C1: how an existing database turns on capacity protection (plan §9.2).
-    ...reconcileFiles(withoutHeld(c), e.id === 'supabase'),
-    {
-      path: SECURITY_MANIFEST_PATH,
-      content: `${JSON.stringify(securityManifest(c, e.id, revision, CONTRACT_COMPILER_VERSION), null, 2)}
-`,
-    },
-  ],
+  files: (c, revision, assets, m) => {
+    const security = securityManifest(c, e.id, revision, CONTRACT_COMPILER_VERSION);
+    const files = [
+      ...e.files(withoutHeld(c), revision, assets, {
+        history: (m?.history ?? []).map((h) => ({ ...h, contract: withoutHeld(h.contract) })),
+        held: [...heldOperations(c)],
+      }),
+      // C2-D: the generated security tests need the whole contract (its grants and held operations).
+      ...(e.id === 'supabase'
+        ? c.target === 'supabase'
+          ? [{ path: SECURITY_TESTS_PATH, content: compileSecurityTap(c).sql }]
+          : []
+        : [heldRoutesFile(c)]),
+      // C3-C1: how an existing database turns on capacity protection (plan §9.2).
+      ...reconcileFiles(withoutHeld(c), e.id === 'supabase'),
+      { path: SECURITY_MANIFEST_PATH, content: `${JSON.stringify(security, null, 2)}\n` },
+    ];
+    // C3-E: the test manifest binds these files, tests and rules to this revision.
+    const manifest = testManifest({
+      contract: c,
+      stack: e.id,
+      revision,
+      compiler: CONTRACT_COMPILER_VERSION,
+      files,
+      tests: e.testCount(withoutHeld(c)),
+      security: { path: SECURITY_MANIFEST_PATH, manifest: security },
+    });
+    return [
+      ...files,
+      { path: TEST_MANIFEST_PATH, content: `${JSON.stringify(manifest, null, 2)}\n` },
+    ];
+  },
   adapters: (c) => e.adapters(withoutHeld(c)),
   phaseLines: (c, phase, n) => e.phaseLines(withoutHeld(c), phase, n),
   probes: (i) => e.probes({ ...i, contract: withoutHeld(i.contract) }),
