@@ -2,7 +2,7 @@ import type { Metadata } from 'next';
 import { Inter, Newsreader } from 'next/font/google';
 import type { ReactNode } from 'react';
 import { ThemeScript } from '@/components/layout/theme-script';
-import { siteCopy } from '@/content/site';
+import { homeCopy } from '@/content/en/home';
 import { dirFor } from '@/lib/locale';
 import { siteConfig } from '@/lib/site-config';
 import '@/styles/globals.css';
@@ -24,7 +24,7 @@ const inter = Inter({
 export const metadata: Metadata = {
   metadataBase: siteConfig.siteUrl,
   title: siteConfig.brandName,
-  description: siteCopy.home.lead,
+  description: homeCopy(siteConfig.brandName).hero.lead,
   icons: { icon: '/favicon.svg' },
 };
 

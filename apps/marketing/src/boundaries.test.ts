@@ -1,6 +1,6 @@
 import { ESLint } from 'eslint';
 import { fileURLToPath } from 'node:url';
-import { describe, expect, it } from 'vitest';
+import { beforeAll, describe, expect, it } from 'vitest';
 
 /*
  * Proves the marketing import boundary (eslint.config.mjs) actually fires: product code, the AI
@@ -20,6 +20,13 @@ const component = 'components/landing/fixture.tsx';
 const routeHandler = 'app/api/fixture/route.ts';
 
 describe('marketing import boundary', () => {
+  // ESLint loads the flat config and the TypeScript parser on first use. Do that once here, so
+  // each test below measures only its own lint call (vitest gives hooks a longer time budget).
+  beforeAll(async () => {
+    await restrictedErrors('react', component);
+    await restrictedErrors('react', routeHandler);
+  });
+
   it.each([
     '@go-ship/services',
     '@go-ship/services/anything-else',

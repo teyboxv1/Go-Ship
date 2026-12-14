@@ -1,49 +1,33 @@
+import { Benefits } from '@/components/landing/benefits';
+import { EarlyAccess } from '@/components/landing/early-access';
+import { Faq } from '@/components/landing/faq';
+import { Hero } from '@/components/landing/hero';
+import { ToolCompatibility } from '@/components/landing/tool-compatibility';
 import { SiteFooter } from '@/components/layout/site-footer';
 import { SiteHeader } from '@/components/layout/site-header';
 import { SkipLink } from '@/components/layout/skip-link';
-import { ButtonLink } from '@/components/ui/button';
-import { Kicker } from '@/components/ui/kicker';
-import { Section } from '@/components/ui/section';
+import { homeCopy } from '@/content/en/home';
 import { SECTION, siteCopy } from '@/content/site';
 import { siteConfig } from '@/lib/site-config';
 
-/** M1 shell: header, a temporary hero and the early-access placeholder. M2 adds the sections. */
+/** Home page, M2a: static sections. M2b adds How it works, before/after and Technical proof. */
 export default function HomePage() {
-  const { home } = siteCopy;
+  const { brandName } = siteConfig;
+  const home = homeCopy(brandName);
   return (
     <>
       <SkipLink label={siteCopy.skipLink} />
-      <SiteHeader brandName={siteConfig.brandName} copy={siteCopy} />
+      <SiteHeader brandName={brandName} copy={siteCopy} />
       <main id="main" tabIndex={-1}>
-        <Section labelledBy="hero-h" className="text-center">
-          <h1
-            id="hero-h"
-            className="mx-auto max-w-[16ch] text-[clamp(42px,5.2vw,76px)] leading-[1.02] tracking-[-0.03em] text-balance"
-          >
-            {home.title}
-          </h1>
-          <p className="mx-auto mt-7 max-w-[54ch] text-[clamp(17px,1.5vw,19px)] text-ink2 text-pretty">
-            {home.lead}
-          </p>
-          <div className="mt-9 flex flex-wrap justify-center gap-3">
-            <ButtonLink href={home.primaryCta.href}>
-              {home.primaryCta.label} <span aria-hidden="true">→</span>
-            </ButtonLink>
-          </div>
-        </Section>
-        <Section id={SECTION.earlyAccess} labelledBy="early-access-h" className="bg-bg2">
-          <Kicker>{siteCopy.headerCta.label}</Kicker>
-          <h2 id="early-access-h" className="max-w-[18ch] text-[clamp(34px,4.6vw,54px)]">
-            {home.earlyAccessTitle}
-          </h2>
-          <p className="mt-[18px] max-w-[58ch] text-ink2">{home.earlyAccessBody}</p>
-        </Section>
+        <section aria-labelledby="hero-h" className="relative overflow-hidden">
+          <Hero copy={home.hero} />
+          <ToolCompatibility copy={home.tools} />
+        </section>
+        <Benefits id={SECTION.benefits} copy={home.benefits} />
+        <Faq id={SECTION.faq} copy={home.faq} />
+        <EarlyAccess id={SECTION.earlyAccess} copy={home.earlyAccess} />
       </main>
-      <SiteFooter
-        brandName={siteConfig.brandName}
-        copy={siteCopy}
-        year={new Date().getFullYear()}
-      />
+      <SiteFooter brandName={brandName} copy={siteCopy} year={new Date().getFullYear()} />
     </>
   );
 }

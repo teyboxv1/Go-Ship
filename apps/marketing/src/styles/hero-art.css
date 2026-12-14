@@ -1,0 +1,110 @@
+/*
+ * Hero floater layout: placement, float animation, breakpoints (plan §5.2), from docs/design/landing-reference.html.
+ * Positions use logical properties so the layout mirrors in RTL.
+ */
+
+/* hero */
+.hero-c {
+  min-height: clamp(600px, calc(100vh - 72px - 170px), 780px);
+  padding-block: clamp(56px, 8vw, 96px);
+}
+.floaters {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  z-index: 1;
+}
+.fl {
+  position: absolute;
+  margin: 0;
+  width: clamp(128px, 11vw, 168px);
+  animation: float 9s ease-in-out infinite;
+}
+.fl figcaption {
+  font-size: 13px;
+  color: var(--ink3);
+  margin-top: 9px;
+}
+.fl.far {
+  opacity: 0.55;
+}
+.l1 {
+  inset-inline-start: 3%;
+  top: 4%;
+}
+.l2 {
+  inset-inline-start: 13.5%;
+  top: 31%;
+}
+.l3 {
+  inset-inline-start: 2.5%;
+  top: 55%;
+}
+.l4 {
+  inset-inline-start: 15%;
+  top: 74%;
+}
+.r1 {
+  inset-inline-end: 13.5%;
+  top: 3%;
+}
+.r2 {
+  inset-inline-end: 2.5%;
+  top: 27%;
+}
+.r3 {
+  inset-inline-end: 14%;
+  top: 50%;
+}
+.r4 {
+  inset-inline-end: 3%;
+  top: 72%;
+}
+@keyframes float {
+  0%,
+  100% {
+    translate: 0 0;
+  }
+  50% {
+    translate: 0 -10px;
+  }
+}
+@media (max-width: 1280px) {
+  .l2,
+  .l4,
+  .r1,
+  .r3 {
+    display: none;
+  }
+  .fl {
+    width: 156px;
+  }
+  .l1 {
+    top: 8%;
+  }
+  .r2 {
+    top: 10%;
+  }
+  .l3 {
+    top: 52%;
+  }
+  .r4 {
+    top: 54%;
+  }
+}
+@media (max-width: 1100px) {
+  .floaters {
+    display: none;
+  }
+  .hero-c {
+    min-height: 0;
+  }
+}
+
+/* Reduced motion: globals.css already stops animations; keep floaters at rest. */
+@media (prefers-reduced-motion: reduce) {
+  .fl {
+    animation: none;
+    translate: none;
+  }
+}

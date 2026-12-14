@@ -1,4 +1,5 @@
 @import 'tailwindcss';
+@import './landing.css';
 
 /*
  * Tokens from the landing reference design (docs/design/landing-reference.html): warm cream,
@@ -26,6 +27,7 @@
   --warn: light-dark(#a0721d, #e0b25a);
   --warn-soft: light-dark(#f6ecd6, #3a3020);
   --deep: light-dark(#2a2420, #120f0d);
+  --shadow: 0 1px 2px rgb(40 30 20 / 0.05), 0 12px 32px -12px rgb(40 30 20 / 0.18);
 }
 :root[data-theme='light'] {
   color-scheme: light;
@@ -57,7 +59,7 @@
     var(--font-inter), 'IBM Plex Sans Arabic', system-ui, -apple-system, 'Segoe UI', Roboto,
     sans-serif;
   --radius-card: 14px;
-  --shadow-card: 0 1px 2px rgb(40 30 20 / 0.05), 0 12px 32px -12px rgb(40 30 20 / 0.18);
+  --shadow-card: var(--shadow);
 }
 
 html {
