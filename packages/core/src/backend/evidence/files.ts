@@ -10,6 +10,8 @@ import type { ManifestFile } from '@go-ship/schemas';
 const ROLES: [RegExp, ManifestFile['role']][] = [
   [/^supabase\/tests\/[^/]+\.sql$/, 'test'],
   [/^tests\/.+\.(ts|php)$/, 'test'],
+  // C3-F: the own-server database-rule cases the generated runner executes.
+  [/^tests\/goship-db-rules\.json$/, 'test'],
   // Go Ship's own migrations only (`…_goship_r3.sql`), not the app's other migrations.
   [/^supabase\/migrations\/[^/]*goship[^/]*\.sql$/, 'migration'],
   [/^server\/db\/migrations\/[^/]*goship[^/]*\.sql$/, 'migration'],

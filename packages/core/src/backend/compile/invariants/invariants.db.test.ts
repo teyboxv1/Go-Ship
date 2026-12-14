@@ -1,14 +1,13 @@
 import type { BackendContractContent } from '@go-ship/schemas';
 import { describe, expect, it } from 'vitest';
 import { compileSample } from '../../test-compile';
-import { barber, SAMPLES } from '../../test-fixtures';
+import { SAMPLES } from '../../test-fixtures';
 import { workshop } from '../../test-fixtures-effects';
 import { typedSample } from '../../test-fixtures-typed';
-import { review, UNFAMILIAR } from '../../test-fixtures-unfamiliar';
+import { UNFAMILIAR } from '../../test-fixtures-unfamiliar';
 import { freshDb, sqlOf, tap, testEngine } from '../test-db';
 import { invariantPlan, type InvArtifact } from '.';
-import { capacityDropSql } from './capacity-sql';
-import { derivedDropSql } from './derived-sql';
+import { disable, withReference, withRuleExclusion } from './test-disable';
 
 /*
  * T-INV-3 (C3-B): the typed database rules of every fixture, compiled and run on a real database
@@ -19,41 +18,6 @@ import { derivedDropSql } from './derived-sql';
 type C = BackendContractContent;
 
 /** A review contract with a typed `reference` rule (no fixture drafts one): Review → Manuscript. */
-export function withReference(): C {
-  const c = compileSample(typedSample(review));
-  return {
-    ...c,
-    invariants: [
-      ...c.invariants,
-      {
-        id: 'INV-9',
-        source: 'T-INV-3',
-        statement: 'A review belongs to a real manuscript',
-        enforcement: 'constraint',
-        location: 'Review(manuscript)',
-        verification: 'pgtap',
-        testId: 'T-INV-3',
-        status: 'planned',
-        needsReview: false,
-        kind: 'reference',
-        spec: {
-          kind: 'reference',
-          from: { entity: 'Review', field: 'manuscript' },
-          to: 'Manuscript',
-        },
-        critical: false,
-        typing: { state: 'typed', basis: 'draft', reasons: [] },
-      },
-    ],
-  };
-}
-
-/** Barber with its structure no-overlap rule removed: the typed rule gets its own constraint. */
-export function withRuleExclusion(): C {
-  const c = compileSample(typedSample(barber));
-  return { ...c, entities: c.entities.map((e) => ({ ...e, exclusions: [] })) };
-}
-
 const typed = [...SAMPLES, ...UNFAMILIAR, workshop]
   .map((s) => ({ name: s.name, c: compileSample(typedSample(s)) }))
   .filter((x) => invariantPlan(x.c).artifacts.length)
@@ -77,18 +41,6 @@ async function run(c: C, mutate = '') {
     await db.close();
   }
 }
-
-/** The SQL that switches an artifact off (a reused structure constraint is dropped too). */
-const disable = (a: InvArtifact) => {
-  const t = `public."${a.table}"`;
-  // C3-C1: rollback never drops these (plan §9.3); only this mutation does.
-  if (a.kind === 'capacity') return capacityDropSql(a);
-  if (a.kind === 'derived') return derivedDropSql(a);
-  if (a.kind === 'immutable' || a.kind === 'transition')
-    return `drop trigger "${a.name}" on ${t};${a.kind === 'immutable' ? ` drop trigger if exists "${a.name}_truncate" on ${t};` : ''}`;
-  if (a.kind === 'unique' && !a.reused) return `drop index public."${a.name}";`;
-  return `alter table ${t} drop constraint "${a.name}";`;
-};
 
 describe(`T-INV-3 typed database rules (${testEngine()})`, () => {
   for (const { name, c } of typed)

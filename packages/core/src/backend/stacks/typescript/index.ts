@@ -2,6 +2,7 @@ import { adapterMap } from '../../api/adapter-map';
 import { connectProbes } from '../../check/probes-later';
 import { phaseLines } from '../../pack/phase-lines';
 import type { StackEmitter } from '../types';
+import { dbRuleSuiteFiles } from '../db-rule-suite';
 import { envExample, NEXT_ROUTE, ruleFiles, serverReadme } from './files';
 import { migrationFiles } from '../../migrate/chain';
 import { TYPESCRIPT_SQL } from './migration';
@@ -23,8 +24,12 @@ export const typescriptEmitter: StackEmitter = {
       { revision, contract: c, held: m?.held ?? [] },
       m?.history ?? [],
     ).files;
+    // C3-F: the database-rule suite and its runner ship only when the stack compiles a rule.
+    const suite = dbRuleSuiteFiles(c, migrations);
     const runtime = (assets?.typescript ?? []).filter(
-      (f) => variant === 'hono' || f.path !== 'server/index.ts',
+      (f) =>
+        (variant === 'hono' || f.path !== 'server/index.ts') &&
+        (suite.length > 0 || f.path !== 'tests/db-rules.test.ts'),
     );
     return [
       ...migrations,
@@ -36,6 +41,7 @@ export const typescriptEmitter: StackEmitter = {
       },
       ...ruleFiles(c),
       ...runtime,
+      ...suite,
       { path: '.env.example', content: envExample(c) },
       { path: 'server/README.md', content: serverReadme(variant) },
       ...(variant === 'next'

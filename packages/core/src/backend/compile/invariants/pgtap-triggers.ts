@@ -1,7 +1,8 @@
 import { copyRow } from '../pgtap-fixtures';
 import { lit, q } from '../sql';
 import type { InvArtifact } from './plan';
-import { changed, direct, lives, tbl, throws, type Ctx } from './tap';
+import { caseLives, casePgTap, caseThrows, type RuleCase } from './cases';
+import { changed, direct, tbl, type Ctx } from './tap';
 
 /*
  * `[INV-n]` cases of the trigger kinds (C3-B). The table owner's write stands for every path that
@@ -22,8 +23,8 @@ const unchanged = (a: InvArtifact, id: string, sql: string, name: string) => {
   ].join('\n');
 };
 
-export function immutableTests(a: A<'immutable'>, x: Ctx): string[] {
-  const out: string[] = [];
+export function immutableTests(a: A<'immutable'>, x: Ctx): RuleCase[] {
+  const out: RuleCase[] = [];
   for (const r of a.rules) {
     const tag = `[${r.id}]`;
     const frozen = r.after ? { [r.after.column]: lit(r.after.in[0]!) } : {};
@@ -36,9 +37,9 @@ export function immutableTests(a: A<'immutable'>, x: Ctx): string[] {
     const upd = f
       ? `update ${tbl(a)} set ${q(f.column)} = ${changed(f)} where id = ${lit(row)}`
       : `update ${tbl(a)} set id = id where id = ${lit(row)}`;
-    out.push(lives(make, `${tag} a new ${a.table} row can be added`));
+    out.push(caseLives(make, `${tag} a new ${a.table} row can be added`));
     out.push(
-      throws(
+      caseThrows(
         upd,
         '23001',
         `${tag} ${a.table}${r.columns.length ? `.${r.columns.join(', ')}` : ''} cannot be changed${r.after ? ` once ${r.after.column} is ${r.after.in.join(' or ')}` : ''}`,
@@ -46,18 +47,20 @@ export function immutableTests(a: A<'immutable'>, x: Ctx): string[] {
     );
     if (!r.columns.length)
       out.push(
-        throws(
+        caseThrows(
           `delete from ${tbl(a)} where id = ${lit(row)}`,
           '23001',
           `${tag} a ${a.table} row cannot be deleted`,
         ),
       );
     out.push(
-      unchanged(
-        a,
-        row,
-        `${upd}; delete from ${tbl(a)} where id = ${lit(row)}`,
-        `${tag} a direct update or delete leaves the ${a.table} row as it was`,
+      casePgTap(
+        unchanged(
+          a,
+          row,
+          `${upd}; delete from ${tbl(a)} where id = ${lit(row)}`,
+          `${tag} a direct update or delete leaves the ${a.table} row as it was`,
+        ),
       ),
     );
     const status = x.e.fields.find((z) => z.column === r.after?.column);
@@ -65,14 +68,14 @@ export function immutableTests(a: A<'immutable'>, x: Ctx): string[] {
     if (r.after && open && f) {
       const loose = x.fresh();
       const change = `${copyRow(x.e, x.id, loose, { [r.after.column]: lit(open) })}; update ${tbl(a)} set ${q(f.column)} = ${changed(f)} where id = ${lit(loose)}`;
-      out.push(lives(change, `${tag} a ${open} ${a.table} row can still change`));
+      out.push(caseLives(change, `${tag} a ${open} ${a.table} row can still change`));
     }
   }
   return out;
 }
 
-export function transitionTests(a: A<'transition'>, x: Ctx): string[] {
-  const out: string[] = [];
+export function transitionTests(a: A<'transition'>, x: Ctx): RuleCase[] {
+  const out: RuleCase[] = [];
   const states = x.e.fields.find((f) => f.column === a.column)?.enumValues ?? [];
   const legal = (from: string, to: string) => a.legal.some((m) => m.from === from && m.to === to);
   const at = (row: string, state: string) => copyRow(x.e, x.id, row, { [a.column]: lit(state) });
@@ -83,7 +86,7 @@ export function transitionTests(a: A<'transition'>, x: Ctx): string[] {
       const tag = `[${r.id}]`;
       const ok = x.fresh();
       out.push(
-        lives(
+        caseLives(
           `${at(ok, m.from)}; ${move(ok, m.to)}`,
           `${tag} ${a.table}.${a.column} moves ${m.from} → ${m.to} (${m.operation})`,
         ),
@@ -92,7 +95,7 @@ export function transitionTests(a: A<'transition'>, x: Ctx): string[] {
       const row = x.fresh();
       if (bad)
         out.push(
-          throws(
+          caseThrows(
             `${at(row, m.from)}; ${move(row, bad)}`,
             '23514',
             `${tag} ${a.table}.${a.column} cannot move ${m.from} → ${bad}`,
@@ -101,7 +104,9 @@ export function transitionTests(a: A<'transition'>, x: Ctx): string[] {
       if (!a.direct) {
         const own = x.fresh();
         out.push(
-          `${at(own, m.from)};\n${unchanged(a, own, move(own, m.to), `${tag} a direct write cannot move ${a.table}.${a.column} ${m.from} → ${m.to} around ${m.operation}`)}`,
+          casePgTap(
+            `${at(own, m.from)};\n${unchanged(a, own, move(own, m.to), `${tag} a direct write cannot move ${a.table}.${a.column} ${m.from} → ${m.to} around ${m.operation}`)}`,
+          ),
         );
       }
     }

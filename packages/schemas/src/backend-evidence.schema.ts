@@ -32,9 +32,12 @@ export const ManifestRuleSchema = z.object({
   reason: z.string(),
   /** The tag every bound test name carries (`[INV-n]`). */
   tag: z.string(),
-  /** Exact test names, when the stack's suite fixes them at generation time (pgTAP). */
+  /**
+   * Exact test names (identities), when the suite fixes them at generation time: pgTAP and the
+   * own-server database-rule suite (C3-F). Unique within a manifest rule.
+   */
   names: z.array(z.string()),
-  /** The fewest tests carrying the tag a complete run reports. */
+  /** Distinct passing tests carrying the tag a complete run reports beyond `names` (API cases). */
   min: z.number().int().min(0),
 });
 export type ManifestRule = z.infer<typeof ManifestRuleSchema>;

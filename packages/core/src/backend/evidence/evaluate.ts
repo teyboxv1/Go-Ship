@@ -8,6 +8,7 @@ import type {
 import type { TestResult } from '../security/evidence';
 import { readiness, type Artifacts } from './readiness';
 import { namedRunCommand, readRun, runRevision, type ReadRun } from './results';
+import { matchRule } from './match';
 import { normalizedSha256 } from './sha256';
 
 /*
@@ -65,27 +66,26 @@ function ruleState(
       state: 'not_verified',
       detail: `No output that names each test was supplied. Run ${cmd}.`,
     };
-  const tagged = run.results.filter((x: TestResult) => x.name.includes(r.tag));
-  const failed = tagged.filter((x) => x.outcome === 'failed');
-  if (failed.length)
+  const m = matchRule(r, run.results);
+  if (m.failed.length)
     return {
       state: 'failed',
-      detail: `${failed.length} ${r.tag} test(s) failed: ${failed[0]!.name}`,
+      detail: `${m.failed.length} ${r.tag} test(s) failed: ${m.failed[0]}`,
     };
-  const passed = tagged.filter((x) => x.outcome === 'passed');
-  const absent = r.names.filter((n) => !passed.some((x) => x.name.includes(n)));
-  if (absent.length || passed.length < r.min || tagged.length > passed.length)
+  if (m.absent.length || m.skipped.length || m.extra < r.min)
     return {
       state: 'not_verified',
-      detail: absent.length
-        ? `${absent.length} ${r.tag} test(s) did not run: ${absent[0]}`
-        : `${passed.length} of at least ${r.min} ${r.tag} test(s) ran and passed (a skipped or todo test never counts).`,
+      detail: m.absent.length
+        ? `${m.absent.length} ${r.tag} test(s) did not run: ${m.absent[0]}`
+        : m.skipped.length
+          ? `${m.skipped.length} ${r.tag} test(s) were skipped (a skipped or todo test never counts): ${m.skipped[0]}`
+          : `${m.extra} of at least ${r.min} ${r.tag} API test(s) ran and passed.`,
     };
   if (b.revision !== 'match')
     return { state: 'not_verified', detail: 'The output does not report its contract revision.' };
   return {
     state: 'reported',
-    detail: `${passed.length} ${r.tag} test(s) passed in the run you supplied (reported, not run by Go Ship).`,
+    detail: `${m.passed} ${r.tag} test(s) passed in the run you supplied (reported, not run by Go Ship).`,
   };
 }
 
