@@ -7,8 +7,9 @@ type C = BackendContractContent;
 /** The generated test suite of each stack, in its own words (S5 gap 32). */
 const TESTS: Partial<Record<C['target'], string>> = {
   supabase: 'pgTAP tests (`supabase/tests`)',
-  typescript: 'Vitest tests (`tests/backend.test.ts`)',
-  laravel: 'Pest tests (`tests/Feature/BackendContractTest.php`)',
+  typescript: 'Vitest tests (`tests/backend.test.ts`, database rules in `tests/db-rules.test.ts`)',
+  laravel:
+    'Pest tests (`tests/Feature/BackendContractTest.php`, database rules in `tests/Feature/DbRulesTest.php`)',
 };
 
 /** Project-specific facts each backend phase needs, as Markdown list lines. */
@@ -18,6 +19,8 @@ export function phaseLines(c: C, id: BackendPhaseId, testCount: number): string[
       return [
         `${c.entities.length} tables: ${c.entities.map((e) => e.table).join(', ')}.`,
         `${testCount} ${TESTS[c.target] ?? 'tests'} come with the backend.`,
+        // C3-F: computed from the generated files, so the prompt never claims more than they do.
+        '`goship/ASSURANCE.md` lists each critical rule as enforced, held or manual, with its generated tests; every rule is unverified until a run you report matches the manifest.',
       ];
     case 'operations': {
       const unfinished = compileRpcs(c)
@@ -27,7 +30,7 @@ export function phaseLines(c: C, id: BackendPhaseId, testCount: number): string[
         .filter((v) => v.enforcement !== 'constraint' && v.enforcement !== 'rls')
         .map(
           (v) =>
-            `${v.id} (${v.source}${v.needsReview ? ', please review' : ''}): ${v.statement} → ${v.enforcement}${v.location ? ` in ${v.location}` : ''}; test ${v.testId}.`,
+            `${v.id} (${v.source}${v.needsReview ? ', please review' : ''}): ${v.statement} → ${v.enforcement}${v.location ? ` in ${v.location}` : ''}; whether Go Ship enforces and tests it, or you implement it, is in \`goship/ASSURANCE.md\`.`,
         );
       return [...unfinished, ...rules];
     }

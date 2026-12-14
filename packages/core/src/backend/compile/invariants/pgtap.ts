@@ -5,7 +5,16 @@ import { brokenSql } from './broken';
 import { capacityTests, derivedTests, serverFunction } from './pgtap-server';
 import { immutableTests, transitionTests } from './pgtap-triggers';
 import { invariantPlan, type InvArtifact } from './plan';
-import { direct, lives, tbl, throws, type Ctx } from './tap';
+import {
+  caseDirect,
+  caseLives,
+  caseOk,
+  casePgTap,
+  caseThrows,
+  renderCase,
+  type RuleCase,
+} from './cases';
+import { tbl, type Ctx } from './tap';
 
 /*
  * `[INV-n]` pgTAP tests of typed database rules (C3-B, plan §4). Each artifact gets: its marker;
@@ -31,28 +40,30 @@ function commentOf(a: InvArtifact): string {
   return `(select obj_description(oid, 'pg_constraint') from pg_constraint where conname = ${lit(a.name)} and conrelid = '${tbl(a)}'::regclass)`;
 }
 
-const markers = (a: InvArtifact) =>
-  a.ids.map(
-    (i) =>
-      `select ok(coalesce(${commentOf(a)}, '') ~ ${lit(`goship:${i}( |$)`)}, ${lit(`[${i}] ${a.name} carries goship:${i}`)});`,
+const markers = (a: InvArtifact): RuleCase[] =>
+  a.ids.map((i) =>
+    caseOk(
+      `coalesce(${commentOf(a)}, '') ~ ${lit(`goship:${i}( |$)`)}`,
+      `[${i}] ${a.name} carries goship:${i}`,
+    ),
   );
 
-function uniqueTests(a: A<'unique'>, x: Ctx): string[] {
+function uniqueTests(a: A<'unique'>, x: Ctx): RuleCase[] {
   const cols = a.columns.join(', ');
   const set = a.where ? { [a.where.column]: lit(a.where.in[0]!) } : {};
   const dup = a.where
     ? `${copyRow(x.e, x.id, x.fresh(), set)}; ${copyRow(x.e, x.id, x.fresh(), set)}`
     : copyRow(x.e, x.id, x.fresh(), {});
   const when = a.where ? ` while ${a.where.column} is ${a.where.in.join(' or ')}` : '';
-  const out = [throws(dup, '23505', `${x.tag} (${cols}) cannot be taken twice${when}`)];
+  const out = [caseThrows(dup, '23505', `${x.tag} (${cols}) cannot be taken twice${when}`)];
   const status = x.e.fields.find((f) => f.column === a.where?.column);
   const off = status?.enumValues?.find((s) => !a.where?.in.includes(s));
   if (a.where && off) {
     const o = { [a.where.column]: lit(off) };
     const two = `${copyRow(x.e, x.id, x.fresh(), o)}; ${copyRow(x.e, x.id, x.fresh(), o)}`;
-    out.push(lives(two, `${x.tag} rows that are ${off} do not count`));
+    out.push(caseLives(two, `${x.tag} rows that are ${off} do not count`));
   }
-  out.push(direct(dup, none(a, `${x.tag} a direct insert leaves no repeated (${cols})`)));
+  out.push(caseDirect(dup, none(a, `${x.tag} a direct insert leaves no repeated (${cols})`)));
   return out;
 }
 
@@ -67,19 +78,19 @@ function checkValues(test: CheckTest, other: string | null) {
   return { bad: ['<', '>', '<>'].includes(test.comparator) ? q(other!) : null, edge: null };
 }
 
-function checkTests(a: A<'check'>, x: Ctx): string[] {
+function checkTests(a: A<'check'>, x: Ctx): RuleCase[] {
   const { bad, edge } = checkValues(a.test, a.other);
   if (!bad) return [];
   const set = (v: string) => `update ${tbl(a)} set ${q(a.column)} = ${v} where id = ${lit(x.id)}`;
   const col = `${a.table}.${a.column}`;
   return [
-    throws(set(bad), '23514', `${x.tag} ${col} refuses a value outside the rule`),
-    ...(edge ? [lives(set(edge), `${x.tag} ${col} accepts the boundary value`)] : []),
-    direct(set(bad), none(a, `${x.tag} a direct update leaves no ${col} outside the rule`)),
+    caseThrows(set(bad), '23514', `${x.tag} ${col} refuses a value outside the rule`),
+    ...(edge ? [caseLives(set(edge), `${x.tag} ${col} accepts the boundary value`)] : []),
+    caseDirect(set(bad), none(a, `${x.tag} a direct update leaves no ${col} outside the rule`)),
   ];
 }
 
-function exclusionTests(a: A<'exclusion'>, x: Ctx): string[] {
+function exclusionTests(a: A<'exclusion'>, x: Ctx): RuleCase[] {
   const on = a.active ? { [a.active.column]: lit(a.active.in[0]!) } : {};
   const len = `(${q(a.end)} - ${q(a.start)})`;
   /** A copy `days` later, `minutes` after that, or starting where that copy ends. */
@@ -90,30 +101,31 @@ function exclusionTests(a: A<'exclusion'>, x: Ctx): string[] {
   const overlap = (d: number) => `${row(d, 0)}; ${row(d, 30)}`;
   const res = a.resource;
   return [
-    throws(overlap(20), '23P01', `${x.tag} ${a.table}: an overlapping ${res} row is refused`),
-    lives(
+    caseThrows(overlap(20), '23P01', `${x.tag} ${a.table}: an overlapping ${res} row is refused`),
+    caseLives(
       `${row(10, 0)}; ${row(10, 0, true)}`,
       `${x.tag} ${a.table}: back-to-back ${res} rows are allowed`,
     ),
-    direct(overlap(30), none(a, `${x.tag} a direct insert leaves no overlapping ${res} rows`)),
+    caseDirect(overlap(30), none(a, `${x.tag} a direct insert leaves no overlapping ${res} rows`)),
   ];
 }
 
-function referenceTests(a: A<'reference'>, x: Ctx): string[] {
+function referenceTests(a: A<'reference'>, x: Ctx): RuleCase[] {
   const set = `update ${tbl(a)} set ${q(a.column)} = gen_random_uuid() where id = ${lit(x.id)}`;
   const col = `${a.table}.${a.column}`;
   return [
-    throws(set, '23503', `${x.tag} ${col} cannot point at a missing ${a.to} row`),
-    direct(set, none(a, `${x.tag} a direct update leaves no ${col} pointing nowhere`)),
+    caseThrows(set, '23503', `${x.tag} ${col} cannot point at a missing ${a.to} row`),
+    caseDirect(set, none(a, `${x.tag} a direct update leaves no ${col} pointing nowhere`)),
   ];
 }
 
-export function invariantTests(
+/** The `[INV-n]` cases of every typed database rule artifact, in the suite's order. */
+export function invariantCases(
   c: BackendContractContent,
   ordered: ContractEntity[],
   ids: Map<string, string>,
-): string[] {
-  const out: string[] = [];
+): { artifact: InvArtifact; cases: RuleCase[] }[] {
+  const out: { artifact: InvArtifact; cases: RuleCase[] }[] = [];
   const artifacts = invariantPlan(c).artifacts;
   // C3-C1: copies of a counted row need enough left on every parent (derived cases).
   const plenty = (table: string) =>
@@ -132,15 +144,25 @@ export function invariantTests(
       fresh: () => rowId(ordered.indexOf(e), n++),
       tag: a.ids.map((i) => `[${i}]`).join(' '),
     };
-    out.push(...markers(a));
-    if (a.kind === 'unique') out.push(...uniqueTests(a, x));
-    if (a.kind === 'check') out.push(...checkTests(a, x));
-    if (a.kind === 'exclusion') out.push(...exclusionTests(a, x));
-    if (a.kind === 'reference') out.push(...referenceTests(a, x));
-    if (a.kind === 'immutable') out.push(...immutableTests(a, x));
-    if (a.kind === 'transition') out.push(...transitionTests(a, x));
-    if (a.kind === 'capacity') out.push(...capacityTests(a, x, ids.get(a.parentEntity)!));
-    if (a.kind === 'derived') out.push(...derivedTests(a, x, plenty(a.table)));
+    const pg = (t: string[]) => t.map(casePgTap);
+    const cases = [...markers(a)];
+    if (a.kind === 'unique') cases.push(...uniqueTests(a, x));
+    if (a.kind === 'check') cases.push(...checkTests(a, x));
+    if (a.kind === 'exclusion') cases.push(...exclusionTests(a, x));
+    if (a.kind === 'reference') cases.push(...referenceTests(a, x));
+    if (a.kind === 'immutable') cases.push(...immutableTests(a, x));
+    if (a.kind === 'transition') cases.push(...transitionTests(a, x));
+    if (a.kind === 'capacity') cases.push(...pg(capacityTests(a, x, ids.get(a.parentEntity)!)));
+    if (a.kind === 'derived') cases.push(...pg(derivedTests(a, x, plenty(a.table))));
+    out.push({ artifact: a, cases });
   });
   return out;
+}
+
+export function invariantTests(
+  c: BackendContractContent,
+  ordered: ContractEntity[],
+  ids: Map<string, string>,
+): string[] {
+  return invariantCases(c, ordered, ids).flatMap((g) => g.cases.map(renderCase));
 }

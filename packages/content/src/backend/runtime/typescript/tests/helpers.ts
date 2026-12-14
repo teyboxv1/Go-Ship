@@ -1,47 +1,19 @@
-import { readdirSync, readFileSync } from 'node:fs';
-import { join } from 'node:path';
-import { PGlite } from '@electric-sql/pglite';
-import { btree_gist } from '@electric-sql/pglite/contrib/btree_gist';
 import { sql } from 'drizzle-orm';
-import { drizzle as drizzlePglite } from 'drizzle-orm/pglite';
-import { drizzle as drizzlePostgres } from 'drizzle-orm/postgres-js';
-import postgres from 'postgres';
 import { contract, createApp } from '../server/app';
+import { openDatabase } from './database';
 import { ident, rows, type Db, type Row } from '../server/runtime/db';
 import { targetsOf } from '../server/runtime/moves';
 import type { Column, Entity, Operation } from '../server/runtime/types';
 
+export { openDatabase, type RawDb } from './database';
+
 export const ORIGIN = 'http://localhost:3000';
 export const SECRET = 'test-secret-'.padEnd(48, 'x');
-const MIGRATIONS = join(import.meta.dirname, '..', 'server', 'db', 'migrations');
 
-/**
- * A fresh database with the migration applied, and the API on top. PGlite (Postgres in memory) by
- * default; set TEST_DATABASE_URL to run on a real Postgres — its database name must contain "test",
- * because the schema is wiped first.
- */
+/** A fresh database with the migrations applied, and the API on top. */
 export async function setup() {
-  const files = readdirSync(MIGRATIONS)
-    .filter((f) => f.endsWith('.sql'))
-    .sort();
-  const sqlText = files.map((f) => readFileSync(join(MIGRATIONS, f), 'utf8'));
-  const url = process.env.TEST_DATABASE_URL;
-  let db: Db;
-  let close: () => Promise<void>;
-  if (url) {
-    if (!/test/i.test(new URL(url).pathname))
-      throw new Error('TEST_DATABASE_URL must point to a test database');
-    const client = postgres(url, { max: 1, onnotice: () => {} });
-    await client.unsafe('drop schema if exists public cascade; create schema public;');
-    for (const s of sqlText) await client.unsafe(s);
-    db = drizzlePostgres(client) as unknown as Db;
-    close = () => client.end();
-  } else {
-    const pg = await PGlite.create({ extensions: { btree_gist } });
-    for (const s of sqlText) await pg.exec(s);
-    db = drizzlePglite(pg) as unknown as Db;
-    close = () => pg.close();
-  }
+  const { raw, db } = await openDatabase();
+  const close = raw.close;
   const { app } = createApp({ db, secret: SECRET, baseURL: ORIGIN });
   return { app, db, close };
 }

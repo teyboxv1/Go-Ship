@@ -72,7 +72,8 @@ export function capacityTests(a: Cap, x: Ctx, parentId: string): string[] {
       '23514',
       `${x.tag} an active row cannot be deleted (capacity is never handed back silently)`,
     ),
-    lives(k.set(1), `${x.tag} setup: ${a.parentTable}.${k.col} = 1`),
+    // C3-F: test names are identities; this setup differs from the first by what it is for.
+    lives(k.set(1), `${x.tag} setup: ${a.parentTable}.${k.col} = 1 for the direct path`),
     direct(
       `update public.${q(a.parentTable)} set ${k.col} = ${k.col} + 1000 where id = ${lit(parentId)}`,
       is(k.read, '1', `${x.tag} a direct write never raises the counter`),
@@ -90,7 +91,9 @@ export function derivedTests(a: Der, x: Ctx, prep: string[]): string[] {
   const source = `select s.${q(s.column)} from public.${q(s.table)} s join public.${q(a.table)} c on s.id = c.${q(s.link)} where c.id = ${lit(fresh)}`;
   const differs = `select count(*) from public.${q(a.table)} c join public.${q(s.table)} s on s.id = c.${q(s.link)} where c.${q(a.column)} is distinct from s.${q(s.column)}`;
   return [
-    ...prep.map((p) => lives(p, `${x.tag} setup: enough left for the copies`)),
+    ...prep.map((p, i) =>
+      lives(p, `${x.tag} setup: enough left for the copies${prep.length > 1 ? ` (${i + 1})` : ''}`),
+    ),
     lives(
       copyRow(x.e, x.id, fresh, { [a.column]: '987654' }),
       `${x.tag} a write that sends ${a.column} lives`,

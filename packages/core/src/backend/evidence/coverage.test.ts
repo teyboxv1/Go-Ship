@@ -12,7 +12,12 @@ import { UNFAMILIAR } from '../test-fixtures-unfamiliar';
 import { releaseRuns } from '../test-release-matrix';
 import { isCritical } from '../typing/critical';
 import { heldOperations } from '../validate/holds';
+import { invariantPlan } from '../compile/invariants';
+import { withoutHeld } from '../validate/holds';
 import { applicationEvidence } from './evaluate';
+import { fileRole } from './files';
+
+const DB_KINDS = new Set(['unique', 'check', 'exclusion', 'reference', 'immutable', 'transition']);
 import { packOf, snapshotOf } from './test-evidence';
 
 /*
@@ -22,7 +27,9 @@ import { packOf, snapshotOf } from './test-evidence';
  *  3. A contract with any critical rule not bound, or any held operation, never reads
  *     checks_reported, even for a perfect run of every generated test (it stays blocked).
  *  4. The coverage itself is pinned (__fixtures__/c3-e/coverage.json): a change is deliberate.
- * Closing the remaining gaps (contracts, unresolved rules) is C3-F's exit criterion.
+ * C3-F: every typed database rule a stack compiles (its marker ships in that stack's migrations)
+ * is bound on that stack, by exact test names that are unique identities; the rest stay
+ * held / unsupported with their reason, and keep the contract blocked.
  */
 
 type Run = { key: string; contract: BackendContractContent; stack: BackendTarget };
@@ -48,7 +55,8 @@ function perfectRun(m: TestManifest): string {
     `${m.revisionTag} revision`,
     ...m.rules.flatMap((r) => [
       ...r.names,
-      ...Array.from({ length: r.min }, () => `${r.tag} case`),
+      // Distinct API test names: copies of one name never make up a count (C3-F).
+      ...Array.from({ length: r.min }, (_, i) => `${r.tag} API case ${i + 1}`),
     ]),
   ];
   const fill = Array.from({ length: m.tests }, (_, i) => `case ${i}`);
@@ -63,12 +71,17 @@ describe('T-INV-2 coverage gate (C3-E)', () => {
   it('a bound rule ships its artifact and tests that carry its tag', () => {
     for (const p of packs)
       for (const r of p.manifest.rules.filter((x) => x.generation === 'bound')) {
-        expect(r.min, p.key).toBeGreaterThan(0);
+        expect(r.names.length + r.min, p.key).toBeGreaterThan(0);
+        expect(new Set(r.names).size, `${p.key} ${r.id} names are identities`).toBe(r.names.length);
         const shipped = p.files.map((f) => f.content).join('\n');
         expect(shipped, `${p.key} ${r.id}`).toMatch(
           new RegExp(`goship:${r.id}(?![0-9])|"${r.id}"`),
         );
-        for (const n of r.names) expect(shipped, `${p.key} ${n}`).toContain(n.replace(/'/g, "''"));
+        for (const n of r.names)
+          expect(
+            shipped.includes(n.replace(/'/g, "''")) || shipped.includes(JSON.stringify(n)),
+            `${p.key} ${n}`,
+          ).toBe(true);
       }
   });
 
@@ -79,6 +92,23 @@ describe('T-INV-2 coverage gate (C3-E)', () => {
           expect(p.manifest.rules.find((r) => r.id === v.id)?.generation, `${p.key} ${v.id}`).toBe(
             'bound',
           );
+  });
+
+  it('C3-F: every typed database rule a server stack compiles is bound on it', () => {
+    let bound = 0;
+    for (const p of packs.filter((x) => x.stack !== 'supabase'))
+      for (const a of invariantPlan(withoutHeld(p.contract)).artifacts) {
+        if (!DB_KINDS.has(a.kind)) continue;
+        const migrations = p.files.filter((f) => fileRole(f.path) === 'migration');
+        for (const id of a.ids)
+          if (migrations.some((f) => new RegExp(`goship:${id}(?![0-9])`).test(f.content))) {
+            expect(p.manifest.rules.find((r) => r.id === id)?.generation, `${p.key} ${id}`).toBe(
+              'bound',
+            );
+            bound += 1;
+          }
+      }
+    expect(bound).toBeGreaterThan(0);
   });
 
   it('no contract with an unbound critical rule or a held operation reads checks_reported', () => {

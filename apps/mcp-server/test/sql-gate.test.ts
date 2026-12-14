@@ -39,6 +39,31 @@ describe('SQL gate (local MCP only)', () => {
     expect(runs).toBe(2);
   }, 60_000);
 
+  it('C3-F: a TypeScript or Laravel contract runs its own migrations and database-rule cases', async () => {
+    const gate = createSqlGate({ timeoutMs: 40_000 });
+    for (const stack of ['typescript', 'laravel'] as const) {
+      const { call, ctx } = await connectTestClient(counted({ spec: 0, draft: 0 }));
+      const id = await planned(call, { tool: 'claude-code' });
+      await call('tech_set_detail', { projectId: id, detailLevel: 'vibe-coder' });
+      expect((await call('choose_backend_stack', { projectId: id, stack })).isError).toBe(false);
+      const sent: Parameters<typeof gate>[0][] = [];
+      const plan = await planBackend(
+        {
+          ...ctx,
+          sqlGate: (sql) => {
+            sent.push(sql);
+            return gate(sql);
+          },
+        },
+        { projectId: id },
+      );
+      expect(plan.contract.target).toBe(stack);
+      expect(sent[0]!.migration).toMatch(/goship_revisions/);
+      expect(sent[0]!.tests).toMatch(/\[goship r\d+\] the database is at contract revision/);
+      expect(plan.sqlValidation, stack).toMatchObject({ status: 'validated', failures: [] });
+    }
+  }, 120_000);
+
   it('a migration that does not apply is failed, with the database error', async () => {
     const r = await createSqlGate()({
       key: 'bad',

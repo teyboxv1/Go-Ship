@@ -9,6 +9,7 @@ import { locationOps } from '../rules/critical';
 import { unenforcedFor } from '../rules/unenforced';
 import { isCritical } from '../typing/critical';
 import { heldOperations } from '../validate/holds';
+import { DB_RULE_SUITE_PATH } from '../stacks/db-rule-suite';
 import { fileRole } from './files';
 
 /*
@@ -17,9 +18,10 @@ import { fileRole } from './files';
  * supplies):
  *   - compiled: a migration carries `goship:INV-n`, or the stack's contract.json lists the rule
  *     under `rules` (TypeScript, Laravel);
- *   - bound tests: pgTAP fixes every `[INV-n]` name in the shipped test file; the TypeScript and
- *     Laravel suites build theirs from contract.json, so the manifest records the tag and the
- *     fewest tests a complete run reports for it.
+ *   - bound tests: pgTAP fixes every `[INV-n]` name in the shipped test file, and so does the
+ *     own-server database-rule suite (C3-F, `tests/goship-db-rules.json`); the TypeScript and
+ *     Laravel API cases build theirs from contract.json at run time, so for those the manifest
+ *     records the fewest distinct tagged tests a complete run reports beyond the exact names.
  */
 
 type C = BackendContractContent;
@@ -29,6 +31,14 @@ const pgTapNames = (sql: string, tag: string) =>
   [...sql.matchAll(/'((?:[^']|'')*)'/g)]
     .map((m) => m[1]!.replace(/''/g, "'"))
     .filter((s) => s.startsWith('[') && s.includes(tag));
+
+/** Case names of the own-server database-rule suite that carry the tag. */
+function suiteNames(files: BackendFile[], tag: string): string[] {
+  const f = files.find((x) => x.path === DB_RULE_SUITE_PATH);
+  if (!f) return [];
+  const suite = JSON.parse(f.content) as { cases: { name: string }[] };
+  return suite.cases.map((c) => c.name).filter((n) => n.includes(tag));
+}
 
 interface RuntimeRules {
   capacity?: { rules: string[]; model: string; counter: string | null }[];
@@ -94,10 +104,16 @@ function binding(c: C, v: Invariant, stack: SecurityStack, files: BackendFile[])
   const names =
     stack === 'supabase'
       ? files.filter((f) => fileRole(f.path) === 'test').flatMap((f) => pgTapNames(f.content, tag))
-      : [];
-  const min = stack === 'supabase' ? names.length : rules ? runtimeMin(rules, v.id) : 0;
-  return min
-    ? { ...base, names, min, generation: 'bound', reason: `${min} generated test(s) carry ${tag}` }
+      : suiteNames(files, tag);
+  const min = stack === 'supabase' || !rules ? 0 : runtimeMin(rules, v.id);
+  return names.length + min
+    ? {
+        ...base,
+        names,
+        min,
+        generation: 'bound',
+        reason: `${names.length + min} generated test(s) carry ${tag}`,
+      }
     : {
         ...base,
         generation: 'unbound',
