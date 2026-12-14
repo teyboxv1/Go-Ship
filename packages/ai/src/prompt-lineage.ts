@@ -27,9 +27,12 @@ const CONTRACT_PROMPT_LINEAGE: readonly string[] = [
   '6fb2f15c5168',
   '4dc67e06df60',
   // V1 (C4): the prompt says what Go Ship can enforce. Drafts from the prompts above stay valid —
-  // the compiler and its holds are unchanged; a rule it cannot enforce still holds its operation.
+  // they compile as before, and holds are decided the same way for every draft.
   'c3118eeedcbb',
   '8a3e4e252a5a',
+  // V1 (option B): notifications and other after-the-action work are `job` rules (never critical).
+  '793c4baa3874',
+  '97436a0e4ed4',
 ];
 
 /** The current backend-contract prompt hash first, then every compatible earlier one. */

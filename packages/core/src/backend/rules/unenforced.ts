@@ -6,6 +6,7 @@ import type {
   ValidationFinding,
 } from '@go-ship/schemas';
 import { resolveEntity, resolveLocation } from '../resolve';
+import { requiredRules, stubbable } from './agent';
 import { databaseRule, locationOps } from './critical';
 import { sliceAllowed, type visibilityRules } from './visibility';
 
@@ -16,8 +17,10 @@ import { sliceAllowed, type visibilityRules } from './visibility';
  * without the rule or wider than the person's decision. Evidence is a compiled artifact only:
  * a SQL comment, a generated TODO, a test placeholder or a policy on the table is not.
  *
- * - A `service` rule located on the operation: only the coding tool can write it (C0 task 10),
- *   and the generated hook is a TODO, so it is never enforced by what Go Ship generates.
+ * - A `service` rule located on the operation: only the coding tool can write it (C0 task 10).
+ *   V1 (option B, rules/agent.ts): it holds only when it is required (critical, not a side effect,
+ *   not compiled) and the stack cannot ship a fail-closed stub; otherwise the operation is built
+ *   and the runtime refuses it until the agent finishes the rule.
  * - A database rule (`constraint` / `rls`) on a table the operation reads or writes that C0 task
  *   10 found no compiled artifact for (`invariant-unenforced`, decided on the containment policies
  *   before any hold: a table closed by a hold is not a missing rule). C0 already blocks such a
@@ -28,7 +31,7 @@ import { sliceAllowed, type visibilityRules } from './visibility';
 
 type C = Pick<
   BackendContractContent,
-  'entities' | 'operations' | 'policies' | 'invariants' | 'stateMachines' | 'validation'
+  'entities' | 'operations' | 'policies' | 'invariants' | 'stateMachines' | 'validation' | 'target'
 >;
 
 /** C0 task 10 found no artifact for this table rule (it blocks the whole contract). */
@@ -49,8 +52,10 @@ function ruleTables(c: C, v: Invariant): string[] {
 
 /** The rules `op` depends on that no compiled artifact enforces. */
 export function unenforcedFor(c: C, op: Operation): Invariant[] {
+  // V1 (option B): a code-only rule holds only when it is required and no stub can ship.
+  const required = stubbable(c) ? new Set<Invariant>() : new Set(requiredRules(c, op));
   return c.invariants.filter((v) => {
-    if (locationOps(c, v).some((o) => o.id === op.id)) return v.enforcement === 'service';
+    if (locationOps(c, v).some((o) => o.id === op.id)) return required.has(v);
     if (!databaseRule(v) || locationOps(c, v).length) return false;
     return ruleTables(c, v).some((t) => op.entities.includes(t)) && tableRuleUnenforced(c, v);
   });

@@ -21,8 +21,10 @@ export type ManifestFile = z.infer<typeof ManifestFileSchema>;
  * bound = its artifact ships (a `goship:INV-n` marker or a contract.json rule key) and ≥1 generated
  * test carries `[INV-n]`; unbound = the artifact ships but no test on this stack decides it;
  * held = not compiled, and the operations it governs are held; unsupported = not compiled.
+ * agent (V1) = the app's own code must enforce it: its operation ships refusing (or, for a side
+ * effect, running) until the coding agent builds it; its tests are the agent's `[INV-n]` tests.
  */
-export const RuleGenerationSchema = z.enum(['bound', 'unbound', 'held', 'unsupported']);
+export const RuleGenerationSchema = z.enum(['bound', 'unbound', 'held', 'unsupported', 'agent']);
 export type RuleGeneration = z.infer<typeof RuleGenerationSchema>;
 
 export const ManifestRuleSchema = z.object({

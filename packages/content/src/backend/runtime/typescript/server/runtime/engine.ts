@@ -16,7 +16,13 @@ export type Env = { Variables: { viewer: Viewer } };
  * then the list / create / status move / update handler. Errors become short codes, never raw
  * database text. Server-only operations need the internal secret header.
  */
-export function operationsRouter(c: RuntimeContract, db: Db, rules: Record<string, Rule>) {
+export function operationsRouter(
+  c: RuntimeContract,
+  db: Db,
+  rules: Record<string, Rule>,
+  /** Operations whose rule file is not done yet (server/rules/index.ts). */
+  pending: ReadonlySet<string> = new Set(),
+) {
   const app = new Hono<Env>();
   for (const op of c.operations) {
     const e = c.entities[op.entity];
@@ -36,6 +42,15 @@ export function operationsRouter(c: RuntimeContract, db: Db, rules: Record<strin
             403,
             'not_allowed',
             'Only ' + op.roles.join(' or ') + ' can do this.',
+          );
+        // V1: an operation never runs without the critical rules its own code must enforce.
+        if (op.requires?.length && pending.has(op.id))
+          throw new HttpError(
+            501,
+            'needs_implementation',
+            'This action is not available yet: its rules (' +
+              op.requires.join(', ') +
+              ') are not implemented.',
           );
         const visitor = viewer.id ?? ctx.req.header('x-forwarded-for') ?? 'guest';
         const wait = limited(op, visitor);

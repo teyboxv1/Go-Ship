@@ -53,6 +53,21 @@ foreach ($contract['operations'] as $op) {
             });
         }
 
+        // V1: refused (501) until its rule file is DONE; then every case below runs, and the app's
+        // own [INV-n] acceptance tests prove the rules it implemented.
+        if (GoShip::stubbed($op)) {
+            it('is refused until its rules are implemented (501)', function () use ($op, $staffOnly) {
+                $user = $staffOnly ? $this->staff : $this->a;
+                $r = GoShip::call($this, $op['method'], GoShip::path($op, (string) Str::uuid()), $user, []);
+                expect($r->status())->toBe(501, $r->content());
+            });
+            foreach ($op['requires'] as $rule) {
+                it('rule '.$rule.': implement it in app/GoShip/Rules, then add its acceptance test')->todo();
+            }
+
+            return;
+        }
+
         if ($op['kind'] === 'list' && $op['exposure'] === 'public') {
             it('lets guests browse (200)', function () use ($op) {
                 expect(GoShip::call($this, 'GET', GoShip::path($op))->status())->toBe(200);
@@ -538,7 +553,9 @@ foreach ($contract['entities'] as $name => $e) {
         $op = null;
         foreach ($contract['operations'] as $o) {
             $cols = array_column($o['inputs'], 'column');
-            if ($op === null && $o['kind'] === 'create' && $o['entity'] === $name
+            // V1: a stubbed create is refused (501) until its rules are done (the database still
+            // refuses the overlap: TriggerRules/db rules prove it there).
+            if ($op === null && $o['kind'] === 'create' && $o['entity'] === $name && ! GoShip::stubbed($o)
                 && in_array($x['resource'], $cols, true) && in_array($x['start'], $cols, true)) {
                 $op = $o;
             }

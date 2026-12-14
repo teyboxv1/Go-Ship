@@ -1,12 +1,13 @@
 import type { SecurityEvidence } from '@go-ship/schemas';
-import { NO_DB, NO_ROUTE, NO_TEST, TODO_RULE } from './runtime-tests';
+import { NEEDS_RULES, NO_DB, NO_ROUTE, NO_TEST, TODO_RULE } from './runtime-tests';
 
 /*
  * C2-E: why a security case has no test on a stack, in three kinds a person can act on.
  * - not-applicable: the stack has no such path (no direct table or database function on an own
  *   server; a rule no generated route uses; a column the function sets itself).
  * - untested: the behavior exists and is enforced, but no generated test decides it.
- * - unsupported-behavior: the behavior is not generated yet (a business rule left as TODO).
+ * - unsupported-behavior: the behavior is not generated yet (a business rule left as TODO, or
+ *   an operation refused until the coding agent implements its rules).
  * Anything not recognised is `untested`: a case is never called not applicable by default.
  */
 
@@ -17,6 +18,7 @@ const RULES: [RegExp | string, Category][] = [
   [NO_ROUTE, 'not-applicable'],
   [NO_TEST, 'untested'],
   [TODO_RULE, 'unsupported-behavior'],
+  [NEEDS_RULES, 'unsupported-behavior'],
   // Supabase (compile/pgtap-security-*.ts, pgtap-surface.ts)
   [/still has TODO lines/, 'unsupported-behavior'],
   [/sets \w+ itself; a caller cannot name another row/, 'not-applicable'],

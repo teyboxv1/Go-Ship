@@ -7,3 +7,4 @@ export { normalizedSha256, sha256 } from './sha256';
 export { ASSURANCE_PATH, assuranceMarkdown, assuranceRows, type AssuranceRow } from './assurance';
 export { generatorAssurance, MUTATION_PROVEN } from './generator-assurance';
 export { isTest, matchRule, type RuleMatch } from './match';
+export { packManifest, ruleStatuses, type RuleStatus, type RuleStatusState } from './rule-status';

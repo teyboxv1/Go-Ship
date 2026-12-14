@@ -122,21 +122,23 @@ describe('T-INV-2 coverage gate (C3-E)', () => {
         artifacts: 'validated',
         held,
       });
-      const open = held.length > 0 || p.manifest.rules.some((r) => r.generation !== 'bound');
+      // V1: a rule the coding agent implements counts once its own [INV-n] tests passed.
+      const counts = (g: string) => g === 'bound' || g === 'agent';
+      const open = held.length > 0 || p.manifest.rules.some((r) => !counts(r.generation));
       expect(e.readiness.state, p.key).toBe(open ? 'blocked' : 'checks_reported');
       for (const r of e.rules)
         expect(r.state === 'reported', `${p.key} ${r.id}`).toBe(
-          p.manifest.rules.find((x) => x.id === r.id)!.generation === 'bound',
+          counts(p.manifest.rules.find((x) => x.id === r.id)!.generation),
         );
     }
   });
 
-  it('matches the pinned coverage (bound / unbound / held / unsupported per run and stack)', () => {
+  it('matches the pinned coverage (bound / unbound / held / unsupported / agent per run and stack)', () => {
     const got = Object.fromEntries(
       packs.map((p) => [
         p.key,
         Object.fromEntries(
-          (['bound', 'unbound', 'held', 'unsupported'] as const).map((g) => [
+          (['bound', 'unbound', 'held', 'unsupported', 'agent'] as const).map((g) => [
             g,
             p.manifest.rules.filter((r) => r.generation === g).map((r) => r.id),
           ]),

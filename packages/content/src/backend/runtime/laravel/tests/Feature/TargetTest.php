@@ -37,7 +37,7 @@ function goshipTargetRow(array $op, string $caller, string $owner, string $to, ?
 
 foreach (Contract::get()['operations'] as $op) {
     $targets = $op['kind'] === 'transition' ? Moves::targets($op) : [];
-    if (count($targets) < 2) {
+    if (count($targets) < 2 || GoShip::stubbed($op)) {
         continue;
     }
     $e = Contract::entity($op['entity']);

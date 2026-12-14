@@ -47,6 +47,11 @@ class OperationRequest extends FormRequest
         if (! Access::hasOperationRole($op, $viewer)) {
             throw new HttpError(403, 'not_allowed', 'Only '.implode(' or ', $op['roles']).' can do this.');
         }
+        // V1: never runs without the critical rules its own code must enforce (Rules/<Operation>Rule.php).
+        $requires = $op['requires'] ?? [];
+        if ($requires !== [] && in_array($op['id'], RuleRunner::pending(), true)) {
+            throw new HttpError(501, 'needs_implementation', 'This action is not available yet: its rules ('.implode(', ', $requires).') are not implemented.');
+        }
 
         return true;
     }

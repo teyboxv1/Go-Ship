@@ -15,7 +15,7 @@ use Tests\Support\Race;
 $rules = Contract::get()['rules'] ?? ['capacity' => [], 'derived' => []];
 $opOf = function (string $id): ?array {
     foreach (Contract::get()['operations'] as $o) {
-        if ($o['id'] === $id) {
+        if ($o['id'] === $id && ! GoShip::stubbed($o)) {
             return $o;
         }
     }

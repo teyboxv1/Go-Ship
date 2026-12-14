@@ -18,7 +18,8 @@ export type StepKind =
   | 'add-exclusion'
   | 'drop-exclusion'
   | 'add-index'
-  | 'drop-index';
+  | 'drop-index'
+  | 'set-delete-rule';
 
 export interface Step {
   kind: StepKind;

@@ -2,6 +2,7 @@ import type { BackendContractContent } from '@go-ship/schemas';
 import { unfilledForCreate } from '../typescript/files';
 import { line, q, studly } from './php';
 import { laravelContract } from './runtime-contract';
+import { requiredNote } from '../required-note';
 
 /**
  * `app/GoShip/Rules/<Operation>Rule.php` for every operation with business rules to finish (TODO
@@ -34,6 +35,7 @@ export function laravelRuleFiles(c: BackendContractContent) {
         '',
         '    public function __invoke(RuleContext $ctx): void',
         '    {',
+        ...requiredNote(op, 'tests/Feature/Rules/').map((x) => `        // ${x}`),
         ...op.rules.map((r) => `        // TODO ${line(r)}`),
         ...(op.kind === 'list'
           ? [

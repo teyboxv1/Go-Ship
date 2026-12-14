@@ -1,3 +1,4 @@
+import { requiredNote } from '../required-note';
 import type { RcOp, unfilledForCreate } from './files';
 
 /* The text of generated rule files: writes (create, update, status move) and lists. */
@@ -16,6 +17,7 @@ export function writeRule(op: RcOp, missing: ReturnType<typeof unfilledForCreate
     '',
     `/** Business rules for ${op.id}. Runs inside its transaction, before the write. */`,
     'const rule: Rule = async ({ tx, values, nested, input, viewer }) => {',
+    ...requiredNote(op, 'tests/rules/').map((x) => `  // ${x}`),
     ...op.rules.map((r) => `  // TODO ${r}`),
     ...missing.map(({ group, f }) =>
       group
@@ -39,6 +41,7 @@ export function listRule(op: RcOp) {
     '',
     `/** Business rules for ${op.id}. Runs before the list query; \`input\` is the query string. */`,
     'const rule: Rule = async ({ where, input, viewer }) => {',
+    ...requiredNote(op, 'tests/rules/').map((x) => `  // ${x}`),
     ...op.rules.map((r) => `  // TODO ${r}`),
     "  // e.g. where.push(sql`starts_at <= now() and ends_at > now()`) — import { sql } from 'drizzle-orm'.",
     '  void where;',

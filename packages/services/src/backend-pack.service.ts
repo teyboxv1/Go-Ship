@@ -3,6 +3,8 @@ import {
   backendFolderName,
   buildBackendPack,
   DomainError,
+  packManifest,
+  ruleStatuses,
   zipFiles,
 } from '@go-ship/core';
 import type { ServiceContext } from './context';
@@ -50,6 +52,7 @@ export function generateBackendPack(ctx: ServiceContext, raw: unknown) {
         reasons: contract.reasons,
         blockedCapabilities: contract.blocked,
         ...pack,
+        ruleStatus: statusOf(ctx, project.id, pack.files),
       };
     },
   );
@@ -95,17 +98,30 @@ export function latestBackendPack(ctx: ServiceContext, raw: unknown) {
   const contract = ctx.repos.backendContracts.latest(project.id);
   const tool = ctx.content.toolProfiles.find((t) => t.id === (input.toolId ?? project.targetTool));
   if (!contract || !tool) return { contract: null, pack: null };
-  return {
+  const pack = buildBackendPack({
     contract,
-    pack: buildBackendPack({
-      contract,
-      content: ctx.content.backend,
-      tool,
-      projectName: project.input.name,
-      revision: contract.revision,
-      language: project.language,
-      technical: isTechnical(ctx, project),
-      previous: ctx.repos.backendContracts.before(project.id, contract.revision),
-    }),
-  };
+    content: ctx.content.backend,
+    tool,
+    projectName: project.input.name,
+    revision: contract.revision,
+    language: project.language,
+    technical: isTechnical(ctx, project),
+    previous: ctx.repos.backendContracts.before(project.id, contract.revision),
+  });
+  return { contract, pack: { ...pack, ruleStatus: statusOf(ctx, project.id, pack.files) } };
+}
+
+/**
+ * V1: each critical rule's plain status (enforced, requires implementation, implemented but not
+ * verified, reported, blocked), from the pack's manifest and the latest Build Check's evidence.
+ */
+function statusOf(
+  ctx: ServiceContext,
+  projectId: string,
+  files: { path: string; content: string }[],
+) {
+  const m = packManifest(files);
+  if (!m) return [];
+  const last = ctx.repos.backendChecks.list(projectId).find((c) => c.evidence);
+  return ruleStatuses(m, last?.evidence);
 }

@@ -54,7 +54,7 @@ function goshipPreMove(array $op, ?string $to): array
 }
 
 foreach (Contract::get()['operations'] as $op) {
-    if (PreWorld::of($op) === []) {
+    if (PreWorld::of($op) === [] || GoShip::stubbed($op)) {
         continue;
     }
     foreach (PreWorld::groups($op) as $g) {

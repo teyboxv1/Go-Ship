@@ -1,18 +1,19 @@
 import type { ContractField } from '@go-ship/schemas';
 import { lit, q } from '../compile/sql';
+import { deleteRuleStep, REF } from './delete-rule';
 import { qt, type SchemaDiff, type Step } from './steps';
 import type { ExpectedColumn } from './structure-sql';
 
 /*
  * The change of one column that exists in both revisions. Supported: nullability, the default,
- * status values added. Anything else that changes the definition (type, link, delete rule,
- * calculated column, values removed, or any difference Go Ship does not recognise) is blocked.
+ * status values added, a link's delete rule (V1, delete-rule.ts). Anything else that changes the
+ * definition (type, link target, calculated column, values removed, or any difference Go Ship
+ * does not recognise) is blocked.
  */
 
 export type Col = ExpectedColumn & { field?: ContractField };
 
 const DEFAULT = / default ('(?:[^']|'')*'|[\w.]+\(\)|[\w.]+)/;
-const REF = / references (\S+)\(id\) on delete (set null|cascade|restrict|no action|set default)/;
 const VALUES_CHECK = / check \("[^"]+" in \((?:'(?:[^']|'')*'(?:, )?)*\)\)/;
 
 const defaultOf = (def: string) => DEFAULT.exec(def)?.[1];
@@ -21,7 +22,8 @@ const normal = (def: string) =>
     .replace(DEFAULT, '')
     .replace(' not null', '')
     .replace(' unique', '')
-    .replace(VALUES_CHECK, '');
+    .replace(VALUES_CHECK, '')
+    .replace(REF, ' references $1(id)');
 
 /** Plpgsql guard run through EXECUTE: stops the migration with a clear message. */
 export const guard = (cond: string, message: string) =>
@@ -35,9 +37,9 @@ function blockers(table: string, a: Col, b: Col): string[] {
     out.push(`${at}: calculated column changes`);
   const ra = REF.exec(a.def);
   const rb = REF.exec(b.def);
-  if (ra?.[1] !== rb?.[1] || ra?.[2] !== rb?.[2])
+  if (ra?.[1] !== rb?.[1] || !ra !== !rb)
     out.push(
-      `${at}: link target or delete rule changes (${ra?.slice(1).join(' ') ?? 'none'} → ${rb?.slice(1).join(' ') ?? 'none'})`,
+      `${at}: link target changes (${ra?.slice(1).join(' ') ?? 'none'} → ${rb?.slice(1).join(' ') ?? 'none'})`,
     );
   const va = a.field?.enumValues ?? [];
   const vb = b.field?.enumValues ?? [];
@@ -69,6 +71,8 @@ export function columnChange(table: string, a: Col, b: Col): SchemaDiff {
       kept: 'a narrower list would reject rows that already use the new values',
     });
   }
+  const rule = deleteRuleStep(table, b.column, a.def, b.def);
+  if (rule) steps.push(rule);
   const da = defaultOf(a.def);
   const db = defaultOf(b.def);
   if (da !== db)

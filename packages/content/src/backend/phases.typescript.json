@@ -23,8 +23,8 @@
     "summary": "Finish the business rules marked TODO in the rule files.",
     "steps": [
       "Open each file in `server/rules/` and build every `TODO`. A rule runs inside the operation's transaction before the write: read the database with `tx`, set computed values on `values`, or throw an `HttpError` to refuse.",
-      "Set `done = true` in a rule file when its TODOs are built.",
-      "For each rule below, add a test in `tests/` that tries to break it and expects a refusal."
+      "Set `done = true` in a rule file when its TODOs are built. A file that starts with `REQUIRED before …` belongs to an action the server refuses (501 `needs_implementation`) until then: never set `done` before its rules are built.",
+      "For each rule below, add tests in `tests/rules/` that try to break it and expect a refusal, and one that is allowed. Start each test name with the rule id, e.g. `[INV-3] refuses a reservation of failed equipment`: Go Ship's Build Check counts only tests named that way that ran and passed."
     ],
     "done": [
       "No `TODO` and no `done = false` is left in `server/rules/`",

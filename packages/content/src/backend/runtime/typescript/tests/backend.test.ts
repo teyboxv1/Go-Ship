@@ -3,6 +3,7 @@ import { sql } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { contract, createApp } from '../server/app';
 import { pending } from '../server/rules';
+import { stubbed } from './stub';
 import { ident, rows, type Row } from '../server/runtime/db';
 import type { Operation } from '../server/runtime/types';
 import {
@@ -268,6 +269,25 @@ for (const op of contract.operations.filter((o) => o.exposure !== 'internal')) {
         );
         expect(r.status).toBe(401);
       });
+
+    // V1: refused (501) until its rule file is done; then every case below runs, and the app's own
+    // [INV-n] acceptance tests (tests/rules/) prove the rules it implemented.
+    if (stubbed(op)) {
+      it('is refused until its rules are implemented (501)', async () => {
+        const r = await call(
+          ctx.app,
+          op.method,
+          path(op, crypto.randomUUID()),
+          op.method === 'GET'
+            ? { cookie: actor(op).cookie }
+            : { cookie: actor(op).cookie, body: {} },
+        );
+        expect(r.status, JSON.stringify(r.body)).toBe(501);
+      });
+      for (const id of op.requires ?? [])
+        it.todo('rule ' + id + ': implement it in server/rules, then add its acceptance test');
+      return;
+    }
 
     if (op.kind === 'list' && op.exposure === 'public')
       it('lets guests browse (200)', async () => {
@@ -824,10 +844,13 @@ for (const op of contract.operations.filter((o) => o.exposure !== 'internal')) {
 for (const [name, e] of Object.entries(contract.entities))
   for (const x of (e as { exclusions?: { resource: string; start: string; end: string }[] })
     .exclusions ?? []) {
+    // V1: a stubbed create is refused (501) until its rules are done; db-rules.test.ts still
+    // proves the exclusion on the database itself.
     const op = contract.operations.find(
       (o) =>
         o.kind === 'create' &&
         o.entity === name &&
+        !stubbed(o) &&
         [x.resource, x.start].every((c) => o.inputs.some((i) => i.column === c)),
     );
     if (!op) continue;

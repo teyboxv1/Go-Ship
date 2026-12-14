@@ -8,6 +8,8 @@ import { inputColumns } from '../../compile/rpc-parts';
 import { opRoute } from '../../api/routes';
 import { camel } from '../../names';
 import { listQuery } from './list-query';
+import { requiredRules } from '../../rules/agent';
+import { locationOps } from '../../rules/critical';
 import { compiledServerRules, runtimeRules } from './runtime-rules';
 
 const USER = '{{user}}';
@@ -149,11 +151,19 @@ export function runtimeContract(c: BackendContractContent) {
             ),
           // A rule the database already enforces (C3-C1 capacity, derived) is no TODO.
           rules: c.invariants
-            .filter((v) => v.location === op.id && !compiled.has(v.id))
+            .filter((v) => locationOps(c, v).some((o) => o.id === op.id) && !compiled.has(v.id))
             .map((v) => `${v.id} (${v.source}): ${v.statement}`),
+          // V1 (option B): critical rules the agent writes; the runtime refuses the operation
+          // (501) until its rule file is done. Left out when empty (earlier packs unchanged).
+          ...required(c, op),
         };
       }),
   };
 }
 
 export type RuntimeContract = ReturnType<typeof runtimeContract>;
+
+function required(c: BackendContractContent, op: BackendContractContent['operations'][number]) {
+  const ids = requiredRules(c, op).map((v) => v.id);
+  return ids.length ? { requires: ids } : {};
+}

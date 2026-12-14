@@ -31,7 +31,7 @@ import { ownerPath } from './resolve';
 import { needsIdempotency, transportFor } from './transport';
 
 /** Bump when compiled output changes for the same inputs (part of the cache basis). */
-export const CONTRACT_COMPILER_VERSION = 'c3.d3';
+export const CONTRACT_COMPILER_VERSION = 'c4.b';
 
 export interface CompileInput {
   spec: BuildSpecContent;

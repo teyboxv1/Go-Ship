@@ -98,6 +98,11 @@ export interface Operation {
   locks: string[];
   transitions: { field: string; from: string; to: string; by: string; operation: string }[];
   rules: string[];
+  /**
+   * V1: critical rules only the app's own code can enforce (server/rules/<operation>.ts). Until
+   * that file is marked done, the operation is refused (501): it never runs without its rules.
+   */
+  requires?: string[];
 }
 
 export interface RuntimeContract {

@@ -37,6 +37,17 @@ final class GoShip
         DB::table('user_roles')->insertOrIgnore(['user_id' => $userId, 'role' => $role]);
     }
 
+    /**
+     * V1: refused (501) until app/GoShip/Rules/<Operation>Rule.php is DONE (critical rules only the
+     * app's own code enforces). Its other cases run once it is.
+     *
+     * @param  array<string, mixed>  $op
+     */
+    public static function stubbed(array $op): bool
+    {
+        return ($op['requires'] ?? []) !== [] && in_array($op['id'], \App\GoShip\RuleRunner::pending(), true);
+    }
+
     /** @param array<string, mixed> $op */
     public static function isStaffOnly(array $op): bool
     {
