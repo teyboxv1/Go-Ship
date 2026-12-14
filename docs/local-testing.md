@@ -39,6 +39,23 @@ GitHub's database service is an error that names the step.
 Exit code: 0 only when every job passed. A job whose tools are missing is **BLOCKED** (nonzero
 exit) with what is missing; it is never skipped silently.
 
+### Test parallelism (vitest workers)
+
+Vitest starts one worker per CPU thread minus one: 3 on GitHub's 4-vCPU runner, but 19 on a
+20-thread laptop. Many test files run an in-process PostgreSQL (PGlite) in each worker, so on a
+16 GB machine that default runs out of memory. The machine swaps and unrelated tests time out
+(measured: 58 node processes holding 13.8 GB, commit charge 31 of 34 GB, ~2,700 pages/s). With the
+Docker test database running as well (`--full`), it fails reliably; `--only=check` sometimes
+passes.
+
+The runner therefore sets `VITEST_MAX_WORKERS` for every step: one worker per 2 GB of RAM, never
+more than vitest's own default (16 GB → 7 workers; GitHub's runner keeps its 3). This only lowers
+parallelism: every test, assertion and timeout is unchanged. The run prints the choice
+(`vitest workers: …`) and records it as `vitestWorkers` in `.ci-local/summary.json`.
+
+- `GO_SHIP_LOCAL_VITEST_WORKERS=<n>` sets the count yourself (a positive integer).
+- An explicit `VITEST_MAX_WORKERS` in your environment always wins.
+
 ### Steps that do not run locally
 
 Only these, each replaced by an equivalent check (see `GITHUB_ONLY` in `scripts/ci-local/jobs.ts`):
@@ -167,6 +184,8 @@ this machine reports as BLOCKED.
 
 - `bash not found`: install Git for Windows, or set `GO_SHIP_BASH` to its `bin\bash.exe`. The
   `C:\Windows\System32\bash.exe` stub (WSL) is never used.
+- Many unrelated tests time out at once (5 s, 60 s): the machine is short of memory. Check the
+  `vitest workers:` line; lower it with `GO_SHIP_LOCAL_VITEST_WORKERS` and close heavy apps.
 - Odd failures only on Windows: they must not come from line endings, because the snapshot is LF.
   Run with `--keep` and look in the snapshot folder printed at the start.
 - `initdb` errors: the temp folder path must be writable; set `TEMP` to a short path.

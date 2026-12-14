@@ -11,6 +11,7 @@ import { EVIDENCE, OUTPUTS, localEnv, skipReason, type LocalDb, type Need } from
 import { urlFor, type Pg } from './postgres';
 import type { Result } from './report';
 import { jobEnv, jobSteps } from './workflow';
+import { withWorkers, type WorkerChoice } from './workers';
 
 export interface JobCtx {
   root: string;
@@ -21,6 +22,8 @@ export interface JobCtx {
   admin: ReturnType<typeof postgres> | null;
   pgtap: boolean;
   anyMajor: boolean;
+  /** vitest worker cap for every step (workers.ts): keeps PGlite workers within RAM. */
+  workers: WorkerChoice;
   /** Registers a cleanup that must also run on Ctrl+C; returns the function that runs it once. */
   owe(fn: () => void): () => void;
 }
@@ -116,18 +119,24 @@ export async function runJob(x: JobCtx, job: string, needs: Need[]): Promise<Res
     let code: number;
     if (box && db && x.pg?.docker) {
       const inner = { ...db, host: x.pg.docker.host, port: x.pg.docker.port };
-      const env = {
-        ...localEnv(vars, { ...inner, url: urlFor({ ...x.pg, ...inner }, db.name) }, 16),
-        RUNNER_TEMP: '/tmp',
-        CI: 'true',
-      };
+      const env = withWorkers(
+        {
+          ...localEnv(vars, { ...inner, url: urlFor({ ...x.pg, ...inner }, db.name) }, 16),
+          RUNNER_TEMP: '/tmp',
+          CI: 'true',
+        },
+        x.workers,
+      );
       writeFileSync(log, `\n$ (job container) ${step.run.split('\n').join('\n  ')}\n`, {
         flag: 'a',
       });
       code = await box.exec(step.run, step.cwd ?? '.', env, { cwd: x.root, env: process.env, log });
     } else {
       const base = withPgPath({ ...process.env, RUNNER_TEMP: runnerTemp, CI: 'true' }, x.pg);
-      const env = { ...base, ...(db ? localEnv(vars, db, x.pg?.major ?? null) : vars) };
+      const env = withWorkers(
+        { ...base, ...(db ? localEnv(vars, db, x.pg?.major ?? null) : vars) },
+        x.workers,
+      );
       code = await runScript(x.bash, step.run, { cwd: join(x.root, step.cwd ?? '.'), env, log });
     }
     if (code) {
