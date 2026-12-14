@@ -11,8 +11,16 @@ import { listQuery } from './list-query';
 import { requiredRules } from '../../rules/agent';
 import { locationOps } from '../../rules/critical';
 import { compiledServerRules, runtimeRules } from './runtime-rules';
+import { ownerFrom } from '../../grants/party';
 
 const USER = '{{user}}';
+
+/** V1: where a row added by its second person takes its owner (only when such a rule exists). */
+function partyOwner(c: BackendContractContent, e: ContractEntity) {
+  const party = c.policies.find((p) => p.entity === e.name && p.action === 'create' && p.party);
+  const from = party?.party ? ownerFrom(c, e, party.party) : null;
+  return from ? { ownerFrom: from } : {};
+}
 
 /** SQL that is true when the signed-in user owns the row; `{{user}}` is bound as a parameter. */
 const ownSql = (c: BackendContractContent, e: ContractEntity) =>
@@ -75,6 +83,7 @@ export function runtimeContract(c: BackendContractContent) {
             tenantColumn: e.owner.via === 'tenant' ? ownerColumn(e) : null,
             ownSql: ownSql(c, e),
             tenantSql: tenantSql(c, e),
+            ...partyOwner(c, e),
             audit: e.audit,
             columns: e.fields.map((f) => ({
               name: camel(f.column),

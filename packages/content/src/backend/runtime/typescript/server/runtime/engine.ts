@@ -59,16 +59,20 @@ export function operationsRouter(
           throw new HttpError(429, 'too_many_requests', 'Too many requests. Try again soon.');
         }
         const x: Ctx = { c, db, rules, op, e, viewer };
-        const show = (v: unknown) => visible(c, op, viewer, v) as Record<string, unknown>;
-        if (op.kind === 'list') return ctx.json(show(await list(x, ctx.req.query())));
+        const show = async (v: unknown) =>
+          (await visible(c, db, op, viewer, v)) as Record<string, unknown>;
+        if (op.kind === 'list') return ctx.json(await show(await list(x, ctx.req.query())));
         const body: unknown = await ctx.req.json().catch(() => ({}));
         if (op.kind === 'create')
-          return ctx.json(show(await create(x, body, ctx.req.header('idempotency-key'))), 201);
+          return ctx.json(
+            await show(await create(x, body, ctx.req.header('idempotency-key'))),
+            201,
+          );
         if (op.kind === 'transition')
-          return ctx.json(show(await transition(x, ctx.req.param('id') ?? '', body)));
+          return ctx.json(await show(await transition(x, ctx.req.param('id') ?? '', body)));
         if (op.kind === 'delete')
-          return ctx.json(show(await remove(x, ctx.req.param('id') ?? '', body)));
-        return ctx.json(show(await update(x, ctx.req.param('id') ?? '', body)));
+          return ctx.json(await show(await remove(x, ctx.req.param('id') ?? '', body)));
+        return ctx.json(await show(await update(x, ctx.req.param('id') ?? '', body)));
       } catch (err) {
         const r = toResponse(err);
         return ctx.json(r.body, r.status as 400);

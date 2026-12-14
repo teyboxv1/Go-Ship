@@ -139,7 +139,10 @@ final class Engine
     {
         $e = Contract::entity($entity);
         $this->lockParents($op, $e, $values);
-        if ($e['owner'] === 'self' && $e['ownerColumn']) {
+        $party = Party::of($entity, $this->viewer);
+        if ($party !== null) {
+            $values = Party::fill($entity, $this->viewer, $party, $values);
+        } elseif ($e['owner'] === 'self' && $e['ownerColumn']) {
             $values[$e['ownerColumn']] = $this->viewer->id;
         }
         if ($e['owner'] === 'tenant' && $e['tenantSql'] && ! $this->createsForAll($entity)) {

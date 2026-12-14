@@ -1,6 +1,7 @@
 import type { BackendContractContent, BackendPhaseId } from '@go-ship/schemas';
 import { adapterMap } from '../api/adapter-map';
 import { compileRpcs } from '../compile/rpc';
+import { handoff } from './rule-handoff';
 
 type C = BackendContractContent;
 
@@ -26,12 +27,10 @@ export function phaseLines(c: C, id: BackendPhaseId, testCount: number): string[
       const unfinished = compileRpcs(c)
         .filter((r) => !r.complete || /TODO/.test(r.sql))
         .map((r) => `\`${r.name}\`: finish the TODO lines (${r.operation}).`);
+      // V1: who does what, per rule (pack/rule-handoff.ts); ASSURANCE.md keeps the evidence.
       const rules = c.invariants
         .filter((v) => v.enforcement !== 'constraint' && v.enforcement !== 'rls')
-        .map(
-          (v) =>
-            `${v.id} (${v.source}${v.needsReview ? ', please review' : ''}): ${v.statement} → ${v.enforcement}${v.location ? ` in ${v.location}` : ''}; whether Go Ship enforces and tests it, or you implement it, is in \`goship/ASSURANCE.md\`.`,
-        );
+        .map((v) => handoff(c, v));
       return [...unfinished, ...rules];
     }
     case 'flows':

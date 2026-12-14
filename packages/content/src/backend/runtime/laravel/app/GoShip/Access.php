@@ -67,6 +67,13 @@ final class Access
 
                 continue;
             }
+            if ($p['condition'] === 'own' && ! empty($p['party'])) {
+                // V1: another person on the row than its owner (a booking's borrower).
+                $parts[] = '("'.$e['table'].'"."'.$p['party'].'" = ?::uuid)';
+                $bindings[] = $viewer->id;
+
+                continue;
+            }
             $sql = match ($p['condition']) {
                 'own' => $e['ownSql'],
                 'tenant' => $e['tenantSql'],

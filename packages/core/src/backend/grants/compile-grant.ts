@@ -9,7 +9,8 @@ import { ANON } from '../access/needs';
 import { SIGNED_IN } from '../access/roles';
 import { tenantEntity, tenantPath } from '../access/tenant-path';
 import { allowedFields } from './fields';
-import { crossOwner } from './paths';
+import { ownerFrom } from './party';
+import { crossOwner, ownPathProblems } from './paths';
 
 /*
  * One confirmed grant as policies (C2-C). Every stack reads the same policies: Supabase RLS and
@@ -25,7 +26,7 @@ import { crossOwner } from './paths';
  * Anything else is a gap: the grant is not enforceable and its operations stay held.
  */
 
-type C = Pick<BackendContractContent, 'entities' | 'roles' | 'stateMachines'>;
+type C = Pick<BackendContractContent, 'entities' | 'roles' | 'stateMachines' | 'target'>;
 
 /** At most this many policies from one grant's `in` and state values (ORed). */
 export const MAX_SLICES = 8;
@@ -62,6 +63,24 @@ function slices(c: C, e: ContractEntity, where: Condition[]): Policy['where'][] 
   return out;
 }
 
+/**
+ * V1: another person on the row than its owner (a booking's borrower): an `own` grant along one
+ * link of the table itself to a user. Only the own-server runtimes enforce it (they check the
+ * column per policy); on Supabase it stays a gap. Returns the column, or null.
+ */
+export function partyColumn(c: C, g: Grant): string | null {
+  if (g.scope.kind !== 'own' || g.scope.path.length !== 1 || !crossOwner(c, g)) return null;
+  if (c.target !== 'typescript' && c.target !== 'laravel') return null;
+  const e = entityOf(c, g);
+  const hop = g.scope.path[0]!;
+  const f = e?.fields.find((x) => x.name === hop.field);
+  if (!e || hop.entity !== e.name || f?.type !== 'ref') return null;
+  if (ownPathProblems(c, g.entity, g.scope.path).length) return null;
+  // Adding a row as the second person: its owner must come from one linked row (party.ts).
+  if (g.action === 'create' && !ownerFrom(c, e, f.column)) return null;
+  return f.column;
+}
+
 /** Why C2-C cannot compile this grant (empty when it can). */
 export function compileGaps(c: C, g: Grant): string[] {
   const e = entityOf(c, g);
@@ -71,6 +90,7 @@ export function compileGaps(c: C, g: Grant): string[] {
   if (p.kind === 'role' && (p.role === ANON || p.role === SIGNED_IN))
     out.push(`An app role named ${p.role} cannot be told apart from Go Ship's own callers.`);
   if (g.scope.kind === 'own') {
+    if (partyColumn(c, g)) return out.concat(conditionGaps(c, e, g));
     if (crossOwner(c, g) || (e.owner.via !== 'self' && e.owner.via !== 'relation'))
       out.push(`Go Ship enforces "own" only along ${e.name}'s owner path.`);
   }
@@ -78,11 +98,15 @@ export function compileGaps(c: C, g: Grant): string[] {
     if (!tenantEntity(c) || !tenantPathOf(c, e, g))
       out.push(`Go Ship enforces membership only along ${e.name}'s own path to its tenant.`);
   }
+  return out.concat(conditionGaps(c, e, g));
+}
+
+function conditionGaps(c: C, e: ContractEntity, g: Grant): string[] {
   if (g.where.length && g.scope.kind !== 'all')
-    out.push('Conditions are enforced only on grants for every row (not on owned or tenant rows).');
-  else if (g.where.length && !slices(c, e, g.where))
-    out.push(`Its conditions give more than ${MAX_SLICES} combinations of values.`);
-  return out;
+    return ['Conditions are enforced only on grants for every row (not on owned or tenant rows).'];
+  if (g.where.length && !slices(c, e, g.where))
+    return [`Its conditions give more than ${MAX_SLICES} combinations of values.`];
+  return [];
 }
 
 const rolesOf = (g: Grant): string[] =>
@@ -98,6 +122,7 @@ export function grantPolicies(c: C, g: Grant): Policy[] {
   if (!e || g.scope.kind === 'none' || compileGaps(c, g).length) return [];
   const condition: Policy['condition'] =
     g.scope.kind === 'own' ? 'own' : g.scope.kind === 'member' ? 'tenant' : 'all';
+  const party = partyColumn(c, g);
   const fields =
     g.fields.kind === 'list'
       ? e.fields.filter((f) => allowedFields(c, g).has(`${e.name}.${f.name}`)).map((f) => f.column)
@@ -111,6 +136,7 @@ export function grantPolicies(c: C, g: Grant): Policy[] {
       where,
       grant: g.id,
       ...(fields ? { fields } : {}),
+      ...(party ? { party } : {}),
     })),
   );
 }

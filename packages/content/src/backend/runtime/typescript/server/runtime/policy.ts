@@ -10,7 +10,7 @@ const ANON = 'anon';
  * the policies whose role is not checked, plus those of the roles an admin granted them. The check
  * is decided per policy by Go Ship (`checked`), never by a role's name or one switch per role.
  */
-function applies(c: RuntimeContract, p: Policy, viewer: Viewer): boolean {
+export function applies(c: RuntimeContract, p: Policy, viewer: Viewer): boolean {
   if (!viewer.id) return p.role === ANON;
   if (p.role === ANON || !(p.role in c.roles)) return false;
   return !p.checked || viewer.roles.has(p.role);
@@ -36,7 +36,9 @@ export function scope(
     if (only && !only.has(p.role)) continue;
     if (p.condition === 'all' && !p.where?.length) return sql`true`;
     if (p.condition === 'all') conditions.push(slice(e, p.where));
-    if (p.condition === 'own' && e.ownSql) conditions.push(withUser(e.ownSql, viewer.id));
+    if (p.condition === 'own' && p.party)
+      conditions.push(sql`${ident(e.table)}.${ident(p.party)} = ${viewer.id}::uuid`);
+    else if (p.condition === 'own' && e.ownSql) conditions.push(withUser(e.ownSql, viewer.id));
     if (p.condition === 'tenant' && e.tenantSql) conditions.push(withUser(e.tenantSql, viewer.id));
   }
   if (!conditions.length) return null;

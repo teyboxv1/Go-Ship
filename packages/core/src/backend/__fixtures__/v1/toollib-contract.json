@@ -1,0 +1,4060 @@
+{
+  "version": 4,
+  "compilerVersion": "c4.d",
+  "target": "typescript",
+  "variant": "hono",
+  "reasons": [
+    "You asked for Own server: TypeScript API + Postgres, and Claude Code can build it.",
+    "The server is a small Hono app next to your frontend (one repository)."
+  ],
+  "blocked": [],
+  "capabilities": {
+    "identity": {
+      "level": "high",
+      "evidence": ["role Tool owner", "role Borrower"]
+    },
+    "ownership": {
+      "level": "low",
+      "evidence": ["signed-in users own their records"]
+    },
+    "money": {
+      "level": "none",
+      "evidence": []
+    },
+    "concurrency": {
+      "level": "high",
+      "evidence": [
+        "summary",
+        "goals: Make borrowing tools reliable with no double-bookings",
+        "coreFeatures: Approved bookings track pickup by the borrower",
+        "coreFeatures: Approved bookings track return of the tool",
+        "coreFeatures: A booking is visible only to the tool's owner and the borrower"
+      ]
+    },
+    "integrations": {
+      "level": "none",
+      "evidence": []
+    },
+    "files": {
+      "level": "none",
+      "evidence": []
+    },
+    "jobs": {
+      "level": "high",
+      "evidence": [
+        "coreFeatures: Notifications when a request is made, approved, or declined",
+        "rule R10",
+        "rule R13",
+        "entity Member",
+        "entity Notification"
+      ]
+    },
+    "realtime": {
+      "level": "low",
+      "evidence": [
+        "pages: Booking detail with status, pickup, return, and condition note",
+        "rule R3",
+        "rule R6",
+        "rule R7",
+        "rule R8"
+      ]
+    },
+    "personalData": {
+      "level": "low",
+      "evidence": ["names, emails and phone numbers of users"]
+    },
+    "scale": {
+      "level": "none",
+      "evidence": ["tech: 100-1k"]
+    },
+    "ops": {
+      "level": "none",
+      "evidence": ["tech: prototype"]
+    }
+  },
+  "entities": [
+    {
+      "name": "Member",
+      "table": "members",
+      "kind": "core",
+      "description": "A signed-in neighborhood member. Every member can both own tools and borrow tools. Sign-in is simulated with a member switcher.",
+      "owner": {
+        "via": "self",
+        "path": [
+          {
+            "entity": "Member",
+            "field": "id"
+          }
+        ]
+      },
+      "fields": [
+        {
+          "name": "id",
+          "column": "id",
+          "type": "uuid",
+          "nullable": false,
+          "unique": true,
+          "pii": false,
+          "serverOnly": true,
+          "staffOnly": false,
+          "notes": "Primary key"
+        },
+        {
+          "name": "name",
+          "column": "name",
+          "type": "text",
+          "nullable": true,
+          "unique": false,
+          "pii": false,
+          "serverOnly": false,
+          "staffOnly": false,
+          "notes": "Display name, 2–40 chars"
+        },
+        {
+          "name": "email",
+          "column": "email",
+          "type": "text",
+          "nullable": true,
+          "unique": false,
+          "pii": true,
+          "serverOnly": false,
+          "staffOnly": false,
+          "caseInsensitive": true,
+          "notes": "Used on the simulated sign-in form; unique"
+        },
+        {
+          "name": "street",
+          "column": "street",
+          "type": "text",
+          "nullable": true,
+          "unique": false,
+          "pii": false,
+          "serverOnly": false,
+          "staffOnly": false,
+          "notes": "Street name only, shown on tool cards (no maps)"
+        },
+        {
+          "name": "avatarColor",
+          "column": "avatar_color",
+          "type": "text",
+          "nullable": true,
+          "unique": false,
+          "pii": false,
+          "serverOnly": false,
+          "staffOnly": false,
+          "notes": "Hex color for initials avatar"
+        },
+        {
+          "name": "joinedAt",
+          "column": "joined_at",
+          "type": "timestamptz",
+          "nullable": true,
+          "unique": false,
+          "pii": false,
+          "serverOnly": false,
+          "staffOnly": false,
+          "notes": "ISO date"
+        }
+      ],
+      "uniques": [],
+      "checks": [
+        {
+          "kind": "length",
+          "column": "name",
+          "max": 200,
+          "source": "default"
+        },
+        {
+          "kind": "length",
+          "column": "email",
+          "max": 320,
+          "source": "default"
+        },
+        {
+          "kind": "length",
+          "column": "street",
+          "max": 1000,
+          "source": "default"
+        },
+        {
+          "kind": "length",
+          "column": "avatar_color",
+          "max": 1000,
+          "source": "default"
+        }
+      ],
+      "exclusions": [],
+      "softDelete": false,
+      "audit": true
+    },
+    {
+      "name": "Tool",
+      "table": "tools",
+      "kind": "core",
+      "description": "A tool listed by its owner with a deposit amount agreed in person.",
+      "owner": {
+        "via": "self",
+        "path": [
+          {
+            "entity": "Tool",
+            "field": "ownerId"
+          }
+        ]
+      },
+      "fields": [
+        {
+          "name": "id",
+          "column": "id",
+          "type": "uuid",
+          "nullable": false,
+          "unique": true,
+          "pii": false,
+          "serverOnly": true,
+          "staffOnly": false,
+          "notes": "Primary key"
+        },
+        {
+          "name": "ownerId",
+          "column": "owner_id",
+          "type": "ref",
+          "ref": "Member",
+          "onDelete": "cascade",
+          "nullable": true,
+          "unique": false,
+          "pii": false,
+          "serverOnly": true,
+          "staffOnly": false,
+          "notes": "Owner of the tool"
+        },
+        {
+          "name": "name",
+          "column": "name",
+          "type": "text",
+          "nullable": false,
+          "unique": false,
+          "pii": false,
+          "serverOnly": false,
+          "staffOnly": false,
+          "notes": "Required, 2–60 chars"
+        },
+        {
+          "name": "category",
+          "column": "category",
+          "type": "enum",
+          "enumValues": ["power_tools", "ladders", "garden", "hand_tools", "cleaning", "other"],
+          "nullable": false,
+          "unique": false,
+          "pii": false,
+          "serverOnly": false,
+          "staffOnly": false,
+          "notes": "Used for browse filter"
+        },
+        {
+          "name": "description",
+          "column": "description",
+          "type": "text",
+          "nullable": true,
+          "unique": false,
+          "pii": false,
+          "serverOnly": false,
+          "staffOnly": false,
+          "notes": "Optional, max 500 chars"
+        },
+        {
+          "name": "depositAmount",
+          "column": "deposit_amount",
+          "type": "money",
+          "nullable": false,
+          "unique": false,
+          "pii": false,
+          "serverOnly": false,
+          "staffOnly": false,
+          "notes": "Whole US dollars, 0–1000; 0 shown as 'No deposit'. Display only, paid in person"
+        },
+        {
+          "name": "imageUrl",
+          "column": "image_url",
+          "type": "text",
+          "nullable": true,
+          "unique": false,
+          "pii": false,
+          "serverOnly": false,
+          "staffOnly": false,
+          "notes": "Optional placeholder image URL"
+        }
+      ],
+      "uniques": [],
+      "checks": [
+        {
+          "kind": "range",
+          "column": "deposit_amount",
+          "min": 0,
+          "max": 100000,
+          "source": "draft"
+        },
+        {
+          "kind": "in",
+          "column": "category",
+          "values": ["power_tools", "ladders", "garden", "hand_tools", "cleaning", "other"],
+          "source": "draft"
+        },
+        {
+          "kind": "length",
+          "column": "description",
+          "max": 500,
+          "source": "notes"
+        },
+        {
+          "kind": "length",
+          "column": "name",
+          "max": 200,
+          "source": "default"
+        },
+        {
+          "kind": "length",
+          "column": "image_url",
+          "max": 1000,
+          "source": "default"
+        }
+      ],
+      "exclusions": [],
+      "softDelete": false,
+      "audit": true
+    },
+    {
+      "name": "Booking",
+      "table": "bookings",
+      "kind": "core",
+      "description": "A borrow request for a date range that becomes a booking once approved and then moves through pickup, return and condition note.",
+      "owner": {
+        "via": "self",
+        "path": [
+          {
+            "entity": "Booking",
+            "field": "ownerId"
+          }
+        ]
+      },
+      "fields": [
+        {
+          "name": "id",
+          "column": "id",
+          "type": "uuid",
+          "nullable": false,
+          "unique": true,
+          "pii": false,
+          "serverOnly": true,
+          "staffOnly": false,
+          "notes": "Primary key"
+        },
+        {
+          "name": "toolId",
+          "column": "tool_id",
+          "type": "ref",
+          "ref": "Tool",
+          "onDelete": "restrict",
+          "nullable": false,
+          "unique": false,
+          "pii": false,
+          "serverOnly": false,
+          "staffOnly": false,
+          "notes": ""
+        },
+        {
+          "name": "ownerId",
+          "column": "owner_id",
+          "type": "ref",
+          "ref": "Member",
+          "onDelete": "cascade",
+          "nullable": true,
+          "unique": false,
+          "pii": false,
+          "serverOnly": true,
+          "staffOnly": false,
+          "notes": "Copied from tool at request time"
+        },
+        {
+          "name": "borrowerId",
+          "column": "borrower_id",
+          "type": "ref",
+          "ref": "Member",
+          "onDelete": "cascade",
+          "nullable": true,
+          "unique": false,
+          "pii": false,
+          "serverOnly": true,
+          "staffOnly": false,
+          "notes": "Never equal to ownerId"
+        },
+        {
+          "name": "startDate",
+          "column": "start_date",
+          "type": "date",
+          "nullable": false,
+          "unique": false,
+          "pii": false,
+          "serverOnly": false,
+          "staffOnly": false,
+          "notes": "ISO date (day), inclusive"
+        },
+        {
+          "name": "endDate",
+          "column": "end_date",
+          "type": "date",
+          "nullable": false,
+          "unique": false,
+          "pii": false,
+          "serverOnly": false,
+          "staffOnly": false,
+          "notes": "ISO date (day), inclusive, >= startDate, max 14 days in range"
+        },
+        {
+          "name": "message",
+          "column": "message",
+          "type": "text",
+          "nullable": true,
+          "unique": false,
+          "pii": false,
+          "serverOnly": false,
+          "staffOnly": false,
+          "notes": "Optional note to owner, max 300 chars"
+        },
+        {
+          "name": "depositAmount",
+          "column": "deposit_amount",
+          "type": "money",
+          "nullable": true,
+          "unique": false,
+          "pii": false,
+          "snapshotOf": "Tool.depositAmount",
+          "serverOnly": true,
+          "staffOnly": false,
+          "notes": "Snapshot of tool deposit when requested, USD"
+        },
+        {
+          "name": "status",
+          "column": "status",
+          "type": "enum",
+          "enumValues": ["pending", "approved", "declined", "picked_up", "returned", "completed"],
+          "nullable": false,
+          "unique": false,
+          "pii": false,
+          "serverOnly": true,
+          "staffOnly": false,
+          "notes": "completed = returned + condition note added"
+        },
+        {
+          "name": "requestedAt",
+          "column": "requested_at",
+          "type": "timestamptz",
+          "nullable": false,
+          "unique": false,
+          "pii": false,
+          "serverOnly": false,
+          "staffOnly": false,
+          "notes": "ISO datetime"
+        },
+        {
+          "name": "decidedAt",
+          "column": "decided_at",
+          "type": "timestamptz",
+          "nullable": false,
+          "unique": false,
+          "pii": false,
+          "serverOnly": false,
+          "staffOnly": false,
+          "notes": "ISO datetime, set on approve/decline"
+        },
+        {
+          "name": "pickedUpAt",
+          "column": "picked_up_at",
+          "type": "timestamptz",
+          "nullable": false,
+          "unique": false,
+          "pii": false,
+          "serverOnly": false,
+          "staffOnly": false,
+          "notes": "ISO datetime, set by borrower"
+        },
+        {
+          "name": "returnedAt",
+          "column": "returned_at",
+          "type": "timestamptz",
+          "nullable": false,
+          "unique": false,
+          "pii": false,
+          "serverOnly": false,
+          "staffOnly": false,
+          "notes": "ISO datetime, set by owner"
+        },
+        {
+          "name": "conditionNote",
+          "column": "condition_note",
+          "type": "text",
+          "nullable": true,
+          "unique": false,
+          "pii": false,
+          "serverOnly": false,
+          "staffOnly": false,
+          "notes": "Set by borrower after return, 5–500 chars"
+        },
+        {
+          "name": "conditionNoteAt",
+          "column": "condition_note_at",
+          "type": "timestamptz",
+          "nullable": true,
+          "unique": false,
+          "pii": false,
+          "serverOnly": false,
+          "staffOnly": false,
+          "notes": "ISO datetime"
+        }
+      ],
+      "uniques": [],
+      "checks": [
+        {
+          "kind": "compare",
+          "column": "start_date",
+          "op": "<",
+          "other": "end_date",
+          "source": "R3, R4; Tool detail: Send request"
+        },
+        {
+          "kind": "range",
+          "column": "deposit_amount",
+          "min": 0,
+          "max": 100000,
+          "source": "draft"
+        },
+        {
+          "kind": "in",
+          "column": "status",
+          "values": ["pending", "approved", "declined", "picked_up", "returned", "completed"],
+          "source": "draft"
+        },
+        {
+          "kind": "length",
+          "column": "message",
+          "max": 300,
+          "source": "notes"
+        },
+        {
+          "kind": "length",
+          "column": "condition_note",
+          "max": 5000,
+          "source": "default"
+        }
+      ],
+      "exclusions": [
+        {
+          "resource": "tool_id",
+          "start": "start_date",
+          "end": "end_date",
+          "statusColumn": "status",
+          "ignoreStatuses": ["declined"],
+          "source": "R3, R4; Tool detail: Send request"
+        }
+      ],
+      "softDelete": false,
+      "audit": true
+    },
+    {
+      "name": "Notification",
+      "table": "notifications",
+      "kind": "core",
+      "description": "Simulated in-app notification created by the booking service when a request is made, approved or declined.",
+      "owner": {
+        "via": "self",
+        "path": [
+          {
+            "entity": "Notification",
+            "field": "recipientId"
+          }
+        ]
+      },
+      "fields": [
+        {
+          "name": "id",
+          "column": "id",
+          "type": "uuid",
+          "nullable": false,
+          "unique": true,
+          "pii": false,
+          "serverOnly": true,
+          "staffOnly": false,
+          "notes": "Primary key"
+        },
+        {
+          "name": "recipientId",
+          "column": "recipient_id",
+          "type": "ref",
+          "ref": "Member",
+          "onDelete": "cascade",
+          "nullable": true,
+          "unique": false,
+          "pii": false,
+          "serverOnly": true,
+          "staffOnly": false,
+          "notes": "Owner for request_made; borrower for approved/declined"
+        },
+        {
+          "name": "type",
+          "column": "type",
+          "type": "enum",
+          "enumValues": ["request_made", "request_approved", "request_declined"],
+          "nullable": false,
+          "unique": false,
+          "pii": false,
+          "serverOnly": false,
+          "staffOnly": false,
+          "notes": ""
+        },
+        {
+          "name": "bookingId",
+          "column": "booking_id",
+          "type": "ref",
+          "ref": "Booking",
+          "onDelete": "restrict",
+          "nullable": false,
+          "unique": false,
+          "pii": false,
+          "serverOnly": false,
+          "staffOnly": false,
+          "notes": "Link target"
+        },
+        {
+          "name": "text",
+          "column": "text",
+          "type": "text",
+          "nullable": false,
+          "unique": false,
+          "pii": false,
+          "serverOnly": false,
+          "staffOnly": false,
+          "notes": "e.g. 'Tom Becker wants to borrow Cordless Drill (Jun 10 – Jun 12)'"
+        },
+        {
+          "name": "read",
+          "column": "read",
+          "type": "bool",
+          "nullable": false,
+          "unique": false,
+          "pii": false,
+          "serverOnly": false,
+          "staffOnly": false,
+          "notes": "Default false"
+        }
+      ],
+      "uniques": [],
+      "checks": [
+        {
+          "kind": "in",
+          "column": "type",
+          "values": ["request_made", "request_approved", "request_declined"],
+          "source": "draft"
+        },
+        {
+          "kind": "length",
+          "column": "text",
+          "max": 5000,
+          "source": "default"
+        }
+      ],
+      "exclusions": [],
+      "softDelete": false,
+      "audit": true
+    }
+  ],
+  "queryPatterns": [
+    {
+      "id": "Q1",
+      "entity": "Member",
+      "filter": ["email"],
+      "sort": [],
+      "where": [],
+      "by": "signInMember"
+    },
+    {
+      "id": "Q2",
+      "entity": "Tool",
+      "filter": ["owner_id", "name", "description", "category"],
+      "sort": ["name"],
+      "where": [],
+      "by": "browseTools"
+    },
+    {
+      "id": "Q3",
+      "entity": "Tool",
+      "filter": ["owner_id"],
+      "sort": ["name"],
+      "where": [],
+      "by": "listMyTools"
+    },
+    {
+      "id": "Q4",
+      "entity": "Booking",
+      "filter": ["tool_id", "status", "start_date", "end_date"],
+      "sort": [],
+      "where": [],
+      "by": "getToolAvailability"
+    },
+    {
+      "id": "Q5",
+      "entity": "Booking",
+      "filter": ["owner_id"],
+      "sort": ["requested_at"],
+      "where": [
+        {
+          "column": "status",
+          "value": "pending"
+        }
+      ],
+      "by": "listIncomingRequests"
+    },
+    {
+      "id": "Q6",
+      "entity": "Booking",
+      "filter": ["borrower_id", "status"],
+      "sort": ["start_date"],
+      "where": [],
+      "by": "listMyBookings"
+    },
+    {
+      "id": "Q7",
+      "entity": "Booking",
+      "filter": ["owner_id", "status"],
+      "sort": ["start_date"],
+      "where": [],
+      "by": "listMyBookings"
+    },
+    {
+      "id": "Q8",
+      "entity": "Notification",
+      "filter": ["recipient_id", "read"],
+      "sort": [],
+      "where": [],
+      "by": "listNotifications"
+    }
+  ],
+  "roles": [
+    {
+      "name": "Tool owner",
+      "from": "Tool owner",
+      "auth": "admin"
+    },
+    {
+      "name": "Borrower",
+      "from": "Borrower",
+      "auth": "user"
+    }
+  ],
+  "auth": {
+    "provider": "Managed auth provider",
+    "session": "cookie",
+    "guestAllowed": false
+  },
+  "policies": [
+    {
+      "entity": "Tool",
+      "action": "create",
+      "role": "Tool owner",
+      "condition": "own",
+      "where": [],
+      "grant": "G-5e5d25a9",
+      "fields": ["name", "category", "description", "deposit_amount", "image_url"]
+    },
+    {
+      "entity": "Tool",
+      "action": "read",
+      "role": "Tool owner",
+      "condition": "own",
+      "where": [],
+      "grant": "G-5e5d25a9"
+    },
+    {
+      "entity": "Tool",
+      "action": "update",
+      "role": "Tool owner",
+      "condition": "own",
+      "where": [],
+      "grant": "G-1257021c",
+      "fields": ["name", "category", "description", "deposit_amount", "image_url"]
+    },
+    {
+      "entity": "Booking",
+      "action": "create",
+      "role": "Borrower",
+      "condition": "own",
+      "where": [],
+      "grant": "G-e151c7b6",
+      "fields": ["tool_id", "start_date", "end_date", "message"]
+    },
+    {
+      "entity": "Booking",
+      "action": "read",
+      "role": "Borrower",
+      "condition": "own",
+      "where": [],
+      "grant": "G-e151c7b6"
+    },
+    {
+      "entity": "Booking",
+      "action": "update",
+      "role": "Tool owner",
+      "condition": "own",
+      "where": [],
+      "grant": "G-f31bd68a",
+      "fields": ["status"]
+    },
+    {
+      "entity": "Booking",
+      "action": "update",
+      "role": "Borrower",
+      "condition": "own",
+      "where": [],
+      "grant": "G-f6bf0d6f",
+      "fields": ["status", "condition_note"]
+    },
+    {
+      "entity": "Notification",
+      "action": "update",
+      "role": "@signed-in",
+      "condition": "own",
+      "where": [],
+      "grant": "G-875290fb",
+      "fields": ["read"]
+    }
+  ],
+  "operations": [
+    {
+      "id": "getCurrentMember",
+      "source": "R14",
+      "kind": "query",
+      "exposure": "authenticated",
+      "transport": "http",
+      "entities": ["Member"],
+      "roles": ["Tool owner", "Borrower"],
+      "input": [],
+      "nested": [],
+      "idempotent": true,
+      "rateClass": "default",
+      "pagination": "none",
+      "errors": ["400 invalid filter", "401 not signed in", "403 not allowed"],
+      "effect": "read",
+      "effectSource": "declared",
+      "target": {
+        "entity": "Member"
+      },
+      "preconditions": []
+    },
+    {
+      "id": "browseTools",
+      "source": "R11; Browse tools: Search / filter",
+      "kind": "query",
+      "exposure": "authenticated",
+      "transport": "http",
+      "entities": ["Tool", "Booking", "Member"],
+      "roles": ["Borrower", "Tool owner"],
+      "input": [],
+      "nested": [],
+      "idempotent": true,
+      "rateClass": "default",
+      "pagination": "cursor",
+      "errors": ["400 invalid filter", "401 not signed in", "403 not allowed"],
+      "effect": "read",
+      "effectSource": "declared",
+      "target": {
+        "entity": "Tool"
+      },
+      "preconditions": []
+    },
+    {
+      "id": "getTool",
+      "source": "Tool detail",
+      "kind": "query",
+      "exposure": "authenticated",
+      "transport": "http",
+      "entities": ["Tool", "Member"],
+      "roles": ["Borrower", "Tool owner"],
+      "input": [],
+      "nested": [],
+      "idempotent": true,
+      "rateClass": "default",
+      "pagination": "none",
+      "errors": ["400 invalid filter", "401 not signed in", "403 not allowed"],
+      "effect": "read",
+      "effectSource": "declared",
+      "target": {
+        "entity": "Tool"
+      },
+      "preconditions": []
+    },
+    {
+      "id": "getToolAvailability",
+      "source": "R12",
+      "kind": "query",
+      "exposure": "authenticated",
+      "transport": "http",
+      "entities": ["Booking", "Tool"],
+      "roles": ["Borrower", "Tool owner"],
+      "input": [],
+      "nested": [],
+      "idempotent": true,
+      "rateClass": "default",
+      "pagination": "none",
+      "errors": ["400 invalid filter", "401 not signed in", "403 not allowed"],
+      "effect": "read",
+      "effectSource": "declared",
+      "target": {
+        "entity": "Booking"
+      },
+      "preconditions": []
+    },
+    {
+      "id": "listMyTools",
+      "source": "R1; My tools",
+      "kind": "query",
+      "exposure": "authenticated",
+      "transport": "http",
+      "entities": ["Tool"],
+      "roles": ["Tool owner"],
+      "input": [],
+      "nested": [],
+      "idempotent": true,
+      "rateClass": "default",
+      "pagination": "cursor",
+      "errors": ["400 invalid filter", "401 not signed in", "403 not allowed"],
+      "effect": "read",
+      "effectSource": "declared",
+      "target": {
+        "entity": "Tool"
+      },
+      "preconditions": []
+    },
+    {
+      "id": "createTool",
+      "source": "R1, R2; My tools: Save",
+      "kind": "command",
+      "exposure": "authenticated",
+      "transport": "http",
+      "entities": ["Tool"],
+      "roles": ["Tool owner"],
+      "input": ["name", "category", "description", "depositAmount", "imageUrl"],
+      "nested": [],
+      "idempotent": false,
+      "rateClass": "write",
+      "pagination": "none",
+      "errors": [
+        "400 invalid input",
+        "401 not signed in",
+        "403 not allowed",
+        "404 not found",
+        "409 conflict",
+        "429 too many requests"
+      ],
+      "effect": "create",
+      "effectSource": "declared",
+      "target": {
+        "entity": "Tool"
+      },
+      "preconditions": []
+    },
+    {
+      "id": "updateTool",
+      "source": "R1, R2; My tools: Save (edit)",
+      "kind": "command",
+      "exposure": "authenticated",
+      "transport": "http",
+      "entities": ["Tool"],
+      "roles": ["Tool owner"],
+      "input": ["name", "category", "description", "depositAmount", "imageUrl"],
+      "nested": [],
+      "idempotent": false,
+      "rateClass": "write",
+      "pagination": "none",
+      "errors": [
+        "400 invalid input",
+        "401 not signed in",
+        "403 not allowed",
+        "404 not found",
+        "409 conflict",
+        "429 too many requests"
+      ],
+      "effect": "update",
+      "effectSource": "declared",
+      "target": {
+        "entity": "Tool"
+      },
+      "preconditions": []
+    },
+    {
+      "id": "createBookingRequest",
+      "source": "R3, R4; Tool detail: Send request",
+      "kind": "command",
+      "exposure": "authenticated",
+      "transport": "http",
+      "entities": ["Booking", "Tool", "Notification"],
+      "roles": ["Borrower"],
+      "input": ["toolId", "startDate", "endDate", "message"],
+      "nested": [],
+      "idempotent": true,
+      "rateClass": "write",
+      "pagination": "none",
+      "transaction": {
+        "locks": [],
+        "unique": []
+      },
+      "errors": [
+        "400 invalid input",
+        "401 not signed in",
+        "403 not allowed",
+        "404 not found",
+        "409 conflict",
+        "429 too many requests"
+      ],
+      "effect": "create",
+      "effectSource": "declared",
+      "target": {
+        "entity": "Booking"
+      },
+      "preconditions": []
+    },
+    {
+      "id": "listIncomingRequests",
+      "source": "R5, R6; Incoming requests",
+      "kind": "query",
+      "exposure": "authenticated",
+      "transport": "http",
+      "entities": ["Booking", "Tool", "Member"],
+      "roles": ["Tool owner"],
+      "input": [],
+      "nested": [],
+      "idempotent": true,
+      "rateClass": "default",
+      "pagination": "cursor",
+      "errors": ["400 invalid filter", "401 not signed in", "403 not allowed"],
+      "effect": "read",
+      "effectSource": "declared",
+      "target": {
+        "entity": "Booking"
+      },
+      "preconditions": []
+    },
+    {
+      "id": "listMyBookings",
+      "source": "My bookings",
+      "kind": "query",
+      "exposure": "authenticated",
+      "transport": "http",
+      "entities": ["Booking", "Tool", "Member"],
+      "roles": ["Borrower", "Tool owner"],
+      "input": [],
+      "nested": [],
+      "idempotent": true,
+      "rateClass": "default",
+      "pagination": "cursor",
+      "errors": ["400 invalid filter", "401 not signed in", "403 not allowed"],
+      "effect": "read",
+      "effectSource": "declared",
+      "target": {
+        "entity": "Booking"
+      },
+      "preconditions": []
+    },
+    {
+      "id": "getBooking",
+      "source": "R10; Booking detail",
+      "kind": "query",
+      "exposure": "authenticated",
+      "transport": "http",
+      "entities": ["Booking", "Tool", "Member"],
+      "roles": ["Borrower", "Tool owner"],
+      "input": [],
+      "nested": [],
+      "idempotent": true,
+      "rateClass": "default",
+      "pagination": "none",
+      "errors": ["400 invalid filter", "401 not signed in", "403 not allowed"],
+      "effect": "read",
+      "effectSource": "declared",
+      "target": {
+        "entity": "Booking"
+      },
+      "preconditions": []
+    },
+    {
+      "id": "approveBooking",
+      "source": "R5, R6; Incoming requests: Approve",
+      "kind": "command",
+      "exposure": "authenticated",
+      "transport": "http",
+      "entities": ["Booking", "Notification"],
+      "roles": ["Tool owner"],
+      "input": [],
+      "nested": [],
+      "idempotent": true,
+      "rateClass": "write",
+      "pagination": "none",
+      "transaction": {
+        "locks": [],
+        "unique": []
+      },
+      "errors": [
+        "400 invalid input",
+        "401 not signed in",
+        "403 not allowed",
+        "404 not found",
+        "409 conflict",
+        "429 too many requests"
+      ],
+      "effect": "transition",
+      "effectSource": "declared",
+      "target": {
+        "entity": "Booking"
+      },
+      "preconditions": []
+    },
+    {
+      "id": "declineBooking",
+      "source": "R6; Incoming requests: Decline",
+      "kind": "command",
+      "exposure": "authenticated",
+      "transport": "http",
+      "entities": ["Booking", "Notification"],
+      "roles": ["Tool owner"],
+      "input": [],
+      "nested": [],
+      "idempotent": false,
+      "rateClass": "write",
+      "pagination": "none",
+      "errors": [
+        "400 invalid input",
+        "401 not signed in",
+        "403 not allowed",
+        "404 not found",
+        "409 conflict",
+        "429 too many requests"
+      ],
+      "effect": "transition",
+      "effectSource": "declared",
+      "target": {
+        "entity": "Booking"
+      },
+      "preconditions": []
+    },
+    {
+      "id": "markBookingPickedUp",
+      "source": "R7",
+      "kind": "command",
+      "exposure": "authenticated",
+      "transport": "http",
+      "entities": ["Booking"],
+      "roles": ["Borrower"],
+      "input": [],
+      "nested": [],
+      "idempotent": false,
+      "rateClass": "write",
+      "pagination": "none",
+      "errors": [
+        "400 invalid input",
+        "401 not signed in",
+        "403 not allowed",
+        "404 not found",
+        "409 conflict",
+        "429 too many requests"
+      ],
+      "effect": "transition",
+      "effectSource": "declared",
+      "target": {
+        "entity": "Booking"
+      },
+      "preconditions": []
+    },
+    {
+      "id": "confirmBookingReturn",
+      "source": "R8",
+      "kind": "command",
+      "exposure": "authenticated",
+      "transport": "http",
+      "entities": ["Booking"],
+      "roles": ["Tool owner"],
+      "input": [],
+      "nested": [],
+      "idempotent": false,
+      "rateClass": "write",
+      "pagination": "none",
+      "errors": [
+        "400 invalid input",
+        "401 not signed in",
+        "403 not allowed",
+        "404 not found",
+        "409 conflict",
+        "429 too many requests"
+      ],
+      "effect": "transition",
+      "effectSource": "declared",
+      "target": {
+        "entity": "Booking"
+      },
+      "preconditions": []
+    },
+    {
+      "id": "saveConditionNote",
+      "source": "R9",
+      "kind": "command",
+      "exposure": "authenticated",
+      "transport": "http",
+      "entities": ["Booking"],
+      "roles": ["Borrower"],
+      "input": ["conditionNote"],
+      "nested": [],
+      "idempotent": false,
+      "rateClass": "write",
+      "pagination": "none",
+      "errors": [
+        "400 invalid input",
+        "401 not signed in",
+        "403 not allowed",
+        "404 not found",
+        "409 conflict",
+        "429 too many requests"
+      ],
+      "effect": "transition",
+      "effectSource": "declared",
+      "target": {
+        "entity": "Booking"
+      },
+      "preconditions": []
+    },
+    {
+      "id": "sendBookingNotification",
+      "source": "R13",
+      "kind": "command",
+      "exposure": "internal",
+      "transport": "http",
+      "entities": ["Notification", "Booking", "Tool", "Member"],
+      "roles": [],
+      "input": [],
+      "nested": [],
+      "idempotent": false,
+      "rateClass": "write",
+      "pagination": "none",
+      "errors": [
+        "400 invalid input",
+        "401 not signed in",
+        "403 not allowed",
+        "404 not found",
+        "409 conflict",
+        "429 too many requests"
+      ],
+      "effect": "create",
+      "effectSource": "declared",
+      "target": {
+        "entity": "Notification"
+      },
+      "preconditions": []
+    },
+    {
+      "id": "listNotifications",
+      "source": "R13; Notifications",
+      "kind": "query",
+      "exposure": "authenticated",
+      "transport": "http",
+      "entities": ["Notification"],
+      "roles": ["Borrower", "Tool owner"],
+      "input": [],
+      "nested": [],
+      "idempotent": true,
+      "rateClass": "default",
+      "pagination": "cursor",
+      "errors": ["400 invalid filter", "401 not signed in", "403 not allowed"],
+      "effect": "read",
+      "effectSource": "declared",
+      "target": {
+        "entity": "Notification"
+      },
+      "preconditions": []
+    },
+    {
+      "id": "markNotificationRead",
+      "source": "Notifications: Notification item",
+      "kind": "command",
+      "exposure": "authenticated",
+      "transport": "http",
+      "entities": ["Notification"],
+      "roles": ["Borrower", "Tool owner"],
+      "input": [],
+      "nested": [],
+      "idempotent": false,
+      "rateClass": "write",
+      "pagination": "none",
+      "errors": [
+        "400 invalid input",
+        "401 not signed in",
+        "403 not allowed",
+        "404 not found",
+        "409 conflict",
+        "429 too many requests"
+      ],
+      "effect": "update",
+      "effectSource": "declared",
+      "target": {
+        "entity": "Notification"
+      },
+      "preconditions": []
+    },
+    {
+      "id": "markAllNotificationsRead",
+      "source": "Notifications: Mark all as read",
+      "kind": "command",
+      "exposure": "authenticated",
+      "transport": "http",
+      "entities": ["Notification"],
+      "roles": ["Borrower", "Tool owner"],
+      "input": [],
+      "nested": [],
+      "idempotent": false,
+      "rateClass": "write",
+      "pagination": "none",
+      "errors": [
+        "400 invalid input",
+        "401 not signed in",
+        "403 not allowed",
+        "404 not found",
+        "409 conflict",
+        "429 too many requests"
+      ],
+      "effect": "update",
+      "effectSource": "declared",
+      "target": {
+        "entity": "Notification"
+      },
+      "preconditions": []
+    }
+  ],
+  "stateMachines": [
+    {
+      "entity": "Booking",
+      "field": "status",
+      "states": ["pending", "approved", "declined", "picked_up", "returned", "completed"],
+      "transitions": [
+        {
+          "from": "pending",
+          "to": "approved",
+          "by": "Tool owner",
+          "operation": "approveBooking"
+        },
+        {
+          "from": "pending",
+          "to": "declined",
+          "by": "Tool owner",
+          "operation": "declineBooking"
+        },
+        {
+          "from": "approved",
+          "to": "picked_up",
+          "by": "Borrower",
+          "operation": "markBookingPickedUp"
+        },
+        {
+          "from": "picked_up",
+          "to": "returned",
+          "by": "Tool owner",
+          "operation": "confirmBookingReturn"
+        },
+        {
+          "from": "returned",
+          "to": "completed",
+          "by": "Borrower",
+          "operation": "saveConditionNote"
+        }
+      ]
+    }
+  ],
+  "invariants": [
+    {
+      "id": "INV-1",
+      "source": "R1",
+      "statement": "A member creates and edits only tools they own; ownerId is set to the current member.",
+      "enforcement": "rls",
+      "location": "Tool(ownerId)",
+      "verification": "pgtap",
+      "testId": "T-INV-1",
+      "status": "planned",
+      "needsReview": false,
+      "kind": "grant",
+      "spec": {
+        "kind": "grant",
+        "entities": ["Tool"],
+        "grants": ["G-1257021c", "G-5e5d25a9"]
+      },
+      "critical": true,
+      "typing": {
+        "state": "typed",
+        "basis": "draft",
+        "reasons": []
+      },
+      "drafted": {
+        "kind": "grant",
+        "spec": "Tool create, update own",
+        "critical": true
+      }
+    },
+    {
+      "id": "INV-2",
+      "source": "R2",
+      "statement": "Tool deposit is whole dollars between 0 and 1000.",
+      "enforcement": "constraint",
+      "location": "Tool(depositAmount)",
+      "verification": "pgtap",
+      "testId": "T-INV-2",
+      "status": "planned",
+      "needsReview": false,
+      "kind": "check",
+      "spec": {
+        "kind": "check",
+        "field": {
+          "entity": "Tool",
+          "field": "depositAmount"
+        },
+        "test": {
+          "op": "range",
+          "min": 0,
+          "max": 1000
+        }
+      },
+      "critical": true,
+      "typing": {
+        "state": "typed",
+        "basis": "draft",
+        "reasons": []
+      },
+      "drafted": {
+        "kind": "check",
+        "spec": "Tool.depositAmount 0..1000",
+        "critical": true
+      }
+    },
+    {
+      "id": "INV-3",
+      "source": "R3",
+      "statement": "A booking's deposit is copied from the tool at request time, never sent by the client.",
+      "enforcement": "constraint",
+      "location": "Booking(depositAmount)",
+      "verification": "pgtap",
+      "testId": "T-INV-3",
+      "status": "planned",
+      "needsReview": false,
+      "kind": "derived",
+      "spec": {
+        "kind": "derived",
+        "field": {
+          "entity": "Booking",
+          "field": "depositAmount"
+        },
+        "from": {
+          "as": "snapshot",
+          "path": [
+            {
+              "entity": "Booking",
+              "field": "toolId"
+            }
+          ],
+          "field": {
+            "entity": "Tool",
+            "field": "depositAmount"
+          }
+        }
+      },
+      "critical": true,
+      "typing": {
+        "state": "typed",
+        "basis": "draft",
+        "reasons": []
+      },
+      "drafted": {
+        "kind": "derived",
+        "spec": "Booking.depositAmount = toolId.depositAmount",
+        "critical": true
+      }
+    },
+    {
+      "id": "INV-4",
+      "source": "R4",
+      "statement": "No two active bookings of the same tool overlap in dates (inclusive).",
+      "enforcement": "constraint",
+      "location": "Booking(toolId,startDate,endDate)",
+      "verification": "pgtap",
+      "testId": "T-INV-4",
+      "status": "planned",
+      "needsReview": false,
+      "kind": "exclusion",
+      "spec": {
+        "kind": "exclusion",
+        "entity": "Booking",
+        "resource": {
+          "entity": "Booking",
+          "field": "toolId"
+        },
+        "start": {
+          "entity": "Booking",
+          "field": "startDate"
+        },
+        "end": {
+          "entity": "Booking",
+          "field": "endDate"
+        },
+        "activeWhere": {
+          "field": {
+            "entity": "Booking",
+            "field": "status"
+          },
+          "in": ["approved", "picked_up", "returned", "completed"]
+        }
+      },
+      "critical": true,
+      "typing": {
+        "state": "typed",
+        "basis": "draft",
+        "reasons": []
+      },
+      "drafted": {
+        "kind": "exclusion",
+        "spec": "Booking(toolId,startDate,endDate) where status in approved,picked_up,returned,completed",
+        "critical": true
+      }
+    },
+    {
+      "id": "INV-5",
+      "source": "R5",
+      "statement": "Approving a pending request that overlaps an already-approved booking is refused.",
+      "enforcement": "constraint",
+      "location": "Booking(toolId,startDate,endDate)",
+      "verification": "pgtap",
+      "testId": "T-INV-5",
+      "status": "planned",
+      "needsReview": false,
+      "kind": "exclusion",
+      "spec": {
+        "kind": "exclusion",
+        "entity": "Booking",
+        "resource": {
+          "entity": "Booking",
+          "field": "toolId"
+        },
+        "start": {
+          "entity": "Booking",
+          "field": "startDate"
+        },
+        "end": {
+          "entity": "Booking",
+          "field": "endDate"
+        },
+        "activeWhere": {
+          "field": {
+            "entity": "Booking",
+            "field": "status"
+          },
+          "in": ["approved", "picked_up", "returned", "completed"]
+        }
+      },
+      "critical": true,
+      "typing": {
+        "state": "typed",
+        "basis": "draft",
+        "reasons": []
+      },
+      "drafted": {
+        "kind": "exclusion",
+        "spec": "Booking(toolId,startDate,endDate) where status in approved,picked_up,returned,completed",
+        "critical": true
+      }
+    },
+    {
+      "id": "INV-6",
+      "source": "R6",
+      "statement": "Only pending bookings can be approved or declined.",
+      "enforcement": "constraint",
+      "location": "Booking(status)",
+      "verification": "pgtap",
+      "testId": "T-INV-6",
+      "status": "planned",
+      "needsReview": false,
+      "kind": "transition",
+      "spec": {
+        "kind": "transition",
+        "field": {
+          "entity": "Booking",
+          "field": "status"
+        },
+        "moves": [
+          {
+            "from": "pending",
+            "to": "approved",
+            "roles": ["Tool owner"],
+            "operation": "approveBooking"
+          },
+          {
+            "from": "pending",
+            "to": "declined",
+            "roles": ["Tool owner"],
+            "operation": "declineBooking"
+          }
+        ]
+      },
+      "critical": true,
+      "typing": {
+        "state": "typed",
+        "basis": "draft",
+        "reasons": []
+      },
+      "drafted": {
+        "kind": "transition",
+        "spec": "Booking.status pending>approved, pending>declined",
+        "critical": true
+      }
+    },
+    {
+      "id": "INV-7",
+      "source": "R7",
+      "statement": "Only approved bookings can be marked picked up.",
+      "enforcement": "constraint",
+      "location": "Booking(status)",
+      "verification": "pgtap",
+      "testId": "T-INV-7",
+      "status": "planned",
+      "needsReview": false,
+      "kind": "transition",
+      "spec": {
+        "kind": "transition",
+        "field": {
+          "entity": "Booking",
+          "field": "status"
+        },
+        "moves": [
+          {
+            "from": "approved",
+            "to": "picked_up",
+            "roles": ["Borrower"],
+            "operation": "markBookingPickedUp"
+          }
+        ]
+      },
+      "critical": true,
+      "typing": {
+        "state": "typed",
+        "basis": "draft",
+        "reasons": []
+      },
+      "drafted": {
+        "kind": "transition",
+        "spec": "Booking.status approved>picked_up",
+        "critical": true
+      }
+    },
+    {
+      "id": "INV-8",
+      "source": "R8",
+      "statement": "Only picked-up bookings can be confirmed returned.",
+      "enforcement": "constraint",
+      "location": "Booking(status)",
+      "verification": "pgtap",
+      "testId": "T-INV-8",
+      "status": "planned",
+      "needsReview": false,
+      "kind": "transition",
+      "spec": {
+        "kind": "transition",
+        "field": {
+          "entity": "Booking",
+          "field": "status"
+        },
+        "moves": [
+          {
+            "from": "picked_up",
+            "to": "returned",
+            "roles": ["Tool owner"],
+            "operation": "confirmBookingReturn"
+          }
+        ]
+      },
+      "critical": true,
+      "typing": {
+        "state": "typed",
+        "basis": "draft",
+        "reasons": []
+      },
+      "drafted": {
+        "kind": "transition",
+        "spec": "Booking.status picked_up>returned",
+        "critical": true
+      }
+    },
+    {
+      "id": "INV-9",
+      "source": "R9",
+      "statement": "Saving the condition note completes a returned booking.",
+      "enforcement": "constraint",
+      "location": "Booking(status)",
+      "verification": "pgtap",
+      "testId": "T-INV-9",
+      "status": "planned",
+      "needsReview": false,
+      "kind": "transition",
+      "spec": {
+        "kind": "transition",
+        "field": {
+          "entity": "Booking",
+          "field": "status"
+        },
+        "moves": [
+          {
+            "from": "returned",
+            "to": "completed",
+            "roles": ["Borrower"],
+            "operation": "saveConditionNote"
+          }
+        ]
+      },
+      "critical": true,
+      "typing": {
+        "state": "typed",
+        "basis": "draft",
+        "reasons": []
+      },
+      "drafted": {
+        "kind": "transition",
+        "spec": "Booking.status returned>completed",
+        "critical": true
+      }
+    },
+    {
+      "id": "INV-10",
+      "source": "R10",
+      "statement": "A booking is readable only by its owner and its borrower.",
+      "enforcement": "rls",
+      "location": "Booking(ownerId,borrowerId)",
+      "verification": "pgtap",
+      "testId": "T-INV-10",
+      "status": "planned",
+      "needsReview": false,
+      "critical": true,
+      "typing": {
+        "state": "unresolved",
+        "basis": "draft",
+        "reasons": [
+          "Go Ship could not type it: no linked permission on Booking (read) is enforced yet."
+        ]
+      },
+      "drafted": {
+        "kind": "grant",
+        "spec": "Booking read own",
+        "critical": true
+      }
+    },
+    {
+      "id": "INV-11",
+      "source": "R11",
+      "statement": "Browse returns other members' tools matching name or description case-insensitively.",
+      "enforcement": "service",
+      "location": "browseTools",
+      "verification": "unit",
+      "testId": "T-INV-11",
+      "status": "planned",
+      "needsReview": false,
+      "kind": "service",
+      "spec": {
+        "kind": "service",
+        "operation": "browseTools",
+        "outcome": "returns Tool rows where ownerId is not the current member and name or description ILIKE the search"
+      },
+      "critical": false,
+      "typing": {
+        "state": "contract",
+        "basis": "draft",
+        "reasons": []
+      },
+      "drafted": {
+        "kind": "service",
+        "spec": "browseTools: returns Tool rows where ownerId is not the current member and name or description ILIKE the search",
+        "critical": false
+      }
+    },
+    {
+      "id": "INV-12",
+      "source": "R12",
+      "statement": "The calendar exposes only booked date ranges of approved-or-later bookings, without booking details.",
+      "enforcement": "service",
+      "location": "getToolAvailability",
+      "verification": "unit",
+      "testId": "T-INV-12",
+      "status": "planned",
+      "needsReview": false,
+      "kind": "service",
+      "spec": {
+        "kind": "service",
+        "operation": "getToolAvailability",
+        "outcome": "returns only startDate,endDate of Booking where status in approved,picked_up,returned,completed for the tool"
+      },
+      "critical": true,
+      "typing": {
+        "state": "contract",
+        "basis": "draft",
+        "reasons": []
+      },
+      "drafted": {
+        "kind": "service",
+        "spec": "getToolAvailability: returns only startDate,endDate of Booking where status in approved,picked_up,returned,completed for the tool",
+        "critical": false
+      }
+    },
+    {
+      "id": "INV-13",
+      "source": "R13",
+      "statement": "Notifications are created for the owner on request and for the borrower on approve/decline.",
+      "enforcement": "job",
+      "location": "sendBookingNotification",
+      "verification": "unit",
+      "testId": "T-INV-13",
+      "status": "planned",
+      "needsReview": false,
+      "kind": "job",
+      "spec": {
+        "kind": "job",
+        "operation": "sendBookingNotification",
+        "outcome": "creates Notification request_made for ownerId after createBookingRequest, request_approved/request_declined for borrowerId after approveBooking/declineBooking"
+      },
+      "critical": true,
+      "typing": {
+        "state": "contract",
+        "basis": "draft",
+        "reasons": []
+      },
+      "drafted": {
+        "kind": "job",
+        "spec": "sendBookingNotification: creates Notification request_made for ownerId after createBookingRequest, request_approved/request_declined for borrowerId after approveBooking/declineBooking",
+        "critical": false
+      }
+    },
+    {
+      "id": "INV-14",
+      "source": "R14",
+      "statement": "Unauthenticated users can only reach sign-in and sign-up.",
+      "enforcement": "service",
+      "location": "signInMember",
+      "verification": "unit",
+      "testId": "T-INV-14",
+      "status": "planned",
+      "needsReview": false,
+      "critical": true,
+      "typing": {
+        "state": "unresolved",
+        "basis": "draft",
+        "reasons": ["Go Ship could not type it: no operation \"signInMember\"."]
+      },
+      "drafted": {
+        "kind": "service",
+        "spec": "signInMember: establishes the session; all other operations require it",
+        "critical": false
+      }
+    }
+  ],
+  "integrations": [
+    {
+      "name": "Email / notifications",
+      "purpose": "Confirmations and reminders",
+      "failure": "queue"
+    }
+  ],
+  "storage": [],
+  "jobs": [
+    {
+      "name": "send-notification",
+      "trigger": "after a command commits",
+      "idempotencyKey": "event id",
+      "retries": 5,
+      "deadLetter": true
+    }
+  ],
+  "retention": [
+    {
+      "entity": "Member",
+      "keep": "while the account is active, then as long as tax or booking law requires",
+      "deletion": "anonymize"
+    }
+  ],
+  "environment": {
+    "vars": [
+      {
+        "name": "DATABASE_URL",
+        "scope": "server"
+      },
+      {
+        "name": "AUTH_SECRET",
+        "scope": "server"
+      }
+    ],
+    "backups": {
+      "rpo": "24 hours",
+      "rto": "24 hours"
+    }
+  },
+  "trace": [
+    {
+      "kind": "invariant",
+      "id": "INV-1",
+      "source": "R1"
+    },
+    {
+      "kind": "invariant",
+      "id": "INV-2",
+      "source": "R2"
+    },
+    {
+      "kind": "invariant",
+      "id": "INV-3",
+      "source": "R3"
+    },
+    {
+      "kind": "invariant",
+      "id": "INV-4",
+      "source": "R4"
+    },
+    {
+      "kind": "invariant",
+      "id": "INV-5",
+      "source": "R5"
+    },
+    {
+      "kind": "invariant",
+      "id": "INV-6",
+      "source": "R6"
+    },
+    {
+      "kind": "invariant",
+      "id": "INV-7",
+      "source": "R7"
+    },
+    {
+      "kind": "invariant",
+      "id": "INV-8",
+      "source": "R8"
+    },
+    {
+      "kind": "invariant",
+      "id": "INV-9",
+      "source": "R9"
+    },
+    {
+      "kind": "invariant",
+      "id": "INV-10",
+      "source": "R10"
+    },
+    {
+      "kind": "invariant",
+      "id": "INV-11",
+      "source": "R11"
+    },
+    {
+      "kind": "invariant",
+      "id": "INV-12",
+      "source": "R12"
+    },
+    {
+      "kind": "invariant",
+      "id": "INV-13",
+      "source": "R13"
+    },
+    {
+      "kind": "invariant",
+      "id": "INV-14",
+      "source": "R14"
+    },
+    {
+      "kind": "test",
+      "id": "T-INV-1",
+      "source": "INV-1"
+    },
+    {
+      "kind": "test",
+      "id": "T-INV-2",
+      "source": "INV-2"
+    },
+    {
+      "kind": "test",
+      "id": "T-INV-3",
+      "source": "INV-3"
+    },
+    {
+      "kind": "test",
+      "id": "T-INV-4",
+      "source": "INV-4"
+    },
+    {
+      "kind": "test",
+      "id": "T-INV-5",
+      "source": "INV-5"
+    },
+    {
+      "kind": "test",
+      "id": "T-INV-6",
+      "source": "INV-6"
+    },
+    {
+      "kind": "test",
+      "id": "T-INV-7",
+      "source": "INV-7"
+    },
+    {
+      "kind": "test",
+      "id": "T-INV-8",
+      "source": "INV-8"
+    },
+    {
+      "kind": "test",
+      "id": "T-INV-9",
+      "source": "INV-9"
+    },
+    {
+      "kind": "test",
+      "id": "T-INV-10",
+      "source": "INV-10"
+    },
+    {
+      "kind": "test",
+      "id": "T-INV-11",
+      "source": "INV-11"
+    },
+    {
+      "kind": "test",
+      "id": "T-INV-12",
+      "source": "INV-12"
+    },
+    {
+      "kind": "test",
+      "id": "T-INV-13",
+      "source": "INV-13"
+    },
+    {
+      "kind": "test",
+      "id": "T-INV-14",
+      "source": "INV-14"
+    },
+    {
+      "kind": "operation",
+      "id": "getCurrentMember",
+      "source": "R14"
+    },
+    {
+      "kind": "operation",
+      "id": "browseTools",
+      "source": "R11; Browse tools: Search / filter"
+    },
+    {
+      "kind": "operation",
+      "id": "getTool",
+      "source": "Tool detail"
+    },
+    {
+      "kind": "operation",
+      "id": "getToolAvailability",
+      "source": "R12"
+    },
+    {
+      "kind": "operation",
+      "id": "listMyTools",
+      "source": "R1; My tools"
+    },
+    {
+      "kind": "operation",
+      "id": "createTool",
+      "source": "R1, R2; My tools: Save"
+    },
+    {
+      "kind": "operation",
+      "id": "updateTool",
+      "source": "R1, R2; My tools: Save (edit)"
+    },
+    {
+      "kind": "operation",
+      "id": "createBookingRequest",
+      "source": "R3, R4; Tool detail: Send request"
+    },
+    {
+      "kind": "operation",
+      "id": "listIncomingRequests",
+      "source": "R5, R6; Incoming requests"
+    },
+    {
+      "kind": "operation",
+      "id": "listMyBookings",
+      "source": "My bookings"
+    },
+    {
+      "kind": "operation",
+      "id": "getBooking",
+      "source": "R10; Booking detail"
+    },
+    {
+      "kind": "operation",
+      "id": "approveBooking",
+      "source": "R5, R6; Incoming requests: Approve"
+    },
+    {
+      "kind": "operation",
+      "id": "declineBooking",
+      "source": "R6; Incoming requests: Decline"
+    },
+    {
+      "kind": "operation",
+      "id": "markBookingPickedUp",
+      "source": "R7"
+    },
+    {
+      "kind": "operation",
+      "id": "confirmBookingReturn",
+      "source": "R8"
+    },
+    {
+      "kind": "operation",
+      "id": "saveConditionNote",
+      "source": "R9"
+    },
+    {
+      "kind": "operation",
+      "id": "sendBookingNotification",
+      "source": "R13"
+    },
+    {
+      "kind": "operation",
+      "id": "listNotifications",
+      "source": "R13; Notifications"
+    },
+    {
+      "kind": "operation",
+      "id": "markNotificationRead",
+      "source": "Notifications: Notification item"
+    },
+    {
+      "kind": "operation",
+      "id": "markAllNotificationsRead",
+      "source": "Notifications: Mark all as read"
+    }
+  ],
+  "issues": [
+    "Calculated column uses something other than this row's columns: \"Booking.depositAmount = Tool.depositAmount (copied from toolId at createBookingRequest)\"",
+    "signUpMember is a sign-in step: the auth provider handles it (see the auth routes), not a Member operation.",
+    "signInMember is a sign-in step: the auth provider handles it (see the auth routes), not a Member operation."
+  ],
+  "currency": "USD",
+  "validation": [
+    {
+      "pass": 1,
+      "code": "invariant-location",
+      "status": "judgment",
+      "message": "INV-14 is enforced in \"signInMember\", which is not an operation or table.",
+      "subject": "INV-14"
+    },
+    {
+      "pass": 2,
+      "code": "trace",
+      "status": "ok",
+      "message": "Every rule is traced to an invariant and every operation to its source.",
+      "subject": ""
+    },
+    {
+      "pass": 3,
+      "code": "enforce",
+      "status": "ok",
+      "message": "The typescript backend can enforce every invariant.",
+      "subject": ""
+    },
+    {
+      "pass": 4,
+      "code": "unresolved-permission",
+      "status": "failed",
+      "message": "*Borrower › browseTools* needs to see Tool rows that belong to other users. Go Ship cannot tell whether every borrower may see every user's Tool rows, so this action is held until you answer its permission question. *Tool owner › browseTools* needs to see Booking rows that belong to other users. Go Ship cannot tell whether every tool owner may see every user's Booking rows, so this action is held until you answer its permission question.",
+      "subject": "browseTools"
+    },
+    {
+      "pass": 4,
+      "code": "unresolved-permission",
+      "status": "failed",
+      "message": "*Borrower › getTool* needs to see Tool rows that belong to other users. Go Ship cannot tell whether every borrower may see every user's Tool rows, so this action is held until you answer its permission question.",
+      "subject": "getTool"
+    },
+    {
+      "pass": 4,
+      "code": "unresolved-permission",
+      "status": "failed",
+      "message": "*Tool owner › getToolAvailability* needs to see Booking rows that belong to other users. Go Ship cannot tell whether every tool owner may see every user's Booking rows, so this action is held until you answer its permission question. *Borrower › getToolAvailability* needs to see Tool rows that belong to other users. Go Ship cannot tell whether every borrower may see every user's Tool rows, so this action is held until you answer its permission question.",
+      "subject": "getToolAvailability"
+    },
+    {
+      "pass": 4,
+      "code": "unresolved-permission",
+      "status": "failed",
+      "message": "*Tool owner › listIncomingRequests* needs to see Booking rows that belong to other users. Go Ship cannot tell whether every tool owner may see every user's Booking rows, so this action is held until you answer its permission question.",
+      "subject": "listIncomingRequests"
+    },
+    {
+      "pass": 4,
+      "code": "unresolved-permission",
+      "status": "failed",
+      "message": "*Tool owner › listMyBookings* needs to see Booking rows that belong to other users. Go Ship cannot tell whether every tool owner may see every user's Booking rows, so this action is held until you answer its permission question. *Borrower › listMyBookings* needs to see Tool rows that belong to other users. Go Ship cannot tell whether every borrower may see every user's Tool rows, so this action is held until you answer its permission question.",
+      "subject": "listMyBookings"
+    },
+    {
+      "pass": 4,
+      "code": "unresolved-permission",
+      "status": "failed",
+      "message": "*Tool owner › getBooking* needs to see Booking rows that belong to other users. Go Ship cannot tell whether every tool owner may see every user's Booking rows, so this action is held until you answer its permission question. *Borrower › getBooking* needs to see Tool rows that belong to other users. Go Ship cannot tell whether every borrower may see every user's Tool rows, so this action is held until you answer its permission question.",
+      "subject": "getBooking"
+    },
+    {
+      "pass": 4,
+      "code": "unresolved-permission",
+      "status": "failed",
+      "message": "*Borrower › listNotifications* needs to see Notification rows that belong to other users. Go Ship cannot tell whether every borrower may see every user's Notification rows, so this action is held until you answer its permission question. *Tool owner › listNotifications* needs to see Notification rows that belong to other users. Go Ship cannot tell whether every tool owner may see every user's Notification rows, so this action is held until you answer its permission question.",
+      "subject": "listNotifications"
+    },
+    {
+      "pass": 4,
+      "code": "access",
+      "status": "ok",
+      "message": "Every operation names its roles and every personal record has an owner.",
+      "subject": ""
+    },
+    {
+      "pass": 4,
+      "code": "grant-enforced",
+      "status": "ok",
+      "message": "createTool is authorized by confirmed grants: G-5e5d25a9.",
+      "subject": "createTool"
+    },
+    {
+      "pass": 4,
+      "code": "grant-enforced",
+      "status": "ok",
+      "message": "updateTool is authorized by confirmed grants: G-1257021c.",
+      "subject": "updateTool"
+    },
+    {
+      "pass": 4,
+      "code": "grant-enforced",
+      "status": "ok",
+      "message": "createBookingRequest is authorized by confirmed grants: G-e151c7b6.",
+      "subject": "createBookingRequest"
+    },
+    {
+      "pass": 4,
+      "code": "grant-enforced",
+      "status": "ok",
+      "message": "approveBooking is authorized by confirmed grants: G-f31bd68a.",
+      "subject": "approveBooking"
+    },
+    {
+      "pass": 4,
+      "code": "grant-enforced",
+      "status": "ok",
+      "message": "declineBooking is authorized by confirmed grants: G-f31bd68a.",
+      "subject": "declineBooking"
+    },
+    {
+      "pass": 4,
+      "code": "grant-enforced",
+      "status": "ok",
+      "message": "markBookingPickedUp is authorized by confirmed grants: G-f6bf0d6f.",
+      "subject": "markBookingPickedUp"
+    },
+    {
+      "pass": 4,
+      "code": "grant-enforced",
+      "status": "ok",
+      "message": "confirmBookingReturn is authorized by confirmed grants: G-f31bd68a.",
+      "subject": "confirmBookingReturn"
+    },
+    {
+      "pass": 4,
+      "code": "grant-enforced",
+      "status": "ok",
+      "message": "saveConditionNote is authorized by confirmed grants: G-f6bf0d6f.",
+      "subject": "saveConditionNote"
+    },
+    {
+      "pass": 4,
+      "code": "grant-enforced",
+      "status": "ok",
+      "message": "markNotificationRead is authorized by confirmed grants: G-875290fb.",
+      "subject": "markNotificationRead"
+    },
+    {
+      "pass": 4,
+      "code": "grant-enforced",
+      "status": "ok",
+      "message": "markAllNotificationsRead is authorized by confirmed grants: G-875290fb.",
+      "subject": "markAllNotificationsRead"
+    },
+    {
+      "pass": 4,
+      "code": "grant-fields-unenforced",
+      "status": "failed",
+      "message": "getCurrentMember's confirmed grants allow different fields on a table that every signed-in user reaches the same way (one column grant), so a narrower grant would be widened. It stays held until its grants agree or it goes through a function that checks them.",
+      "subject": "getCurrentMember"
+    },
+    {
+      "pass": 4,
+      "code": "grant-fields-unenforced",
+      "status": "failed",
+      "message": "browseTools's confirmed grants allow different fields on a table that every signed-in user reaches the same way (one column grant), so a narrower grant would be widened. It stays held until its grants agree or it goes through a function that checks them.",
+      "subject": "browseTools"
+    },
+    {
+      "pass": 4,
+      "code": "grant-fields-unenforced",
+      "status": "failed",
+      "message": "getTool's confirmed grants allow different fields on a table that every signed-in user reaches the same way (one column grant), so a narrower grant would be widened. It stays held until its grants agree or it goes through a function that checks them.",
+      "subject": "getTool"
+    },
+    {
+      "pass": 4,
+      "code": "grant-fields-unenforced",
+      "status": "failed",
+      "message": "getToolAvailability's confirmed grants allow different fields on a table that every signed-in user reaches the same way (one column grant), so a narrower grant would be widened. It stays held until its grants agree or it goes through a function that checks them.",
+      "subject": "getToolAvailability"
+    },
+    {
+      "pass": 4,
+      "code": "grant-fields-unenforced",
+      "status": "failed",
+      "message": "listMyTools's confirmed grants allow different fields on a table that every signed-in user reaches the same way (one column grant), so a narrower grant would be widened. It stays held until its grants agree or it goes through a function that checks them.",
+      "subject": "listMyTools"
+    },
+    {
+      "pass": 4,
+      "code": "grant-fields-unenforced",
+      "status": "failed",
+      "message": "listIncomingRequests's confirmed grants allow different fields on a table that every signed-in user reaches the same way (one column grant), so a narrower grant would be widened. It stays held until its grants agree or it goes through a function that checks them.",
+      "subject": "listIncomingRequests"
+    },
+    {
+      "pass": 4,
+      "code": "grant-fields-unenforced",
+      "status": "failed",
+      "message": "listMyBookings's confirmed grants allow different fields on a table that every signed-in user reaches the same way (one column grant), so a narrower grant would be widened. It stays held until its grants agree or it goes through a function that checks them.",
+      "subject": "listMyBookings"
+    },
+    {
+      "pass": 4,
+      "code": "grant-fields-unenforced",
+      "status": "failed",
+      "message": "getBooking's confirmed grants allow different fields on a table that every signed-in user reaches the same way (one column grant), so a narrower grant would be widened. It stays held until its grants agree or it goes through a function that checks them.",
+      "subject": "getBooking"
+    },
+    {
+      "pass": 4,
+      "code": "grant-fields-unenforced",
+      "status": "failed",
+      "message": "listNotifications's confirmed grants allow different fields on a table that every signed-in user reaches the same way (one column grant), so a narrower grant would be widened. It stays held until its grants agree or it goes through a function that checks them.",
+      "subject": "listNotifications"
+    },
+    {
+      "pass": 5,
+      "code": "inputs",
+      "status": "ok",
+      "message": "Operations accept only fields a caller may set.",
+      "subject": ""
+    },
+    {
+      "pass": 6,
+      "code": "states",
+      "status": "ok",
+      "message": "Every status flow is complete and reachable.",
+      "subject": ""
+    },
+    {
+      "pass": 6,
+      "code": "effects",
+      "status": "ok",
+      "message": "Every operation has an effect that matches its structure.",
+      "subject": ""
+    },
+    {
+      "pass": 7,
+      "code": "concurrency",
+      "status": "ok",
+      "message": "Bookings or stock are guarded by a unique constraint or a row lock.",
+      "subject": ""
+    },
+    {
+      "pass": 8,
+      "code": "money",
+      "status": "ok",
+      "message": "Money is stored as integers and computed on the server.",
+      "subject": ""
+    },
+    {
+      "pass": 9,
+      "code": "snapshot",
+      "status": "autofix",
+      "message": "Booking.depositAmount keeps Tool.depositAmount as it was at the time (copied by the server, never sent by the browser).",
+      "subject": "Booking"
+    },
+    {
+      "pass": 10,
+      "code": "duplicate-index",
+      "status": "ok",
+      "message": "tools(owner_id, name) is already covered by another index or unique group.",
+      "subject": "tools"
+    },
+    {
+      "pass": 10,
+      "code": "duplicate-index",
+      "status": "ok",
+      "message": "tools(owner_id) is already covered by another index or unique group.",
+      "subject": "tools"
+    },
+    {
+      "pass": 10,
+      "code": "duplicate-index",
+      "status": "ok",
+      "message": "tools(owner_id) is already covered by another index or unique group.",
+      "subject": "tools"
+    },
+    {
+      "pass": 10,
+      "code": "duplicate-index",
+      "status": "ok",
+      "message": "bookings(owner_id) is already covered by another index or unique group.",
+      "subject": "bookings"
+    },
+    {
+      "pass": 10,
+      "code": "duplicate-index",
+      "status": "ok",
+      "message": "bookings(owner_id) is already covered by another index or unique group.",
+      "subject": "bookings"
+    },
+    {
+      "pass": 10,
+      "code": "duplicate-index",
+      "status": "ok",
+      "message": "notifications(recipient_id) is already covered by another index or unique group.",
+      "subject": "notifications"
+    },
+    {
+      "pass": 10,
+      "code": "duplicate-index",
+      "status": "ok",
+      "message": "notifications(recipient_id) is already covered by another index or unique group.",
+      "subject": "notifications"
+    },
+    {
+      "pass": 10,
+      "code": "indexes",
+      "status": "ok",
+      "message": "10 indexes planned from query patterns, links and owners.",
+      "subject": ""
+    },
+    {
+      "pass": 11,
+      "code": "evolution",
+      "status": "ok",
+      "message": "Changes since the last revision are additive.",
+      "subject": ""
+    },
+    {
+      "pass": 11,
+      "code": "security-change",
+      "status": "judgment",
+      "message": "Security change: Tool owner may no longer update Booking rows (own rows).",
+      "subject": "Booking"
+    },
+    {
+      "pass": 11,
+      "code": "security-change",
+      "status": "judgment",
+      "message": "Security change: @signed-in may no longer update Notification rows (own rows).",
+      "subject": "Notification"
+    },
+    {
+      "pass": 12,
+      "code": "guest",
+      "status": "ok",
+      "message": "Checkout access matches the guest-checkout decision.",
+      "subject": ""
+    },
+    {
+      "pass": 4,
+      "code": "linked-row-unreadable",
+      "status": "failed",
+      "message": "createBookingRequest sets Booking.tool_id to a Tool that its callers (Borrower) may not read, so nothing stops it pointing at another user's or tenant's Tool, or one not published. It stays held until a read rule lets them see the Tool rows they may use.",
+      "subject": "createBookingRequest"
+    },
+    {
+      "pass": 11,
+      "code": "upgraded",
+      "status": "ok",
+      "message": "Upgraded from revision 6 (compiler c4.c) to compiler c4.d without an AI call, from its stored draft.",
+      "subject": "6"
+    }
+  ],
+  "unresolved": [
+    {
+      "id": "rule-typing-INV-10",
+      "subject": "INV-10",
+      "question": "How is INV-10 (R10) \"A booking is readable only by its owner and its borrower.\" enforced? Go Ship could not type it: no linked permission on Booking (read) is enforced yet. Until it is typed it cannot count as enforced, and operations held for it stay held.",
+      "default": "closed"
+    },
+    {
+      "id": "rule-typing-INV-14",
+      "subject": "INV-14",
+      "question": "How is INV-14 (R14) \"Unauthenticated users can only reach sign-in and sign-up.\" enforced? Go Ship could not type it: no operation \"signInMember\". Until it is typed it cannot count as enforced, and operations held for it stay held.",
+      "default": "closed"
+    }
+  ],
+  "draftRef": null,
+  "grants": [
+    {
+      "id": "G-ef860b69",
+      "principal": {
+        "kind": "signed-in"
+      },
+      "entity": "Member",
+      "action": "read",
+      "scope": {
+        "kind": "all"
+      },
+      "where": [],
+      "fields": {
+        "kind": "list",
+        "fields": [
+          {
+            "entity": "Member",
+            "field": "name"
+          },
+          {
+            "entity": "Member",
+            "field": "avatarColor"
+          }
+        ]
+      },
+      "preconditions": [],
+      "markedCritical": false,
+      "source": {
+        "kind": "decision",
+        "ref": "D-r5"
+      },
+      "status": "confirmed",
+      "unresolvedReasons": [],
+      "confirmation": {
+        "revision": 5,
+        "semantics": "ef860b699f9e47b6",
+        "context": "702396452a7b92dc",
+        "by": "user:usr_c5a00dcbf4994a0b",
+        "at": "2026-12-14T17:20:53.076Z",
+        "choice": "yes"
+      }
+    },
+    {
+      "id": "G-c015904a",
+      "principal": {
+        "kind": "signed-in"
+      },
+      "entity": "Member",
+      "action": "read",
+      "scope": {
+        "kind": "own",
+        "path": [
+          {
+            "entity": "Member",
+            "field": "id"
+          }
+        ]
+      },
+      "where": [],
+      "fields": {
+        "kind": "all-allowed"
+      },
+      "preconditions": [],
+      "markedCritical": true,
+      "source": {
+        "kind": "decision",
+        "ref": "D-r5"
+      },
+      "status": "confirmed",
+      "unresolvedReasons": [],
+      "confirmation": {
+        "revision": 5,
+        "semantics": "c015904af838314b",
+        "context": "702396452a7b92dc",
+        "by": "user:usr_c5a00dcbf4994a0b",
+        "at": "2026-12-14T17:20:53.076Z",
+        "choice": "yes"
+      }
+    },
+    {
+      "id": "G-c3a88ba8",
+      "principal": {
+        "kind": "signed-in"
+      },
+      "entity": "Tool",
+      "action": "read",
+      "scope": {
+        "kind": "all"
+      },
+      "where": [],
+      "fields": {
+        "kind": "all-allowed"
+      },
+      "preconditions": [],
+      "markedCritical": false,
+      "source": {
+        "kind": "decision",
+        "ref": "D-r5"
+      },
+      "status": "confirmed",
+      "unresolvedReasons": [],
+      "confirmation": {
+        "revision": 5,
+        "semantics": "c3a88ba89d77a48d",
+        "context": "bf5cb805a509b210",
+        "by": "user:usr_c5a00dcbf4994a0b",
+        "at": "2026-12-14T17:20:53.076Z",
+        "choice": "yes"
+      }
+    },
+    {
+      "id": "G-5e5d25a9",
+      "principal": {
+        "kind": "role",
+        "role": "Tool owner"
+      },
+      "entity": "Tool",
+      "action": "create",
+      "scope": {
+        "kind": "own",
+        "path": [
+          {
+            "entity": "Tool",
+            "field": "ownerId"
+          }
+        ]
+      },
+      "where": [],
+      "fields": {
+        "kind": "list",
+        "fields": [
+          {
+            "entity": "Tool",
+            "field": "name"
+          },
+          {
+            "entity": "Tool",
+            "field": "category"
+          },
+          {
+            "entity": "Tool",
+            "field": "description"
+          },
+          {
+            "entity": "Tool",
+            "field": "depositAmount"
+          },
+          {
+            "entity": "Tool",
+            "field": "imageUrl"
+          }
+        ]
+      },
+      "preconditions": [],
+      "markedCritical": true,
+      "source": {
+        "kind": "decision",
+        "ref": "D-r5"
+      },
+      "status": "confirmed",
+      "unresolvedReasons": [],
+      "confirmation": {
+        "revision": 5,
+        "semantics": "5e5d25a9b6a74626",
+        "context": "1704da8a0b3115e1",
+        "by": "user:usr_c5a00dcbf4994a0b",
+        "at": "2026-12-14T17:20:53.076Z",
+        "choice": "yes"
+      }
+    },
+    {
+      "id": "G-1257021c",
+      "principal": {
+        "kind": "role",
+        "role": "Tool owner"
+      },
+      "entity": "Tool",
+      "action": "update",
+      "scope": {
+        "kind": "own",
+        "path": [
+          {
+            "entity": "Tool",
+            "field": "ownerId"
+          }
+        ]
+      },
+      "where": [],
+      "fields": {
+        "kind": "list",
+        "fields": [
+          {
+            "entity": "Tool",
+            "field": "name"
+          },
+          {
+            "entity": "Tool",
+            "field": "category"
+          },
+          {
+            "entity": "Tool",
+            "field": "description"
+          },
+          {
+            "entity": "Tool",
+            "field": "depositAmount"
+          },
+          {
+            "entity": "Tool",
+            "field": "imageUrl"
+          }
+        ]
+      },
+      "preconditions": [],
+      "markedCritical": true,
+      "source": {
+        "kind": "decision",
+        "ref": "D-r5"
+      },
+      "status": "confirmed",
+      "unresolvedReasons": [],
+      "confirmation": {
+        "revision": 5,
+        "semantics": "1257021c0f350017",
+        "context": "1704da8a0b3115e1",
+        "by": "user:usr_c5a00dcbf4994a0b",
+        "at": "2026-12-14T17:20:53.076Z",
+        "choice": "yes"
+      }
+    },
+    {
+      "id": "G-2009a390",
+      "principal": {
+        "kind": "role",
+        "role": "Borrower"
+      },
+      "entity": "Booking",
+      "action": "create",
+      "scope": {
+        "kind": "own",
+        "path": [
+          {
+            "entity": "Booking",
+            "field": "borrowerId"
+          }
+        ]
+      },
+      "where": [],
+      "fields": {
+        "kind": "all-allowed"
+      },
+      "preconditions": [],
+      "markedCritical": true,
+      "source": {
+        "kind": "draft",
+        "ref": "permissions[4]"
+      },
+      "status": "proposed",
+      "unresolvedReasons": [],
+      "confirmation": null
+    },
+    {
+      "id": "G-ffbbff08",
+      "principal": {
+        "kind": "role",
+        "role": "Borrower"
+      },
+      "entity": "Booking",
+      "action": "read",
+      "scope": {
+        "kind": "own",
+        "path": [
+          {
+            "entity": "Booking",
+            "field": "borrowerId"
+          }
+        ]
+      },
+      "where": [],
+      "fields": {
+        "kind": "all-allowed"
+      },
+      "preconditions": [],
+      "markedCritical": true,
+      "source": {
+        "kind": "draft",
+        "ref": "permissions[4]"
+      },
+      "status": "proposed",
+      "unresolvedReasons": [],
+      "confirmation": null
+    },
+    {
+      "id": "G-8a4ddda0",
+      "principal": {
+        "kind": "role",
+        "role": "Borrower"
+      },
+      "entity": "Booking",
+      "action": "update",
+      "scope": {
+        "kind": "own",
+        "path": [
+          {
+            "entity": "Booking",
+            "field": "borrowerId"
+          }
+        ]
+      },
+      "where": [],
+      "fields": {
+        "kind": "list",
+        "fields": [
+          {
+            "entity": "Booking",
+            "field": "status"
+          },
+          {
+            "entity": "Booking",
+            "field": "conditionNote"
+          }
+        ]
+      },
+      "preconditions": [],
+      "markedCritical": true,
+      "source": {
+        "kind": "draft",
+        "ref": "permissions[5]"
+      },
+      "status": "proposed",
+      "unresolvedReasons": [],
+      "confirmation": null
+    },
+    {
+      "id": "G-a0bc6ba7",
+      "principal": {
+        "kind": "role",
+        "role": "Tool owner"
+      },
+      "entity": "Booking",
+      "action": "read",
+      "scope": {
+        "kind": "own",
+        "path": [
+          {
+            "entity": "Booking",
+            "field": "ownerId"
+          }
+        ]
+      },
+      "where": [],
+      "fields": {
+        "kind": "list",
+        "fields": [
+          {
+            "entity": "Booking",
+            "field": "status"
+          }
+        ]
+      },
+      "preconditions": [],
+      "markedCritical": true,
+      "source": {
+        "kind": "decision",
+        "ref": "D-r5"
+      },
+      "status": "confirmed",
+      "unresolvedReasons": [],
+      "confirmation": {
+        "revision": 5,
+        "semantics": "a0bc6ba711787906",
+        "context": "244cd56ecf478b61",
+        "by": "user:usr_c5a00dcbf4994a0b",
+        "at": "2026-12-14T17:20:53.076Z",
+        "choice": "yes"
+      }
+    },
+    {
+      "id": "G-f31bd68a",
+      "principal": {
+        "kind": "role",
+        "role": "Tool owner"
+      },
+      "entity": "Booking",
+      "action": "update",
+      "scope": {
+        "kind": "own",
+        "path": [
+          {
+            "entity": "Booking",
+            "field": "ownerId"
+          }
+        ]
+      },
+      "where": [],
+      "fields": {
+        "kind": "list",
+        "fields": [
+          {
+            "entity": "Booking",
+            "field": "status"
+          }
+        ]
+      },
+      "preconditions": [],
+      "markedCritical": true,
+      "source": {
+        "kind": "decision",
+        "ref": "D-r5"
+      },
+      "status": "confirmed",
+      "unresolvedReasons": [],
+      "confirmation": {
+        "revision": 5,
+        "semantics": "f31bd68ae24d3b57",
+        "context": "244cd56ecf478b61",
+        "by": "user:usr_c5a00dcbf4994a0b",
+        "at": "2026-12-14T17:20:53.076Z",
+        "choice": "yes"
+      }
+    },
+    {
+      "id": "G-eba34796",
+      "principal": {
+        "kind": "signed-in"
+      },
+      "entity": "Notification",
+      "action": "read",
+      "scope": {
+        "kind": "own",
+        "path": [
+          {
+            "entity": "Notification",
+            "field": "recipientId"
+          }
+        ]
+      },
+      "where": [],
+      "fields": {
+        "kind": "list",
+        "fields": [
+          {
+            "entity": "Notification",
+            "field": "read"
+          }
+        ]
+      },
+      "preconditions": [],
+      "markedCritical": true,
+      "source": {
+        "kind": "decision",
+        "ref": "D-r5"
+      },
+      "status": "confirmed",
+      "unresolvedReasons": [],
+      "confirmation": {
+        "revision": 5,
+        "semantics": "eba347967e8037f5",
+        "context": "f7cf3ce24456285d",
+        "by": "user:usr_c5a00dcbf4994a0b",
+        "at": "2026-12-14T17:20:53.076Z",
+        "choice": "yes"
+      }
+    },
+    {
+      "id": "G-875290fb",
+      "principal": {
+        "kind": "signed-in"
+      },
+      "entity": "Notification",
+      "action": "update",
+      "scope": {
+        "kind": "own",
+        "path": [
+          {
+            "entity": "Notification",
+            "field": "recipientId"
+          }
+        ]
+      },
+      "where": [],
+      "fields": {
+        "kind": "list",
+        "fields": [
+          {
+            "entity": "Notification",
+            "field": "read"
+          }
+        ]
+      },
+      "preconditions": [],
+      "markedCritical": true,
+      "source": {
+        "kind": "decision",
+        "ref": "D-r5"
+      },
+      "status": "confirmed",
+      "unresolvedReasons": [],
+      "confirmation": {
+        "revision": 5,
+        "semantics": "875290fb87f32b50",
+        "context": "f7cf3ce24456285d",
+        "by": "user:usr_c5a00dcbf4994a0b",
+        "at": "2026-12-14T17:20:53.076Z",
+        "choice": "yes"
+      }
+    },
+    {
+      "id": "G-8ae352de",
+      "principal": {
+        "kind": "role",
+        "role": "Tool owner"
+      },
+      "entity": "Member",
+      "action": "read",
+      "scope": {
+        "kind": "own",
+        "path": [
+          {
+            "entity": "Member",
+            "field": "id"
+          }
+        ]
+      },
+      "where": [],
+      "fields": {
+        "kind": "list",
+        "fields": [
+          {
+            "entity": "Member",
+            "field": "id"
+          },
+          {
+            "entity": "Member",
+            "field": "name"
+          },
+          {
+            "entity": "Member",
+            "field": "email"
+          },
+          {
+            "entity": "Member",
+            "field": "street"
+          },
+          {
+            "entity": "Member",
+            "field": "avatarColor"
+          },
+          {
+            "entity": "Member",
+            "field": "joinedAt"
+          }
+        ]
+      },
+      "preconditions": [],
+      "markedCritical": false,
+      "source": {
+        "kind": "decision",
+        "ref": "D-r5"
+      },
+      "status": "confirmed",
+      "unresolvedReasons": [],
+      "confirmation": {
+        "revision": 5,
+        "semantics": "8ae352dea71a5dcb",
+        "context": "67fd8acafa4b7cb5",
+        "by": "user:usr_c5a00dcbf4994a0b",
+        "at": "2026-12-14T17:20:53.076Z",
+        "choice": "yes"
+      }
+    },
+    {
+      "id": "G-700f517f",
+      "principal": {
+        "kind": "role",
+        "role": "Borrower"
+      },
+      "entity": "Member",
+      "action": "read",
+      "scope": {
+        "kind": "own",
+        "path": [
+          {
+            "entity": "Member",
+            "field": "id"
+          }
+        ]
+      },
+      "where": [],
+      "fields": {
+        "kind": "list",
+        "fields": [
+          {
+            "entity": "Member",
+            "field": "id"
+          },
+          {
+            "entity": "Member",
+            "field": "name"
+          },
+          {
+            "entity": "Member",
+            "field": "email"
+          },
+          {
+            "entity": "Member",
+            "field": "street"
+          },
+          {
+            "entity": "Member",
+            "field": "avatarColor"
+          },
+          {
+            "entity": "Member",
+            "field": "joinedAt"
+          }
+        ]
+      },
+      "preconditions": [],
+      "markedCritical": false,
+      "source": {
+        "kind": "decision",
+        "ref": "D-r5"
+      },
+      "status": "confirmed",
+      "unresolvedReasons": [],
+      "confirmation": {
+        "revision": 5,
+        "semantics": "700f517f79cf9f6a",
+        "context": "63c068f762bdb92c",
+        "by": "user:usr_c5a00dcbf4994a0b",
+        "at": "2026-12-14T17:20:53.076Z",
+        "choice": "yes"
+      }
+    },
+    {
+      "id": "G-00d06e2a",
+      "principal": {
+        "kind": "role",
+        "role": "Tool owner"
+      },
+      "entity": "Tool",
+      "action": "read",
+      "scope": {
+        "kind": "own",
+        "path": [
+          {
+            "entity": "Tool",
+            "field": "ownerId"
+          }
+        ]
+      },
+      "where": [],
+      "fields": {
+        "kind": "list",
+        "fields": [
+          {
+            "entity": "Tool",
+            "field": "id"
+          },
+          {
+            "entity": "Tool",
+            "field": "ownerId"
+          },
+          {
+            "entity": "Tool",
+            "field": "name"
+          },
+          {
+            "entity": "Tool",
+            "field": "category"
+          },
+          {
+            "entity": "Tool",
+            "field": "description"
+          },
+          {
+            "entity": "Tool",
+            "field": "depositAmount"
+          },
+          {
+            "entity": "Tool",
+            "field": "imageUrl"
+          }
+        ]
+      },
+      "preconditions": [],
+      "markedCritical": false,
+      "source": {
+        "kind": "decision",
+        "ref": "D-r5"
+      },
+      "status": "confirmed",
+      "unresolvedReasons": [],
+      "confirmation": {
+        "revision": 5,
+        "semantics": "00d06e2ad72d5a2b",
+        "context": "1704da8a0b3115e1",
+        "by": "user:usr_c5a00dcbf4994a0b",
+        "at": "2026-12-14T17:20:53.076Z",
+        "choice": "yes"
+      }
+    },
+    {
+      "id": "G-e151c7b6",
+      "principal": {
+        "kind": "role",
+        "role": "Borrower"
+      },
+      "entity": "Booking",
+      "action": "create",
+      "scope": {
+        "kind": "own",
+        "path": [
+          {
+            "entity": "Booking",
+            "field": "ownerId"
+          }
+        ]
+      },
+      "where": [],
+      "fields": {
+        "kind": "list",
+        "fields": [
+          {
+            "entity": "Booking",
+            "field": "toolId"
+          },
+          {
+            "entity": "Booking",
+            "field": "startDate"
+          },
+          {
+            "entity": "Booking",
+            "field": "endDate"
+          },
+          {
+            "entity": "Booking",
+            "field": "message"
+          }
+        ]
+      },
+      "preconditions": [],
+      "markedCritical": false,
+      "source": {
+        "kind": "decision",
+        "ref": "D-r4"
+      },
+      "status": "confirmed",
+      "unresolvedReasons": [],
+      "confirmation": {
+        "revision": 4,
+        "semantics": "e151c7b642b67097",
+        "context": "951a2b0b5eefbb48",
+        "by": "user:usr_c5a00dcbf4994a0b",
+        "at": "2026-12-14T16:57:06.047Z",
+        "choice": "yes"
+      }
+    },
+    {
+      "id": "G-f6bf0d6f",
+      "principal": {
+        "kind": "role",
+        "role": "Borrower"
+      },
+      "entity": "Booking",
+      "action": "update",
+      "scope": {
+        "kind": "own",
+        "path": [
+          {
+            "entity": "Booking",
+            "field": "ownerId"
+          }
+        ]
+      },
+      "where": [],
+      "fields": {
+        "kind": "list",
+        "fields": [
+          {
+            "entity": "Booking",
+            "field": "status"
+          },
+          {
+            "entity": "Booking",
+            "field": "conditionNote"
+          }
+        ]
+      },
+      "preconditions": [],
+      "markedCritical": false,
+      "source": {
+        "kind": "decision",
+        "ref": "D-r5"
+      },
+      "status": "confirmed",
+      "unresolvedReasons": [],
+      "confirmation": {
+        "revision": 5,
+        "semantics": "f6bf0d6f571ab1be",
+        "context": "951a2b0b5eefbb48",
+        "by": "user:usr_c5a00dcbf4994a0b",
+        "at": "2026-12-14T17:20:53.076Z",
+        "choice": "yes"
+      }
+    },
+    {
+      "id": "G-0c27d674",
+      "principal": {
+        "kind": "role",
+        "role": "Borrower"
+      },
+      "entity": "Booking",
+      "action": "read",
+      "scope": {
+        "kind": "own",
+        "path": [
+          {
+            "entity": "Booking",
+            "field": "ownerId"
+          }
+        ]
+      },
+      "where": [],
+      "fields": {
+        "kind": "list",
+        "fields": [
+          {
+            "entity": "Booking",
+            "field": "id"
+          },
+          {
+            "entity": "Booking",
+            "field": "toolId"
+          },
+          {
+            "entity": "Booking",
+            "field": "ownerId"
+          },
+          {
+            "entity": "Booking",
+            "field": "borrowerId"
+          },
+          {
+            "entity": "Booking",
+            "field": "startDate"
+          },
+          {
+            "entity": "Booking",
+            "field": "endDate"
+          },
+          {
+            "entity": "Booking",
+            "field": "message"
+          },
+          {
+            "entity": "Booking",
+            "field": "depositAmount"
+          },
+          {
+            "entity": "Booking",
+            "field": "status"
+          },
+          {
+            "entity": "Booking",
+            "field": "requestedAt"
+          },
+          {
+            "entity": "Booking",
+            "field": "decidedAt"
+          },
+          {
+            "entity": "Booking",
+            "field": "pickedUpAt"
+          },
+          {
+            "entity": "Booking",
+            "field": "returnedAt"
+          },
+          {
+            "entity": "Booking",
+            "field": "conditionNote"
+          },
+          {
+            "entity": "Booking",
+            "field": "conditionNoteAt"
+          }
+        ]
+      },
+      "preconditions": [],
+      "markedCritical": false,
+      "source": {
+        "kind": "decision",
+        "ref": "D-r5"
+      },
+      "status": "confirmed",
+      "unresolvedReasons": [],
+      "confirmation": {
+        "revision": 5,
+        "semantics": "0c27d674cad20923",
+        "context": "951a2b0b5eefbb48",
+        "by": "user:usr_c5a00dcbf4994a0b",
+        "at": "2026-12-14T17:20:53.076Z",
+        "choice": "yes"
+      }
+    },
+    {
+      "id": "G-f6e9513e",
+      "principal": {
+        "kind": "role",
+        "role": "Borrower"
+      },
+      "entity": "Tool",
+      "action": "read",
+      "scope": {
+        "kind": "all"
+      },
+      "where": [],
+      "fields": {
+        "kind": "list",
+        "fields": [
+          {
+            "entity": "Tool",
+            "field": "id"
+          },
+          {
+            "entity": "Tool",
+            "field": "ownerId"
+          },
+          {
+            "entity": "Tool",
+            "field": "name"
+          },
+          {
+            "entity": "Tool",
+            "field": "category"
+          },
+          {
+            "entity": "Tool",
+            "field": "description"
+          },
+          {
+            "entity": "Tool",
+            "field": "depositAmount"
+          },
+          {
+            "entity": "Tool",
+            "field": "imageUrl"
+          }
+        ]
+      },
+      "preconditions": [],
+      "markedCritical": false,
+      "source": {
+        "kind": "decision",
+        "ref": "D-r5"
+      },
+      "status": "confirmed",
+      "unresolvedReasons": [],
+      "confirmation": {
+        "revision": 5,
+        "semantics": "f6e9513e5f8796e9",
+        "context": "0a768837cfd2a1c8",
+        "by": "user:usr_c5a00dcbf4994a0b",
+        "at": "2026-12-14T17:20:53.076Z",
+        "choice": "yes"
+      }
+    },
+    {
+      "id": "G-2391fae3",
+      "principal": {
+        "kind": "role",
+        "role": "Tool owner"
+      },
+      "entity": "Booking",
+      "action": "read",
+      "scope": {
+        "kind": "all"
+      },
+      "where": [],
+      "fields": {
+        "kind": "list",
+        "fields": [
+          {
+            "entity": "Booking",
+            "field": "id"
+          },
+          {
+            "entity": "Booking",
+            "field": "toolId"
+          },
+          {
+            "entity": "Booking",
+            "field": "ownerId"
+          },
+          {
+            "entity": "Booking",
+            "field": "borrowerId"
+          },
+          {
+            "entity": "Booking",
+            "field": "startDate"
+          },
+          {
+            "entity": "Booking",
+            "field": "endDate"
+          },
+          {
+            "entity": "Booking",
+            "field": "message"
+          },
+          {
+            "entity": "Booking",
+            "field": "depositAmount"
+          },
+          {
+            "entity": "Booking",
+            "field": "status"
+          },
+          {
+            "entity": "Booking",
+            "field": "requestedAt"
+          },
+          {
+            "entity": "Booking",
+            "field": "decidedAt"
+          },
+          {
+            "entity": "Booking",
+            "field": "pickedUpAt"
+          },
+          {
+            "entity": "Booking",
+            "field": "returnedAt"
+          },
+          {
+            "entity": "Booking",
+            "field": "conditionNote"
+          },
+          {
+            "entity": "Booking",
+            "field": "conditionNoteAt"
+          }
+        ]
+      },
+      "preconditions": [],
+      "markedCritical": false,
+      "source": {
+        "kind": "decision",
+        "ref": "D-r5"
+      },
+      "status": "proposed",
+      "unresolvedReasons": [],
+      "confirmation": {
+        "revision": 5,
+        "semantics": "2391fae3661b86bc",
+        "context": "244cd56ecf478b61",
+        "by": "user:usr_c5a00dcbf4994a0b",
+        "at": "2026-12-14T17:20:53.076Z",
+        "choice": "denied"
+      }
+    },
+    {
+      "id": "G-19c28f8e",
+      "principal": {
+        "kind": "role",
+        "role": "Tool owner"
+      },
+      "entity": "Booking",
+      "action": "update",
+      "scope": {
+        "kind": "all"
+      },
+      "where": [],
+      "fields": {
+        "kind": "list",
+        "fields": [
+          {
+            "entity": "Booking",
+            "field": "status"
+          }
+        ]
+      },
+      "preconditions": [],
+      "markedCritical": false,
+      "source": {
+        "kind": "decision",
+        "ref": "D-r5"
+      },
+      "status": "proposed",
+      "unresolvedReasons": [],
+      "confirmation": {
+        "revision": 5,
+        "semantics": "19c28f8ed7a13a83",
+        "context": "244cd56ecf478b61",
+        "by": "user:usr_c5a00dcbf4994a0b",
+        "at": "2026-12-14T17:20:53.076Z",
+        "choice": "denied"
+      }
+    },
+    {
+      "id": "G-0cd2668f",
+      "principal": {
+        "kind": "role",
+        "role": "Borrower"
+      },
+      "entity": "Notification",
+      "action": "read",
+      "scope": {
+        "kind": "all"
+      },
+      "where": [],
+      "fields": {
+        "kind": "list",
+        "fields": [
+          {
+            "entity": "Notification",
+            "field": "id"
+          },
+          {
+            "entity": "Notification",
+            "field": "recipientId"
+          },
+          {
+            "entity": "Notification",
+            "field": "type"
+          },
+          {
+            "entity": "Notification",
+            "field": "bookingId"
+          },
+          {
+            "entity": "Notification",
+            "field": "text"
+          },
+          {
+            "entity": "Notification",
+            "field": "read"
+          }
+        ]
+      },
+      "preconditions": [],
+      "markedCritical": false,
+      "source": {
+        "kind": "decision",
+        "ref": "D-r5"
+      },
+      "status": "proposed",
+      "unresolvedReasons": [],
+      "confirmation": {
+        "revision": 5,
+        "semantics": "0cd2668f583b6176",
+        "context": "a6df58aa5582d28f",
+        "by": "user:usr_c5a00dcbf4994a0b",
+        "at": "2026-12-14T17:20:53.076Z",
+        "choice": "denied"
+      }
+    },
+    {
+      "id": "G-3693e0b2",
+      "principal": {
+        "kind": "role",
+        "role": "Tool owner"
+      },
+      "entity": "Notification",
+      "action": "read",
+      "scope": {
+        "kind": "all"
+      },
+      "where": [],
+      "fields": {
+        "kind": "list",
+        "fields": [
+          {
+            "entity": "Notification",
+            "field": "id"
+          },
+          {
+            "entity": "Notification",
+            "field": "recipientId"
+          },
+          {
+            "entity": "Notification",
+            "field": "type"
+          },
+          {
+            "entity": "Notification",
+            "field": "bookingId"
+          },
+          {
+            "entity": "Notification",
+            "field": "text"
+          },
+          {
+            "entity": "Notification",
+            "field": "read"
+          }
+        ]
+      },
+      "preconditions": [],
+      "markedCritical": false,
+      "source": {
+        "kind": "decision",
+        "ref": "D-r5"
+      },
+      "status": "proposed",
+      "unresolvedReasons": [],
+      "confirmation": {
+        "revision": 5,
+        "semantics": "3693e0b27b056423",
+        "context": "efb6e4276c881632",
+        "by": "user:usr_c5a00dcbf4994a0b",
+        "at": "2026-12-14T17:20:53.076Z",
+        "choice": "denied"
+      }
+    },
+    {
+      "id": "G-c260a808",
+      "principal": {
+        "kind": "role",
+        "role": "Borrower"
+      },
+      "entity": "Notification",
+      "action": "update",
+      "scope": {
+        "kind": "all"
+      },
+      "where": [],
+      "fields": {
+        "kind": "list",
+        "fields": []
+      },
+      "preconditions": [],
+      "markedCritical": false,
+      "source": {
+        "kind": "decision",
+        "ref": "D-r5"
+      },
+      "status": "proposed",
+      "unresolvedReasons": [],
+      "confirmation": {
+        "revision": 5,
+        "semantics": "c260a80859463d7b",
+        "context": "a6df58aa5582d28f",
+        "by": "user:usr_c5a00dcbf4994a0b",
+        "at": "2026-12-14T17:20:53.076Z",
+        "choice": "denied"
+      }
+    },
+    {
+      "id": "G-dcd6a3e7",
+      "principal": {
+        "kind": "role",
+        "role": "Tool owner"
+      },
+      "entity": "Notification",
+      "action": "update",
+      "scope": {
+        "kind": "all"
+      },
+      "where": [],
+      "fields": {
+        "kind": "list",
+        "fields": []
+      },
+      "preconditions": [],
+      "markedCritical": false,
+      "source": {
+        "kind": "decision",
+        "ref": "D-r5"
+      },
+      "status": "proposed",
+      "unresolvedReasons": [],
+      "confirmation": {
+        "revision": 5,
+        "semantics": "dcd6a3e7fbd1471c",
+        "context": "efb6e4276c881632",
+        "by": "user:usr_c5a00dcbf4994a0b",
+        "at": "2026-12-14T17:20:53.076Z",
+        "choice": "denied"
+      }
+    }
+  ],
+  "grantActivated": [
+    "approveBooking",
+    "confirmBookingReturn",
+    "createBookingRequest",
+    "createTool",
+    "declineBooking",
+    "markAllNotificationsRead",
+    "markBookingPickedUp",
+    "markNotificationRead",
+    "saveConditionNote",
+    "updateTool"
+  ],
+  "decisionLog": [
+    {
+      "revision": 4,
+      "basedOn": 3,
+      "grant": "G-e151c7b6",
+      "semantics": "e151c7b642b67097",
+      "context": "951a2b0b5eefbb48",
+      "choice": "confirm",
+      "by": "user:usr_c5a00dcbf4994a0b",
+      "at": "2026-12-14T16:57:06.047Z",
+      "channel": "web"
+    },
+    {
+      "revision": 5,
+      "basedOn": 4,
+      "grant": "G-a0bc6ba7",
+      "semantics": "a0bc6ba711787906",
+      "context": "244cd56ecf478b61",
+      "choice": "confirm",
+      "by": "user:usr_c5a00dcbf4994a0b",
+      "at": "2026-12-14T17:20:53.076Z",
+      "channel": "web"
+    },
+    {
+      "revision": 5,
+      "basedOn": 4,
+      "grant": "G-0c27d674",
+      "semantics": "0c27d674cad20923",
+      "context": "951a2b0b5eefbb48",
+      "choice": "confirm",
+      "by": "user:usr_c5a00dcbf4994a0b",
+      "at": "2026-12-14T17:20:53.076Z",
+      "channel": "web"
+    },
+    {
+      "revision": 5,
+      "basedOn": 4,
+      "grant": "G-2391fae3",
+      "semantics": "2391fae3661b86bc",
+      "context": "244cd56ecf478b61",
+      "choice": "deny",
+      "by": "user:usr_c5a00dcbf4994a0b",
+      "at": "2026-12-14T17:20:53.076Z",
+      "channel": "web"
+    },
+    {
+      "revision": 5,
+      "basedOn": 4,
+      "grant": "G-f31bd68a",
+      "semantics": "f31bd68ae24d3b57",
+      "context": "244cd56ecf478b61",
+      "choice": "confirm",
+      "by": "user:usr_c5a00dcbf4994a0b",
+      "at": "2026-12-14T17:20:53.076Z",
+      "channel": "web"
+    },
+    {
+      "revision": 5,
+      "basedOn": 4,
+      "grant": "G-f6bf0d6f",
+      "semantics": "f6bf0d6f571ab1be",
+      "context": "951a2b0b5eefbb48",
+      "choice": "confirm",
+      "by": "user:usr_c5a00dcbf4994a0b",
+      "at": "2026-12-14T17:20:53.076Z",
+      "channel": "web"
+    },
+    {
+      "revision": 5,
+      "basedOn": 4,
+      "grant": "G-19c28f8e",
+      "semantics": "19c28f8ed7a13a83",
+      "context": "244cd56ecf478b61",
+      "choice": "deny",
+      "by": "user:usr_c5a00dcbf4994a0b",
+      "at": "2026-12-14T17:20:53.076Z",
+      "channel": "web"
+    },
+    {
+      "revision": 5,
+      "basedOn": 4,
+      "grant": "G-ef860b69",
+      "semantics": "ef860b699f9e47b6",
+      "context": "702396452a7b92dc",
+      "choice": "confirm",
+      "by": "user:usr_c5a00dcbf4994a0b",
+      "at": "2026-12-14T17:20:53.076Z",
+      "channel": "web"
+    },
+    {
+      "revision": 5,
+      "basedOn": 4,
+      "grant": "G-c015904a",
+      "semantics": "c015904af838314b",
+      "context": "702396452a7b92dc",
+      "choice": "confirm",
+      "by": "user:usr_c5a00dcbf4994a0b",
+      "at": "2026-12-14T17:20:53.076Z",
+      "channel": "web"
+    },
+    {
+      "revision": 5,
+      "basedOn": 4,
+      "grant": "G-8ae352de",
+      "semantics": "8ae352dea71a5dcb",
+      "context": "67fd8acafa4b7cb5",
+      "choice": "confirm",
+      "by": "user:usr_c5a00dcbf4994a0b",
+      "at": "2026-12-14T17:20:53.076Z",
+      "channel": "web"
+    },
+    {
+      "revision": 5,
+      "basedOn": 4,
+      "grant": "G-700f517f",
+      "semantics": "700f517f79cf9f6a",
+      "context": "63c068f762bdb92c",
+      "choice": "confirm",
+      "by": "user:usr_c5a00dcbf4994a0b",
+      "at": "2026-12-14T17:20:53.076Z",
+      "channel": "web"
+    },
+    {
+      "revision": 5,
+      "basedOn": 4,
+      "grant": "G-eba34796",
+      "semantics": "eba347967e8037f5",
+      "context": "f7cf3ce24456285d",
+      "choice": "confirm",
+      "by": "user:usr_c5a00dcbf4994a0b",
+      "at": "2026-12-14T17:20:53.076Z",
+      "channel": "web"
+    },
+    {
+      "revision": 5,
+      "basedOn": 4,
+      "grant": "G-0cd2668f",
+      "semantics": "0cd2668f583b6176",
+      "context": "a6df58aa5582d28f",
+      "choice": "deny",
+      "by": "user:usr_c5a00dcbf4994a0b",
+      "at": "2026-12-14T17:20:53.076Z",
+      "channel": "web"
+    },
+    {
+      "revision": 5,
+      "basedOn": 4,
+      "grant": "G-3693e0b2",
+      "semantics": "3693e0b27b056423",
+      "context": "efb6e4276c881632",
+      "choice": "deny",
+      "by": "user:usr_c5a00dcbf4994a0b",
+      "at": "2026-12-14T17:20:53.076Z",
+      "channel": "web"
+    },
+    {
+      "revision": 5,
+      "basedOn": 4,
+      "grant": "G-875290fb",
+      "semantics": "875290fb87f32b50",
+      "context": "f7cf3ce24456285d",
+      "choice": "confirm",
+      "by": "user:usr_c5a00dcbf4994a0b",
+      "at": "2026-12-14T17:20:53.076Z",
+      "channel": "web"
+    },
+    {
+      "revision": 5,
+      "basedOn": 4,
+      "grant": "G-c260a808",
+      "semantics": "c260a80859463d7b",
+      "context": "a6df58aa5582d28f",
+      "choice": "deny",
+      "by": "user:usr_c5a00dcbf4994a0b",
+      "at": "2026-12-14T17:20:53.076Z",
+      "channel": "web"
+    },
+    {
+      "revision": 5,
+      "basedOn": 4,
+      "grant": "G-dcd6a3e7",
+      "semantics": "dcd6a3e7fbd1471c",
+      "context": "efb6e4276c881632",
+      "choice": "deny",
+      "by": "user:usr_c5a00dcbf4994a0b",
+      "at": "2026-12-14T17:20:53.076Z",
+      "channel": "web"
+    },
+    {
+      "revision": 5,
+      "basedOn": 4,
+      "grant": "G-5e5d25a9",
+      "semantics": "5e5d25a9b6a74626",
+      "context": "1704da8a0b3115e1",
+      "choice": "confirm",
+      "by": "user:usr_c5a00dcbf4994a0b",
+      "at": "2026-12-14T17:20:53.076Z",
+      "channel": "web"
+    },
+    {
+      "revision": 5,
+      "basedOn": 4,
+      "grant": "G-c3a88ba8",
+      "semantics": "c3a88ba89d77a48d",
+      "context": "bf5cb805a509b210",
+      "choice": "confirm",
+      "by": "user:usr_c5a00dcbf4994a0b",
+      "at": "2026-12-14T17:20:53.076Z",
+      "channel": "web"
+    },
+    {
+      "revision": 5,
+      "basedOn": 4,
+      "grant": "G-00d06e2a",
+      "semantics": "00d06e2ad72d5a2b",
+      "context": "1704da8a0b3115e1",
+      "choice": "confirm",
+      "by": "user:usr_c5a00dcbf4994a0b",
+      "at": "2026-12-14T17:20:53.076Z",
+      "channel": "web"
+    },
+    {
+      "revision": 5,
+      "basedOn": 4,
+      "grant": "G-f6e9513e",
+      "semantics": "f6e9513e5f8796e9",
+      "context": "0a768837cfd2a1c8",
+      "choice": "confirm",
+      "by": "user:usr_c5a00dcbf4994a0b",
+      "at": "2026-12-14T17:20:53.076Z",
+      "channel": "web"
+    },
+    {
+      "revision": 5,
+      "basedOn": 4,
+      "grant": "G-1257021c",
+      "semantics": "1257021c0f350017",
+      "context": "1704da8a0b3115e1",
+      "choice": "confirm",
+      "by": "user:usr_c5a00dcbf4994a0b",
+      "at": "2026-12-14T17:20:53.076Z",
+      "channel": "web"
+    }
+  ],
+  "revision": 7,
+  "basis": "4f0e0fccd61f38c8",
+  "createdAt": "2026-12-14T18:55:56.866Z"
+}

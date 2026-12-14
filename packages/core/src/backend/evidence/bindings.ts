@@ -118,6 +118,14 @@ function binding(c: C, v: Invariant, stack: SecurityStack, files: BackendFile[])
         reason: `requires implementation in ${built.join(', ')}: the app's own code enforces it; its acceptance tests are yours, named ${tag}`,
       };
     const ops = holds(c, v);
+    // V1: a permission rule typed against confirmed, enforced permissions is enforced by their
+    // generated row rules (checked by the security tests), not by an artifact of its own.
+    if (!ops.length && v.spec?.kind === 'grant' && v.typing?.state === 'typed')
+      return {
+        ...base,
+        generation: 'unbound',
+        reason: `enforced by the permissions you confirmed (${v.spec.grants.join(', ')}); the generated security tests check those permissions, no test carries ${tag}`,
+      };
     return ops.length
       ? { ...base, generation: 'held', reason: `not compiled; it holds ${ops.join(', ')}` }
       : {

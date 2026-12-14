@@ -1,6 +1,7 @@
 import { sql, type SQL } from 'drizzle-orm';
 import { ident, rows, type Db, type Row } from './db';
 import { HttpError } from './errors';
+import { fillParty, partyOf } from './party';
 import { scope } from './policy';
 import type { Entity, Operation, RuntimeContract, Viewer } from './types';
 
@@ -68,7 +69,9 @@ export async function prepare(x: WriteCtx, tx: Db, entity: string, values: Row) 
         sql`select 1 from ${ident(target.table)} where id = ${values[link.column]}::uuid for update`,
       );
   }
-  if (e.owner === 'self' && e.ownerColumn) values[e.ownerColumn] = x.viewer.id;
+  const party = partyOf(x.c, entity, x.viewer);
+  if (party) await fillParty(x.c, tx, entity, x.viewer, party, values);
+  else if (e.owner === 'self' && e.ownerColumn) values[e.ownerColumn] = x.viewer.id;
   if (e.owner === 'tenant' && e.tenantSql && !createsForAll(x, entity))
     await assertMember(x, tx, e, values);
   for (const col of e.columns.filter((y) => y.snapshotOf && values[y.column] === undefined)) {

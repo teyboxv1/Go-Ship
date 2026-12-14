@@ -15,10 +15,22 @@ export function whoOf(d: PermissionDecisionView, t: Copy): string {
   return d.who.kind === 'signed-in' ? t.who_signed_in! : t.who_anonymous!;
 }
 
+/** The person a one-link own path names (`Booking.borrowerId` → "borrower"), as the server does. */
+const personOf = (path: string[]): string | null => {
+  const field = path.length === 1 ? path[0]!.split('.')[1] : undefined;
+  if (!field || field === 'id') return null;
+  return field
+    .replace(/Id$/, '')
+    .replace(/([a-z])([A-Z])/g, '$1 $2')
+    .toLowerCase();
+};
+
 export function questionOf(d: PermissionDecisionView, t: Copy): string {
-  const rows = fill(t[`rows_${d.rows.kind}`]!, {
+  const person = d.rows.kind === 'own' ? personOf(d.rows.path) : null;
+  const rows = fill(t[person ? 'rows_own_as' : `rows_${d.rows.kind}`]!, {
     entity: d.entity,
     tenant: d.rows.tenant ?? '',
+    person: person ?? '',
   });
   const fields =
     d.fields === 'all'

@@ -80,6 +80,7 @@
       "Use Better Auth's client (`better-auth/client`) for sign-up, sign-in and sign-out.",
       "Pass a new idempotency key (UUID) as the `Idempotency-Key` header with every booking, order or payment call and reuse it when retrying.",
       "Map error codes to the screens' existing error states (409 = already taken, 401 = sign in, 403 = not allowed, 422 = check the form).",
+      "Every GET returns a page `{ items, nextCursor }`, filtered by the query keys listed in each call (`?id=` for one record: read `items[0]`, and show the not-found state when it is empty). A row shows only the fields its reader may see.",
       "Delete the mock data files once every service is connected."
     ],
     "done": [

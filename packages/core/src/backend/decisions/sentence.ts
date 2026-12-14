@@ -36,9 +36,24 @@ export function rowsOf(g: Grant): PermissionDecisionView['rows'] {
   return { kind: s.kind, path: [] };
 }
 
+/**
+ * V1: the person a one-link `own` path names (`Booking.borrowerId` → "borrower"), so a person can
+ * tell a booking's borrower from its tool's owner. Null for longer paths and for the user's own row.
+ */
+export function personOf(path: string[]): string | null {
+  const field = path.length === 1 ? path[0]!.split('.')[1] : undefined;
+  if (!field || field === 'id') return null;
+  return field
+    .replace(/Id$/, '')
+    .replace(/([a-z])([A-Z])/g, '$1 $2')
+    .toLowerCase();
+}
+
 function rowsText(g: Grant): string {
   const s = g.scope;
   if (s.kind === 'all') return `every ${g.entity} row`;
+  const person = s.kind === 'own' ? personOf(s.path.map((r) => `${r.entity}.${r.field}`)) : null;
+  if (person) return `${g.entity} rows where they are the ${person}`;
   if (s.kind === 'own') return `${g.entity} rows that belong to them`;
   if (s.kind === 'member') return `${g.entity} rows of a ${s.tenant} they belong to`;
   return `no ${g.entity} row`;
