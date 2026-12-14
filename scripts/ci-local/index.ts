@@ -16,8 +16,7 @@ import { createSnapshot } from './snapshot';
 import { runJob } from './run-job';
 import { register, shareWorkers } from './run-slots';
 import { runScoped } from './run-scoped';
-import { buildEvidence, NOT_FULL, writeEvidence } from './scope-evidence';
-import { prepare, printPlan, type Scoped } from './scoped';
+import { finishScoped, prepare, printPlan, type Scoped } from './scoped';
 import { localWorkers, withWorkers, type WorkerChoice } from './workers';
 
 const home = resolve(__dirname, '../..');
@@ -115,6 +114,17 @@ async function main() {
     if (planOnly) return;
   }
   const runScopedChecks = !!scoped && !scoped.plan.full;
+  // Claim this worktree first: a refused run must not touch the running one's .ci-local/.
+  const heavy = quick || !runScopedChecks || !!scoped?.plan.heavy;
+  let slot: ReturnType<typeof register>;
+  try {
+    slot = register(home, heavy);
+  } catch (e) {
+    console.error(`\n✖ ${(e as Error).message}`);
+    process.exitCode = 2;
+    return;
+  }
+  owed.add(slot.release);
   rmSync(logs, { recursive: true, force: true });
   mkdirSync(logs, { recursive: true });
   const mode = quick
@@ -131,9 +141,6 @@ async function main() {
   let scopedResults: Awaited<ReturnType<typeof runScoped>> | null = null;
   try {
     if (!bash) throw new Error('bash not found: install Git for Windows (or set GO_SHIP_BASH)');
-    const heavy = quick || !runScopedChecks || !!scoped?.plan.heavy;
-    const slot = register(home, heavy);
-    owed.add(slot.release);
     const workers = shareWorkers(localWorkers(), heavy ? slot.othersHeavy : 0);
     meta.vitestWorkers = workers.workers;
     console.log(`vitest workers: ${workers.workers} (${workers.why})`);
@@ -166,31 +173,9 @@ async function main() {
     for (const fn of [...owed].reverse()) settle(fn); // the run slot
   }
   meta.totalSeconds = Math.round((Date.now() - started) / 1000);
-  if (runScopedChecks && scoped) return finishScoped(scoped, scopedResults ?? [], meta);
+  if (runScopedChecks && scoped) return finishScoped(scoped, scopedResults ?? [], meta, logs);
   report(results, meta, logs);
   if (!results.length || results.some((r) => r.status !== 'PASS')) process.exitCode ||= 1;
-}
-
-function finishScoped(
-  s: Scoped,
-  r: NonNullable<Awaited<ReturnType<typeof runScoped>>>,
-  meta: Record<string, unknown>,
-) {
-  const e = buildEvidence(s.changes, s.cls, s.plan, r, {
-    snapshot: String(meta.snapshot ?? ''),
-    dirty: meta.uncommittedChangesIncluded === true,
-    workers: Number(meta.vitestWorkers ?? 0),
-    secs: Number(meta.totalSeconds),
-  });
-  writeEvidence(logs, e);
-  console.log('\n══ Local scoped verification ══');
-  for (const c of e.checks)
-    console.log(
-      `${c.status.padEnd(7)} ${c.label}  ${c.secs.toFixed(0)} s  ${c.tests ?? c.why ?? ''}`,
-    );
-  console.log(`\n${e.verdict}: ${NOT_FULL}`);
-  console.log(`Evidence: ${join(logs, 'scoped-evidence.md')} (and .json)`);
-  if (e.verdict !== 'PASS') process.exitCode ||= 1;
 }
 
 void main();

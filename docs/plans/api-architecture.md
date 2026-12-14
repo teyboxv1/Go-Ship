@@ -395,7 +395,8 @@ M3's code (PR #43) needs no change. Its marketing-plan §7.4a addition doesn't o
 
 **Gate rules**
 
-- `pnpm ci:local --full` stays the merge gate and runs `pnpm typecheck`, `pnpm lint` and `pnpm test`, so `apps/api` is included with **no change to `ci.yml`, the runner, worker caps or timeouts**.
+- `pnpm ci:local --full` runs `pnpm typecheck`, `pnpm lint` and `pnpm test`, so `apps/api` is included with **no change to `ci.yml`, the runner, worker caps or timeouts**.
+- The merge gate is the verification `pnpm ci:local --plan` selects (`docs/local-testing.md`, "Scoped verification"). A PR that changes only `apps/api/**` (and `scripts/check-api-bundle.mjs`) is the scoped `api` run: typecheck, the vitest `api` project, `build`, `smoke` and the bundle check. For that, `apps/api/package.json` provides `typecheck`, `build` and `smoke` scripts (`smoke` boots the built `dist/public.js` and expects `GET /health` to answer); a missing one is BLOCKED. PRs that also change shared files (`vitest.config.ts`, the lockfile root, `eslint.config.mjs`) get the checks those need, up to `--full`.
 - Putting the API build into `ci.yml`'s `check` job (and therefore into `ci:local`) is a separate CI PR that needs the owner's approval, as the marketing build already is.
 - No test is weakened, and the existing `repo`/`marketing` projects are untouched.
 

@@ -5,7 +5,10 @@ import { readChanges, baseRef, type Changes } from './scope-changes';
 import { classify, type Classification } from './scope-classify';
 import { loadGraph } from './scope-graph';
 import { planFor, type Plan } from './scope-plan';
+import { join } from 'node:path';
+import type { CheckResult } from './run-scoped';
 import { SCOPE_LABEL } from './scope-areas';
+import { buildEvidence, NOT_FULL, writeEvidence } from './scope-evidence';
 
 export interface Scoped {
   changes: Changes;
@@ -46,4 +49,28 @@ export function printPlan({ changes, cls, plan }: Scoped): void {
     );
   console.log('\nNot run (and why):');
   for (const x of plan.excluded) console.log(`  - ${x.label}: ${x.why}`);
+}
+
+/** Writes the evidence, prints the summary and sets the exit code of a scoped run. */
+export function finishScoped(
+  s: Scoped,
+  r: CheckResult[],
+  meta: Record<string, unknown>,
+  logs: string,
+) {
+  const e = buildEvidence(s.changes, s.cls, s.plan, r, {
+    snapshot: String(meta.snapshot ?? ''),
+    dirty: meta.uncommittedChangesIncluded === true,
+    workers: Number(meta.vitestWorkers ?? 0),
+    secs: Number(meta.totalSeconds),
+  });
+  writeEvidence(logs, e);
+  console.log('\n══ Local scoped verification ══');
+  for (const c of e.checks)
+    console.log(
+      `${c.status.padEnd(7)} ${c.label}  ${c.secs.toFixed(0)} s  ${c.tests ?? c.why ?? ''}`,
+    );
+  console.log(`\n${e.verdict}: ${NOT_FULL}`);
+  console.log(`Evidence: ${join(logs, 'scoped-evidence.md')} (and .json)`);
+  if (e.verdict !== 'PASS') process.exitCode ||= 1;
 }
