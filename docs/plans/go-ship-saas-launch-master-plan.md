@@ -2,7 +2,7 @@
 
 - **Status:** Proposed, 2026-12-13
 - **Baseline:** `main` @ `2d4aa8b` (PR #24)
-- **Architecture record:** `docs/adr/004-saas-launch-architecture.md`
+- **Architecture record:** `docs/adr/004-saas-launch-architecture.md`, amended by `docs/adr/005-nestjs-api.md` (2026-12-14): the backend is a NestJS app, `apps/api` (`docs/plans/api-architecture.md`). Waitlist endpoints run there; product routes migrate later, route by route. **Database (ADR-005):** PostgreSQL is the target production database for the whole platform; marketing and product use separate databases with independent credentials. Product SQLite is transitional and stays operational until a separate future product-database track; no new production persistence is designed around it. Decision D-4 and the exclusion "A Postgres migration of the app database" below are amended accordingly.
 - **Engine roadmap:** `docs/audits/2026-12-fix-plan.md`, `2026-12-c3-plan.md` and the C3-D plan on PR #18. This plan sequences those documents; it doesn't replace them.
 
 ---
@@ -105,9 +105,11 @@ Run **three tracks in parallel**. They merge at only two points.
  CI: changes → fast │ marketing │ engine(pglite shards, postgres, typescript, laravel) → ci-gate (required)
 ```
 
+> **(ADR-005)** The diagram above predates the NestJS decision. The waitlist route handlers move from `apps/marketing` to `apps/api` (profile `public`, `api.<root>`), which is the only holder of the `gs_wl_app` credentials. The M7 invite claim and complete run in `apps/api` (profile `app`). Target diagram and isolation: `docs/plans/api-architecture.md` §4 and §6.
+
 **Boundaries:**
 
-- **Marketing must not import:** services root, core root, ai, ingest, content, or `apps/web` (ESLint).
+- **Marketing must not import:** any `@go-ship/*` package except `@go-ship/schemas` (ADR-005), or `apps/web` (ESLint).
 - **The app owns:** its users, sessions, projects, the event log and attachments.
 - **The waitlist owns:** emails, consent and invites. Invites pass between the two databases only through the definer functions.
 - **Cookies:** host-only on `app.<root>`. No `Domain=` attribute, so the marketing app never sees app sessions.
@@ -216,7 +218,7 @@ Format: **ID — title**, then priority, dependencies, track, modules, deliverab
 **A2.3 — Waitlist service and public endpoints**
 
 - **Priority:** P0. **Depends on:** A2.2, D-9.
-- **Modules:** `packages/services/src/waitlist/*` (`@go-ship/services/waitlist`); `apps/marketing/src/app/api/waitlist/*`; Cloudflare Turnstile; rate limiter as a Postgres table (`rate_buckets`, keyed by an HMAC of the IP and of the email; no extra vendor).
+- **Modules:** `packages/services/src/waitlist/*` (`@go-ship/services/waitlist`); **(ADR-005)** `apps/api/src/modules/waitlist/*` (was `apps/marketing/src/app/api/waitlist/*`); Cloudflare Turnstile; rate limiter as a Postgres table (`rate_buckets`, keyed by an HMAC of the IP and of the email; no extra vendor).
 - **Endpoints:**
   - `POST /api/waitlist` → always `202`;
   - `/verify?t=` page → `POST /api/waitlist/verify`;
@@ -582,6 +584,8 @@ Each PR is small, has one deliverable and gets its own GO/NO-GO. The order withi
 | 10  |                                                                            | PR-B9 Build Check remote mode (B5.4) _(if included)_              | PR-C6 C5 runs (evidence PRs)                                                                           |
 | 11  |                                                                            | PR-B10 dashboard, observability, E2E (B5.2, B4.5, B6)             | PR-CI2 vitest shards for PGlite                                                                        |
 
+**(ADR-005)** Track A gains **PR-M3B** (NestJS foundation) between A2 and A4; A4's endpoints land in `apps/api`. Track B gains the product API migration P1–P6 after launch (`docs/plans/api-architecture.md` §7).
+
 **Rules:**
 
 - Never combine marketing, auth and database changes in one PR.
@@ -719,7 +723,7 @@ The engine track continues independently: C0.H, then C3-D2 once authorised.
 - Hosting users' generated apps; per-project subdomains.
 - `docs.<root>`.
 - Remote MCP over HTTP with trusted access.
-- A Postgres migration of the app database.
+- A Postgres migration of the app database **during the marketing track** (ADR-005: it is the approved target, delivered by its own future track).
 - Multi-region.
 - Readable project slugs.
 - A landing-page idea input that stores text.
