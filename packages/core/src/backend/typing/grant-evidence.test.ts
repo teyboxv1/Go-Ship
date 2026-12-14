@@ -48,6 +48,19 @@ describe('C3-D2 grant links (plan §9.3)', () => {
     });
   });
 
+  it('V1: a rule naming several actions parses, and every action needs its own grant', () => {
+    const miss = (line: string) => {
+      const got = grantLink(linked, line);
+      return 'miss' in got ? got.miss : null;
+    };
+    // Parsed as the table Appointment, never a table called "Appointment create".
+    expect(miss('Appointment create, delete own')).toBe(
+      'no confirmed permission on Appointment (delete own) enforces it yet',
+    );
+    // The linked create grant alone is not enough for a rule that also names read.
+    expect(miss('Appointment create, read own')).toMatch(/Appointment \(read\)/);
+  });
+
   it('1. a missing or unconfirmed grant does not link', () => {
     expect(missOf({ ...linked, grants: linked.grants.filter((g) => g.id !== G.id) })).toMatch(
       /no confirmed permission/,
