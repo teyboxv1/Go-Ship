@@ -12,6 +12,7 @@ import { startPostgres, urlFor } from './postgres';
 import { report, type Result } from './report';
 import { createSnapshot } from './snapshot';
 import { runJob } from './run-job';
+import { localWorkers, withWorkers, type WorkerChoice } from './workers';
 
 const home = resolve(__dirname, '../..');
 const args = process.argv.slice(2);
@@ -36,13 +37,14 @@ for (const sig of ['SIGINT', 'SIGTERM'] as const)
     process.exit(130);
   });
 
-async function runAll(root: string, commit: string) {
+async function runAll(root: string, commit: string, workers: WorkerChoice) {
   if (quick) {
     for (const q of QUICK) {
       const log = join(logs, `quick-${q.label.split(' ')[0]}.log`);
       writeFileSync(log, '');
       const t = Date.now();
-      const code = await runScript(bash!, q.cmd, { cwd: root, env: process.env, log });
+      const env = withWorkers(process.env, workers);
+      const code = await runScript(bash!, q.cmd, { cwd: root, env, log });
       results.push({
         job: q.label,
         status: code ? 'FAIL' : 'PASS',
@@ -79,7 +81,7 @@ async function runAll(root: string, commit: string) {
       owed.add(fn);
       return () => settle(fn);
     };
-    const ctx = { root, commit, logs, bash: bash!, pg, admin, pgtap, anyMajor, owe };
+    const ctx = { root, commit, logs, bash: bash!, pg, admin, pgtap, anyMajor, owe, workers };
     for (const j of jobs) results.push(await runJob(ctx, j.job, j.needs));
   } finally {
     await admin?.end();
@@ -96,6 +98,9 @@ async function main() {
   let removeSnap = () => {};
   try {
     if (!bash) throw new Error('bash not found: install Git for Windows (or set GO_SHIP_BASH)');
+    const workers = localWorkers();
+    meta.vitestWorkers = workers.workers;
+    console.log(`vitest workers: ${workers.workers} (${workers.why})`);
     snap = createSnapshot(home);
     const made = snap;
     removeSnap = () => made.remove();
@@ -108,7 +113,7 @@ async function main() {
       cwd: snap.dir,
       stdio: 'inherit',
     });
-    await runAll(snap.dir, snap.commit);
+    await runAll(snap.dir, snap.commit, workers);
   } catch (e) {
     console.error(`\n✖ local CI could not run: ${(e as Error).message}`);
     process.exitCode = 2;
