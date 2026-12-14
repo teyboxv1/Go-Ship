@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react';
-import { Kicker } from '@/components/ui/kicker';
 import { Section } from '@/components/ui/section';
+import { SectionHeading } from '@/components/ui/section-heading';
 import type { BenefitsCopy } from '@/content/types';
 
 /* Line illustrations from the reference, one per benefit (decorative). */
@@ -26,10 +26,7 @@ const art: [ReactNode, ReactNode, ReactNode] = [
 export function Benefits({ id, copy }: { id: string; copy: BenefitsCopy }) {
   return (
     <Section id={id} labelledBy="benefits-h">
-      <Kicker>{copy.kicker}</Kicker>
-      <h2 id="benefits-h" className="max-w-[18ch] text-[clamp(34px,4.6vw,54px)]">
-        {copy.title}
-      </h2>
+      <SectionHeading id="benefits-h" kicker={copy.kicker} title={copy.title} />
       <div className="mt-14 grid gap-[clamp(24px,3vw,48px)] border-t border-line pt-10 min-[821px]:grid-cols-3">
         {copy.items.map((item, n) => (
           <article key={item.title}>

@@ -1,5 +1,5 @@
-import { Kicker } from '@/components/ui/kicker';
 import { Section } from '@/components/ui/section';
+import { SectionHeading } from '@/components/ui/section-heading';
 import type { FaqCopy } from '@/content/types';
 
 /**
@@ -11,10 +11,7 @@ export function Faq({ id, copy }: { id: string; copy: FaqCopy }) {
     <Section id={id} labelledBy="faq-h">
       <div className="grid gap-[clamp(32px,5vw,80px)] min-[861px]:grid-cols-[minmax(0,0.8fr)_minmax(0,1.2fr)]">
         <div>
-          <Kicker>{copy.kicker}</Kicker>
-          <h2 id="faq-h" className="max-w-[18ch] text-[clamp(34px,4.6vw,54px)]">
-            {copy.title}
-          </h2>
+          <SectionHeading id="faq-h" kicker={copy.kicker} title={copy.title} />
         </div>
         <div>
           {copy.items.map((item, n) => (

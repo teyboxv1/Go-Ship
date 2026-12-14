@@ -1,5 +1,6 @@
-import { Kicker } from '@/components/ui/kicker';
+import { buttonClasses } from '@/components/ui/button';
 import { Section } from '@/components/ui/section';
+import { SectionHeading } from '@/components/ui/section-heading';
 import type { EarlyAccessCopy } from '@/content/types';
 
 /**
@@ -12,13 +13,12 @@ export function EarlyAccess({ id, copy }: { id: string; copy: EarlyAccessCopy })
     <Section id={id} labelledBy="early-access-h" className="bg-bg2">
       <div className="grid gap-[clamp(32px,5vw,80px)] min-[861px]:grid-cols-2">
         <div>
-          <Kicker>{copy.kicker}</Kicker>
-          <h2 id="early-access-h" className="max-w-[18ch] text-[clamp(34px,4.6vw,54px)]">
-            {copy.title}
-          </h2>
-          <p className="mt-[18px] max-w-[58ch] text-[clamp(17px,1.5vw,19px)] text-ink2">
-            {copy.lead}
-          </p>
+          <SectionHeading
+            id="early-access-h"
+            kicker={copy.kicker}
+            title={copy.title}
+            lead={copy.lead}
+          />
           <ul aria-label={copy.pointsLabel} className="mt-8 grid list-none gap-3 p-0">
             {copy.points.map((point) => (
               <li key={point} className="ea-point">
@@ -45,10 +45,7 @@ export function EarlyAccess({ id, copy }: { id: string; copy: EarlyAccessCopy })
               <input type="checkbox" name="updates" className="size-[18px] accent-acc" />
               {form.updatesLabel}
             </label>
-            <button
-              type="submit"
-              className="mt-5 min-h-12 w-full rounded-full bg-ink px-[22px] font-medium text-bg disabled:cursor-not-allowed disabled:opacity-60"
-            >
+            <button type="submit" className={`${buttonClasses()} mt-5 w-full`}>
               {form.submit}
             </button>
           </fieldset>

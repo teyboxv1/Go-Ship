@@ -7,9 +7,9 @@ export const earlyAccessCopy = (brand: string): EarlyAccessCopy => ({
   lead: `${brand} is in private development. Leave your email and we’ll invite you when early access opens.`,
   pointsLabel: 'What early access members get',
   points: [
-    'An invitation before public launch',
-    'A direct line to the team for feedback',
-    'A say in which features come next',
+    'Early access to upcoming releases',
+    'Opportunities to share product feedback',
+    'Updates on new features and improvements, with consent',
   ],
   form: {
     legend: 'Join the waitlist',

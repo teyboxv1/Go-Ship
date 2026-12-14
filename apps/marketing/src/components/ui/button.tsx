@@ -15,6 +15,10 @@ const sizes: Record<Size, string> = {
   sm: 'min-h-11 px-[18px] text-sm',
 };
 
+/** Shared button look, also used by the (form) submit button. Disabled buttons get no hover. */
+export const buttonClasses = (variant: Variant = 'primary', size: Size = 'md'): string =>
+  `${base} ${variants[variant]} ${sizes[size]} disabled:pointer-events-none disabled:opacity-60`;
+
 /** Every CTA on the site is a link (to a section or page), so the primitive is an anchor. */
 export function ButtonLink({
   variant = 'primary',
@@ -29,7 +33,7 @@ export function ButtonLink({
   children: ReactNode;
 }) {
   return (
-    <a className={`${base} ${variants[variant]} ${sizes[size]} ${className}`} {...props}>
+    <a className={`${buttonClasses(variant, size)} ${className}`} {...props}>
       {children}
     </a>
   );
