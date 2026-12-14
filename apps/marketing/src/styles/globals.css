@@ -1,0 +1,103 @@
+@import 'tailwindcss';
+
+/*
+ * Tokens from the landing reference design (docs/design/landing-reference.html): warm cream,
+ * terracotta, editorial serif. Light and dark come from light-dark(); data-theme on <html> pins one.
+ * Two values differ from the reference to meet WCAG AA (4.5:1 for small text):
+ *   --ink3 light #8a8378 → #6f685d (3.39:1 → 4.98:1 on --bg), dark #8c8478 → #958d81 (on --bg2);
+ *   primary hover uses --acc-strong with --on-acc (white on #c4623f was 4.07:1).
+ */
+:root {
+  color-scheme: light dark;
+  --bg: light-dark(#f7f3ec, #1a1816);
+  --bg2: light-dark(#efe8dc, #23201d);
+  --card: light-dark(#fffdf9, #2a2623);
+  --ink: light-dark(#1f1d1a, #f1ece4);
+  --ink2: light-dark(#5d574f, #b9b1a5);
+  --ink3: light-dark(#6f685d, #958d81);
+  --line: light-dark(#e3dbcd, #3a3531);
+  --acc: light-dark(#c4623f, #e07d58);
+  --acc-ink: light-dark(#a44d2d, #f0a07f);
+  --acc-soft: light-dark(#f6e2d6, #3c2a22);
+  --acc-strong: light-dark(#a44d2d, #e07d58);
+  --on-acc: light-dark(#ffffff, #1a1816);
+  --good: light-dark(#3f7a55, #7cc496);
+  --good-soft: light-dark(#e3efe5, #1f3428);
+  --warn: light-dark(#a0721d, #e0b25a);
+  --warn-soft: light-dark(#f6ecd6, #3a3020);
+  --deep: light-dark(#2a2420, #120f0d);
+}
+:root[data-theme='light'] {
+  color-scheme: light;
+}
+:root[data-theme='dark'] {
+  color-scheme: dark;
+}
+
+@theme inline {
+  --color-bg: var(--bg);
+  --color-bg2: var(--bg2);
+  --color-card: var(--card);
+  --color-ink: var(--ink);
+  --color-ink2: var(--ink2);
+  --color-ink3: var(--ink3);
+  --color-line: var(--line);
+  --color-acc: var(--acc);
+  --color-acc-ink: var(--acc-ink);
+  --color-acc-soft: var(--acc-soft);
+  --color-acc-strong: var(--acc-strong);
+  --color-on-acc: var(--on-acc);
+  --color-good: var(--good);
+  --color-good-soft: var(--good-soft);
+  --color-warn: var(--warn);
+  --color-warn-soft: var(--warn-soft);
+  --color-deep: var(--deep);
+  --font-serif: var(--font-newsreader), Georgia, 'Times New Roman', serif;
+  --font-sans:
+    var(--font-inter), 'IBM Plex Sans Arabic', system-ui, -apple-system, 'Segoe UI', Roboto,
+    sans-serif;
+  --radius-card: 14px;
+  --shadow-card: 0 1px 2px rgb(40 30 20 / 0.05), 0 12px 32px -12px rgb(40 30 20 / 0.18);
+}
+
+html {
+  scroll-behavior: smooth;
+  scroll-padding-top: 80px;
+}
+body {
+  margin: 0;
+  background: var(--bg);
+  color: var(--ink);
+  font: 16px/1.6 var(--font-sans);
+  overflow-x: clip;
+  -webkit-font-smoothing: antialiased;
+}
+h1,
+h2,
+h3 {
+  font-family: var(--font-serif);
+  font-weight: 500;
+  letter-spacing: -0.015em;
+  line-height: 1.08;
+}
+:focus-visible {
+  outline: 2px solid var(--acc);
+  outline-offset: 3px;
+  border-radius: 6px;
+}
+/* Skip-link targets (tabindex=-1) are focused by script, not by the user: no ring on <main>. */
+[tabindex='-1']:focus {
+  outline: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+  *,
+  *::before,
+  *::after {
+    animation: none !important;
+    transition: none !important;
+  }
+}
