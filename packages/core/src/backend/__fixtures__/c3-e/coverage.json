@@ -1,0 +1,434 @@
+{
+  "barber:supabase": {
+    "bound": ["INV-1"],
+    "unbound": [],
+    "held": [],
+    "unsupported": ["INV-2"]
+  },
+  "travel:supabase": {
+    "bound": [],
+    "unbound": [],
+    "held": [],
+    "unsupported": ["INV-1", "INV-2", "INV-3"]
+  },
+  "perfume:supabase": {
+    "bound": [],
+    "unbound": [],
+    "held": ["INV-1"],
+    "unsupported": ["INV-2"]
+  },
+  "marketplace:supabase": {
+    "bound": [],
+    "unbound": [],
+    "held": [],
+    "unsupported": ["INV-1", "INV-2"]
+  },
+  "coffee:supabase": {
+    "bound": [],
+    "unbound": [],
+    "held": [],
+    "unsupported": ["INV-1"]
+  },
+  "clinic:supabase": {
+    "bound": ["INV-1", "INV-2"],
+    "unbound": [],
+    "held": [],
+    "unsupported": []
+  },
+  "marketplace-sellers:supabase": {
+    "bound": [],
+    "unbound": [],
+    "held": [],
+    "unsupported": ["INV-1", "INV-2"]
+  },
+  "barber-grants:supabase": {
+    "bound": ["INV-1"],
+    "unbound": [],
+    "held": [],
+    "unsupported": ["INV-2"]
+  },
+  "perfume-grants:supabase": {
+    "bound": ["INV-1", "INV-2"],
+    "unbound": [],
+    "held": [],
+    "unsupported": []
+  },
+  "marketplace-grants:supabase": {
+    "bound": [],
+    "unbound": [],
+    "held": [],
+    "unsupported": ["INV-1", "INV-2"]
+  },
+  "barber-revoked:supabase": {
+    "bound": ["INV-1"],
+    "unbound": [],
+    "held": [],
+    "unsupported": ["INV-2"]
+  },
+  "barber-partial:supabase": {
+    "bound": ["INV-1"],
+    "unbound": [],
+    "held": [],
+    "unsupported": ["INV-2"]
+  },
+  "barber-typed:supabase": {
+    "bound": ["INV-1"],
+    "unbound": [],
+    "held": [],
+    "unsupported": []
+  },
+  "travel-typed:supabase": {
+    "bound": ["INV-1", "INV-2"],
+    "unbound": [],
+    "held": [],
+    "unsupported": []
+  },
+  "perfume-typed:supabase": {
+    "bound": ["INV-1", "INV-2"],
+    "unbound": [],
+    "held": [],
+    "unsupported": []
+  },
+  "marketplace-typed:supabase": {
+    "bound": [],
+    "unbound": [],
+    "held": [],
+    "unsupported": ["INV-1", "INV-2"]
+  },
+  "coffee-typed:supabase": {
+    "bound": [],
+    "unbound": [],
+    "held": [],
+    "unsupported": ["INV-1"]
+  },
+  "clinic-typed:supabase": {
+    "bound": ["INV-1", "INV-2"],
+    "unbound": [],
+    "held": [],
+    "unsupported": []
+  },
+  "review-typed:supabase": {
+    "bound": ["INV-1", "INV-3"],
+    "unbound": [],
+    "held": ["INV-2", "INV-5"],
+    "unsupported": ["INV-4"]
+  },
+  "huddle-typed:supabase": {
+    "bound": ["INV-2"],
+    "unbound": [],
+    "held": ["INV-3"],
+    "unsupported": []
+  },
+  "workflow-typed:supabase": {
+    "bound": ["INV-1", "INV-2", "INV-4"],
+    "unbound": [],
+    "held": ["INV-3"],
+    "unsupported": []
+  },
+  "grove-typed:supabase": {
+    "bound": ["INV-1", "INV-2"],
+    "unbound": [],
+    "held": [],
+    "unsupported": []
+  },
+  "facility-typed:supabase": {
+    "bound": ["INV-1"],
+    "unbound": [],
+    "held": [],
+    "unsupported": ["INV-2", "INV-3"]
+  },
+  "workshop-typed:supabase": {
+    "bound": ["INV-1", "INV-2", "INV-3"],
+    "unbound": [],
+    "held": [],
+    "unsupported": []
+  },
+  "barber:typescript": {
+    "bound": [],
+    "unbound": ["INV-1"],
+    "held": [],
+    "unsupported": ["INV-2"]
+  },
+  "barber-typed:typescript": {
+    "bound": [],
+    "unbound": ["INV-1"],
+    "held": [],
+    "unsupported": []
+  },
+  "barber:laravel": {
+    "bound": [],
+    "unbound": ["INV-1"],
+    "held": [],
+    "unsupported": ["INV-2"]
+  },
+  "barber-typed:laravel": {
+    "bound": [],
+    "unbound": ["INV-1"],
+    "held": [],
+    "unsupported": []
+  },
+  "travel:typescript": {
+    "bound": [],
+    "unbound": [],
+    "held": [],
+    "unsupported": ["INV-1", "INV-2", "INV-3"]
+  },
+  "travel-typed:typescript": {
+    "bound": ["INV-1", "INV-2"],
+    "unbound": [],
+    "held": [],
+    "unsupported": []
+  },
+  "travel:laravel": {
+    "bound": [],
+    "unbound": [],
+    "held": [],
+    "unsupported": ["INV-1", "INV-2", "INV-3"]
+  },
+  "travel-typed:laravel": {
+    "bound": ["INV-1", "INV-2"],
+    "unbound": [],
+    "held": [],
+    "unsupported": []
+  },
+  "perfume:typescript": {
+    "bound": [],
+    "unbound": [],
+    "held": ["INV-1"],
+    "unsupported": ["INV-2"]
+  },
+  "perfume-typed:typescript": {
+    "bound": ["INV-1", "INV-2"],
+    "unbound": [],
+    "held": [],
+    "unsupported": []
+  },
+  "perfume:laravel": {
+    "bound": [],
+    "unbound": [],
+    "held": ["INV-1"],
+    "unsupported": ["INV-2"]
+  },
+  "perfume-typed:laravel": {
+    "bound": ["INV-1", "INV-2"],
+    "unbound": [],
+    "held": [],
+    "unsupported": []
+  },
+  "marketplace:typescript": {
+    "bound": [],
+    "unbound": [],
+    "held": [],
+    "unsupported": ["INV-1", "INV-2"]
+  },
+  "marketplace-typed:typescript": {
+    "bound": [],
+    "unbound": [],
+    "held": [],
+    "unsupported": ["INV-1", "INV-2"]
+  },
+  "marketplace:laravel": {
+    "bound": [],
+    "unbound": [],
+    "held": [],
+    "unsupported": ["INV-1", "INV-2"]
+  },
+  "marketplace-typed:laravel": {
+    "bound": [],
+    "unbound": [],
+    "held": [],
+    "unsupported": ["INV-1", "INV-2"]
+  },
+  "coffee:typescript": {
+    "bound": [],
+    "unbound": [],
+    "held": [],
+    "unsupported": ["INV-1"]
+  },
+  "coffee-typed:typescript": {
+    "bound": [],
+    "unbound": [],
+    "held": [],
+    "unsupported": ["INV-1"]
+  },
+  "coffee:laravel": {
+    "bound": [],
+    "unbound": [],
+    "held": [],
+    "unsupported": ["INV-1"]
+  },
+  "coffee-typed:laravel": {
+    "bound": [],
+    "unbound": [],
+    "held": [],
+    "unsupported": ["INV-1"]
+  },
+  "clinic:typescript": {
+    "bound": [],
+    "unbound": ["INV-1", "INV-2"],
+    "held": [],
+    "unsupported": []
+  },
+  "clinic-typed:typescript": {
+    "bound": [],
+    "unbound": ["INV-1", "INV-2"],
+    "held": [],
+    "unsupported": []
+  },
+  "clinic:laravel": {
+    "bound": [],
+    "unbound": ["INV-1", "INV-2"],
+    "held": [],
+    "unsupported": []
+  },
+  "clinic-typed:laravel": {
+    "bound": [],
+    "unbound": ["INV-1", "INV-2"],
+    "held": [],
+    "unsupported": []
+  },
+  "review:typescript": {
+    "bound": [],
+    "unbound": ["INV-1", "INV-3"],
+    "held": ["INV-5"],
+    "unsupported": ["INV-4"]
+  },
+  "review-typed:typescript": {
+    "bound": [],
+    "unbound": ["INV-1", "INV-3"],
+    "held": ["INV-2", "INV-5"],
+    "unsupported": ["INV-4"]
+  },
+  "review:laravel": {
+    "bound": [],
+    "unbound": ["INV-1", "INV-3"],
+    "held": ["INV-5"],
+    "unsupported": ["INV-4"]
+  },
+  "review-typed:laravel": {
+    "bound": [],
+    "unbound": ["INV-1", "INV-3"],
+    "held": ["INV-2", "INV-5"],
+    "unsupported": ["INV-4"]
+  },
+  "huddle:typescript": {
+    "bound": [],
+    "unbound": ["INV-2"],
+    "held": ["INV-3"],
+    "unsupported": []
+  },
+  "huddle-typed:typescript": {
+    "bound": [],
+    "unbound": ["INV-2"],
+    "held": ["INV-3"],
+    "unsupported": []
+  },
+  "huddle:laravel": {
+    "bound": [],
+    "unbound": ["INV-2"],
+    "held": ["INV-3"],
+    "unsupported": []
+  },
+  "huddle-typed:laravel": {
+    "bound": [],
+    "unbound": ["INV-2"],
+    "held": ["INV-3"],
+    "unsupported": []
+  },
+  "workflow:typescript": {
+    "bound": [],
+    "unbound": [],
+    "held": ["INV-1", "INV-2", "INV-4"],
+    "unsupported": []
+  },
+  "workflow-typed:typescript": {
+    "bound": [],
+    "unbound": ["INV-1", "INV-2", "INV-4"],
+    "held": ["INV-3"],
+    "unsupported": []
+  },
+  "workflow:laravel": {
+    "bound": [],
+    "unbound": [],
+    "held": ["INV-1", "INV-2", "INV-4"],
+    "unsupported": []
+  },
+  "workflow-typed:laravel": {
+    "bound": [],
+    "unbound": ["INV-1", "INV-2", "INV-4"],
+    "held": ["INV-3"],
+    "unsupported": []
+  },
+  "grove:typescript": {
+    "bound": [],
+    "unbound": ["INV-2"],
+    "held": ["INV-1"],
+    "unsupported": []
+  },
+  "grove-typed:typescript": {
+    "bound": [],
+    "unbound": ["INV-1", "INV-2"],
+    "held": [],
+    "unsupported": []
+  },
+  "grove:laravel": {
+    "bound": [],
+    "unbound": ["INV-2"],
+    "held": ["INV-1"],
+    "unsupported": []
+  },
+  "grove-typed:laravel": {
+    "bound": [],
+    "unbound": ["INV-1", "INV-2"],
+    "held": [],
+    "unsupported": []
+  },
+  "facility:typescript": {
+    "bound": [],
+    "unbound": ["INV-1"],
+    "held": [],
+    "unsupported": ["INV-2", "INV-3"]
+  },
+  "facility-typed:typescript": {
+    "bound": [],
+    "unbound": ["INV-1"],
+    "held": [],
+    "unsupported": ["INV-2", "INV-3"]
+  },
+  "facility:laravel": {
+    "bound": [],
+    "unbound": ["INV-1"],
+    "held": [],
+    "unsupported": ["INV-2", "INV-3"]
+  },
+  "facility-typed:laravel": {
+    "bound": [],
+    "unbound": ["INV-1"],
+    "held": [],
+    "unsupported": ["INV-2", "INV-3"]
+  },
+  "workshop:typescript": {
+    "bound": [],
+    "unbound": [],
+    "held": ["INV-1", "INV-2"],
+    "unsupported": []
+  },
+  "workshop-typed:typescript": {
+    "bound": ["INV-2"],
+    "unbound": ["INV-1", "INV-3"],
+    "held": [],
+    "unsupported": []
+  },
+  "workshop:laravel": {
+    "bound": [],
+    "unbound": [],
+    "held": ["INV-1", "INV-2"],
+    "unsupported": []
+  },
+  "workshop-typed:laravel": {
+    "bound": ["INV-2"],
+    "unbound": ["INV-1", "INV-3"],
+    "held": [],
+    "unsupported": []
+  }
+}

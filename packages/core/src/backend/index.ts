@@ -34,6 +34,7 @@ export { OWN_SERVER_IDENTITY, SUPABASE_IDENTITY, type Identity } from './compile
 export { runBackendCheck, parseTestOutput, type BackendCheckInput } from './check/run';
 export { upgradeContract, securityUpdateOf, type SecurityUpdate } from './upgrade';
 export * from './security';
+export * from './evidence';
 export { MIGRATION_UNSUPPORTED, migrationFindings, stackHistory } from './stacks/migration';
 export * from './migrate';
 export { structureDelta, structureOf } from './structure-delta';

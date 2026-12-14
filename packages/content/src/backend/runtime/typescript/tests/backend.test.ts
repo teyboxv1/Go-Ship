@@ -233,7 +233,8 @@ function unfilled(op: Operation) {
   ];
 }
 
-describe('revision check', () => {
+// C3-E: the describe name carries the revision ([goship rN]), so a run's output is bound to it.
+describe(`[goship r${contract.revision}] revision check`, () => {
   // Same database as every other test (a real Postgres is shared), a fresh server (nothing cached);
   // the ledger is put back whatever happens.
   it('refuses to serve (503) when the database ledger is at another revision', async () => {

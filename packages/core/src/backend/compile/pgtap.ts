@@ -51,9 +51,13 @@ export function fixtureRows(c: C) {
  * a contract fact: tables and keys exist, RLS is on, unique groups refuse duplicates, money cannot
  * go negative, a user never sees another user's rows, guests see no personal rows, functions exist.
  */
-export function compilePgTap(c: C): { sql: string; assertions: number } {
+export function compilePgTap(c: C, revision = 1): { sql: string; assertions: number } {
   const { ordered, ids, setup } = fixtureRows(c);
-  const t: string[] = [];
+  // C3-E: the run reports its revision ([goship rN]) and the database ledger must be at it, so
+  // pasted output is bound to the contract revision it came from.
+  const t: string[] = [
+    `select is((select max(revision) from public.goship_revisions), ${revision}, ${lit(`[goship r${revision}] the database is at contract revision ${revision}`)});`,
+  ];
 
   for (const e of ordered) {
     t.push(`select has_table('public', ${lit(e.table)}, ${lit(`table ${e.table} exists`)});`);

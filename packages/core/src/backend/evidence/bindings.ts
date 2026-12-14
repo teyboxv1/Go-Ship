@@ -1,0 +1,111 @@
+import type {
+  BackendContractContent,
+  Invariant,
+  ManifestRule,
+  SecurityStack,
+} from '@go-ship/schemas';
+import type { BackendFile } from '../compile';
+import { locationOps } from '../rules/critical';
+import { unenforcedFor } from '../rules/unenforced';
+import { isCritical } from '../typing/critical';
+import { heldOperations } from '../validate/holds';
+import { fileRole } from './files';
+
+/*
+ * C3-E: what the pack itself shows for each critical rule on one stack, read only from the
+ * shipped files (never from a comment in the contract, a done flag or a test name the user
+ * supplies):
+ *   - compiled: a migration carries `goship:INV-n`, or the stack's contract.json lists the rule
+ *     under `rules` (TypeScript, Laravel);
+ *   - bound tests: pgTAP fixes every `[INV-n]` name in the shipped test file; the TypeScript and
+ *     Laravel suites build theirs from contract.json, so the manifest records the tag and the
+ *     fewest tests a complete run reports for it.
+ */
+
+type C = BackendContractContent;
+
+/** `'[INV-1] text'` literals of a pgTAP file (`''` is an escaped quote). */
+const pgTapNames = (sql: string, tag: string) =>
+  [...sql.matchAll(/'((?:[^']|'')*)'/g)]
+    .map((m) => m[1]!.replace(/''/g, "'"))
+    .filter((s) => s.startsWith('[') && s.includes(tag));
+
+interface RuntimeRules {
+  capacity?: { rules: string[]; model: string; counter: string | null }[];
+  derived?: { rules: string[] }[];
+  preconditions?: { rules: string[] }[];
+}
+
+/** Tests the generated TypeScript / Laravel suites always build for a rule (see the runtime templates). */
+function runtimeMin(rules: RuntimeRules, id: string): number {
+  const has = (r: { rules: string[] }) => r.rules.includes(id);
+  // capacity-cases.ts / TriggerRulesTest.php: a counted (`remaining`) rule always gets the
+  // "skips the API" case; a `total` rule gets no server-stack test.
+  const capacity = (rules.capacity ?? []).some(
+    (r) => has(r) && r.model === 'remaining' && r.counter,
+  );
+  const derived = (rules.derived ?? []).some(has);
+  const pre = (rules.preconditions ?? []).some(has);
+  return capacity || derived || pre ? 1 : 0;
+}
+
+function runtimeRules(files: BackendFile[]): RuntimeRules | null {
+  const f = files.find((x) => fileRole(x.path) === 'contract');
+  if (!f) return null;
+  return (JSON.parse(f.content) as { rules?: RuntimeRules }).rules ?? {};
+}
+
+const marked = (files: BackendFile[], id: string) =>
+  files.some(
+    (f) => fileRole(f.path) === 'migration' && new RegExp(`goship:${id}(?![0-9])`).test(f.content),
+  );
+
+/** Is this rule what keeps an operation held? */
+function holds(c: C, v: Invariant): string[] {
+  const held = heldOperations(c);
+  return c.operations
+    .filter(
+      (o) =>
+        held.has(o.id) &&
+        (locationOps(c, v).some((x) => x.id === o.id) || unenforcedFor(c, o).includes(v)),
+    )
+    .map((o) => o.id);
+}
+
+function binding(c: C, v: Invariant, stack: SecurityStack, files: BackendFile[]): ManifestRule {
+  const tag = `[${v.id}]`;
+  const base = { id: v.id, statement: v.statement, tag, names: [] as string[], min: 0 };
+  const rules = runtimeRules(files);
+  const inContract =
+    !!rules &&
+    [...(rules.capacity ?? []), ...(rules.derived ?? []), ...(rules.preconditions ?? [])].some(
+      (r) => r.rules.includes(v.id),
+    );
+  if (!marked(files, v.id) && !inContract) {
+    const ops = holds(c, v);
+    return ops.length
+      ? { ...base, generation: 'held', reason: `not compiled; it holds ${ops.join(', ')}` }
+      : {
+          ...base,
+          generation: 'unsupported',
+          reason: `${v.enforcement} rule${v.spec ? ` (${v.spec.kind})` : ''}: Go Ship generates no artifact for it`,
+        };
+  }
+  const names =
+    stack === 'supabase'
+      ? files.filter((f) => fileRole(f.path) === 'test').flatMap((f) => pgTapNames(f.content, tag))
+      : [];
+  const min = stack === 'supabase' ? names.length : rules ? runtimeMin(rules, v.id) : 0;
+  return min
+    ? { ...base, names, min, generation: 'bound', reason: `${min} generated test(s) carry ${tag}` }
+    : {
+        ...base,
+        generation: 'unbound',
+        reason: `its artifact ships, but no generated ${stack} test carries ${tag}`,
+      };
+}
+
+/** Every critical rule of the contract, as the shipped files of one stack bind it. */
+export function ruleBindings(c: C, stack: SecurityStack, files: BackendFile[]): ManifestRule[] {
+  return c.invariants.filter((v) => isCritical(c, v)).map((v) => binding(c, v, stack, files));
+}

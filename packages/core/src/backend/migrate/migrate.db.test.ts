@@ -25,7 +25,8 @@ const pgtapOk = async (db: Awaited<ReturnType<typeof freshDb>>, n: 1 | 2 | 3) =>
   await db.exec('delete from public.appointments; delete from public.barbers;');
   const lines = await tap(
     db,
-    compilePgTap(c).sql.replace('create extension if not exists pgtap;', ''),
+    // C3-E: revision n's suite, which also checks the ledger is at n.
+    compilePgTap(c, n).sql.replace('create extension if not exists pgtap;', ''),
   );
   expect(lines.length).toBeGreaterThan(0);
   expect(lines.filter((l) => l.startsWith('not ok'))).toEqual([]);

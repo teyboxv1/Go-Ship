@@ -220,13 +220,14 @@ end $goship$;
     "content": "-- Backend Contract tests (compiled by Go Ship). Run: supabase test db
 begin;
 create extension if not exists pgtap;
-select plan(20);
+select plan(21);
 
 -- Fixture rows: user B owns every personal row.
 insert into auth.users (id, email) values ('00000000-0000-4000-8000-00000000000a', 'a@test.local'), ('00000000-0000-4000-8000-00000000000b', 'b@test.local') on conflict (id) do nothing;
 insert into public."barbers" ("id", "name") values ('00000000-0000-4000-1f41-000000000001', 'Barber name');
 insert into public."appointments" ("id", "barber_id", "starts_at", "status", "customer_id", "ends_at") values ('00000000-0000-4000-1f41-000000000002', '00000000-0000-4000-1f41-000000000001', '2026-06-01T10:00:00Z', 'pending', '00000000-0000-4000-8000-00000000000b', '2026-06-01T11:00:00Z');
 
+select is((select max(revision) from public.goship_revisions), 1, '[goship r1] the database is at contract revision 1');
 select has_table('public', 'barbers', 'table barbers exists');
 select col_is_pk('public', 'barbers', 'id', 'barbers.id is the primary key');
 select ok((select relrowsecurity from pg_class where oid = 'public.barbers'::regclass), 'row-level security is on for barbers');
@@ -832,7 +833,7 @@ end $goship$;
     "content": "-- Backend Contract tests (compiled by Go Ship). Run: supabase test db
 begin;
 create extension if not exists pgtap;
-select plan(32);
+select plan(33);
 
 -- Fixture rows: user B owns every personal row.
 insert into auth.users (id, email) values ('00000000-0000-4000-8000-00000000000a', 'a@test.local'), ('00000000-0000-4000-8000-00000000000b', 'b@test.local') on conflict (id) do nothing;
@@ -840,6 +841,7 @@ insert into public."clinics" ("id", "name") values ('00000000-0000-4000-1f41-000
 insert into public."visits" ("id", "clinic_id", "starts_at", "ends_at", "reason", "status", "patient_id") values ('00000000-0000-4000-1f41-000000000002', '00000000-0000-4000-1f41-000000000001', '2026-06-01T10:00:00Z', '2026-06-01T11:00:00Z', 'Visit reason', 'booked', '00000000-0000-4000-8000-00000000000b');
 insert into public."reviews" ("id", "visit_id", "stars", "comment") values ('00000000-0000-4000-1f41-000000000003', '00000000-0000-4000-1f41-000000000002', 1, 'Review comment');
 
+select is((select max(revision) from public.goship_revisions), 1, '[goship r1] the database is at contract revision 1');
 select has_table('public', 'clinics', 'table clinics exists');
 select col_is_pk('public', 'clinics', 'id', 'clinics.id is the primary key');
 select ok((select relrowsecurity from pg_class where oid = 'public.clinics'::regclass), 'row-level security is on for clinics');
@@ -1543,7 +1545,7 @@ end $goship$;
     "content": "-- Backend Contract tests (compiled by Go Ship). Run: supabase test db
 begin;
 create extension if not exists pgtap;
-select plan(31);
+select plan(32);
 
 -- Fixture rows: user B owns every personal row.
 insert into auth.users (id, email) values ('00000000-0000-4000-8000-00000000000a', 'a@test.local'), ('00000000-0000-4000-8000-00000000000b', 'b@test.local') on conflict (id) do nothing;
@@ -1552,6 +1554,7 @@ insert into public."menu_items" ("id", "name", "price", "category") values ('000
 insert into public."orders" ("id", "customer_id", "total", "status") values ('00000000-0000-4000-1f41-000000000003', '00000000-0000-4000-8000-00000000000b', 1000, 'received');
 insert into public."order_lines" ("id", "order_id", "menu_item_id", "quantity") values ('00000000-0000-4000-1f41-000000000004', '00000000-0000-4000-1f41-000000000003', '00000000-0000-4000-1f41-000000000002', 1);
 
+select is((select max(revision) from public.goship_revisions), 1, '[goship r1] the database is at contract revision 1');
 select has_table('public', 'customers', 'table customers exists');
 select col_is_pk('public', 'customers', 'id', 'customers.id is the primary key');
 select ok((select relrowsecurity from pg_class where oid = 'public.customers'::regclass), 'row-level security is on for customers');
@@ -2205,7 +2208,7 @@ end $goship$;
     "content": "-- Backend Contract tests (compiled by Go Ship). Run: supabase test db
 begin;
 create extension if not exists pgtap;
-select plan(16);
+select plan(17);
 
 -- Fixture rows: user B owns every personal row.
 insert into auth.users (id, email) values ('00000000-0000-4000-8000-00000000000a', 'a@test.local'), ('00000000-0000-4000-8000-00000000000b', 'b@test.local') on conflict (id) do nothing;
@@ -2213,6 +2216,7 @@ insert into public."stores" ("id", "name") values ('00000000-0000-4000-1f41-0000
 insert into public."listings" ("id", "title", "price", "status", "store_id") values ('00000000-0000-4000-1f41-000000000002', 'Listing title', 1000, 'draft', '00000000-0000-4000-1f41-000000000001');
 insert into public."offers" ("id", "listing_id", "amount", "buyer_id") values ('00000000-0000-4000-1f41-000000000003', '00000000-0000-4000-1f41-000000000002', 1000, '00000000-0000-4000-8000-00000000000b');
 
+select is((select max(revision) from public.goship_revisions), 1, '[goship r1] the database is at contract revision 1');
 select has_table('public', 'stores', 'table stores exists');
 select col_is_pk('public', 'stores', 'id', 'stores.id is the primary key');
 select ok((select relrowsecurity from pg_class where oid = 'public.stores'::regclass), 'row-level security is on for stores');
@@ -2914,7 +2918,7 @@ end $goship$;
     "content": "-- Backend Contract tests (compiled by Go Ship). Run: supabase test db
 begin;
 create extension if not exists pgtap;
-select plan(44);
+select plan(45);
 
 -- Fixture rows: user B owns every personal row.
 insert into auth.users (id, email) values ('00000000-0000-4000-8000-00000000000a', 'a@test.local'), ('00000000-0000-4000-8000-00000000000b', 'b@test.local') on conflict (id) do nothing;
@@ -2927,6 +2931,7 @@ insert into public."order_items" ("id", "order_id", "perfume_id", "name", "quant
 insert into public."perfume_tags" ("id", "perfume_id", "tag_id") values ('00000000-0000-4000-1f41-000000000007', '00000000-0000-4000-1f41-000000000001', '00000000-0000-4000-1f41-000000000002');
 insert into public."perfumes" ("id", "name", "price", "stock", "published", "cost_price") select '00000000-0000-4000-1f44-000000000001', "name", "price", "stock", false, "cost_price" from public."perfumes" where id = '00000000-0000-4000-1f41-000000000001';
 
+select is((select max(revision) from public.goship_revisions), 1, '[goship r1] the database is at contract revision 1');
 select has_table('public', 'perfumes', 'table perfumes exists');
 select col_is_pk('public', 'perfumes', 'id', 'perfumes.id is the primary key');
 select ok((select relrowsecurity from pg_class where oid = 'public.perfumes'::regclass), 'row-level security is on for perfumes');
@@ -3755,13 +3760,14 @@ end $goship$;
     "content": "-- Backend Contract tests (compiled by Go Ship). Run: supabase test db
 begin;
 create extension if not exists pgtap;
-select plan(15);
+select plan(16);
 
 -- Fixture rows: user B owns every personal row.
 insert into auth.users (id, email) values ('00000000-0000-4000-8000-00000000000a', 'a@test.local'), ('00000000-0000-4000-8000-00000000000b', 'b@test.local') on conflict (id) do nothing;
 insert into public."flights" ("id", "origin", "destination", "depart_date", "price", "seats_left") values ('00000000-0000-4000-1f41-000000000001', 'Flight origin', 'Flight destination', '2026-06-01', 1000, 1);
 insert into public."bookings" ("id", "flight_id", "total", "email", "status", "traveler_id") values ('00000000-0000-4000-1f41-000000000002', '00000000-0000-4000-1f41-000000000001', 1000, 'bookings-b@example.test', 'held', '00000000-0000-4000-8000-00000000000b');
 
+select is((select max(revision) from public.goship_revisions), 1, '[goship r1] the database is at contract revision 1');
 select has_table('public', 'flights', 'table flights exists');
 select col_is_pk('public', 'flights', 'id', 'flights.id is the primary key');
 select ok((select relrowsecurity from pg_class where oid = 'public.flights'::regclass), 'row-level security is on for flights');

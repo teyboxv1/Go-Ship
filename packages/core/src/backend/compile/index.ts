@@ -49,7 +49,10 @@ export function compileBackendFiles(
   const baseline = migrations.find((m) => m.slot === 1)!.path;
   return [
     files.find((f) => f.path === baseline)!,
-    { path: 'supabase/tests/backend_contract.test.sql', content: `${compilePgTap(c).sql}\n` },
+    {
+      path: 'supabase/tests/backend_contract.test.sql',
+      content: `${compilePgTap(c, revision).sql}\n`,
+    },
     ...files.filter((f) => f.path !== baseline),
   ];
 }
