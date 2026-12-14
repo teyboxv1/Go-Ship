@@ -2,7 +2,7 @@
 
 - **Status:** Proposed, 2026-12-13
 - **Baseline:** `main` @ `2d4aa8b` (PR #24)
-- **Architecture record:** `docs/adr/004-saas-launch-architecture.md`, amended by `docs/adr/005-nestjs-api.md` (2026-12-14): the backend is a NestJS app, `apps/api` (`docs/plans/api-architecture.md`). Waitlist endpoints run there; product routes migrate later, route by route.
+- **Architecture record:** `docs/adr/004-saas-launch-architecture.md`, amended by `docs/adr/005-nestjs-api.md` (2026-12-14): the backend is a NestJS app, `apps/api` (`docs/plans/api-architecture.md`). Waitlist endpoints run there; product routes migrate later, route by route. **Database (ADR-005):** PostgreSQL is the target production database for the whole platform; marketing and product use separate databases with independent credentials. Product SQLite is transitional and stays operational until a separate future product-database track; no new production persistence is designed around it. Decision D-4 and the exclusion "A Postgres migration of the app database" below are amended accordingly.
 - **Engine roadmap:** `docs/audits/2026-12-fix-plan.md`, `2026-12-c3-plan.md` and the C3-D plan on PR #18. This plan sequences those documents; it doesn't replace them.
 
 ---
@@ -723,7 +723,7 @@ The engine track continues independently: C0.H, then C3-D2 once authorised.
 - Hosting users' generated apps; per-project subdomains.
 - `docs.<root>`.
 - Remote MCP over HTTP with trusted access.
-- A Postgres migration of the app database.
+- A Postgres migration of the app database **during the marketing track** (ADR-005: it is the approved target, delivered by its own future track).
 - Multi-region.
 - Readable project slugs.
 - A landing-page idea input that stores text.

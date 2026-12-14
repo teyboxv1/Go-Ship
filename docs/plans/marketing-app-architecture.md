@@ -3,7 +3,7 @@
 - **Status:** Proposed (2026-12-13). Planning only; no code yet.
 - **Baseline:** `main` @ `2d4aa8b`.
 - **Parent documents:** `docs/plans/go-ship-saas-launch-master-plan.md` (Track A) and `docs/adr/004-saas-launch-architecture.md`. This plan details Track A. Where it corrects those documents, §2.3 lists the change and both files are updated in the same PR.
-- **Backend amendment (2026-12-14):** ADR-005 moves the waitlist backend from Next.js route handlers in `apps/marketing` to a NestJS app, `apps/api` (`docs/plans/api-architecture.md`). Sections marked **(ADR-005)** below were updated; the waitlist database design (§7), the landing page (M1–M2) and the M3 domain rules are unchanged.
+- **Backend amendment (2026-12-14):** ADR-005 moves the waitlist backend from Next.js route handlers in `apps/marketing` to a NestJS app, `apps/api` (`docs/plans/api-architecture.md`). PostgreSQL is the target database for the whole platform; the waitlist database (§7) is the first PostgreSQL database and stays separate from the future product database, with its own credentials. Sections marked **(ADR-005)** below were updated; the waitlist database design (§7), the landing page (M1–M2) and the M3 domain rules are unchanged.
 - **Design reference:** `go-ship-landing-page-updated.html`. It's outside the repo, at the owner's Downloads folder, and was read in full. PR-M1 commits a copy to `docs/design/landing-reference.html` so later sessions don't depend on a local path.
 
 ---
@@ -335,10 +335,10 @@ The verify, manage and unsubscribe **pages** do nothing on GET. They render a bu
 
 ### 7.1 Ownership
 
-| Data                                                                             | Lives in                   | Owner code                      |
-| -------------------------------------------------------------------------------- | -------------------------- | ------------------------------- |
-| Emails, verification, consent, suppression, rate counters, (later) invite claims | **Waitlist Postgres**      | `packages/db/src/waitlist`      |
-| Users, sessions, projects, blueprints, events, attachments                       | **App SQLite** (unchanged) | `packages/db/src/**` (existing) |
+| Data                                                                             | Lives in                                                                                                                   | Owner code                      |
+| -------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------- | ------------------------------- |
+| Emails, verification, consent, suppression, rate counters, (later) invite claims | **Waitlist Postgres**                                                                                                      | `packages/db/src/waitlist`      |
+| Users, sessions, projects, blueprints, events, attachments                       | **App SQLite** today (transitional, unchanged by this track); **product PostgreSQL** (separate database) in a future track | `packages/db/src/**` (existing) |
 
 **What never crosses between them:** the waitlist database never holds project data, app sessions or passwords. The app never treats a waitlist row as an identity.
 

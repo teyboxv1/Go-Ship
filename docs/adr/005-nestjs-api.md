@@ -1,6 +1,6 @@
 # ADR-005 — NestJS as the dedicated backend (`apps/api`)
 
-- **Status:** Accepted by the owner (2026-12-14) as a direction. The implementation scope in `docs/plans/api-architecture.md` is **proposed** and needs review before any code (M3B).
+- **Status:** Accepted by the owner (2026-12-14), including the database decision below. NestJS + Fastify and PostgreSQL are the long-term SaaS stack. The implementation scope in `docs/plans/api-architecture.md` is **proposed** and needs review before any code (M3B).
 - **Supersedes:** the marketing backend design in `docs/plans/marketing-app-architecture.md` §1, §3, §4, §6 and §8 (waitlist endpoints as Next.js route handlers in `apps/marketing`), and ADR-004 decision 2 (marketing importing waitlist subpaths).
 - **Keeps:** every other ADR-004 decision, ADR-001's layer rules, and the waitlist Postgres design (marketing plan §7).
 - **Plan:** `docs/plans/api-architecture.md`.
@@ -19,10 +19,10 @@
 2. **NestJS is an adapter layer only.** Controllers parse with the existing Zod schemas and call `@go-ship/services` (or a service subpath); providers wire the existing factories. No `@nestjs/*` import is allowed under `packages/**` (lint-enforced).
 3. **Deployment profiles.** One codebase, several root modules. Each deployment loads one profile and receives only that profile's secrets.
    - `public` (first): health + waitlist. Gets only the waitlist runtime role (`gs_wl_app`) and the waitlist secrets. Its bundle must not contain the AI SDK, `node:sqlite` or product code (build-output check).
-   - `app` (later, Track B): product modules next to the SQLite volume.
+   - `app` (later, product track): product modules on the product PostgreSQL database once the product-database track has delivered it.
 4. **The marketing site calls the API directly, cross-origin** (`https://api.<root>/v1/waitlist/...`): an exact-origin CORS allow-list, no credentials, JSON only, a server-side Origin check, and Turnstile. `apps/marketing` keeps no server code for the waitlist and imports only `@go-ship/schemas`.
 5. **The product app migrates later, route by route, behind same-origin rewrites** in `apps/web` (strangler pattern). Nothing in `apps/web` moves during the marketing work.
-6. **Persistence is unchanged.** Waitlist: `postgres` driver, definer functions, function-only role (M4). Product: SQLite through `packages/db`. No Prisma, TypeORM, Redis, BullMQ or queues.
+6. **Persistence: PostgreSQL everywhere (target), separate databases.** Waitlist: its own PostgreSQL database, `postgres` driver, explicit SQL migrations, definer functions, function-only runtime role (M4). Product: its own PostgreSQL database in a future track; SQLite remains only as transitional infrastructure (see "Database decision"). No Prisma, TypeORM, Redis, BullMQ or queues.
 7. **Validation, errors, logging and docs**
    - Zod schemas from `@go-ship/schemas` through one validation pipe.
    - One exception filter with the existing `DomainError` → status table.
@@ -34,6 +34,25 @@
    - `pnpm typecheck`, `pnpm lint` and `pnpm test` pick up `apps/api` (a typecheck script, ESLint blocks and a vitest project).
    - The API build and its bundle check are individual local checks, like the marketing build.
    - Adding them to `.github/workflows/ci.yml` (which `pnpm ci:local` mirrors) is a separate, owner-approved CI change.
+
+## Database decision (owner, 2026-12-14)
+
+**Target architecture (approved):**
+
+- **PostgreSQL is the production database for the whole Go Ship SaaS platform**, marketing and product alike.
+- **Marketing (waitlist) and product data live in separate PostgreSQL databases**, each with its own credentials, roles and privileges. No deployment holds both sets of credentials.
+- Access stays repository-based (`packages/db`) with explicit SQL migrations. No ORM without explicit approval.
+
+**Current implementation (unchanged for now):**
+
+- The product app's `node:sqlite` database (`packages/db`, 19 repositories) is **transitional infrastructure**. It stays operational until a separate, future product-database track replaces it.
+- The SQLite-based compiler, development and test functionality (including PGlite-backed tests) is **not removed or modified** during the marketing track.
+
+**Rules from now on:**
+
+- No new production SaaS persistence feature is designed around SQLite.
+- The product SQLite → PostgreSQL migration (schema, data move, async repositories) is **planned and built in its own future track**. It is not designed here.
+- The marketing track connects only the waitlist PostgreSQL database (M4). The product PostgreSQL database is not connected or implemented in this phase.
 
 ## Consequences
 

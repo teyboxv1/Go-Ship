@@ -3,25 +3,26 @@
 - **Status:** Proposed (2026-12-14). Documentation only; no `apps/api` code exists yet. The direction is decided (ADR-005); the scope below needs review before M3B starts.
 - **Baseline:** `main` @ `1717626`. M3 (waitlist schemas and pure rules) is in review as PR #43.
 - **Parent documents:** `docs/adr/005-nestjs-api.md`, `docs/plans/marketing-app-architecture.md`, `docs/plans/go-ship-saas-launch-master-plan.md`.
-- **Legend:** **Exists** = on `main` today. **Proposed** = planned, not built.
+- **Legend:** **Exists** = on `main` today. **Proposed** = planned, not built. **Target** = approved long-term direction, not scheduled in the marketing track.
+- **Database direction (approved, ADR-005):** PostgreSQL for the whole platform, with marketing and product in **separate** databases with independent credentials. Product SQLite is transitional; its migration is a separate future track and is not designed here.
 
 ---
 
 ## 1. Current architecture findings (Exists)
 
-| Area                | Finding                                                                                                                                                                                                                                                     | Consequence for NestJS                                                                                                 |
-| ------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------- |
-| Apps                | `apps/web` (Next 16, product UI + 31 route handlers), `apps/marketing` (Next 16, static landing, no server code yet), `apps/mcp-server` (stdio, `tsx src/main.ts`)                                                                                          | `apps/api` is added beside them; nothing is moved now                                                                  |
-| Route handlers      | Thin: `jsonBody` → `@go-ship/services` function → `handle()` maps `DomainError` codes (`VALIDATION` 400, `UNAUTHORIZED` 401, `NOT_FOUND` 404, `INVALID_STATE`/`CONFLICT` 409, `AI_FAILURE` 502, `AI_NOT_CONFIGURED` 503, `AI_HOST_REQUIRED` 501, else 500)  | The same table becomes the Nest exception filter; controllers stay as thin                                             |
-| Next-specific code  | Only in `apps/web/src/server/*`: `cookies()` from `next/headers` (session), `NextResponse`, `server-only`, `export const runtime`/`maxDuration = 120` on 7 LLM routes, `req.formData()` on 1 upload route                                                   | The services layer has no Next dependency; these 4 concerns are re-done in Nest when routes move                       |
-| Services            | `createServiceContext({ dbPath, uploadDir })` builds repos, AI client, storage; `forUser(ctx, userId)` scopes it; `requireUser`/`userForSession` read the `gs_session` token                                                                                | One Nest provider wraps the context; a guard replaces `userContext()`                                                  |
-| Database (product)  | `node:sqlite` `DatabaseSync`, synchronous, one file; 19 repositories (ADR-004 §4)                                                                                                                                                                           | Product modules must run in the one process/host that owns the SQLite volume                                           |
-| Database (waitlist) | Designed (marketing plan §7), not built (M4): Postgres, definer functions, `gs_wl_app` EXECUTE-only                                                                                                                                                         | Unchanged; the API's `public` profile is its only runtime client                                                       |
-| Packages            | Every package exports TypeScript source (`main: ./src/index.ts`); there is no build step; Next uses `transpilePackages`, MCP uses `tsx`                                                                                                                     | The API build must bundle workspace packages (§3.4)                                                                    |
-| Toolchain           | TS strict, `moduleResolution: Bundler`, ES2022, vitest (esbuild/oxc transform), ESLint flat config with per-layer `no-restricted-imports`                                                                                                                   | Decorator support is the one new requirement (§3.4)                                                                    |
-| MCP                 | Uses `createServiceContext` in-process; stays local (ADR-004 §9)                                                                                                                                                                                            | Unaffected; remote mode (B5.4) later posts to the API                                                                  |
-| Local CI            | `pnpm ci:local --full` runs the steps of `.github/workflows/ci.yml` (now `workflow_dispatch` only); `check` = `pnpm typecheck` (`pnpm -r`), `pnpm lint` (`eslint .`), `pnpm test` (vitest projects `repo`, `marketing`), `pnpm --filter @go-ship/web build` | A `typecheck` script, ESLint blocks and a vitest project put `apps/api` into the existing gate with no workflow change |
-| Marketing boundary  | ESLint allows `apps/marketing` only `@go-ship/schemas`; `scripts/check-marketing-bundle.mjs` scans `.next`                                                                                                                                                  | Stays; with ADR-005 marketing never needs `@go-ship/services/waitlist`                                                 |
+| Area                | Finding                                                                                                                                                                                                                                                     | Consequence for NestJS                                                                                                             |
+| ------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------- |
+| Apps                | `apps/web` (Next 16, product UI + 31 route handlers), `apps/marketing` (Next 16, static landing, no server code yet), `apps/mcp-server` (stdio, `tsx src/main.ts`)                                                                                          | `apps/api` is added beside them; nothing is moved now                                                                              |
+| Route handlers      | Thin: `jsonBody` → `@go-ship/services` function → `handle()` maps `DomainError` codes (`VALIDATION` 400, `UNAUTHORIZED` 401, `NOT_FOUND` 404, `INVALID_STATE`/`CONFLICT` 409, `AI_FAILURE` 502, `AI_NOT_CONFIGURED` 503, `AI_HOST_REQUIRED` 501, else 500)  | The same table becomes the Nest exception filter; controllers stay as thin                                                         |
+| Next-specific code  | Only in `apps/web/src/server/*`: `cookies()` from `next/headers` (session), `NextResponse`, `server-only`, `export const runtime`/`maxDuration = 120` on 7 LLM routes, `req.formData()` on 1 upload route                                                   | The services layer has no Next dependency; these 4 concerns are re-done in Nest when routes move                                   |
+| Services            | `createServiceContext({ dbPath, uploadDir })` builds repos, AI client, storage; `forUser(ctx, userId)` scopes it; `requireUser`/`userForSession` read the `gs_session` token                                                                                | One Nest provider wraps the context; a guard replaces `userContext()`                                                              |
+| Database (product)  | `node:sqlite` `DatabaseSync`, synchronous, one file; 19 repositories (ADR-004 §4)                                                                                                                                                                           | Transitional. Not extended: no new production persistence on SQLite. Replaced by the product PostgreSQL database in a future track |
+| Database (waitlist) | Designed (marketing plan §7), not built (M4): Postgres, definer functions, `gs_wl_app` EXECUTE-only                                                                                                                                                         | Unchanged; the API's `public` profile is its only runtime client                                                                   |
+| Packages            | Every package exports TypeScript source (`main: ./src/index.ts`); there is no build step; Next uses `transpilePackages`, MCP uses `tsx`                                                                                                                     | The API build must bundle workspace packages (§3.4)                                                                                |
+| Toolchain           | TS strict, `moduleResolution: Bundler`, ES2022, vitest (esbuild/oxc transform), ESLint flat config with per-layer `no-restricted-imports`                                                                                                                   | Decorator support is the one new requirement (§3.4)                                                                                |
+| MCP                 | Uses `createServiceContext` in-process; stays local (ADR-004 §9)                                                                                                                                                                                            | Unaffected; remote mode (B5.4) later posts to the API                                                                              |
+| Local CI            | `pnpm ci:local --full` runs the steps of `.github/workflows/ci.yml` (now `workflow_dispatch` only); `check` = `pnpm typecheck` (`pnpm -r`), `pnpm lint` (`eslint .`), `pnpm test` (vitest projects `repo`, `marketing`), `pnpm --filter @go-ship/web build` | A `typecheck` script, ESLint blocks and a vitest project put `apps/api` into the existing gate with no workflow change             |
+| Marketing boundary  | ESLint allows `apps/marketing` only `@go-ship/schemas`; `scripts/check-marketing-bundle.mjs` scans `.next`                                                                                                                                                  | Stays; with ADR-005 marketing never needs `@go-ship/services/waitlist`                                                             |
 
 **Smallest change:** add one app and wire existing factories into Nest providers. No package is rewritten, and nothing in `apps/web`, `apps/mcp-server` or the compiler changes.
 
@@ -31,16 +32,16 @@
 
 ### 2.1 Responsibilities
 
-| Unit                | Role                                                                                                     | NestJS? |
-| ------------------- | -------------------------------------------------------------------------------------------------------- | ------- |
-| `apps/marketing`    | Marketing frontend; calls the API from the browser                                                       | No      |
-| `apps/web`          | Product frontend; keeps its route handlers until each one is migrated                                    | No      |
-| `apps/api`          | Dedicated backend: HTTP, auth guards, config, logging, OpenAPI, adapters (email, captcha, crypto, clock) | **Yes** |
-| `apps/mcp-server`   | Local MCP integration                                                                                    | No      |
-| `packages/schemas`  | Zod contracts (request, response, env)                                                                   | No      |
-| `packages/core`     | Pure rules and the compiler                                                                              | No      |
-| `packages/services` | Use cases with injected ports                                                                            | No      |
-| `packages/db`       | Repositories (SQLite today; `waitlist` subpath on Postgres in M4)                                        | No      |
+| Unit                | Role                                                                                                                    | NestJS? |
+| ------------------- | ----------------------------------------------------------------------------------------------------------------------- | ------- |
+| `apps/marketing`    | Marketing frontend; calls the API from the browser                                                                      | No      |
+| `apps/web`          | Product frontend; keeps its route handlers until each one is migrated                                                   | No      |
+| `apps/api`          | Dedicated backend: HTTP, auth guards, config, logging, OpenAPI, adapters (email, captcha, crypto, clock)                | **Yes** |
+| `apps/mcp-server`   | Local MCP integration                                                                                                   | No      |
+| `packages/schemas`  | Zod contracts (request, response, env)                                                                                  | No      |
+| `packages/core`     | Pure rules and the compiler                                                                                             | No      |
+| `packages/services` | Use cases with injected ports                                                                                           | No      |
+| `packages/db`       | Repositories: SQLite today (transitional); `waitlist` subpath on PostgreSQL in M4; product PostgreSQL in a future track | No      |
 
 ### 2.2 Principles
 
@@ -257,8 +258,8 @@ Nest's type-based constructor injection reads `design:paramtypes`, which needs `
 <root>              Vercel  apps/marketing (static)              no secrets
 api.<root>          API host, profile=public  (apps/api)  ──►  Waitlist Postgres (prod), role gs_wl_app
 staging-api.<root>  API host, profile=public                ──►  Waitlist Postgres (staging branch)
-app.<root>          App host (D-7): apps/web  ── rewrites /api/v1/* (per migrated route) ──► apps/api profile=app
-                                                    └── both on the host that owns the SQLite volume
+app.<root>          (Target, later) apps/web ── rewrites /api/v1/* (per migrated route) ──► apps/api profile=app ──► Product Postgres
+                    (separate database, separate credentials; never reachable from the public profile)
 ```
 
 - **API host (new owner decision D-13):** a long-running Node ≥22.5 container host. **Recommendation:** the same provider as the app host (D-7, Fly.io or Railway), in the region of the waitlist database. One small instance is enough for the waitlist.
@@ -329,7 +330,7 @@ app.<root>          App host (D-7): apps/web  ── rewrites /api/v1/* (per mig
 
 ### 7.3 Constraints
 
-- **SQLite.** `apps/web` (layout's `currentUser`) and `api app` both open the same file during P1–P5. They must run on the same host and volume; SQLite file locking handles the two processes. No Postgres migration is implied (ADR-004 §4 unchanged).
+- **Database.** The product API migration is sequenced with the future product-database track (SQLite → PostgreSQL), which is planned separately. Until then nothing product-related moves. If any route moved before that track, `apps/web` and `api app` would share the SQLite file on one host; avoiding that is a reason to sequence the database track first.
 - **Compiler and AI** run in-process in the API exactly as they do in Next today (same service calls). They aren't rewritten, and the generation work isn't moved to queues; revisit only with a measured need.
 - **MCP:** unchanged. Remote mode (B5.4) targets `/v1/build-checks` on the API once that route has moved.
 - **Rollback:** per route, remove the rewrite.
@@ -338,18 +339,19 @@ app.<root>          App host (D-7): apps/web  ── rewrites /api/v1/* (per mig
 
 ## 8. Revised implementation phases
 
-| Phase     | Content                                                                                                                                                                                               | Status                                                  |
-| --------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------- |
-| M0        | Architecture docs                                                                                                                                                                                     | **Done** (#35)                                          |
-| M1        | Marketing foundation                                                                                                                                                                                  | **Done** (#38)                                          |
-| M2a / M2b | Landing page (static, interactive)                                                                                                                                                                    | **Done** (#41, #42)                                     |
-| M3        | Waitlist schemas + pure rules                                                                                                                                                                         | **In review** (#43); unchanged by ADR-005               |
-| **M3B**   | NestJS foundation (§11)                                                                                                                                                                               | **New**; after this plan is approved                    |
-| M4        | Waitlist Postgres: migrations, roles, definer functions, repository (`packages/db/src/waitlist`), migrate script, db tests                                                                            | Unchanged                                               |
-| M5        | `packages/services/src/waitlist` (ports, framework-free); `apps/api` waitlist module (controllers, adapters, guards); marketing form + verify / manage / unsubscribe pages calling the API; admin CLI | Changed: HTTP moves from `apps/marketing` to `apps/api` |
-| M6        | API + marketing deployment, staging, security review, legal pages, monitoring, Playwright/axe, launch checklist                                                                                       | Changed: adds the API host                              |
-| M7        | Invite bridge (`gs_wl_invite`, claim/complete) in the API `app` profile + `apps/web` redemption page                                                                                                  | Changed: server side in `apps/api`                      |
-| P1–P6     | Product API migration (§7)                                                                                                                                                                            | New; Track B, after launch                              |
+| Phase     | Content                                                                                                                                                                                               | Status                                                                |
+| --------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------- |
+| M0        | Architecture docs                                                                                                                                                                                     | **Done** (#35)                                                        |
+| M1        | Marketing foundation                                                                                                                                                                                  | **Done** (#38)                                                        |
+| M2a / M2b | Landing page (static, interactive)                                                                                                                                                                    | **Done** (#41, #42)                                                   |
+| M3        | Waitlist schemas + pure rules                                                                                                                                                                         | **In review** (#43); unchanged by ADR-005                             |
+| **M3B**   | NestJS foundation (§11)                                                                                                                                                                               | **New**; after this plan is approved                                  |
+| M4        | Waitlist Postgres: migrations, roles, definer functions, repository (`packages/db/src/waitlist`), migrate script, db tests                                                                            | Unchanged                                                             |
+| M5        | `packages/services/src/waitlist` (ports, framework-free); `apps/api` waitlist module (controllers, adapters, guards); marketing form + verify / manage / unsubscribe pages calling the API; admin CLI | Changed: HTTP moves from `apps/marketing` to `apps/api`               |
+| M6        | API + marketing deployment, staging, security review, legal pages, monitoring, Playwright/axe, launch checklist                                                                                       | Changed: adds the API host                                            |
+| M7        | Invite bridge (`gs_wl_invite`, claim/complete) in the API `app` profile + `apps/web` redemption page                                                                                                  | Changed: server side in `apps/api`                                    |
+| P1–P6     | Product API migration (§7)                                                                                                                                                                            | **Deferred**; after launch, sequenced with the product-database track |
+| PDB       | Product SQLite → PostgreSQL (separate database and credentials)                                                                                                                                       | **Deferred**; its own future track, not designed here                 |
 
 **Dependencies**
 
@@ -498,18 +500,18 @@ M3's code (PR #43) needs no change. Its marketing-plan §7.4a addition doesn't o
 
 ## 12. Risks and mitigation
 
-| Risk                                                                            | Impact                              | Mitigation                                                                              |
-| ------------------------------------------------------------------------------- | ----------------------------------- | --------------------------------------------------------------------------------------- |
-| Nest DI without decorator metadata misbehaves (swagger, Fastify plugins)        | M3B delay                           | §3.4 spike first; SWC fallback is a known, documented path                              |
-| Bundling TS-source workspace packages pulls product code into the public bundle | Leak of capability or secrets names | Profile entry points + `check-api-bundle.mjs` + lint boundaries                         |
-| Cross-origin calls blocked by misconfigured CORS                                | Form fails                          | Staging mirrors production; Playwright flow test against staging (M6)                   |
-| Client IP spoofing defeats rate limits                                          | Abuse                               | Single trusted header from config, required in production; Turnstile; per-email buckets |
-| Enumeration through status/header/timing differences                            | Privacy                             | Core response mapping + byte-compare HTTP tests + same DB work per path (M4)            |
-| An additional host to operate                                                   | Ops cost                            | Same provider as the app host; one small instance; health check; host rollback          |
-| Two processes on one SQLite file during product migration                       | Lock contention                     | Same host/volume only; WAL; migrate in small route families; measure before P2          |
-| Framework sprawl (Nest-specific code creeping into packages)                    | Lock-in                             | ESLint ban + package scan test                                                          |
-| Dependency surface grows                                                        | Supply chain                        | Pinned versions; only the listed packages; no ORM/queue/Redis without a recorded need   |
-| Plans drift from code                                                           | Confusion                           | This PR updates every affected plan; each later PR updates the status column in §8      |
+| Risk                                                                            | Impact                              | Mitigation                                                                                |
+| ------------------------------------------------------------------------------- | ----------------------------------- | ----------------------------------------------------------------------------------------- |
+| Nest DI without decorator metadata misbehaves (swagger, Fastify plugins)        | M3B delay                           | §3.4 spike first; SWC fallback is a known, documented path                                |
+| Bundling TS-source workspace packages pulls product code into the public bundle | Leak of capability or secrets names | Profile entry points + `check-api-bundle.mjs` + lint boundaries                           |
+| Cross-origin calls blocked by misconfigured CORS                                | Form fails                          | Staging mirrors production; Playwright flow test against staging (M6)                     |
+| Client IP spoofing defeats rate limits                                          | Abuse                               | Single trusted header from config, required in production; Turnstile; per-email buckets   |
+| Enumeration through status/header/timing differences                            | Privacy                             | Core response mapping + byte-compare HTTP tests + same DB work per path (M4)              |
+| An additional host to operate                                                   | Ops cost                            | Same provider as the app host; one small instance; health check; host rollback            |
+| Product persistence keeps growing on SQLite                                     | Harder migration later              | Rule: no new production persistence on SQLite; the product-database track comes before P2 |
+| Framework sprawl (Nest-specific code creeping into packages)                    | Lock-in                             | ESLint ban + package scan test                                                            |
+| Dependency surface grows                                                        | Supply chain                        | Pinned versions; only the listed packages; no ORM/queue/Redis without a recorded need     |
+| Plans drift from code                                                           | Confusion                           | This PR updates every affected plan; each later PR updates the status column in §8        |
 
 ---
 
@@ -517,7 +519,7 @@ M3's code (PR #43) needs no change. Its marketing-plan §7.4a addition doesn't o
 
 - **GO** for this documentation PR (ADR-005, this plan, the plan and ADR edits).
 - **GO** for M3B once the owner approves §11, starting with the §3.4 spike, and for M4 in parallel.
-- **NO-GO** for any product API migration (P1+) until the waitlist launches and Track B's B1 spikes are done.
+- **NO-GO** for any product API migration (P1+), the product SQLite → PostgreSQL migration, product auth, organisations, billing or background jobs during the marketing track (M3–M6).
 - **Owner decisions needed before M6:**
   - D-13, the API host (recommendation: the same provider as D-7);
   - the staging API's domain.
