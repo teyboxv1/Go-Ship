@@ -1,0 +1,86 @@
+/* Landing styles for the FAQ disclosure and early-access list (plan §5.2). Hero: hero-art.css, art-cards.css. */
+@import './hero-art.css';
+@import './art-cards.css';
+
+/* FAQ: native details/summary */
+.faq-item {
+  border-bottom: 1px solid var(--line);
+}
+.faq-item summary {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 20px;
+  padding: 24px 0;
+  cursor: pointer;
+  list-style: none;
+}
+.faq-item summary::-webkit-details-marker {
+  display: none;
+}
+.faq-item h3 {
+  font-size: clamp(20px, 2vw, 24px);
+  line-height: 1.25;
+  letter-spacing: -0.01em;
+}
+.faq-item p {
+  color: var(--ink2);
+  padding-bottom: 24px;
+  max-width: 62ch;
+}
+.faq-item .pm {
+  flex: none;
+  position: relative;
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+  border: 1px solid var(--line);
+  transition:
+    transform 0.35s,
+    background 0.25s;
+}
+.faq-item .pm::before,
+.faq-item .pm::after {
+  content: '';
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 12px;
+  height: 1.5px;
+  background: currentColor;
+  transform: translate(-50%, -50%);
+}
+.faq-item .pm::after {
+  transform: translate(-50%, -50%) rotate(90deg);
+  transition: opacity 0.25s;
+}
+.faq-item summary:hover .pm {
+  border-color: var(--ink2);
+}
+.faq-item[open] .pm {
+  transform: rotate(180deg);
+  background: var(--acc-soft);
+  border-color: var(--acc-soft);
+}
+.faq-item[open] .pm::after {
+  opacity: 0;
+}
+
+/* early-access points */
+.ea-point {
+  display: flex;
+  gap: 10px;
+  align-items: flex-start;
+  font-size: 16px;
+}
+.ea-point::before {
+  content: '';
+  flex: none;
+  width: 18px;
+  height: 18px;
+  margin-top: 3px;
+  border-radius: 50%;
+  background: var(--acc-soft)
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M4.5 8.2l2.2 2.2 4.8-4.8' fill='none' stroke='%23a44d2d' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E")
+    center / 100% no-repeat;
+}
