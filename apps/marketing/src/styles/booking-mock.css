@@ -1,0 +1,138 @@
+/* The illustrative booking-app mockups in "Compare the results" (landing/booking-mock.tsx). */
+
+/* Booking mockup: always light, like a screenshot of the app. */
+.gs-app {
+  overflow: hidden;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background: #fff;
+  color: #22201d;
+  font-size: 13px;
+  box-shadow: var(--shadow);
+  color-scheme: light;
+}
+.gs-app-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 12px 16px;
+  border-bottom: 1px solid #ece7df;
+}
+.gs-app-top b {
+  font-size: 14px;
+}
+.gs-app-av {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 12px;
+  color: #6b655c;
+}
+.gs-app-av i {
+  display: grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  background: #e9d7cb;
+  color: #8a4a30;
+  font-style: normal;
+  font-size: 11px;
+  font-weight: 600;
+}
+.gs-app-body {
+  display: grid;
+  gap: 14px;
+  padding: 16px;
+}
+.gs-app-h {
+  margin: 0 0 8px;
+  font-size: 12px;
+  font-weight: 600;
+  color: #6b655c;
+}
+.gs-days,
+.gs-slots {
+  display: grid;
+  gap: 6px;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+}
+.gs-slots {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+}
+.gs-day,
+.gs-slot {
+  padding: 7px 0;
+  border: 1px solid #ece7df;
+  border-radius: 8px;
+  text-align: center;
+  font-size: 12px;
+  line-height: 1.25;
+}
+.gs-day small {
+  display: block;
+  font-size: 10.5px;
+  color: #6f685d;
+}
+.gs-day.sel {
+  background: #22201d;
+  border-color: #22201d;
+  color: #fff;
+}
+.gs-day.sel small {
+  color: #cfc8bd;
+}
+.gs-slot.taken {
+  background: #f4f1ec;
+  color: #8a8378;
+  text-decoration: line-through;
+}
+.gs-slot.picked {
+  border-color: #c4623f;
+  background: #fbeee7;
+  color: #a44d2d;
+  font-weight: 600;
+}
+.gs-slot.double {
+  border-color: #d9a54a;
+  background: #fdf6e7;
+  color: #7a5713;
+}
+.gs-cta {
+  padding: 9px;
+  border-radius: 8px;
+  background: #22201d;
+  color: #fff;
+  text-align: center;
+  font-weight: 600;
+}
+.gs-cta.acc {
+  background: #a44d2d;
+}
+.gs-confirm {
+  display: flex;
+  gap: 10px;
+  margin: 0;
+  padding: 9px 11px;
+  border-radius: 8px;
+  background: #eaf3ec;
+  color: #2f5f40;
+  font-size: 12px;
+}
+.gs-warn,
+.gs-policy {
+  margin: 0;
+  font-size: 11.5px;
+}
+.gs-warn {
+  padding: 8px 10px;
+  border-radius: 8px;
+  background: #fdf6e7;
+  color: #7a5713;
+}
+.gs-policy {
+  padding-top: 10px;
+  border-top: 1px dashed #ece7df;
+  color: #6b655c;
+}

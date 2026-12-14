@@ -1,8 +1,10 @@
 import type { SiteCopy } from './types';
 
-/** Section ids shared by the nav, the CTAs and the sections. M2b adds how-it-works and proof. */
+/** Section ids shared by the nav, the CTAs and the sections. */
 export const SECTION = {
+  howItWorks: 'how-it-works',
   benefits: 'benefits',
+  proof: 'proof',
   faq: 'faq',
   earlyAccess: 'early-access',
 } as const;
@@ -13,8 +15,11 @@ export const joinWaitlist = { label: 'Join the waitlist', href: `#${SECTION.earl
 export const siteCopy: SiteCopy = {
   skipLink: 'Skip to content',
   navLabel: 'Main',
+  menu: { open: 'Open menu', close: 'Close menu' },
   nav: [
+    { label: 'How it works', href: `#${SECTION.howItWorks}` },
     { label: 'Benefits', href: `#${SECTION.benefits}` },
+    { label: 'Proof', href: `#${SECTION.proof}` },
     { label: 'FAQ', href: `#${SECTION.faq}` },
     { label: 'Early access', href: `#${SECTION.earlyAccess}` },
   ],

@@ -46,3 +46,25 @@ export function MoonIcon() {
     </svg>
   );
 }
+
+/** Three lines that become a cross when the menu is open (CSS keyed on aria-expanded). */
+export function MenuIcon() {
+  return (
+    <svg
+      width="18"
+      height="18"
+      viewBox="0 0 24 24"
+      aria-hidden="true"
+      focusable="false"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="1.6"
+      strokeLinecap="round"
+      className="gs-menu-icon"
+    >
+      <path d="M4 7h16" />
+      <path d="M4 12h16" />
+      <path d="M4 17h16" />
+    </svg>
+  );
+}

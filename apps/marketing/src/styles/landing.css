@@ -1,6 +1,8 @@
 /* Landing styles for the FAQ disclosure and early-access list (plan §5.2). Hero: hero-art.css, art-cards.css. */
 @import './hero-art.css';
 @import './art-cards.css';
+@import './showcase.css';
+@import './booking-mock.css';
 
 /* FAQ: native details/summary */
 .faq-item {
