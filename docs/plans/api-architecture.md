@@ -166,6 +166,8 @@ Nest's type-based constructor injection reads `design:paramtypes`, which needs `
 
 **Spike acceptance:** a module with a class provider and a token provider resolves under vitest; the bundled `dist/public.js` boots and answers `GET /health`; the OpenAPI document contains `/health`.
 
+**Spike result (M3B, 2026-12-14):** passed on the proposed path; no SWC. One finding: Nest passes `undefined` for a parameter without `@Inject` instead of failing, so `apps/api/src/common/di/explicit-inject.test.ts` checks the convention explicitly. Details: ADR-005 addendum.
+
 ---
 
 ## 4. Package dependency diagram

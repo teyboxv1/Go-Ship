@@ -5,7 +5,11 @@ import tseslint from 'typescript-eslint';
 const restrict = (patterns) => ({
   'no-restricted-imports': [
     'error',
-    { patterns: patterns.map((group) => ({ group: [group.from], message: group.message })) },
+    {
+      patterns: patterns.map((g) =>
+        g.regex ? { regex: g.regex, message: g.message } : { group: [g.from], message: g.message },
+      ),
+    },
   ],
 });
 const LAYERS = {
@@ -17,6 +21,15 @@ const LAYERS = {
   sdk: { from: '@anthropic-ai/sdk', message: 'Only packages/ai may use the Anthropic SDK.' },
   sqlite: { from: 'node:sqlite', message: 'Only packages/db may touch SQLite.' },
 };
+/** Shared packages stay framework-independent (ADR-005): no NestJS, Fastify or reflect-metadata. */
+const FRAMEWORK_MESSAGE =
+  'packages/** must stay framework-independent: no NestJS or Fastify (ADR-005).';
+const FRAMEWORK = [
+  { regex: '^@nestjs/', message: FRAMEWORK_MESSAGE },
+  { regex: '^@fastify/', message: FRAMEWORK_MESSAGE },
+  { regex: '^fastify($|/)', message: FRAMEWORK_MESSAGE },
+  { regex: '^reflect-metadata$', message: FRAMEWORK_MESSAGE },
+];
 
 /** Marketing imports: an allow-list for @go-ship/*, plus the global SDK/SQLite bans. */
 const MARKETING_BASE = [
@@ -48,7 +61,9 @@ export default tseslint.config(
       ...restrict([LAYERS.sdk, LAYERS.sqlite]),
     },
   },
-  { files: ['packages/schemas/src/**'], rules: restrict(Object.values(LAYERS)) },
+  // Every package; the per-package blocks below replace this rule, so each repeats FRAMEWORK.
+  { files: ['packages/**'], rules: restrict([LAYERS.sdk, LAYERS.sqlite, ...FRAMEWORK]) },
+  { files: ['packages/schemas/src/**'], rules: restrict([...Object.values(LAYERS), ...FRAMEWORK]) },
   {
     files: ['packages/core/src/**'],
     ignores: ['**/*.test.ts'],
@@ -60,6 +75,7 @@ export default tseslint.config(
       LAYERS.sdk,
       LAYERS.sqlite,
       { from: 'node:*', message: 'core is pure — no Node I/O.' },
+      ...FRAMEWORK,
     ]),
   },
   // @go-ship/core/waitlist is self-contained (ADR-004, marketing plan §6.3): only @go-ship/schemas
@@ -76,6 +92,7 @@ export default tseslint.config(
             { regex: '^@go-ship/(?!schemas$)', message: 'core/waitlist may import only @go-ship/schemas.' },
             { group: [LAYERS.sdk.from], message: LAYERS.sdk.message },
             { group: ['node:*'], message: 'core is pure — no Node I/O.' },
+            ...FRAMEWORK,
           ],
         },
       ],
@@ -83,12 +100,26 @@ export default tseslint.config(
   },
   {
     files: ['packages/ai/src/**'],
-    rules: restrict([LAYERS.services, LAYERS.db, LAYERS.core, LAYERS.content, LAYERS.sqlite]),
+    rules: restrict([
+      LAYERS.services,
+      LAYERS.db,
+      LAYERS.core,
+      LAYERS.content,
+      LAYERS.sqlite,
+      ...FRAMEWORK,
+    ]),
   },
   { files: ['packages/ai/src/anthropic-client.ts'], rules: { 'no-restricted-imports': 'off' } },
   {
     files: ['packages/db/src/**'],
-    rules: restrict([LAYERS.services, LAYERS.ai, LAYERS.core, LAYERS.content, LAYERS.sdk]),
+    rules: restrict([
+      LAYERS.services,
+      LAYERS.ai,
+      LAYERS.core,
+      LAYERS.content,
+      LAYERS.sdk,
+      ...FRAMEWORK,
+    ]),
   },
   { files: ['packages/db/src/connection.ts'], rules: { 'no-restricted-imports': 'off' } },
   {
@@ -100,6 +131,7 @@ export default tseslint.config(
       LAYERS.core,
       LAYERS.sdk,
       LAYERS.sqlite,
+      ...FRAMEWORK,
     ]),
   },
   {
@@ -143,6 +175,35 @@ export default tseslint.config(
       'apps/marketing/src/app/**/*.tsx',
     ],
     rules: marketingRestrict(MARKETING_CLIENT_SAFE),
+  },
+  // NestJS API (ADR-005, docs/plans/api-architecture.md §4): the public profile reaches no product
+  // code. Until M5 adds the waitlist packages, @go-ship/schemas is the only workspace import.
+  {
+    files: ['apps/api/src/**'],
+    ignores: ['**/*.test.ts'],
+    rules: {
+      'no-restricted-imports': [
+        'error',
+        {
+          patterns: [
+            {
+              regex: '^@go-ship/(?!schemas$)',
+              message:
+                'apps/api may import only @go-ship/schemas (api plan §4.1; M5 adds waitlist packages).',
+            },
+            { group: [LAYERS.sdk.from], message: 'The API never calls the AI SDK directly.' },
+            {
+              group: [LAYERS.sqlite.from],
+              message: 'The API never touches the product SQLite database.',
+            },
+            {
+              group: ['**/apps/web/**', '**/web/src/**', '**/marketing/src/**', '**/mcp-server/src/**'],
+              message: 'The API never imports another app.',
+            },
+          ],
+        },
+      ],
+    },
   },
   {
     files: ['**/*.test.ts', '**/*.test.tsx', 'apps/mcp-server/test/**', 'tests/**'],

@@ -27,6 +27,11 @@ export default defineConfig({
         },
         test: { name: 'marketing', include: ['apps/marketing/src/**/*.test.{ts,tsx}'] },
       },
+      {
+        // The NestJS API (ADR-005). Its tsconfig enables legacy decorators without metadata.
+        extends: true,
+        test: { name: 'api', include: ['apps/api/src/**/*.test.ts'] },
+      },
     ],
   },
 });
