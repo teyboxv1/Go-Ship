@@ -6,11 +6,15 @@ your own machine. GitHub Actions runs only when the owner asks for an independen
 
 ```powershell
 pnpm ci:local            # = --full: every GitHub CI job, exactly as ci.yml runs it
+pnpm ci:local --scoped   # the checks this branch's changes need (or --full when they need it)
+pnpm ci:local --plan     # print what --scoped would run and leave out, and why; runs nothing
 pnpm ci:local --quick    # typecheck, lint, unit tests (no database server) — about a minute
 ```
 
 Other options: `--only=check,typescript` (a subset of jobs), `--pg-any` (allow a PostgreSQL other
-than 16, which is **not** parity), `--keep` (keep the snapshot folder for debugging).
+than 16, which is **not** parity), `--keep` (keep the snapshot folder for debugging),
+`--base=<ref>` (what `--scoped`/`--plan` diff against; default `origin/main`, then `main`),
+`--at=<commit>` (with `--plan`: replay the diff of a past commit, e.g. a PR head).
 
 ## How it works
 
@@ -68,6 +72,90 @@ Only these, each replaced by an equivalent check (see `GITHUB_ONLY` in `scripts/
 
 `actions/*` steps (checkout, setup-node, upload-artifact, cache) and `setup-php` are GitHub
 plumbing; the evidence JSON files they upload stay in the snapshot's output folders.
+
+## Scoped verification (`--scoped`)
+
+Most PRs touch one area. `--scoped` reads this branch's diff against `main` (commits since the
+merge base, plus uncommitted and untracked files: what the snapshot will contain), sorts every
+changed path into a scope, and runs only the checks those scopes and their consumers need, in the
+same LF snapshot as `--full`. When any path needs the full CI, it runs `--full` instead and says
+why. Run `--plan` first to see the choice.
+
+### Scopes
+
+The rules are one ordered table in `scripts/ci-local/scope-areas.ts` (first match wins):
+
+| Scope                         | Paths                                                                                                                                                                                          | Checks                                                                                                                                                                             |
+| ----------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| documentation                 | `docs/**`, root `*.md`, `.claude/skills/**`, `.agents/**`, `.gitignore`                                                                                                                        | Prettier on the changed files                                                                                                                                                      |
+| marketing frontend            | `apps/marketing/**`, `scripts/check-marketing-bundle.mjs` and its test                                                                                                                         | marketing typecheck, vitest project `marketing`, the bundle-check test, `pnpm --filter @go-ship/marketing build`, `scripts/check-marketing-bundle.mjs`, browser check for UI files |
+| NestJS API (M3B)              | `apps/api/**`, `scripts/check-api-bundle.mjs`                                                                                                                                                  | API typecheck, vitest project `api`, `build`, `smoke` (boot the build, `GET /health`), `scripts/check-api-bundle.mjs` (boundaries)                                                 |
+| waitlist domain               | `packages/schemas/src/waitlist*.ts`, `packages/{core,services}/src/waitlist/**`, waitlist-only barrel/exports edits                                                                            | typecheck of schemas, core and the waitlist consumers; waitlist tests in schemas, core, services and db; marketing and api projects                                                |
+| waitlist database (M4)        | `packages/db/src/waitlist/**`, `scripts/waitlist/**`                                                                                                                                           | typecheck of db and its dependents; the waitlist tests on PGlite **and on a real PostgreSQL 16** (migrations, roles and privileges, security)                                      |
+| product frontend              | `apps/web/**`                                                                                                                                                                                  | web typecheck, `pnpm --filter @go-ship/web build`, browser check for UI files                                                                                                      |
+| product services              | `packages/{services,db,ai,ingest}/**`                                                                                                                                                          | the changed packages and every dependent (dependency graph): typecheck, their tests (`apps/mcp-server/test` too), the web build                                                    |
+| MCP server                    | `apps/mcp-server/**`                                                                                                                                                                           | typecheck, `apps/mcp-server/test`                                                                                                                                                  |
+| shared lint config            | `eslint.config.mjs`                                                                                                                                                                            | `pnpm lint` (whole repository)                                                                                                                                                     |
+| compiler → **full CI**        | `packages/{core,content,schemas}/**` (outside waitlist), `scripts/backend-samples/**`, `scripts/runtime/**`, security evidence and the known-gap ledger                                        | `pnpm ci:local --full`: the generated backends are proven only by the postgres, typescript and laravel jobs                                                                        |
+| full repository → **full CI** | `.github/**`, `docker/**`, `scripts/ci-local/**`, `packages/config/**`, `vitest.config.ts`, root `package.json`, `pnpm-workspace.yaml`, `.gitattributes`, `.npmrc`, **any path no rule knows** | `pnpm ci:local --full`                                                                                                                                                             |
+
+Every scoped run also lints the changed files with ESLint (the config has no type-aware rules, so a
+file's lint result depends only on that file) and runs `pnpm install --frozen-lockfile`.
+
+Why core, content and schemas are one "compiler" unit: `core/src/backend` imports core's prompt,
+shared, tech, export and grill-up code and the content root, and `core/src/index.ts` re-exports the
+backend. A change there can change generated backends, which only the full CI tests.
+
+### Shared dependencies
+
+- **Consumers come from the dependency graph** (`workspace:*` dependencies in each
+  `package.json`, `scripts/ci-local/scope-graph.ts`), never a hand-kept list: a change to
+  `packages/ai` typechecks and tests ai, services and mcp-server and builds web.
+- **A workspace `package.json`** belongs to its package's scope (consumers verified as above). Only
+  `exports` keys naming the waitlist changing (the M3/M4 subpaths) counts as the waitlist scope.
+- **A package barrel** (`packages/*/src/index.ts`) whose diff only adds or removes
+  `export … from './waitlist…'` lines is the waitlist scope, and every consumer of that package is
+  typechecked. Any other barrel edit is that package's scope (for schemas: full CI).
+- **`pnpm-lock.yaml`** is scoped only when every changed importer block belongs to a package whose
+  `package.json` dependencies changed, and outside `importers:` the lockfile only gained entries. A
+  changed or removed existing resolution (it may be shared), a root importer change, or an importer
+  change without its manifest needs the full CI.
+
+### What is BLOCKED, MANUAL, or not run
+
+- A check whose script or tool does not exist yet (an `apps/api` without a `smoke` script, a
+  missing `scripts/check-api-bundle.mjs`, no PostgreSQL 16 for the waitlist DB tests) is
+  **BLOCKED**: the verdict is INCOMPLETE and the exit code nonzero. It is never skipped.
+- **Browser verification** of a changed marketing or web UI file is listed as **MANUAL**: the agent
+  must open the page (preview server, both viewport sizes the change affects) and record the result
+  in the PR. The tool cannot do it, and does not count it as passed.
+- Every check left out is listed with its reason (`Not run (and why)`), including each `ci.yml`
+  job.
+
+### Independent agents
+
+Each agent works in its own git worktree and verifies there; runs do not wait for each other.
+
+- Everything a run writes is its own: the snapshot (a temporary folder per run), the PostgreSQL
+  server (a Docker project and free port per process, or a throwaway cluster), its databases, and
+  `.ci-local/` of its worktree. Next's `.next/` is built inside the snapshot.
+- Only two things are coordinated, through a small registry in the temp folder
+  (`goship-ci-runs/<pid>.json`, entries of dead processes are dropped):
+  1. **one run per worktree** (two would overwrite the same `.ci-local/`): the second is refused
+     with a message;
+  2. **heavy runs share memory**: a run that runs vitest over packages, PostgreSQL, or the full CI
+     takes `workers / (heavy runs going + 1)` workers (never below 1) when it starts. Light runs
+     (docs, marketing-only) neither wait nor reduce anyone's share. An explicit
+     `VITEST_MAX_WORKERS` or `GO_SHIP_LOCAL_VITEST_WORKERS` is used as it is.
+- There is no global lock. A run already going keeps the workers it started with.
+
+### The evidence
+
+A scoped run writes `.ci-local/scoped-evidence.json` and `.ci-local/scoped-evidence.md` (paste
+the `.md` into the PR). It records the commit (and the snapshot commit if uncommitted changes were
+included), the base and merge base, every changed file, each selected scope with why and which
+files, every check run with its result, time and test counts, and every check excluded with why.
+Its verdict is PASS, FAIL or INCOMPLETE, and it always states that it is **not a full CI pass**.
 
 ## What each job covers
 
@@ -161,17 +249,38 @@ mutation step run, and the same known gaps. Equal totals alone do not prove pari
 ## Testing policy
 
 - **While developing:** run the targeted tests for what you change (`npx vitest run <files>`, or
-  `--only=<job>`).
-- **Before opening a PR:** `pnpm ci:local --full`. All four jobs must be PASS. A BLOCKED or
-  skipped job is not full verification.
+  `--only=<job>`), or `pnpm ci:local --scoped`.
+- **Before opening a PR:** `pnpm ci:local --plan`, then the verification it names:
+  - **scoped** (`pnpm ci:local --scoped`, verdict PASS) when the plan does not require the full CI;
+  - **full** (`pnpm ci:local --full`, all four jobs PASS) when the plan requires it, or when the
+    PR is one of the cases below whatever the plan says.
+    A BLOCKED or skipped job, or an INCOMPLETE scoped run, is not verification.
+- **The full CI is required for:**
+  1. high-risk shared infrastructure: CI runner and workflow, Docker images, root and shared
+     config, `vitest.config.ts`, the lockfile beyond a plainly explained dependency change;
+  2. any change the classifier cannot place (unknown paths);
+  3. security-sensitive changes: the compiler and generated backends, security evidence, the
+     known-gap ledger, and any change to auth, access rules or tenant isolation even when it sits
+     in a scoped area (say so in the PR and run `--full`);
+  4. major integration milestones and releases (for example closing a C-track phase, M5, a launch);
+  5. whenever the scoped checks are not enough for the risk: the author or reviewer may always ask
+     for `--full`.
+     The full CI is **not** the default for a marketing, docs or isolated API PR.
 - **Before merging a PR:**
   1. Check out the exact candidate commit, integrated with the latest target `main`, in a clean
-     verification checkout.
-  2. Run `pnpm ci:local --full` on it.
+     verification checkout (a worktree).
+  2. Run the required verification on it: `pnpm ci:local --scoped` (when the PR is correctly
+     classified and the plan does not require full) or `pnpm ci:local --full`.
   3. Confirm nothing changed after that run: the PR head and `main` are still the commits tested.
-  4. Write a short local verification report: the commit, the base `main`, and each job's result
-     and counts.
+  4. Write a short local verification report in the PR. For a scoped run, paste
+     `.ci-local/scoped-evidence.md`: commit, changed files, scope and why, checks run with results,
+     checks excluded with why, and the MANUAL browser result. For a full run: the commit, the base
+     `main`, and each job's result and counts.
   5. Merge only after the owner approves.
+- A scoped PASS counts **only** for a correctly classified PR, and is reported as "scoped
+  verification", **never** as a full CI pass. If a reviewer finds the scope wrong (a path in the
+  wrong scope, a missed consumer), fix the rule in `scope-areas.ts` with a test, and the PR needs
+  the verification of the corrected plan.
 - A passing run from an older commit never counts for a newer one.
 - **GitHub Actions** (`workflow_dispatch` on ci.yml) runs only when the owner explicitly asks for
   an independent hosted run. Never start it routinely.
