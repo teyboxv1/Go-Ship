@@ -1,3 +1,4 @@
+import { stubbed } from './stub';
 import { sql, type SQL } from 'drizzle-orm';
 import { expect, it } from 'vitest';
 import { contract, createApp } from '../server/app';
@@ -59,7 +60,7 @@ const seen = async (db: Db) =>
   (await rows(db, sql`select level from ${LOG}`)).map((r) => String(r.level));
 
 export function isolationCases(x: PreCtx) {
-  for (const op of contract.operations)
+  for (const op of contract.operations.filter((o) => !stubbed(o)))
     for (const g of groups(op).filter((y) => y.pres.length))
       for (const level of Object.keys(LEVELS) as Level[]) caseAt(x, op, g, level);
 }

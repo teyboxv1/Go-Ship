@@ -5,6 +5,7 @@ import type {
   SecurityStack,
 } from '@go-ship/schemas';
 import type { BackendFile } from '../compile';
+import { agentRules, requiredRules, stubbable } from '../rules/agent';
 import { locationOps } from '../rules/critical';
 import { unenforcedFor } from '../rules/unenforced';
 import { isCritical } from '../typing/critical';
@@ -82,6 +83,22 @@ function holds(c: C, v: Invariant): string[] {
     .map((o) => o.id);
 }
 
+/**
+ * V1: built operations whose own code must enforce this rule (rules/agent.ts). A required rule
+ * counts only where the stack ships its fail-closed stub; elsewhere it stays unsupported.
+ */
+function agentOps(c: C, v: Invariant): string[] {
+  const held = heldOperations(c);
+  return c.operations
+    .filter(
+      (o) =>
+        !held.has(o.id) &&
+        agentRules(c, o).includes(v) &&
+        (stubbable(c) || !requiredRules(c, o).includes(v)),
+    )
+    .map((o) => o.id);
+}
+
 function binding(c: C, v: Invariant, stack: SecurityStack, files: BackendFile[]): ManifestRule {
   const tag = `[${v.id}]`;
   const base = { id: v.id, statement: v.statement, tag, names: [] as string[], min: 0 };
@@ -92,7 +109,23 @@ function binding(c: C, v: Invariant, stack: SecurityStack, files: BackendFile[])
       (r) => r.rules.includes(v.id),
     );
   if (!marked(files, v.id) && !inContract) {
+    const built = agentOps(c, v);
+    if (built.length)
+      return {
+        ...base,
+        min: 1,
+        generation: 'agent',
+        reason: `requires implementation in ${built.join(', ')}: the app's own code enforces it; its acceptance tests are yours, named ${tag}`,
+      };
     const ops = holds(c, v);
+    // V1: a permission rule typed against confirmed, enforced permissions is enforced by their
+    // generated row rules (checked by the security tests), not by an artifact of its own.
+    if (!ops.length && v.spec?.kind === 'grant' && v.typing?.state === 'typed')
+      return {
+        ...base,
+        generation: 'unbound',
+        reason: `enforced by the permissions you confirmed (${v.spec.grants.join(', ')}); the generated security tests check those permissions, no test carries ${tag}`,
+      };
     return ops.length
       ? { ...base, generation: 'held', reason: `not compiled; it holds ${ops.join(', ')}` }
       : {
@@ -121,7 +154,13 @@ function binding(c: C, v: Invariant, stack: SecurityStack, files: BackendFile[])
       };
 }
 
-/** Every critical rule of the contract, as the shipped files of one stack bind it. */
+/**
+ * Every critical rule of the contract, as the shipped files of one stack bind it. V1: plus every
+ * rule an operation requires (it refuses the operation until built), critical or not.
+ */
 export function ruleBindings(c: C, stack: SecurityStack, files: BackendFile[]): ManifestRule[] {
-  return c.invariants.filter((v) => isCritical(c, v)).map((v) => binding(c, v, stack, files));
+  const required = new Set(c.operations.flatMap((o) => requiredRules(c, o)));
+  return c.invariants
+    .filter((v) => isCritical(c, v) || required.has(v))
+    .map((v) => binding(c, v, stack, files));
 }

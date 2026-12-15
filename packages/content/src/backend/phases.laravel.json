@@ -23,8 +23,8 @@
     "summary": "Finish the business rules marked TODO in the rule classes.",
     "steps": [
       "Open each class in `app/GoShip/Rules/` and build every `TODO`. A rule runs inside the operation's transaction before the write: read the database with `DB::`, set computed values on `$ctx->values`, or throw `new HttpError(...)` to refuse.",
-      "Set `DONE = true` in a rule class when its TODOs are built.",
-      "For each rule below, add a Pest test in `tests/Feature/` that tries to break it and expects a refusal."
+      "Set `DONE = true` in a rule class when its TODOs are built. A class that starts with `REQUIRED before …` belongs to an action the server refuses (501 `needs_implementation`) until then: never set `DONE` before its rules are built.",
+      "For each rule below, add Pest tests in `tests/Feature/Rules/` that try to break it and expect a refusal, and one that is allowed. Start each test name with the rule id, e.g. `[INV-3] refuses a reservation of failed equipment`: Go Ship's Build Check counts only tests named that way that ran and passed."
     ],
     "done": [
       "No `TODO` and no `DONE = false` is left in `app/GoShip/Rules/`",
@@ -77,9 +77,11 @@
     "summary": "Replace the mock services with real API calls, keeping the same function names.",
     "steps": [
       "In `src/services`, replace each mock function with the real call in the adapter map below. Keep the function names and return shapes, so pages and components do not change.",
+      "This pack is your backend, even where the frontend prompts planned another one (they were written before this step). Who makes each status move and what each call sends are in the adapter map and `goship/backend-contract.md`: where a screen differs (another person makes the move, a field is missing), change the screen, since the server refuses anything else.",
       "Sign-in is Sanctum SPA: call `GET /sanctum/csrf-cookie` first, then `/api/auth/register`, `/api/auth/login` and `/api/auth/logout` with `credentials: 'include'` and the `X-XSRF-TOKEN` header (the adapters already do this). Set `FRONTEND_URL`, `SANCTUM_STATEFUL_DOMAINS` and `SESSION_DOMAIN` for your frontend's address.",
       "Pass a new idempotency key (UUID) as the `Idempotency-Key` header with every booking, order or payment call and reuse it when retrying.",
       "Map error codes to the screens' existing error states (409 = already taken, 401 = sign in, 403 = not allowed, 419 = refresh the page, 422 = check the form).",
+      "Every GET returns a page `{ items, nextCursor }`, filtered by the query keys listed in each call (`?id=` for one record: read `items[0]`, and show the not-found state when it is empty). A row shows only the fields its reader may see.",
       "Delete the mock data files once every service is connected."
     ],
     "done": [

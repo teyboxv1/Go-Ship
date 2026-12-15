@@ -2,7 +2,7 @@ import { sql } from 'drizzle-orm';
 import { Hono } from 'hono';
 import { createAuth, type Auth } from './auth';
 import contractJson from './contract.json' with { type: 'json' };
-import { rules } from './rules';
+import { pending, rules } from './rules';
 import { rows, type Db } from './runtime/db';
 import { operationsRouter, type Env } from './runtime/engine';
 import type { RuntimeContract } from './runtime/types';
@@ -52,6 +52,6 @@ export function createApp(opts: {
     await next();
   });
   app.get('/api/health', (c) => c.json({ ok: true }));
-  app.route('/', operationsRouter(contract, opts.db, rules));
+  app.route('/', operationsRouter(contract, opts.db, rules, pending));
   return { app, auth };
 }

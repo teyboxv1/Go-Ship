@@ -71,7 +71,9 @@ function scopeOf(
 ): { scope: GrantScope; reason?: string } {
   if (p.scope === 'all' || p.scope === 'none') return { scope: { kind: p.scope } };
   if (p.scope === 'own') {
-    const path = p.via.trim() ? hops(x, e, p.via)?.path : e.owner.path;
+    // V1 (C5): `via` naming the table's own owner column (a user id, not a link) is its owner path.
+    const own = e.owner.path.length === 1 && e.owner.path[0]!.field === p.via.trim();
+    const path = p.via.trim() && !own ? hops(x, e, p.via)?.path : e.owner.path;
     return path?.length
       ? { scope: { kind: 'own', path } }
       : {
@@ -140,6 +142,12 @@ export function grantsFromDraft(
     const principal = principalOf(x, p.role);
     const scoped = scopeOf(x, e, p);
     const fields = fieldsOf(e, p.fields);
+    // V1 (C5): on an entry that reads and writes, `fields` limits the writes ("read, update
+    // status"); the read sees every field the role may see. A different read is a new grant the
+    // owner decides — an earlier confirmation of the narrower read is never carried over.
+    const writes = actions.some((a) => a === 'create' || a === 'update');
+    const fieldsFor = (a: string) =>
+      a === 'read' && writes ? ({ kind: 'all-allowed' } as const) : fields.fields;
     const where = conditionsFromText(e, p.where, x.stateMachines);
     for (const action of actions.filter((a): a is GrantAction =>
       ACTIONS.includes(a as GrantAction),
@@ -150,7 +158,7 @@ export function grantsFromDraft(
         action,
         scope: scoped.scope,
         where,
-        fields: fields.fields,
+        fields: fieldsFor(action),
         preconditions: [],
       };
       const reasons = [

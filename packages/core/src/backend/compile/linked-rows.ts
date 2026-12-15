@@ -35,6 +35,8 @@ export const actsUnder = (p: Policy, roles: string[], signedIn = true) =>
 /** The column a policy's row condition goes through first, or null (`all`, owner is the user). */
 export function scopeHop(c: C, e: ContractEntity, p: Policy): string | null {
   if (p.condition === 'own') {
+    // V1: a party policy checks its own column against the user (the borrower is the caller).
+    if (p.party) return p.party;
     const r = ownerRef(e);
     return r?.parent ? r.column : null;
   }

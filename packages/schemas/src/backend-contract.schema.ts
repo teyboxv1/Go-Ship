@@ -135,6 +135,12 @@ export const PolicySchema = z.object({
   /** C2-C: the columns the grant allows (read: returned; write: set). Absent = the default set. */
   fields: z.array(z.string()).optional(),
   /**
+   * V1 (own-server stacks): for an `own` policy, the column on this table that must hold the
+   * user's id when it is another person on the row than its owner (a booking's borrower).
+   * Absent = the table's owner path, as before.
+   */
+  party: z.string().optional(),
+  /**
    * C2 remediation: a C0/C1 containment policy kept beside confirmed grants whose role was open
    * to every signed-in user under containment (it acts on its own rows). Its role stays unchecked
    * exactly as before any grant was confirmed: a grant for one operation never changes who may

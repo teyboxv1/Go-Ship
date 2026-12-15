@@ -1,3 +1,4 @@
+import { stubbed } from './stub';
 import { sql } from 'drizzle-orm';
 import { expect, it } from 'vitest';
 import { contract } from '../server/app';
@@ -26,7 +27,7 @@ const stateOf = async (x: PreCtx, table: string, field: string, id: string) =>
 
 export function targetCases(x: PreCtx) {
   for (const op of contract.operations.filter(
-    (o) => o.kind === 'transition' && targetsOf(o).length > 1,
+    (o) => o.kind === 'transition' && targetsOf(o).length > 1 && !stubbed(o),
   )) {
     const targets = targetsOf(op);
     const e = contract.entities[op.entity]!;

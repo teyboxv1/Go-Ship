@@ -5,6 +5,7 @@ namespace App\GoShip;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
+use Illuminate\Support\Facades\Validator;
 
 /**
  * The operations of the Backend Contract: list, create, status move and update. Every write runs
@@ -139,7 +140,10 @@ final class Engine
     {
         $e = Contract::entity($entity);
         $this->lockParents($op, $e, $values);
-        if ($e['owner'] === 'self' && $e['ownerColumn']) {
+        $party = Party::of($entity, $this->viewer);
+        if ($party !== null) {
+            $values = Party::fill($entity, $this->viewer, $party, $values);
+        } elseif ($e['owner'] === 'self' && $e['ownerColumn']) {
             $values[$e['ownerColumn']] = $this->viewer->id;
         }
         if ($e['owner'] === 'tenant' && $e['tenantSql'] && ! $this->createsForAll($entity)) {
@@ -223,18 +227,25 @@ final class Engine
         $class = $this->model($op);
 
         $refused = fn (): HttpError => new HttpError(409, 'not_allowed_now', 'This cannot change to '.$to.' now, or not by you.');
+        // V1 (C5): the move writes its own inputs too (a condition note), never another column.
+        if (Validator::make($input, Validation::moveRules(Contract::entity($op['entity']), $op))->fails()) {
+            throw new HttpError(422, 'invalid_input', 'Some fields are missing or not allowed.');
+        }
+        $values = [...self::inputValues($op, $input), $field => $to];
 
-        return DB::transaction(function () use ($op, $id, $input, $field, $to, $froms, $guards, $bindings, $class, $refused): array {
+        return DB::transaction(function () use ($op, $id, $input, $field, $to, $froms, $guards, $bindings, $class, $refused, $values): array {
             // C3-C2: the caller's scope first, then the preconditions of this move, before the write.
             Preconditions::check($op, $this->viewer, $id, [], ['('.implode(' or ', $guards).')', $bindings], $refused, $to);
-            RuleRunner::run($op['id'], new RuleContext($this->viewer, $input, [$field => $to], $id, $op));
+            $ctx = new RuleContext($this->viewer, $input, $values, $id, $op);
+            RuleRunner::run($op['id'], $ctx);
             $model = $class::query()->whereKey($id)->whereIn($field, $froms)
                 ->whereRaw('('.implode(' or ', $guards).')', $bindings)
                 ->lockForUpdate()->first();
             if ($model === null) {
                 throw $refused();
             }
-            $model->forceFill([$field => $to])->save();
+            // The rule may add server-set values (a decision time); the move itself is always `to`.
+            $model->forceFill([...$ctx->values, $field => $to])->save();
 
             return $class::query()->findOrFail($id)->toArray();
         });

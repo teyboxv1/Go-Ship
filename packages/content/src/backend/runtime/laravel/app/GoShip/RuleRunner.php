@@ -16,12 +16,25 @@ final class RuleRunner
     }
 
     /**
-     * Operations whose rule file is still a TODO (its DONE flag is false).
+     * Operations whose rule file is still a TODO (its DONE flag is false), or whose COVERS misses
+     * a required rule the contract states now (V1 C5: a new or changed rule is built again).
      *
      * @return list<string>
      */
     public static function pending(): array
     {
-        return array_keys(array_filter(Registry::RULES, fn (string $c): bool => ! constant($c.'::DONE')));
+        $required = [];
+        foreach (Contract::get()['operations'] as $op) {
+            $required[$op['id']] = array_values(array_filter(
+                $op['rules'] ?? [],
+                fn (string $r): bool => array_filter($op['requires'] ?? [], fn (string $id): bool => str_starts_with($r, $id.' (')) !== [],
+            ));
+        }
+
+        return array_keys(array_filter(Registry::RULES, function (string $c, string $op) use ($required): bool {
+            $covers = defined($c.'::COVERS') ? constant($c.'::COVERS') : [];
+
+            return ! constant($c.'::DONE') || array_diff($required[$op] ?? [], $covers) !== [];
+        }, ARRAY_FILTER_USE_BOTH));
     }
 }

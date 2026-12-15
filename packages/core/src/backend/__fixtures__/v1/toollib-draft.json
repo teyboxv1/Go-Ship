@@ -1,0 +1,1430 @@
+{
+ "name": "Tool Library",
+ "summary": "A web app for a neighborhood tool-sharing community. Members list tools they own with a deposit amount, other members request to borrow a tool for a date range, owners approve or decline, and the booking moves through pickup, return, and a condition note. Overlapping bookings for the same tool are never allowed, and bookings are private to the owner and borrower.",
+ "features": [
+  "Members can list tools they own (e.g. drill, ladder, lawn mower)",
+  "Each tool listing includes a deposit amount",
+  "Members can request to borrow a tool for a date range",
+  "A tool can never be booked for overlapping dates",
+  "Owner approves or declines each borrow request",
+  "Approved bookings track pickup by the borrower",
+  "Approved bookings track return of the tool",
+  "Borrower leaves a condition note when returning the tool",
+  "A booking is visible only to the tool's owner and the borrower",
+  "Browse and search available tools",
+  "Tool availability calendar showing booked dates",
+  "Notifications when a request is made, approved, or declined"
+ ],
+ "spec": {
+  "entities": [
+   {
+    "name": "Member",
+    "description": "A signed-in neighborhood member. Every member can both own tools and borrow tools. Sign-in is simulated with a member switcher.",
+    "fields": [
+     {
+      "name": "id",
+      "type": "string",
+      "notes": "e.g. 'm1'"
+     },
+     {
+      "name": "name",
+      "type": "string",
+      "notes": "Display name, 2\u201340 chars"
+     },
+     {
+      "name": "email",
+      "type": "string",
+      "notes": "Used on the simulated sign-in form; unique"
+     },
+     {
+      "name": "street",
+      "type": "string",
+      "notes": "Street name only, shown on tool cards (no maps)"
+     },
+     {
+      "name": "avatarColor",
+      "type": "string",
+      "notes": "Hex color for initials avatar"
+     },
+     {
+      "name": "joinedAt",
+      "type": "date",
+      "notes": "ISO date"
+     }
+    ],
+    "relations": [
+     "A member owns many Tools",
+     "A member is the borrower on many Bookings",
+     "A member receives many Notifications"
+    ],
+    "sampleCount": 5,
+    "sampleExamples": [
+     "m1 Maria Lopez, maria@example.com, Elm Street",
+     "m2 Tom Becker, tom@example.com, Oak Avenue",
+     "m3 Aisha Khan, aisha@example.com, Elm Street",
+     "m4 Daniel Park, daniel@example.com, Birch Lane"
+    ]
+   },
+   {
+    "name": "Tool",
+    "description": "A tool listed by its owner with a deposit amount agreed in person.",
+    "fields": [
+     {
+      "name": "id",
+      "type": "string",
+      "notes": "e.g. 't1'"
+     },
+     {
+      "name": "ownerId",
+      "type": "Member id",
+      "notes": "Owner of the tool"
+     },
+     {
+      "name": "name",
+      "type": "string",
+      "notes": "Required, 2\u201360 chars"
+     },
+     {
+      "name": "category",
+      "type": "enum(power-tools|ladders|garden|hand-tools|cleaning|other)",
+      "notes": "Used for browse filter"
+     },
+     {
+      "name": "description",
+      "type": "string",
+      "notes": "Optional, max 500 chars"
+     },
+     {
+      "name": "depositAmount",
+      "type": "number",
+      "notes": "Whole US dollars, 0\u20131000; 0 shown as 'No deposit'. Display only, paid in person"
+     },
+     {
+      "name": "imageUrl",
+      "type": "string",
+      "notes": "Optional placeholder image URL"
+     },
+     {
+      "name": "createdAt",
+      "type": "date",
+      "notes": "ISO date"
+     }
+    ],
+    "relations": [
+     "A tool belongs to one owner Member",
+     "A tool has many Bookings; its approved, picked-up and returned/completed bookings fill its availability calendar"
+    ],
+    "sampleCount": 12,
+    "sampleExamples": [
+     "t1 Cordless Drill (Bosch 18V), power-tools, deposit $40, owner Maria",
+     "t2 Extension Ladder 6m, ladders, deposit $60, owner Tom",
+     "t3 Push Lawn Mower, garden, deposit $80, owner Aisha",
+     "t4 Pressure Washer, cleaning, deposit $100, owner Daniel"
+    ]
+   },
+   {
+    "name": "Booking",
+    "description": "A borrow request for a date range that becomes a booking once approved and then moves through pickup, return and condition note.",
+    "fields": [
+     {
+      "name": "id",
+      "type": "string",
+      "notes": "e.g. 'b1'"
+     },
+     {
+      "name": "toolId",
+      "type": "Tool id",
+      "notes": ""
+     },
+     {
+      "name": "ownerId",
+      "type": "Member id",
+      "notes": "Copied from tool at request time"
+     },
+     {
+      "name": "borrowerId",
+      "type": "Member id",
+      "notes": "Never equal to ownerId"
+     },
+     {
+      "name": "startDate",
+      "type": "date",
+      "notes": "ISO date (day), inclusive"
+     },
+     {
+      "name": "endDate",
+      "type": "date",
+      "notes": "ISO date (day), inclusive, >= startDate, max 14 days in range"
+     },
+     {
+      "name": "message",
+      "type": "string",
+      "notes": "Optional note to owner, max 300 chars"
+     },
+     {
+      "name": "depositAmount",
+      "type": "number",
+      "notes": "Snapshot of tool deposit when requested, USD"
+     },
+     {
+      "name": "status",
+      "type": "enum(pending|approved|declined|picked_up|returned|completed)",
+      "notes": "completed = returned + condition note added"
+     },
+     {
+      "name": "requestedAt",
+      "type": "date",
+      "notes": "ISO datetime"
+     },
+     {
+      "name": "decidedAt",
+      "type": "date",
+      "notes": "ISO datetime, set on approve/decline"
+     },
+     {
+      "name": "pickedUpAt",
+      "type": "date",
+      "notes": "ISO datetime, set by borrower"
+     },
+     {
+      "name": "returnedAt",
+      "type": "date",
+      "notes": "ISO datetime, set by owner"
+     },
+     {
+      "name": "conditionNote",
+      "type": "string",
+      "notes": "Set by borrower after return, 5\u2013500 chars"
+     },
+     {
+      "name": "conditionNoteAt",
+      "type": "date",
+      "notes": "ISO datetime"
+     }
+    ],
+    "relations": [
+     "A booking belongs to one Tool",
+     "A booking has one owner Member and one borrower Member; only these two can see it",
+     "Bookings with status approved, picked_up, returned or completed hold their dates on the tool"
+    ],
+    "sampleCount": 14,
+    "sampleExamples": [
+     "b1 Cordless Drill, borrower Tom, today+3 to today+5, pending, deposit $40",
+     "b2 Extension Ladder, borrower Maria, today+1 to today+2, approved, deposit $60",
+     "b3 Push Lawn Mower, borrower Daniel, today-2 to today+1, picked_up, deposit $80",
+     "b4 Pressure Washer, borrower Aisha, today-10 to today-8, completed, note 'Works fine, nozzle slightly loose'"
+    ]
+   },
+   {
+    "name": "Notification",
+    "description": "Simulated in-app notification created by the booking service when a request is made, approved or declined.",
+    "fields": [
+     {
+      "name": "id",
+      "type": "string",
+      "notes": "e.g. 'n1'"
+     },
+     {
+      "name": "recipientId",
+      "type": "Member id",
+      "notes": "Owner for request_made; borrower for approved/declined"
+     },
+     {
+      "name": "type",
+      "type": "enum(request_made|request_approved|request_declined)",
+      "notes": ""
+     },
+     {
+      "name": "bookingId",
+      "type": "Booking id",
+      "notes": "Link target"
+     },
+     {
+      "name": "text",
+      "type": "string",
+      "notes": "e.g. 'Tom Becker wants to borrow Cordless Drill (Jun 10 \u2013 Jun 12)'"
+     },
+     {
+      "name": "read",
+      "type": "boolean",
+      "notes": "Default false"
+     },
+     {
+      "name": "createdAt",
+      "type": "date",
+      "notes": "ISO datetime"
+     }
+    ],
+    "relations": [
+     "A notification belongs to one recipient Member",
+     "A notification points to one Booking"
+    ],
+    "sampleCount": 10,
+    "sampleExamples": [
+     "n1 to Maria: 'Tom Becker wants to borrow Cordless Drill (Jun 10 \u2013 Jun 12)', unread",
+     "n2 to Maria: 'Tom Becker approved your request for Extension Ladder', read",
+     "n3 to Daniel: 'Aisha Khan declined your request for Push Lawn Mower', unread"
+    ]
+   }
+  ],
+  "roles": [
+   {
+    "name": "Tool owner",
+    "description": "A signed-in member acting on tools they listed. Same member account as Borrower; the prototype simulates sign-in by choosing a member, and the current member switches between owner and borrower views via navigation.",
+    "can": [
+     "Add a tool with name, category, description and deposit amount",
+     "Edit their own tools",
+     "See their tools' availability calendars",
+     "See incoming borrow requests for their tools",
+     "Approve or decline pending requests",
+     "Confirm the return of a picked-up tool",
+     "See bookings on their tools including the condition note",
+     "Receive notifications when a request is made"
+    ],
+    "cannot": [
+     "Request to borrow their own tool",
+     "Approve a request whose dates overlap an approved booking",
+     "Mark pickup (borrower does this) or write the condition note",
+     "Edit or see other members' bookings",
+     "Take payment for deposits in the app"
+    ]
+   },
+   {
+    "name": "Borrower",
+    "description": "A signed-in member browsing and borrowing other members' tools.",
+    "can": [
+     "Browse and search other members' tools",
+     "View a tool's availability calendar and deposit",
+     "Send a borrow request for a date range",
+     "Receive notifications when a request is approved or declined",
+     "Mark an approved booking as picked up",
+     "Add a condition note after the owner confirms the return",
+     "See their own bookings"
+    ],
+    "cannot": [
+     "Request dates that overlap an approved booking",
+     "Confirm the return",
+     "Approve or decline requests on tools they don't own",
+     "See bookings where they are neither owner nor borrower",
+     "Pay deposits in the app"
+    ]
+   }
+  ],
+  "screens": [
+   {
+    "name": "Sign in / sign up",
+    "route": "/signin",
+    "roles": [
+     "Tool owner",
+     "Borrower"
+    ],
+    "journeys": [],
+    "purpose": "Simulated sign-in: pick an existing member or create a new one. Required before listing or borrowing.",
+    "sections": [
+     "App title and tagline",
+     "Sign in tab: email field or quick-pick list of sample members",
+     "Sign up tab: name, email, street"
+    ],
+    "shows": [
+     "Member.name",
+     "Member.email",
+     "Member.street"
+    ],
+    "actions": [
+     {
+      "label": "Sign in",
+      "result": "Finds member by email, sets current member in shared context, goes to /tools"
+     },
+     {
+      "label": "Continue as <member>",
+      "result": "Sets that sample member as current, goes to /tools"
+     },
+     {
+      "label": "Create account",
+      "result": "Adds a Member to mock data, sets as current, goes to /tools"
+     }
+    ],
+    "emptyState": "No members yet. Create an account to get started.",
+    "errorState": "No member found with that email. Check the address or sign up."
+   },
+   {
+    "name": "Browse tools",
+    "route": "/tools",
+    "roles": [
+     "Borrower"
+    ],
+    "journeys": [
+     "Borrower"
+    ],
+    "purpose": "Find tools listed by other members.",
+    "sections": [
+     "Header with nav (Browse, My tools, Requests, My bookings, notification bell, member switcher)",
+     "Search box and category filter",
+     "Optional 'Free from\u2013to' date filter",
+     "Tool card grid"
+    ],
+    "shows": [
+     "Tool.name",
+     "Tool.category",
+     "Tool.depositAmount",
+     "Tool.imageUrl",
+     "Member.name (owner)",
+     "Member.street"
+    ],
+    "actions": [
+     {
+      "label": "Search / filter",
+      "result": "Filters list in place (name and description, case-insensitive; category; free on chosen dates)"
+     },
+     {
+      "label": "Clear filters",
+      "result": "Resets search, category and dates"
+     },
+     {
+      "label": "Tool card",
+      "result": "Goes to /tools/:toolId"
+     }
+    ],
+    "emptyState": "No tools match your search. Try another word or clear the filters.",
+    "errorState": "Couldn't load tools. Please refresh the page."
+   },
+   {
+    "name": "Tool detail",
+    "route": "/tools/:toolId",
+    "roles": [
+     "Borrower",
+     "Tool owner"
+    ],
+    "journeys": [
+     "Borrower"
+    ],
+    "purpose": "See tool info, booked dates and send a borrow request.",
+    "sections": [
+     "Tool image, name, category, owner name and street",
+     "Deposit box: '$40 deposit \u2014 agreed in person, not paid in the app'",
+     "Availability calendar (2 months, booked dates greyed out)",
+     "Borrow request form: start date, end date, message, summary of days",
+     "Owner view: 'This is your tool' with Edit link instead of form"
+    ],
+    "shows": [
+     "Tool.*",
+     "Member.name (owner)",
+     "Booking.startDate/endDate of holding bookings (dates only, no borrower names)"
+    ],
+    "actions": [
+     {
+      "label": "Previous / next month",
+      "result": "Changes calendar month"
+     },
+     {
+      "label": "Send request",
+      "result": "Validates dates, creates Booking status pending, creates request_made Notification for owner, shows toast 'Request sent to <owner>', goes to /bookings/:bookingId"
+     },
+     {
+      "label": "Edit tool (owner only)",
+      "result": "Goes to /my-tools with that tool's edit form open"
+     },
+     {
+      "label": "Back to browse",
+      "result": "Goes to /tools"
+     }
+    ],
+    "emptyState": "No bookings yet \u2014 every date is free.",
+    "errorState": "This tool doesn't exist or was removed."
+   },
+   {
+    "name": "My tools",
+    "route": "/my-tools",
+    "roles": [
+     "Tool owner"
+    ],
+    "journeys": [
+     "Tool owner"
+    ],
+    "purpose": "List, add and edit the current member's tools.",
+    "sections": [
+     "Title and 'Add tool' button",
+     "Add/edit form panel: name, category, description, deposit amount, image URL",
+     "List of own tools with deposit, pending request count and next booked dates"
+    ],
+    "shows": [
+     "Tool.name",
+     "Tool.category",
+     "Tool.depositAmount",
+     "count of pending Bookings per tool",
+     "next holding Booking dates"
+    ],
+    "actions": [
+     {
+      "label": "Add tool",
+      "result": "Opens empty form"
+     },
+     {
+      "label": "Save",
+      "result": "Validates, adds or updates Tool in mock data, shows toast 'Tool saved', tool appears on Browse tools for other members"
+     },
+     {
+      "label": "Cancel",
+      "result": "Closes form without changes"
+     },
+     {
+      "label": "Edit",
+      "result": "Opens form filled with the tool"
+     },
+     {
+      "label": "View",
+      "result": "Goes to /tools/:toolId"
+     }
+    ],
+    "emptyState": "You haven't listed any tools yet. Add your first tool so neighbors can borrow it.",
+    "errorState": "Please fix the highlighted fields before saving."
+   },
+   {
+    "name": "Incoming requests",
+    "route": "/requests",
+    "roles": [
+     "Tool owner"
+    ],
+    "journeys": [
+     "Tool owner"
+    ],
+    "purpose": "Owner reviews pending borrow requests and approves or declines.",
+    "sections": [
+     "Title with pending count",
+     "Pending request cards, oldest first",
+     "Recently decided (last 5 approved/declined)"
+    ],
+    "shows": [
+     "Tool.name",
+     "Member.name (borrower)",
+     "Booking.startDate",
+     "Booking.endDate",
+     "Booking.message",
+     "Booking.depositAmount",
+     "Booking.requestedAt",
+     "Conflict warning when dates overlap an approved booking"
+    ],
+    "actions": [
+     {
+      "label": "Approve",
+      "result": "Booking status \u2192 approved, decidedAt set, request_approved Notification to borrower, dates now blocked on calendar, toast 'Request approved'"
+     },
+     {
+      "label": "Decline",
+      "result": "Confirm dialog, then status \u2192 declined, request_declined Notification to borrower, toast 'Request declined'"
+     },
+     {
+      "label": "Open",
+      "result": "Goes to /bookings/:bookingId"
+     }
+    ],
+    "emptyState": "No pending requests. You'll be notified when someone wants to borrow your tools.",
+    "errorState": "These dates are no longer available \u2014 another booking was approved. Please decline this request."
+   },
+   {
+    "name": "My bookings",
+    "route": "/bookings",
+    "roles": [
+     "Borrower",
+     "Tool owner"
+    ],
+    "journeys": [
+     "Borrower",
+     "Tool owner"
+    ],
+    "purpose": "All bookings where the current member is borrower or owner.",
+    "sections": [
+     "Tabs: 'Borrowing' and 'Lending'",
+     "Status filter chips (All, Pending, Approved, Picked up, Returned, Completed, Declined)",
+     "Booking rows sorted by start date"
+    ],
+    "shows": [
+     "Tool.name",
+     "other party Member.name",
+     "Booking.startDate",
+     "Booking.endDate",
+     "Booking.status badge",
+     "Booking.depositAmount"
+    ],
+    "actions": [
+     {
+      "label": "Switch tab",
+      "result": "Shows borrowing or lending bookings"
+     },
+     {
+      "label": "Status chip",
+      "result": "Filters list"
+     },
+     {
+      "label": "Booking row",
+      "result": "Goes to /bookings/:bookingId"
+     }
+    ],
+    "emptyState": "No bookings here yet. Browse tools to borrow something.",
+    "errorState": "Couldn't load your bookings. Please refresh the page."
+   },
+   {
+    "name": "Booking detail",
+    "route": "/bookings/:bookingId",
+    "roles": [
+     "Borrower",
+     "Tool owner"
+    ],
+    "journeys": [
+     "Borrower",
+     "Tool owner"
+    ],
+    "purpose": "Status, pickup, return and condition note for one booking.",
+    "sections": [
+     "Tool name, dates, deposit, owner and borrower",
+     "Status timeline: Requested \u2192 Approved \u2192 Picked up \u2192 Returned \u2192 Condition note",
+     "Action area depending on role and status",
+     "Condition note box"
+    ],
+    "shows": [
+     "Booking.*",
+     "Tool.name",
+     "Member.name (owner and borrower)"
+    ],
+    "actions": [
+     {
+      "label": "Approve / Decline (owner, pending)",
+      "result": "Same as Incoming requests"
+     },
+     {
+      "label": "Mark as picked up (borrower, approved)",
+      "result": "Status \u2192 picked_up, pickedUpAt set, timeline updates"
+     },
+     {
+      "label": "Confirm return (owner, picked_up)",
+      "result": "Status \u2192 returned, returnedAt set"
+     },
+     {
+      "label": "Save condition note (borrower, returned)",
+      "result": "conditionNote saved, status \u2192 completed, note visible to both"
+     },
+     {
+      "label": "View tool",
+      "result": "Goes to /tools/:toolId"
+     }
+    ],
+    "emptyState": "No condition note yet. The borrower adds it after the return is confirmed.",
+    "errorState": "You don't have access to this booking."
+   },
+   {
+    "name": "Notifications",
+    "route": "/notifications",
+    "roles": [
+     "Tool owner",
+     "Borrower"
+    ],
+    "journeys": [
+     "Borrower",
+     "Tool owner"
+    ],
+    "purpose": "List simulated notifications; also opened from the header bell with unread badge.",
+    "sections": [
+     "Title and 'Mark all as read'",
+     "Notification list, newest first, unread bold"
+    ],
+    "shows": [
+     "Notification.text",
+     "Notification.createdAt",
+     "Notification.read"
+    ],
+    "actions": [
+     {
+      "label": "Notification item",
+      "result": "Marks it read, goes to /bookings/:bookingId"
+     },
+     {
+      "label": "Mark all as read",
+      "result": "Sets read=true on all current member's notifications, badge disappears"
+     }
+    ],
+    "emptyState": "You're all caught up. No notifications yet.",
+    "errorState": "Couldn't load notifications. Please refresh the page."
+   }
+  ],
+  "rules": [
+   {
+    "id": "R1",
+    "feature": "Members can list tools they own",
+    "given": "Signed-in member Maria on My tools",
+    "when": "She saves a tool named 'Hedge Trimmer' in category garden with deposit 30",
+    "then": "The tool appears in her list with 'Owner: you', and when switching to member Tom it appears on Browse tools; Maria does not see it on her own Browse tools",
+    "edgeCases": [
+     "Name shorter than 2 or longer than 60 chars shows 'Name must be 2\u201360 characters'",
+     "Editing a tool updates name/deposit everywhere it is listed",
+     "Only the owner sees the Edit button"
+    ],
+    "source": "default",
+    "screens": [
+     "My tools",
+     "Browse tools",
+     "Tool detail"
+    ]
+   },
+   {
+    "id": "R2",
+    "feature": "Each tool listing includes a deposit amount",
+    "given": "The tool form",
+    "when": "The owner enters a deposit",
+    "then": "Whole dollars 0\u20131000 are accepted and shown as '$40 deposit'; 0 shows 'No deposit'; the tool detail says 'Agreed in person, not paid in the app'",
+    "edgeCases": [
+     "Empty deposit shows 'Enter a deposit amount (0 for none)'",
+     "Negative, decimal or over 1000 shows 'Deposit must be a whole amount from $0 to $1000'",
+     "Changing the deposit later does not change depositAmount on existing bookings",
+     "No payment button exists anywhere"
+    ],
+    "source": "default",
+    "screens": [
+     "My tools",
+     "Tool detail",
+     "Booking detail"
+    ]
+   },
+   {
+    "id": "R3",
+    "feature": "Members can request to borrow a tool for a date range",
+    "given": "Tom views Maria's Cordless Drill",
+    "when": "He picks start today+3, end today+5 and clicks Send request",
+    "then": "A pending booking for 3 days with deposit $40 is created, toast 'Request sent to Maria Lopez' shows, and he lands on its Booking detail with status 'Pending'",
+    "edgeCases": [
+     "Start date before today shows 'Start date can't be in the past'",
+     "End before start shows 'End date must be on or after start date'",
+     "Range over 14 days shows 'You can borrow for up to 14 days'",
+     "Same-day range (start = end) counts as 1 day and is allowed",
+     "Owner viewing own tool sees 'This is your tool' and no request form",
+     "Same borrower already has a pending request for the same tool and overlapping dates shows 'You already requested these dates'"
+    ],
+    "source": "default",
+    "screens": [
+     "Tool detail",
+     "Booking detail"
+    ]
+   },
+   {
+    "id": "R4",
+    "feature": "A tool can never be booked for overlapping dates",
+    "given": "Cordless Drill has an approved booking Jun 10\u2013Jun 12 (inclusive)",
+    "when": "A member requests Jun 12\u2013Jun 14",
+    "then": "Send request is blocked with 'These dates overlap an existing booking (Jun 10 \u2013 Jun 12)'; Jun 13\u2013Jun 15 is accepted",
+    "edgeCases": [
+     "Overlap check is inclusive on both ends",
+     "Only approved, picked_up, returned and completed bookings hold dates; pending and declined do not",
+     "Two pending requests may overlap each other"
+    ],
+    "source": "user",
+    "screens": [
+     "Tool detail"
+    ]
+   },
+   {
+    "id": "R5",
+    "feature": "A tool can never be booked for overlapping dates",
+    "given": "Two pending requests for the Ladder: A Jun 5\u20137 and B Jun 6\u20138",
+    "when": "The owner approves A",
+    "then": "B shows the warning 'These dates are no longer available \u2014 another booking was approved' and its Approve button is disabled; only Decline remains",
+    "edgeCases": [
+     "Approve is re-checked in the service at click time, not only on render",
+     "Non-overlapping pending requests stay approvable"
+    ],
+    "source": "user",
+    "screens": [
+     "Incoming requests",
+     "Booking detail"
+    ]
+   },
+   {
+    "id": "R6",
+    "feature": "Owner approves or declines each borrow request",
+    "given": "A pending request on Maria's tool",
+    "when": "Maria clicks Approve (or Decline and confirms)",
+    "then": "Status badge becomes 'Approved' (or 'Declined'), the card moves to 'Recently decided', and the pending count drops by 1",
+    "edgeCases": [
+     "Only the tool owner sees Approve/Decline",
+     "Approved or declined requests cannot be decided again",
+     "Declined bookings never block calendar dates",
+     "Cancelling the decline dialog leaves it pending"
+    ],
+    "source": "user",
+    "screens": [
+     "Incoming requests",
+     "Booking detail",
+     "My bookings"
+    ]
+   },
+   {
+    "id": "R7",
+    "feature": "Approved bookings track pickup by the borrower",
+    "given": "An approved booking where Tom is borrower",
+    "when": "Tom clicks 'Mark as picked up'",
+    "then": "Status becomes 'Picked up', the timeline shows the pickup date/time, and the button disappears",
+    "edgeCases": [
+     "Owner does not see the pickup button",
+     "Button not shown while pending or declined"
+    ],
+    "source": "user",
+    "screens": [
+     "Booking detail",
+     "My bookings"
+    ]
+   },
+   {
+    "id": "R8",
+    "feature": "Approved bookings track return of the tool",
+    "given": "A picked-up booking on Maria's tool",
+    "when": "Maria clicks 'Confirm return'",
+    "then": "Status becomes 'Returned', returnedAt shows on the timeline, and the borrower now sees the condition note form",
+    "edgeCases": [
+     "Borrower does not see Confirm return",
+     "Confirm return is not available before pickup"
+    ],
+    "source": "user",
+    "screens": [
+     "Booking detail",
+     "My bookings"
+    ]
+   },
+   {
+    "id": "R9",
+    "feature": "Borrower leaves a condition note when returning the tool",
+    "given": "A returned booking where Tom is borrower",
+    "when": "Tom writes 'Works fine, battery at half' and clicks Save condition note",
+    "then": "Status becomes 'Completed' and the note with its date is visible to both Tom and Maria; the form is gone",
+    "edgeCases": [
+     "Note under 5 or over 500 chars shows 'Note must be 5\u2013500 characters'",
+     "Owner cannot write the note",
+     "Note cannot be edited after saving",
+     "Before return the box shows the empty-state text"
+    ],
+    "source": "user",
+    "screens": [
+     "Booking detail"
+    ]
+   },
+   {
+    "id": "R10",
+    "feature": "A booking is visible only to the tool's owner and the borrower",
+    "given": "Booking b1 between Maria (owner) and Tom (borrower)",
+    "when": "Aisha is the current member and opens /bookings/b1",
+    "then": "She sees 'You don't have access to this booking.' and b1 never appears in her My bookings, requests or notifications",
+    "edgeCases": [
+     "Tool detail calendar shows booked dates to everyone but no borrower name or message",
+     "Switching member re-evaluates access immediately"
+    ],
+    "source": "user",
+    "screens": [
+     "Booking detail",
+     "My bookings",
+     "Tool detail"
+    ]
+   },
+   {
+    "id": "R11",
+    "feature": "Browse and search available tools",
+    "given": "12 sample tools, 3 owned by the current member",
+    "when": "The member opens Browse tools and types 'drill'",
+    "then": "Only other members' tools whose name or description contains 'drill' (case-insensitive) are shown; clearing shows all 9",
+    "edgeCases": [
+     "Category filter combines with search",
+     "Date filter 'Free from\u2013to' hides tools with a holding booking overlapping those dates",
+     "No matches shows the empty-state text"
+    ],
+    "source": "default",
+    "screens": [
+     "Browse tools"
+    ]
+   },
+   {
+    "id": "R12",
+    "feature": "Tool availability calendar showing booked dates",
+    "given": "Pressure Washer has approved Jun 3\u20134 and pending Jun 8\u20139",
+    "when": "Any member opens its Tool detail",
+    "then": "Jun 3 and Jun 4 are greyed out as 'Booked'; Jun 8\u20139 appear free; past days are disabled",
+    "edgeCases": [
+     "Picked-up, returned and completed bookings also show as booked",
+     "Declined bookings never show",
+     "Calendar shows current and next month with navigation"
+    ],
+    "source": "user",
+    "screens": [
+     "Tool detail"
+    ]
+   },
+   {
+    "id": "R13",
+    "feature": "Notifications when a request is made, approved, or declined",
+    "given": "Tom sends a request for Maria's drill",
+    "when": "Maria then approves it",
+    "then": "Maria received 'Tom Becker wants to borrow Cordless Drill (Jun 10 \u2013 Jun 12)'; after approval Tom's bell shows +1 unread with 'Maria Lopez approved your request for Cordless Drill'",
+    "edgeCases": [
+     "Declining sends 'Maria Lopez declined your request for Cordless Drill'",
+     "Pickup, return and condition note do not create notifications",
+     "Clicking a notification marks it read and opens the booking",
+     "Unread badge shows 9+ above 9"
+    ],
+    "source": "user",
+    "screens": [
+     "Notifications",
+     "Incoming requests",
+     "Tool detail"
+    ]
+   },
+   {
+    "id": "R14",
+    "feature": "Members can list tools they own",
+    "given": "No member is signed in",
+    "when": "The user opens any route other than /signin",
+    "then": "They are redirected to Sign in / sign up",
+    "edgeCases": [
+     "Sign up with an email that already exists shows 'An account with this email already exists'",
+     "Unknown email on sign in shows the error text"
+    ],
+    "source": "user",
+    "screens": [
+     "Sign in / sign up"
+    ]
+   }
+  ],
+  "structure": {
+   "features": [
+    {
+     "folder": "auth",
+     "purpose": "simulated sign-in, sign-up and member switching",
+     "screens": [
+      "Sign in / sign up"
+     ]
+    },
+    {
+     "folder": "tools",
+     "purpose": "browse, search, tool detail with availability calendar, and my tools add/edit",
+     "screens": [
+      "Browse tools",
+      "Tool detail",
+      "My tools"
+     ]
+    },
+    {
+     "folder": "requests",
+     "purpose": "borrow request form, overlap checks and owner approve/decline",
+     "screens": [
+      "Incoming requests"
+     ]
+    },
+    {
+     "folder": "bookings",
+     "purpose": "my bookings lists and booking detail with pickup, return and condition note",
+     "screens": [
+      "My bookings",
+      "Booking detail"
+     ]
+    },
+    {
+     "folder": "notifications",
+     "purpose": "simulated notification bell and list",
+     "screens": [
+      "Notifications"
+     ]
+    }
+   ],
+   "extraFolders": []
+  }
+ },
+ "draft": {
+  "operations": [
+   {
+    "name": "signUpMember",
+    "source": "Sign in / sign up: Create account",
+    "kind": "command",
+    "exposure": "public",
+    "entities": "Member",
+    "roles": "anyone",
+    "writes": "name, email, street, avatarColor",
+    "concurrency": "unique:Member(email)",
+    "effect": "create"
+   },
+   {
+    "name": "signInMember",
+    "source": "Sign in / sign up: Sign in; R14",
+    "kind": "command",
+    "exposure": "public",
+    "entities": "Member",
+    "roles": "anyone",
+    "writes": "email",
+    "concurrency": "none",
+    "effect": "read"
+   },
+   {
+    "name": "getCurrentMember",
+    "source": "R14",
+    "kind": "query",
+    "exposure": "authenticated",
+    "entities": "Member",
+    "roles": "Tool owner, Borrower",
+    "writes": "",
+    "concurrency": "none",
+    "effect": "read"
+   },
+   {
+    "name": "browseTools",
+    "source": "R11; Browse tools: Search / filter",
+    "kind": "query",
+    "exposure": "authenticated",
+    "entities": "Tool, Booking, Member",
+    "roles": "Borrower, Tool owner",
+    "writes": "",
+    "concurrency": "none",
+    "effect": "read"
+   },
+   {
+    "name": "getTool",
+    "source": "Tool detail",
+    "kind": "query",
+    "exposure": "authenticated",
+    "entities": "Tool, Member",
+    "roles": "Borrower, Tool owner",
+    "writes": "",
+    "concurrency": "none",
+    "effect": "read"
+   },
+   {
+    "name": "getToolAvailability",
+    "source": "R12",
+    "kind": "query",
+    "exposure": "authenticated",
+    "entities": "Booking, Tool",
+    "roles": "Borrower, Tool owner",
+    "writes": "",
+    "concurrency": "none",
+    "effect": "read"
+   },
+   {
+    "name": "listMyTools",
+    "source": "R1; My tools",
+    "kind": "query",
+    "exposure": "authenticated",
+    "entities": "Tool",
+    "roles": "Tool owner",
+    "writes": "",
+    "concurrency": "none",
+    "effect": "read"
+   },
+   {
+    "name": "createTool",
+    "source": "R1, R2; My tools: Save",
+    "kind": "command",
+    "exposure": "authenticated",
+    "entities": "Tool",
+    "roles": "Tool owner",
+    "writes": "name, category, description, depositAmount, imageUrl",
+    "concurrency": "none",
+    "effect": "create"
+   },
+   {
+    "name": "updateTool",
+    "source": "R1, R2; My tools: Save (edit)",
+    "kind": "command",
+    "exposure": "authenticated",
+    "entities": "Tool",
+    "roles": "Tool owner",
+    "writes": "name, category, description, depositAmount, imageUrl",
+    "concurrency": "none",
+    "effect": "update"
+   },
+   {
+    "name": "createBookingRequest",
+    "source": "R3, R4; Tool detail: Send request",
+    "kind": "command",
+    "exposure": "authenticated",
+    "entities": "Booking, Tool, Notification",
+    "roles": "Borrower",
+    "writes": "toolId, startDate, endDate, message",
+    "concurrency": "overlap:Booking(toolId,startDate,endDate)",
+    "effect": "create"
+   },
+   {
+    "name": "listIncomingRequests",
+    "source": "R5, R6; Incoming requests",
+    "kind": "query",
+    "exposure": "authenticated",
+    "entities": "Booking, Tool, Member",
+    "roles": "Tool owner",
+    "writes": "",
+    "concurrency": "none",
+    "effect": "read"
+   },
+   {
+    "name": "listMyBookings",
+    "source": "My bookings",
+    "kind": "query",
+    "exposure": "authenticated",
+    "entities": "Booking, Tool, Member",
+    "roles": "Borrower, Tool owner",
+    "writes": "",
+    "concurrency": "none",
+    "effect": "read"
+   },
+   {
+    "name": "getBooking",
+    "source": "R10; Booking detail",
+    "kind": "query",
+    "exposure": "authenticated",
+    "entities": "Booking, Tool, Member",
+    "roles": "Borrower, Tool owner",
+    "writes": "",
+    "concurrency": "none",
+    "effect": "read"
+   },
+   {
+    "name": "approveBooking",
+    "source": "R5, R6; Incoming requests: Approve",
+    "kind": "command",
+    "exposure": "authenticated",
+    "entities": "Booking, Notification",
+    "roles": "Tool owner",
+    "writes": "",
+    "concurrency": "overlap:Booking(toolId,startDate,endDate)",
+    "effect": "transition"
+   },
+   {
+    "name": "declineBooking",
+    "source": "R6; Incoming requests: Decline",
+    "kind": "command",
+    "exposure": "authenticated",
+    "entities": "Booking, Notification",
+    "roles": "Tool owner",
+    "writes": "",
+    "concurrency": "none",
+    "effect": "transition"
+   },
+   {
+    "name": "markBookingPickedUp",
+    "source": "R7",
+    "kind": "command",
+    "exposure": "authenticated",
+    "entities": "Booking",
+    "roles": "Borrower",
+    "writes": "",
+    "concurrency": "none",
+    "effect": "transition"
+   },
+   {
+    "name": "confirmBookingReturn",
+    "source": "R8",
+    "kind": "command",
+    "exposure": "authenticated",
+    "entities": "Booking",
+    "roles": "Tool owner",
+    "writes": "",
+    "concurrency": "none",
+    "effect": "transition"
+   },
+   {
+    "name": "saveConditionNote",
+    "source": "R9",
+    "kind": "command",
+    "exposure": "authenticated",
+    "entities": "Booking",
+    "roles": "Borrower",
+    "writes": "conditionNote",
+    "concurrency": "none",
+    "effect": "transition"
+   },
+   {
+    "name": "sendBookingNotification",
+    "source": "R13",
+    "kind": "command",
+    "exposure": "internal",
+    "entities": "Notification, Booking, Tool, Member",
+    "roles": "server",
+    "writes": "",
+    "concurrency": "none",
+    "effect": "create"
+   },
+   {
+    "name": "listNotifications",
+    "source": "R13; Notifications",
+    "kind": "query",
+    "exposure": "authenticated",
+    "entities": "Notification",
+    "roles": "Borrower, Tool owner",
+    "writes": "",
+    "concurrency": "none",
+    "effect": "read"
+   },
+   {
+    "name": "markNotificationRead",
+    "source": "Notifications: Notification item",
+    "kind": "command",
+    "exposure": "authenticated",
+    "entities": "Notification",
+    "roles": "Borrower, Tool owner",
+    "writes": "",
+    "concurrency": "none",
+    "effect": "update"
+   },
+   {
+    "name": "markAllNotificationsRead",
+    "source": "Notifications: Mark all as read",
+    "kind": "command",
+    "exposure": "authenticated",
+    "entities": "Notification",
+    "roles": "Borrower, Tool owner",
+    "writes": "",
+    "concurrency": "none",
+    "effect": "update"
+   }
+  ],
+  "invariants": [
+   {
+    "rule": "R1",
+    "statement": "A member creates and edits only tools they own; ownerId is set to the current member.",
+    "enforcement": "rls",
+    "location": "Tool(ownerId)",
+    "kind": "grant",
+    "spec": "Tool create, update own",
+    "critical": true
+   },
+   {
+    "rule": "R2",
+    "statement": "Tool deposit is whole dollars between 0 and 1000.",
+    "enforcement": "constraint",
+    "location": "Tool(depositAmount)",
+    "kind": "check",
+    "spec": "Tool.depositAmount 0..1000",
+    "critical": true
+   },
+   {
+    "rule": "R3",
+    "statement": "A booking's deposit is copied from the tool at request time, never sent by the client.",
+    "enforcement": "constraint",
+    "location": "Booking(depositAmount)",
+    "kind": "derived",
+    "spec": "Booking.depositAmount = toolId.depositAmount",
+    "critical": true
+   },
+   {
+    "rule": "R4",
+    "statement": "No two active bookings of the same tool overlap in dates (inclusive).",
+    "enforcement": "constraint",
+    "location": "Booking(toolId,startDate,endDate)",
+    "kind": "exclusion",
+    "spec": "Booking(toolId,startDate,endDate) where status in approved,picked_up,returned,completed",
+    "critical": true
+   },
+   {
+    "rule": "R5",
+    "statement": "Approving a pending request that overlaps an already-approved booking is refused.",
+    "enforcement": "constraint",
+    "location": "Booking(toolId,startDate,endDate)",
+    "kind": "exclusion",
+    "spec": "Booking(toolId,startDate,endDate) where status in approved,picked_up,returned,completed",
+    "critical": true
+   },
+   {
+    "rule": "R6",
+    "statement": "Only pending bookings can be approved or declined.",
+    "enforcement": "constraint",
+    "location": "Booking(status)",
+    "kind": "transition",
+    "spec": "Booking.status pending>approved, pending>declined",
+    "critical": true
+   },
+   {
+    "rule": "R7",
+    "statement": "Only approved bookings can be marked picked up.",
+    "enforcement": "constraint",
+    "location": "Booking(status)",
+    "kind": "transition",
+    "spec": "Booking.status approved>picked_up",
+    "critical": true
+   },
+   {
+    "rule": "R8",
+    "statement": "Only picked-up bookings can be confirmed returned.",
+    "enforcement": "constraint",
+    "location": "Booking(status)",
+    "kind": "transition",
+    "spec": "Booking.status picked_up>returned",
+    "critical": true
+   },
+   {
+    "rule": "R9",
+    "statement": "Saving the condition note completes a returned booking.",
+    "enforcement": "constraint",
+    "location": "Booking(status)",
+    "kind": "transition",
+    "spec": "Booking.status returned>completed",
+    "critical": true
+   },
+   {
+    "rule": "R10",
+    "statement": "A booking is readable only by its owner and its borrower.",
+    "enforcement": "rls",
+    "location": "Booking(ownerId,borrowerId)",
+    "kind": "grant",
+    "spec": "Booking read own",
+    "critical": true
+   },
+   {
+    "rule": "R11",
+    "statement": "Browse returns other members' tools matching name or description case-insensitively.",
+    "enforcement": "service",
+    "location": "browseTools",
+    "kind": "service",
+    "spec": "browseTools: returns Tool rows where ownerId is not the current member and name or description ILIKE the search",
+    "critical": false
+   },
+   {
+    "rule": "R12",
+    "statement": "The calendar exposes only booked date ranges of approved-or-later bookings, without booking details.",
+    "enforcement": "service",
+    "location": "getToolAvailability",
+    "kind": "service",
+    "spec": "getToolAvailability: returns only startDate,endDate of Booking where status in approved,picked_up,returned,completed for the tool",
+    "critical": false
+   },
+   {
+    "rule": "R13",
+    "statement": "Notifications are created for the owner on request and for the borrower on approve/decline.",
+    "enforcement": "job",
+    "location": "sendBookingNotification",
+    "kind": "job",
+    "spec": "sendBookingNotification: creates Notification request_made for ownerId after createBookingRequest, request_approved/request_declined for borrowerId after approveBooking/declineBooking",
+    "critical": false
+   },
+   {
+    "rule": "R14",
+    "statement": "Unauthenticated users can only reach sign-in and sign-up.",
+    "enforcement": "service",
+    "location": "signInMember",
+    "kind": "service",
+    "spec": "signInMember: establishes the session; all other operations require it",
+    "critical": false
+   }
+  ],
+  "stateMachines": [
+   "Booking.status: pending>approved by Tool owner via approveBooking; pending>declined by Tool owner via declineBooking; approved>picked_up by Borrower via markBookingPickedUp; picked_up>returned by Tool owner via confirmBookingReturn; returned>completed by Borrower via saveConditionNote"
+  ],
+  "queryPatterns": [
+   "Member: filter email; by signInMember",
+   "Tool: filter ownerId, name, description, category; sort name; by browseTools",
+   "Tool: filter ownerId; sort name; by listMyTools",
+   "Booking: filter toolId, status, startDate, endDate; by getToolAvailability",
+   "Booking: filter ownerId, status=pending; sort requestedAt; by listIncomingRequests",
+   "Booking: filter borrowerId, status; sort startDate; by listMyBookings",
+   "Booking: filter ownerId, status; sort startDate; by listMyBookings",
+   "Notification: filter recipientId, read; by listNotifications"
+  ],
+  "ownership": [
+   "Member: id",
+   "Tool: ownerId",
+   "Booking: borrowerId",
+   "Booking: ownerId",
+   "Notification: recipientId"
+  ],
+  "checks": [
+   "Tool.depositAmount: 0..1000",
+   "Booking.depositAmount: 0..1000",
+   "Booking: startDate <= endDate",
+   "Tool.category: in(power_tools|ladders|garden|hand_tools|cleaning|other)",
+   "Booking.status: in(pending|approved|declined|picked_up|returned|completed)",
+   "Notification.type: in(request_made|request_approved|request_declined)"
+  ],
+  "derived": [
+   "Booking.depositAmount = Tool.depositAmount (copied from toolId at createBookingRequest)"
+  ],
+  "permissions": [
+   {
+    "role": "signed-in",
+    "entity": "Member",
+    "actions": "read",
+    "scope": "all",
+    "via": "",
+    "fields": "name, avatarColor",
+    "where": "",
+    "reason": "Owner and borrower names are shown on tools, bookings and notifications.",
+    "critical": false
+   },
+   {
+    "role": "signed-in",
+    "entity": "Member",
+    "actions": "read",
+    "scope": "own",
+    "via": "",
+    "fields": "",
+    "where": "",
+    "reason": "The current member loads their own profile.",
+    "critical": true
+   },
+   {
+    "role": "signed-in",
+    "entity": "Tool",
+    "actions": "read",
+    "scope": "all",
+    "via": "",
+    "fields": "",
+    "where": "",
+    "reason": "Browse tools and Tool detail show all listed tools.",
+    "critical": false
+   },
+   {
+    "role": "Tool owner",
+    "entity": "Tool",
+    "actions": "create, update",
+    "scope": "own",
+    "via": "ownerId",
+    "fields": "name, category, description, depositAmount, imageUrl",
+    "where": "",
+    "reason": "My tools lets members list and edit their own tools (R1, R2).",
+    "critical": true
+   },
+   {
+    "role": "Borrower",
+    "entity": "Booking",
+    "actions": "create, read",
+    "scope": "own",
+    "via": "borrowerId",
+    "fields": "",
+    "where": "",
+    "reason": "Borrowers request tools and see their own bookings (R3, R10).",
+    "critical": true
+   },
+   {
+    "role": "Borrower",
+    "entity": "Booking",
+    "actions": "update",
+    "scope": "own",
+    "via": "borrowerId",
+    "fields": "status, conditionNote",
+    "where": "",
+    "reason": "Borrower marks pickup and saves the condition note (R7, R9).",
+    "critical": true
+   },
+   {
+    "role": "Tool owner",
+    "entity": "Booking",
+    "actions": "read, update",
+    "scope": "own",
+    "via": "ownerId",
+    "fields": "status",
+    "where": "",
+    "reason": "Owner reviews requests, approves/declines and confirms return (R6, R8, R10).",
+    "critical": true
+   },
+   {
+    "role": "signed-in",
+    "entity": "Notification",
+    "actions": "read, update",
+    "scope": "own",
+    "via": "recipientId",
+    "fields": "read",
+    "where": "",
+    "reason": "Members see and mark read only their own notifications (R10, R13).",
+    "critical": true
+   }
+  ]
+ }
+}

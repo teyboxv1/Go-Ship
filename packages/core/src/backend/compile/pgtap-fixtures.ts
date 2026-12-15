@@ -74,6 +74,22 @@ export const upsert = (e: ContractEntity) => {
 };
 
 /** `insert … select` a copy of the fixture row with a new id and some columns changed. */
+/**
+ * V1 (C5): a single copy that must not collide with its source under a no-overlap rule (a status
+ * move or a trigger case on a booking): its time range moves 400 days later.
+ */
+export const apart = (e: ContractEntity, days = 400): Record<string, string> =>
+  Object.fromEntries(
+    e.exclusions.flatMap((x) =>
+      [x.start, x.end].map((col) => [
+        col,
+        e.fields.find((f) => f.column === col)?.type === 'date'
+          ? `${q(col)} + ${days}`
+          : `${q(col)} + interval '${days} days'`,
+      ]),
+    ),
+  );
+
 export function copyRow(
   e: ContractEntity,
   from: string,

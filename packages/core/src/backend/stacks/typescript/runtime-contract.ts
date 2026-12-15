@@ -8,9 +8,19 @@ import { inputColumns } from '../../compile/rpc-parts';
 import { opRoute } from '../../api/routes';
 import { camel } from '../../names';
 import { listQuery } from './list-query';
+import { requiredRules } from '../../rules/agent';
+import { locationOps } from '../../rules/critical';
 import { compiledServerRules, runtimeRules } from './runtime-rules';
+import { ownerFrom } from '../../grants/party';
 
 const USER = '{{user}}';
+
+/** V1: where a row added by its second person takes its owner (only when such a rule exists). */
+function partyOwner(c: BackendContractContent, e: ContractEntity) {
+  const party = c.policies.find((p) => p.entity === e.name && p.action === 'create' && p.party);
+  const from = party?.party ? ownerFrom(c, e, party.party) : null;
+  return from ? { ownerFrom: from } : {};
+}
 
 /** SQL that is true when the signed-in user owns the row; `{{user}}` is bound as a parameter. */
 const ownSql = (c: BackendContractContent, e: ContractEntity) =>
@@ -73,6 +83,7 @@ export function runtimeContract(c: BackendContractContent) {
             tenantColumn: e.owner.via === 'tenant' ? ownerColumn(e) : null,
             ownSql: ownSql(c, e),
             tenantSql: tenantSql(c, e),
+            ...partyOwner(c, e),
             audit: e.audit,
             columns: e.fields.map((f) => ({
               name: camel(f.column),
@@ -149,11 +160,19 @@ export function runtimeContract(c: BackendContractContent) {
             ),
           // A rule the database already enforces (C3-C1 capacity, derived) is no TODO.
           rules: c.invariants
-            .filter((v) => v.location === op.id && !compiled.has(v.id))
+            .filter((v) => locationOps(c, v).some((o) => o.id === op.id) && !compiled.has(v.id))
             .map((v) => `${v.id} (${v.source}): ${v.statement}`),
+          // V1 (option B): critical rules the agent writes; the runtime refuses the operation
+          // (501) until its rule file is done. Left out when empty (earlier packs unchanged).
+          ...required(c, op),
         };
       }),
   };
 }
 
 export type RuntimeContract = ReturnType<typeof runtimeContract>;
+
+function required(c: BackendContractContent, op: BackendContractContent['operations'][number]) {
+  const ids = requiredRules(c, op).map((v) => v.id);
+  return ids.length ? { requires: ids } : {};
+}

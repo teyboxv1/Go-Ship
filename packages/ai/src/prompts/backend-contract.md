@@ -49,6 +49,14 @@ Guest checkout / booking without an account: {{guest}}
      - `grant` (who may see or change rows): `Table[, Table] action own|member`, or `Table read where field in a,b` for a fixed slice. The matching entry must be in `permissions`.
      - `service`, `job`, `external` (code the coding tool writes, a schedule, a payment/email/webhook): `operation: the observable outcome`, or `-: the outcome` when no operation runs it.
    - `critical`: true when the rule protects money, someone else's rows, personal data, stock, seats or slots. Go Ship may mark more rules critical; it never unmarks one.
+   - What Go Ship can enforce (an operation that depends on a critical rule Go Ship cannot enforce is not built):
+     - Go Ship builds a database check for `unique`, `check`, `exclusion`, `reference`, `immutable`, `transition`, `capacity` and `derived`. For these, `enforcement` is `constraint` and `location` is `Table(field,…)` of the table the rule is on, even when one operation causes it.
+     - `derived` copies or sums numbers and money only. A copied id or owner is not a rule: the operation sets it on the server.
+     - `precondition`, `service`, `job` and `external` are code the coding tool writes; Go Ship cannot check them. Use them only when no kind above states the rule.
+     - One claim per rule. Who may do something ("only the owner", "only the borrower") is a `permissions` entry and the state machine's `by Role`, never part of a rule. Fields the server sets (timestamps, ids, owners, copied values) are left out of `writes`; they are not rules.
+     - Never write a rule for "signed-in users only" or "signed-out visitors get nothing": nothing is allowed unless a permission allows it.
+     - Which rows or fields a role may see is a `grant` rule with its `permissions` entry (`fields`, `where`, or `via` for "the owner of the linked row"), never a `service` rule.
+     - How a list or search behaves (filters, matching, sorting, hiding your own rows) is a `queryPatterns` line, never a rule. Notifications, emails and other work done after the action are `job` rules (`enforcement: job`, kind `job`), never critical: they never block the action.
 3. `stateMachines`: one line per status field, allowed moves only: `Table.field: from>to by Role via operationName; …`.
 4. `queryPatterns`: one line per list or search the screens need: `Table: filter field,field; sort field; by operationName`. A fixed filter the screen always applies is written `field=value` (e.g. `Listing: filter status=live, city; sort price; by browseListings`). Totals for a dashboard or report are written `sum field,field; count; group field` (e.g. `Order: sum totalSar; count; group status; filter createdAt; by getAnalytics`) — the server returns one row per group, never the raw rows. These decide the database indexes, so list only real ones.
 5. `ownership`: one line per table that belongs to someone. `Table: field` when the row holds the owner's user id (e.g. `Booking: customer`), `Table: via ParentTable` when it is owned through its parent, `Table: tenant TenantTable` when it belongs to a shop, vendor or organization. Leave out public catalog tables.
@@ -67,7 +75,7 @@ Guest checkout / booking without an account: {{guest}}
    - `entity`: the table. `actions`: comma list of `read`, `create`, `update`, `delete`.
    - `scope`: `own` (rows that belong to the user), `member` (rows of a shop, clinic or organization the user belongs to), `all` (every row) or `none`. Prefer the narrowest scope that works; `all` only when the role really needs every row.
    - `via`: for `own` or `member`, the chain of link fields from this table to the owner or tenant when it is not the table's own (`listing.store`); otherwise `''`.
-   - `fields`: comma list of the fields it reads or writes when that is fewer than all (`status`); `''` for every field the action allows.
+   - `fields`: comma list of the fields it writes when that is fewer than all (`status`); `''` for every field the action allows. A `read` on the same entry sees every field; a read of only some fields (the dates of a calendar) is its own entry with `actions: read`.
    - `where`: a fixed slice as `field=value` pairs joined by `and` (`status=published`); `''` for none. Values only, never code.
    - `reason`: one plain sentence (the screen or rule that needs it). `critical`: true when it touches someone else's rows, personal data or money.
 

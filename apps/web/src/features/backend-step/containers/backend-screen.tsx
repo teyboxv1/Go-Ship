@@ -9,12 +9,14 @@ import { RulesCard, TablesCard } from '../components/data-cards';
 import { DecisionsCard } from '../components/decisions-card';
 import { EvidenceCard } from '../components/evidence-card';
 import { PermissionsCard } from '../components/permissions-card';
+import { RuleStatusCard } from '../components/rule-status-card';
 import { SecurityUpdateCard } from '../components/security-update-card';
 import { TargetCard } from '../components/target-card';
 import { backendCopy } from '../copy';
 import { useBackend } from '../hooks/use-backend';
 import { usePermissions } from '../hooks/use-permissions';
 import { permissionCopy } from '../permission-copy';
+import { ruleStatusCopy } from '../rule-status-copy';
 
 const Skeleton = () => (
   <div className="space-y-3" aria-busy="true">
@@ -96,6 +98,9 @@ export function BackendScreen({ projectId }: { projectId: string }) {
               )}
               <DecisionsCard contract={contract} copy={c} />
               <TablesCard contract={contract} copy={c} />
+              {pack.ruleStatus && (
+                <RuleStatusCard rules={pack.ruleStatus} copy={ruleStatusCopy[lang]} />
+              )}
               <RulesCard contract={contract} copy={c} />
               <section className="space-y-3">
                 <div className="flex flex-wrap items-center justify-between gap-3">

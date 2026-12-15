@@ -32,6 +32,22 @@ final class Validation
     }
 
     /**
+     * V1 (C5): what a status move takes besides the move (a condition note): its own inputs,
+     * each optional, with types and limits from the contract.
+     *
+     * @param  array<string, mixed>  $e
+     * @param  array<string, mixed>  $op
+     * @return array<string, list<mixed>>
+     */
+    public static function moveRules(array $e, array $op): array
+    {
+        return array_map(
+            fn (array $r): array => ['sometimes', ...array_values(array_diff($r, ['required', 'present', 'sometimes']))],
+            self::columns($e, $op['inputs'], ''),
+        );
+    }
+
+    /**
      * @param  array<string, mixed>  $e
      * @param  list<array{key: string, column: string}>  $inputs
      * @return array<string, list<mixed>>

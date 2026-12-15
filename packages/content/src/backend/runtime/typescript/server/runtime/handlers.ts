@@ -6,7 +6,7 @@ import { remember, replay } from './idempotency';
 import { chosenMove } from './moves';
 import { checkPreconditions } from './preconditions';
 import { scope } from './policy';
-import { inputSchema } from './validate';
+import { inputSchema, moveInputSchema } from './validate';
 import type { Entity, Operation, RuntimeContract, Viewer } from './types';
 import {
   assertLinksVisible,
@@ -90,6 +90,11 @@ export async function transition(x: Ctx, id: string, body: unknown) {
   const allowed = scope(x.c, x.op.entity, 'update', x.viewer, by);
   if (!allowed) throw new HttpError(403, 'not_allowed', 'Not allowed.');
   const guards: SQL[] = [allowed];
+  // V1 (C5): the move writes its own inputs too (a condition note), never another column.
+  const values: Row = {
+    ...inputValues(x.op.inputs, moveInputSchema(x.e, x.op).parse(input) as Record<string, unknown>),
+    [field]: to,
+  };
   const refused = () =>
     new HttpError(409, 'not_allowed_now', 'This cannot change to ' + to + ' now, or not by you.');
   return x.db.transaction(async (tx) => {
@@ -105,15 +110,21 @@ export async function transition(x: Ctx, id: string, body: unknown) {
       tx,
       viewer: x.viewer,
       input,
-      values: { [field]: to },
+      values,
       nested: {},
       where: [],
       id,
       operation: x.op,
     });
+    // The rule may add server-set values (a decision time); the move itself is always `to`.
+    values[field] = to;
+    const set = sql.join(
+      Object.entries(values).map(([k, v]) => sql`${ident(k)} = ${value(x.e, k, v)}`),
+      sql`, `,
+    );
     const updated = await rows(
       tx,
-      sql`update ${ident(x.e.table)} set ${ident(field)} = ${to} where id = ${id}::uuid and ${ident(field)} in (${sql.join(
+      sql`update ${ident(x.e.table)} set ${set} where id = ${id}::uuid and ${ident(field)} in (${sql.join(
         froms.map((f) => sql`${f}`),
         sql`, `,
       )}) and (${sql.join(guards, sql` or `)}) returning *`,

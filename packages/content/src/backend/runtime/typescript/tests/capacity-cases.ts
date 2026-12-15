@@ -1,3 +1,4 @@
+import { stubbed } from './stub';
 import { sql } from 'drizzle-orm';
 import { drizzle } from 'drizzle-orm/postgres-js';
 import postgres from 'postgres';
@@ -34,7 +35,8 @@ const refusal = (p: Promise<unknown>) =>
   );
 
 const url = process.env.TEST_DATABASE_URL;
-const opOf = (id: string) => contract.operations.find((o) => o.id === id);
+// V1: a stubbed operation (refused until its rules are done) has no capacity case yet.
+const opOf = (id: string) => contract.operations.find((o) => o.id === id && !stubbed(o));
 const path = (op: Operation) => op.path.replace(':id', '');
 
 /** A second app on its own connection: two requests really run at once (Postgres only). */

@@ -8,9 +8,10 @@ import type {
 import { writableColumns, writeColumns } from '../compile/grant-columns';
 
 /*
- * Field rules activation must keep (C2-C). The read columns a table returns are the same for
- * every caller on all three stacks (Supabase cannot tell app roles apart in a column grant), so
- * a grant's read fields are enforced only when every read policy of the table agrees with them.
+ * Field rules activation must keep (C2-C). On Supabase the read columns a table returns are the
+ * same for every caller (a column grant cannot tell app roles apart), so a grant's read fields are
+ * enforced only when every read policy of the table agrees with them. V1: the TypeScript and
+ * Laravel runtimes return each row only the fields of the read rules it matches, per row.
  * A direct Supabase table write accepts every column its column grant allows, so a grant's write
  * fields must contain all of them. Anything else keeps the operation held (never wider).
  */
@@ -23,6 +24,8 @@ const readable = (e: ContractEntity, p: Policy) =>
 /** Tables whose read policies do not all return the same columns. */
 export function readConflicts(c: C, policies: Policy[]): Set<string> {
   const out = new Set<string>();
+  // V1: the own-server runtimes return each row only the fields of the read rules it matches.
+  if (c.target === 'typescript' || c.target === 'laravel') return out;
   for (const e of c.entities) {
     const reads = policies.filter((p) => p.entity === e.name && p.action === 'read');
     if (!reads.some((p) => p.fields)) continue;

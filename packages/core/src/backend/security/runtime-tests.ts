@@ -2,6 +2,7 @@ import type { BackendContractContent } from '@go-ship/schemas';
 import { camel } from '../names';
 import { runtimeContract } from '../stacks/typescript/runtime-contract';
 import type { PlannedCase } from './cases';
+import { NEEDS_RULES, NO_DB, NO_ROUTE, NO_TEST, TODO_RULE } from './reasons';
 import {
   forgedColumn,
   forgeableOwner,
@@ -22,13 +23,7 @@ type C = BackendContractContent;
 type Rt = ReturnType<typeof runtimeContract>;
 type RtOp = Rt['operations'][number];
 
-export const NO_DB =
-  'own-server stacks expose no database functions or tables to callers; the API is the only way in';
-/** No generated route uses the rule (read-back or structural rule, or every operation held). */
-export const NO_ROUTE =
-  'no generated route uses this rule on this stack; callers can reach it only through the API, so it cannot be reached';
-export const NO_TEST = 'no generated test of this stack decides this case';
-export const TODO_RULE = 'needs its business rule before its create tests run (they are todos)';
+export { NEEDS_RULES, NO_DB, NO_ROUTE, NO_TEST, TODO_RULE };
 
 /** Required columns a create (or its lines) does not fill: its test is a todo until the rule is written. */
 function unfilled(rt: Rt, op: RtOp) {
@@ -88,6 +83,7 @@ export function runtimeTests(c: C, k: PlannedCase): string[] | string {
     const list = names.filter((x): x is string => !!x).map((x) => `${op.id} > ${x}`);
     return list.length ? list : NO_TEST;
   };
+  if (op.requires?.length) return `${op.id} ${NEEDS_RULES}`;
   if (todo) return `${op.id} ${TODO_RULE}`;
   switch (k.kind) {
     case 'allowed':

@@ -72,6 +72,11 @@ function ruleState(
       state: 'failed',
       detail: `${m.failed.length} ${r.tag} test(s) failed: ${m.failed[0]}`,
     };
+  if (r.generation === 'agent' && !m.passed)
+    return {
+      state: 'not_verified',
+      detail: `Requires implementation, or implemented but not verified: no ${r.tag} acceptance test ran and passed.`,
+    };
   if (m.absent.length || m.skipped.length || m.extra < r.min)
     return {
       state: 'not_verified',
@@ -85,7 +90,10 @@ function ruleState(
     return { state: 'not_verified', detail: 'The output does not report its contract revision.' };
   return {
     state: 'reported',
-    detail: `${m.passed} ${r.tag} test(s) passed in the run you supplied (reported, not run by Go Ship).`,
+    detail:
+      r.generation === 'agent'
+        ? `${m.passed} ${r.tag} acceptance test(s) your coding agent wrote passed in the run you supplied (reported by you: Go Ship neither wrote nor ran them).`
+        : `${m.passed} ${r.tag} test(s) passed in the run you supplied (reported, not run by Go Ship).`,
   };
 }
 

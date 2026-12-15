@@ -1,3 +1,4 @@
+import { stubbed } from './stub';
 import { sql } from 'drizzle-orm';
 import postgres from 'postgres';
 import { expect, it } from 'vitest';
@@ -49,7 +50,7 @@ const send = (x: PreCtx, op: Operation, cookie: string, at: { id?: string; body:
   call(x.app(), 'POST', path(op, at.id ?? ''), { cookie, body: at.body });
 
 export function preconditionCases(x: PreCtx) {
-  for (const op of contract.operations.filter((o) => preconditionsOf(o).length))
+  for (const op of contract.operations.filter((o) => preconditionsOf(o).length && !stubbed(o)))
     for (const g of groups(op)) moveCases(x, op, g.pres, g.to);
 }
 

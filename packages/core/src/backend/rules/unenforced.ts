@@ -1,13 +1,15 @@
 import type {
   BackendContractContent,
+  ContractEntity,
   Invariant,
   Operation,
   Policy,
   ValidationFinding,
 } from '@go-ship/schemas';
 import { resolveEntity, resolveLocation } from '../resolve';
+import { requiredRules, stubbable } from './agent';
 import { databaseRule, locationOps } from './critical';
-import { sliceAllowed, type visibilityRules } from './visibility';
+import { sliceAllowed, type VisibilityRule, type visibilityRules } from './visibility';
 
 /*
  * C2 remediation: business rules an operation depends on that nothing Go Ship generates enforces
@@ -16,8 +18,10 @@ import { sliceAllowed, type visibilityRules } from './visibility';
  * without the rule or wider than the person's decision. Evidence is a compiled artifact only:
  * a SQL comment, a generated TODO, a test placeholder or a policy on the table is not.
  *
- * - A `service` rule located on the operation: only the coding tool can write it (C0 task 10),
- *   and the generated hook is a TODO, so it is never enforced by what Go Ship generates.
+ * - A `service` rule located on the operation: only the coding tool can write it (C0 task 10).
+ *   V1 (option B, rules/agent.ts): it holds only when it is required (critical, not a side effect,
+ *   not compiled) and the stack cannot ship a fail-closed stub; otherwise the operation is built
+ *   and the runtime refuses it until the agent finishes the rule.
  * - A database rule (`constraint` / `rls`) on a table the operation reads or writes that C0 task
  *   10 found no compiled artifact for (`invariant-unenforced`, decided on the containment policies
  *   before any hold: a table closed by a hold is not a missing rule). C0 already blocks such a
@@ -28,7 +32,7 @@ import { sliceAllowed, type visibilityRules } from './visibility';
 
 type C = Pick<
   BackendContractContent,
-  'entities' | 'operations' | 'policies' | 'invariants' | 'stateMachines' | 'validation'
+  'entities' | 'operations' | 'policies' | 'invariants' | 'stateMachines' | 'validation' | 'target'
 >;
 
 /** C0 task 10 found no artifact for this table rule (it blocks the whole contract). */
@@ -49,8 +53,10 @@ function ruleTables(c: C, v: Invariant): string[] {
 
 /** The rules `op` depends on that no compiled artifact enforces. */
 export function unenforcedFor(c: C, op: Operation): Invariant[] {
+  // V1 (option B): a code-only rule holds only when it is required and no stub can ship.
+  const required = stubbable(c) ? new Set<Invariant>() : new Set(requiredRules(c, op));
   return c.invariants.filter((v) => {
-    if (locationOps(c, v).some((o) => o.id === op.id)) return v.enforcement === 'service';
+    if (locationOps(c, v).some((o) => o.id === op.id)) return required.has(v);
     if (!databaseRule(v) || locationOps(c, v).length) return false;
     return ruleTables(c, v).some((t) => op.entities.includes(t)) && tableRuleUnenforced(c, v);
   });
@@ -83,10 +89,25 @@ export const ruleHoldFinding = (op: string, rules: Invariant[]): ValidationFindi
 export function widerThanVisibility(
   policies: Policy[],
   visibility: ReturnType<typeof visibilityRules>,
+  entities: ContractEntity[] = [],
 ): Invariant[] {
   return policies.flatMap((p) => {
     if (p.action !== 'read' || p.condition !== 'all') return [];
-    const broken = sliceAllowed(visibility.get(p.entity) ?? [], p.where);
-    return broken ? [broken.rule] : [];
+    return (visibility.get(p.entity) ?? [])
+      .filter((r) => sliceAllowed([r], p.where) && !anonymous(entities, p, r))
+      .map((r) => r.rule);
+  });
+}
+
+/**
+ * V1 (C5): a read the owner confirmed that shows nothing of whose rows they are (an availability
+ * calendar's dates): none of the columns the rule names, no personal data, no link to a row.
+ */
+function anonymous(entities: ContractEntity[], p: Policy, r: VisibilityRule): boolean {
+  const e = entities.find((x) => x.name === p.entity);
+  if (!e || !p.fields?.length || !r.columns.length) return false;
+  return p.fields.every((col) => {
+    const f = e.fields.find((x) => x.column === col);
+    return !!f && !r.columns.includes(col) && !f.pii && !f.staffOnly && f.type !== 'ref';
   });
 }

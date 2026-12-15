@@ -35,6 +35,23 @@ export interface BackendPackView {
   apiProblems: string[];
   /** Earlier revisions had access this one does not: a deployed app needs the update (C0). */
   securityUpdate?: SecurityUpdateView | null;
+  /** V1: each critical rule's status (core `ruleStatuses`). */
+  ruleStatus?: RuleStatusView[];
+}
+
+/** V1: who enforces a critical rule, and what the user's own runs reported (core `RuleStatus`). */
+export interface RuleStatusView {
+  id: string;
+  statement: string;
+  state:
+    | 'enforced'
+    | 'enforced_untested'
+    | 'requires_implementation'
+    | 'implemented_not_verified'
+    | 'reported'
+    | 'failed'
+    | 'blocked';
+  detail: string;
 }
 
 export interface SecurityUpdateView {

@@ -1,0 +1,602 @@
+{
+  "name": "procurement",
+  "summary": "Companies track stock and buy from suppliers: employees raise purchase requests, managers approve them (never their own), approved requests become purchase orders, and receiving goods adds stock.",
+  "features": [
+    "Each company sees only its own items, suppliers and requests",
+    "Employees raise purchase requests for items",
+    "Managers approve or reject requests; nobody approves their own",
+    "Requests over 5,000 need a second approval by a finance role",
+    "Receiving a purchase order adds the quantity to stock; stock never goes negative",
+    "Low-stock alerts by email"
+  ],
+  "spec": {
+    "entities": [
+      {
+        "name": "Company",
+        "description": "Company",
+        "fields": [
+          {
+            "name": "id",
+            "type": "string",
+            "notes": ""
+          },
+          {
+            "name": "name",
+            "type": "string",
+            "notes": ""
+          }
+        ],
+        "relations": [],
+        "sampleCount": 5,
+        "sampleExamples": []
+      },
+      {
+        "name": "Supplier",
+        "description": "Supplier",
+        "fields": [
+          {
+            "name": "id",
+            "type": "string",
+            "notes": ""
+          },
+          {
+            "name": "companyId",
+            "type": "Company id",
+            "notes": ""
+          },
+          {
+            "name": "name",
+            "type": "string",
+            "notes": ""
+          },
+          {
+            "name": "email",
+            "type": "string",
+            "notes": ""
+          }
+        ],
+        "relations": [],
+        "sampleCount": 5,
+        "sampleExamples": []
+      },
+      {
+        "name": "Item",
+        "description": "Item",
+        "fields": [
+          {
+            "name": "id",
+            "type": "string",
+            "notes": ""
+          },
+          {
+            "name": "companyId",
+            "type": "Company id",
+            "notes": ""
+          },
+          {
+            "name": "sku",
+            "type": "string",
+            "notes": ""
+          },
+          {
+            "name": "name",
+            "type": "string",
+            "notes": ""
+          },
+          {
+            "name": "stockQty",
+            "type": "int",
+            "notes": ""
+          },
+          {
+            "name": "reorderLevel",
+            "type": "int",
+            "notes": ""
+          },
+          {
+            "name": "unitCostCents",
+            "type": "money",
+            "notes": ""
+          }
+        ],
+        "relations": [],
+        "sampleCount": 5,
+        "sampleExamples": []
+      },
+      {
+        "name": "PurchaseRequest",
+        "description": "PurchaseRequest",
+        "fields": [
+          {
+            "name": "id",
+            "type": "string",
+            "notes": ""
+          },
+          {
+            "name": "companyId",
+            "type": "Company id",
+            "notes": ""
+          },
+          {
+            "name": "requesterId",
+            "type": "User id",
+            "notes": ""
+          },
+          {
+            "name": "itemId",
+            "type": "Item id",
+            "notes": ""
+          },
+          {
+            "name": "supplierId",
+            "type": "Supplier id",
+            "notes": ""
+          },
+          {
+            "name": "quantity",
+            "type": "int",
+            "notes": ""
+          },
+          {
+            "name": "totalCents",
+            "type": "money",
+            "notes": ""
+          },
+          {
+            "name": "approverId",
+            "type": "User id",
+            "notes": ""
+          },
+          {
+            "name": "status",
+            "type": "enum(draft|submitted|approved|rejected|ordered|received)",
+            "notes": ""
+          }
+        ],
+        "relations": [],
+        "sampleCount": 5,
+        "sampleExamples": []
+      },
+      {
+        "name": "StockMovement",
+        "description": "StockMovement",
+        "fields": [
+          {
+            "name": "id",
+            "type": "string",
+            "notes": ""
+          },
+          {
+            "name": "companyId",
+            "type": "Company id",
+            "notes": ""
+          },
+          {
+            "name": "itemId",
+            "type": "Item id",
+            "notes": ""
+          },
+          {
+            "name": "delta",
+            "type": "int",
+            "notes": ""
+          },
+          {
+            "name": "reason",
+            "type": "enum(receive|consume|adjust)",
+            "notes": ""
+          }
+        ],
+        "relations": [],
+        "sampleCount": 5,
+        "sampleExamples": []
+      }
+    ],
+    "roles": [
+      {
+        "name": "Employee",
+        "description": "Employee",
+        "can": [],
+        "cannot": []
+      },
+      {
+        "name": "Manager",
+        "description": "Manager",
+        "can": [],
+        "cannot": []
+      },
+      {
+        "name": "Finance",
+        "description": "Finance",
+        "can": [],
+        "cannot": []
+      }
+    ],
+    "screens": [],
+    "rules": [
+      {
+        "id": "R1",
+        "feature": "Tenancy",
+        "given": "Tenancy",
+        "when": "the user acts",
+        "then": "A company sees only its own data",
+        "edgeCases": [],
+        "source": "user",
+        "screens": []
+      },
+      {
+        "id": "R2",
+        "feature": "Approval",
+        "given": "Approval",
+        "when": "the user acts",
+        "then": "A manager cannot approve their own request",
+        "edgeCases": [],
+        "source": "user",
+        "screens": []
+      },
+      {
+        "id": "R3",
+        "feature": "Approval",
+        "given": "Approval",
+        "when": "the user acts",
+        "then": "Requests over 5,000 need Finance approval",
+        "edgeCases": [],
+        "source": "user",
+        "screens": []
+      },
+      {
+        "id": "R4",
+        "feature": "Cost",
+        "given": "Cost",
+        "when": "the user acts",
+        "then": "The total is quantity times the item unit cost, computed by the server",
+        "edgeCases": [],
+        "source": "user",
+        "screens": []
+      },
+      {
+        "id": "R5",
+        "feature": "Stock",
+        "given": "Stock",
+        "when": "the user acts",
+        "then": "Receiving adds stock in the same transaction; stock never negative",
+        "edgeCases": [],
+        "source": "user",
+        "screens": []
+      },
+      {
+        "id": "R6",
+        "feature": "Workflow",
+        "given": "Workflow",
+        "when": "the user acts",
+        "then": "Only submitted requests can be approved or rejected; only approved can be ordered; only ordered can be received",
+        "edgeCases": [],
+        "source": "user",
+        "screens": []
+      },
+      {
+        "id": "R7",
+        "feature": "Alerts",
+        "given": "Alerts",
+        "when": "the user acts",
+        "then": "Email when stock falls below the reorder level",
+        "edgeCases": [],
+        "source": "user",
+        "screens": []
+      }
+    ]
+  },
+  "draft": {
+    "operations": [
+      {
+        "name": "listItems",
+        "source": "listItems",
+        "kind": "query",
+        "exposure": "authenticated",
+        "entities": "Item",
+        "roles": "Employee, Manager, Finance",
+        "writes": "",
+        "concurrency": "none",
+        "effect": "read"
+      },
+      {
+        "name": "createItem",
+        "source": "createItem",
+        "kind": "command",
+        "exposure": "authenticated",
+        "entities": "Item",
+        "roles": "Manager",
+        "writes": "sku, name, reorderLevel, unitCostCents",
+        "concurrency": "unique:Item(companyId,sku)",
+        "effect": "create"
+      },
+      {
+        "name": "listSuppliers",
+        "source": "listSuppliers",
+        "kind": "query",
+        "exposure": "authenticated",
+        "entities": "Supplier",
+        "roles": "Employee, Manager, Finance",
+        "writes": "",
+        "concurrency": "none",
+        "effect": "read"
+      },
+      {
+        "name": "createSupplier",
+        "source": "createSupplier",
+        "kind": "command",
+        "exposure": "authenticated",
+        "entities": "Supplier",
+        "roles": "Manager",
+        "writes": "name, email",
+        "concurrency": "none",
+        "effect": "create"
+      },
+      {
+        "name": "submitPurchaseRequest",
+        "source": "submitPurchaseRequest",
+        "kind": "command",
+        "exposure": "authenticated",
+        "entities": "PurchaseRequest, Item",
+        "roles": "Employee, Manager",
+        "writes": "itemId, supplierId, quantity",
+        "concurrency": "none",
+        "effect": "create"
+      },
+      {
+        "name": "listPurchaseRequests",
+        "source": "listPurchaseRequests",
+        "kind": "query",
+        "exposure": "authenticated",
+        "entities": "PurchaseRequest",
+        "roles": "Employee, Manager, Finance",
+        "writes": "",
+        "concurrency": "none",
+        "effect": "read"
+      },
+      {
+        "name": "approvePurchaseRequest",
+        "source": "approvePurchaseRequest",
+        "kind": "command",
+        "exposure": "authenticated",
+        "entities": "PurchaseRequest",
+        "roles": "Manager, Finance",
+        "writes": "",
+        "concurrency": "none",
+        "effect": "transition"
+      },
+      {
+        "name": "rejectPurchaseRequest",
+        "source": "rejectPurchaseRequest",
+        "kind": "command",
+        "exposure": "authenticated",
+        "entities": "PurchaseRequest",
+        "roles": "Manager, Finance",
+        "writes": "",
+        "concurrency": "none",
+        "effect": "transition"
+      },
+      {
+        "name": "markOrdered",
+        "source": "markOrdered",
+        "kind": "command",
+        "exposure": "authenticated",
+        "entities": "PurchaseRequest",
+        "roles": "Manager",
+        "writes": "",
+        "concurrency": "none",
+        "effect": "transition"
+      },
+      {
+        "name": "receivePurchaseRequest",
+        "source": "receivePurchaseRequest",
+        "kind": "command",
+        "exposure": "authenticated",
+        "entities": "PurchaseRequest, Item, StockMovement",
+        "roles": "Employee, Manager",
+        "writes": "",
+        "concurrency": "none",
+        "effect": "transition"
+      },
+      {
+        "name": "consumeStock",
+        "source": "consumeStock",
+        "kind": "command",
+        "exposure": "authenticated",
+        "entities": "StockMovement, Item",
+        "roles": "Employee",
+        "writes": "itemId, delta",
+        "concurrency": "none",
+        "effect": "create"
+      },
+      {
+        "name": "sendLowStockAlerts",
+        "source": "sendLowStockAlerts",
+        "kind": "command",
+        "exposure": "internal",
+        "entities": "Item",
+        "roles": "server",
+        "writes": "",
+        "concurrency": "none",
+        "effect": "update"
+      }
+    ],
+    "invariants": [
+      {
+        "rule": "R1",
+        "statement": "Every row belongs to one company; members see only their company.",
+        "enforcement": "rls",
+        "location": "Item(companyId)",
+        "kind": "grant",
+        "spec": "Item, Supplier, PurchaseRequest read member",
+        "critical": true
+      },
+      {
+        "rule": "R2",
+        "statement": "The approver is never the requester.",
+        "enforcement": "service",
+        "location": "approvePurchaseRequest",
+        "kind": "service",
+        "spec": "approvePurchaseRequest: refuse when requesterId = current user",
+        "critical": true
+      },
+      {
+        "rule": "R3",
+        "statement": "Requests over 5,000 need Finance approval.",
+        "enforcement": "service",
+        "location": "approvePurchaseRequest",
+        "kind": "service",
+        "spec": "approvePurchaseRequest: when totalCents > 500000 the approver has role Finance",
+        "critical": true
+      },
+      {
+        "rule": "R4",
+        "statement": "totalCents = quantity × item unitCostCents, computed by the server.",
+        "enforcement": "service",
+        "location": "submitPurchaseRequest",
+        "kind": "service",
+        "spec": "submitPurchaseRequest: totalCents is set on the server to quantity times the item unitCostCents",
+        "critical": true
+      },
+      {
+        "rule": "R5",
+        "statement": "Receiving adds the quantity to stock in the same transaction; stock never negative.",
+        "enforcement": "transaction",
+        "location": "receivePurchaseRequest",
+        "kind": "service",
+        "spec": "receivePurchaseRequest: Item.stockQty increases by quantity and a StockMovement(receive) row is added in the same transaction",
+        "critical": true
+      },
+      {
+        "rule": "R6",
+        "statement": "submitted>approved|rejected, approved>ordered, ordered>received.",
+        "enforcement": "constraint",
+        "location": "PurchaseRequest(status)",
+        "kind": "transition",
+        "spec": "PurchaseRequest.status submitted>approved, submitted>rejected, approved>ordered, ordered>received",
+        "critical": true
+      },
+      {
+        "rule": "R7",
+        "statement": "Low-stock alerts by email.",
+        "enforcement": "job",
+        "location": "sendLowStockAlerts",
+        "kind": "job",
+        "spec": "sendLowStockAlerts: daily, items with stockQty < reorderLevel",
+        "critical": false
+      }
+    ],
+    "stateMachines": [
+      "PurchaseRequest.status: submitted>approved by Manager via approvePurchaseRequest; submitted>rejected by Manager via rejectPurchaseRequest; approved>ordered by Manager via markOrdered; ordered>received by Employee via receivePurchaseRequest"
+    ],
+    "queryPatterns": [
+      "Item: filter sku, name; sort name; by listItems",
+      "Supplier: filter name; sort name; by listSuppliers",
+      "PurchaseRequest: filter status, requesterId; sort createdAt; by listPurchaseRequests"
+    ],
+    "ownership": [
+      "Company: id",
+      "Supplier: tenant Company",
+      "Item: tenant Company",
+      "PurchaseRequest: tenant Company",
+      "PurchaseRequest: requesterId",
+      "StockMovement: tenant Company"
+    ],
+    "checks": [
+      "Item.stockQty: 0..",
+      "PurchaseRequest.quantity: 1..100000",
+      "PurchaseRequest.status: in(draft|submitted|approved|rejected|ordered|received)"
+    ],
+    "derived": [],
+    "permissions": [
+      {
+        "role": "signed-in",
+        "entity": "Item",
+        "actions": "read",
+        "scope": "member",
+        "via": "companyId",
+        "fields": "",
+        "where": "",
+        "reason": "Members see their company items (R1).",
+        "critical": true
+      },
+      {
+        "role": "Manager",
+        "entity": "Item",
+        "actions": "create",
+        "scope": "member",
+        "via": "companyId",
+        "fields": "sku, name, reorderLevel, unitCostCents",
+        "where": "",
+        "reason": "Managers maintain the catalog.",
+        "critical": true
+      },
+      {
+        "role": "signed-in",
+        "entity": "Supplier",
+        "actions": "read",
+        "scope": "member",
+        "via": "companyId",
+        "fields": "",
+        "where": "",
+        "reason": "R1.",
+        "critical": true
+      },
+      {
+        "role": "Manager",
+        "entity": "Supplier",
+        "actions": "create",
+        "scope": "member",
+        "via": "companyId",
+        "fields": "name, email",
+        "where": "",
+        "reason": "R1.",
+        "critical": true
+      },
+      {
+        "role": "Employee",
+        "entity": "PurchaseRequest",
+        "actions": "create",
+        "scope": "own",
+        "via": "requesterId",
+        "fields": "itemId, supplierId, quantity",
+        "where": "",
+        "reason": "Employees raise requests.",
+        "critical": true
+      },
+      {
+        "role": "signed-in",
+        "entity": "PurchaseRequest",
+        "actions": "read",
+        "scope": "member",
+        "via": "companyId",
+        "fields": "",
+        "where": "",
+        "reason": "Requests are visible inside the company.",
+        "critical": true
+      },
+      {
+        "role": "Manager",
+        "entity": "PurchaseRequest",
+        "actions": "update",
+        "scope": "member",
+        "via": "companyId",
+        "fields": "status, approverId",
+        "where": "",
+        "reason": "Approve, reject, order (R2, R6).",
+        "critical": true
+      },
+      {
+        "role": "Employee",
+        "entity": "StockMovement",
+        "actions": "create",
+        "scope": "member",
+        "via": "companyId",
+        "fields": "itemId, delta",
+        "where": "",
+        "reason": "Consumption.",
+        "critical": true
+      }
+    ]
+  }
+}

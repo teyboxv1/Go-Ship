@@ -16,7 +16,13 @@ export type Env = { Variables: { viewer: Viewer } };
  * then the list / create / status move / update handler. Errors become short codes, never raw
  * database text. Server-only operations need the internal secret header.
  */
-export function operationsRouter(c: RuntimeContract, db: Db, rules: Record<string, Rule>) {
+export function operationsRouter(
+  c: RuntimeContract,
+  db: Db,
+  rules: Record<string, Rule>,
+  /** Operations whose rule file is not done yet (server/rules/index.ts). */
+  pending: ReadonlySet<string> = new Set(),
+) {
   const app = new Hono<Env>();
   for (const op of c.operations) {
     const e = c.entities[op.entity];
@@ -37,6 +43,15 @@ export function operationsRouter(c: RuntimeContract, db: Db, rules: Record<strin
             'not_allowed',
             'Only ' + op.roles.join(' or ') + ' can do this.',
           );
+        // V1: an operation never runs without the critical rules its own code must enforce.
+        if (op.requires?.length && pending.has(op.id))
+          throw new HttpError(
+            501,
+            'needs_implementation',
+            'This action is not available yet: its rules (' +
+              op.requires.join(', ') +
+              ') are not implemented.',
+          );
         const visitor = viewer.id ?? ctx.req.header('x-forwarded-for') ?? 'guest';
         const wait = limited(op, visitor);
         if (wait) {
@@ -44,16 +59,20 @@ export function operationsRouter(c: RuntimeContract, db: Db, rules: Record<strin
           throw new HttpError(429, 'too_many_requests', 'Too many requests. Try again soon.');
         }
         const x: Ctx = { c, db, rules, op, e, viewer };
-        const show = (v: unknown) => visible(c, op, viewer, v) as Record<string, unknown>;
-        if (op.kind === 'list') return ctx.json(show(await list(x, ctx.req.query())));
+        const show = async (v: unknown) =>
+          (await visible(c, db, op, viewer, v)) as Record<string, unknown>;
+        if (op.kind === 'list') return ctx.json(await show(await list(x, ctx.req.query())));
         const body: unknown = await ctx.req.json().catch(() => ({}));
         if (op.kind === 'create')
-          return ctx.json(show(await create(x, body, ctx.req.header('idempotency-key'))), 201);
+          return ctx.json(
+            await show(await create(x, body, ctx.req.header('idempotency-key'))),
+            201,
+          );
         if (op.kind === 'transition')
-          return ctx.json(show(await transition(x, ctx.req.param('id') ?? '', body)));
+          return ctx.json(await show(await transition(x, ctx.req.param('id') ?? '', body)));
         if (op.kind === 'delete')
-          return ctx.json(show(await remove(x, ctx.req.param('id') ?? '', body)));
-        return ctx.json(show(await update(x, ctx.req.param('id') ?? '', body)));
+          return ctx.json(await show(await remove(x, ctx.req.param('id') ?? '', body)));
+        return ctx.json(await show(await update(x, ctx.req.param('id') ?? '', body)));
       } catch (err) {
         const r = toResponse(err);
         return ctx.json(r.body, r.status as 400);

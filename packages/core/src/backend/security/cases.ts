@@ -126,20 +126,23 @@ export function ruleCases(c: C, r: Rule): PlannedCase[] {
       expect: 'deny',
       column: f.column,
     });
-  for (const ref of links) {
+  const hidden = links.flatMap((ref) => {
     const row = hiddenTarget(c, ref.ref!);
-    if (row)
-      out.push({
-        ...make(
-          'invalid-link',
-          holder,
-          'base',
-          `${ref.column} pointing at a ${ref.ref} the caller may not read`,
-        ),
-        expect: 'deny',
-        link: { column: ref.column, target: ref.ref!, row },
-      });
-  }
+    return row ? [{ ref, row }] : [];
+  });
+  for (const { ref, row } of hidden)
+    out.push({
+      // One link keeps the plain id; several get the column so each case stays unique.
+      ...make(
+        'invalid-link',
+        holder,
+        'base',
+        `${ref.column} pointing at a ${ref.ref} the caller may not read`,
+      ),
+      ...(hidden.length > 1 ? { id: `${r.id}/invalid-link/${ref.column}` } : {}),
+      expect: 'deny',
+      link: { column: ref.column, target: ref.ref!, row },
+    });
   if (ops.some((o) => o.transport === 'rpc') && r.action !== 'read') {
     out.push({
       ...make(

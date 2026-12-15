@@ -37,6 +37,8 @@ export interface Entity {
   /** SQL true when the viewer owns the row; `{{user}}` is the viewer's id. */
   ownSql: string | null;
   tenantSql: string | null;
+  /** V1: a row its second person adds takes its owner from this linked row (booking → tool). */
+  ownerFrom?: { column: string; entity: string; ownerColumn: string };
   audit: boolean;
   columns: Column[];
   checks: Check[];
@@ -51,6 +53,10 @@ export interface Policy {
   where: { column: string; value: string }[];
   /** The viewer must hold `role` in user_roles (decided per policy by Go Ship). */
   checked: boolean;
+  /** The columns this rule allows (read: returned; write: set). Absent = every column. */
+  fields?: string[];
+  /** V1: an `own` rule on another person of the row (`borrower_id`), not the owner. */
+  party?: string;
 }
 
 /** What a list filters on: always `where`; `filters` / `q` / `sort` from the query string. */
@@ -98,6 +104,11 @@ export interface Operation {
   locks: string[];
   transitions: { field: string; from: string; to: string; by: string; operation: string }[];
   rules: string[];
+  /**
+   * V1: critical rules only the app's own code can enforce (server/rules/<operation>.ts). Until
+   * that file is marked done, the operation is refused (501): it never runs without its rules.
+   */
+  requires?: string[];
 }
 
 export interface RuntimeContract {

@@ -46,9 +46,7 @@ export function RulesCard({ contract, copy }: { contract: BackendContract; copy:
             <tr>
               <th className="py-1.5 pe-3 font-normal">{copy.rule}</th>
               <th className="py-1.5 pe-3 font-normal" />
-              <th className="py-1.5 pe-3 font-normal">{copy.enforced}</th>
-              <th className="py-1.5 pe-3 font-normal">{copy.verified}</th>
-              <th className="py-1.5 font-normal">{copy.status}</th>
+              <th className="py-1.5 font-normal">{copy.enforced}</th>
             </tr>
           </thead>
           <tbody className="divide-y divide-line">
@@ -60,9 +58,8 @@ export function RulesCard({ contract, copy }: { contract: BackendContract; copy:
                 <td dir="auto" className="py-2 pe-3 text-ink-soft">
                   {v.statement} {v.needsReview && <Badge tone="warn">{copy.review}</Badge>}
                 </td>
-                <td className="py-2 pe-3 text-ink-soft">{v.enforcement}</td>
-                <td className="py-2 pe-3 text-ink-soft">{v.verification}</td>
-                <td className="py-2 text-ink-faint">{v.status}</td>
+                {/* V1 (C5): status and tests per rule are in the rule status card above. */}
+                <td className="py-2 text-ink-soft">{v.enforcement}</td>
               </tr>
             ))}
           </tbody>

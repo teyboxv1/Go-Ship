@@ -54,15 +54,30 @@ const fnCount = async (d: Db, name: string) =>
       .n,
   );
 
-/** The held operation is served by no route of the own-server stacks, and is listed as held. */
-function noRoute(s: Sample, op: string) {
+/**
+ * The own-server stacks never run the operation without its rule. A table rule keeps it held: no
+ * route serves it, and it is listed as held. V1 (option B): a rule only the app's code enforces
+ * ships it with a fail-closed stub instead: the route refuses it (501) while its rule file is not
+ * done, which the generated rule file starts as.
+ */
+function noRoute(s: Sample, op: string, stub = false) {
   for (const target of ['typescript', 'laravel'] as const) {
     const c = allConfirmed(s, target);
-    expect(heldOf(c), target).toContain(op);
     const files = emitterFor(target)!.files(c, 1, backendContent.runtime);
     const contract = JSON.parse(files.find((f) => f.path.endsWith('contract.json'))!.content) as {
-      operations: { id: string }[];
+      operations: { id: string; requires?: string[] }[];
     };
+    if (stub) {
+      expect(heldOf(c), target).not.toContain(op);
+      expect(
+        contract.operations.find((o) => o.id === op)?.requires?.length,
+        target,
+      ).toBeGreaterThan(0);
+      const rule = files.find((f) => f.content.includes(`REQUIRED before ${op} runs`))!.content;
+      expect(rule, target).toMatch(/export const done = false|public const DONE = false/);
+      continue;
+    }
+    expect(heldOf(c), target).toContain(op);
     expect(
       contract.operations.map((o) => o.id),
       target,
@@ -85,7 +100,7 @@ describe(`C2 remediation: unenforced critical rules hold their operations (${tes
     const c = allConfirmed(review);
     expect(ruleHeld(c, 'decideManuscript')).toBe(true);
     expect(heldOf(c)).toContain('decideManuscript');
-    noRoute(review, 'decideManuscript');
+    noRoute(review, 'decideManuscript', true);
     const M = uid(100);
     const d = await db(
       c,
@@ -124,7 +139,7 @@ describe(`C2 remediation: unenforced critical rules hold their operations (${tes
     const c = allConfirmed(workflow);
     for (const op of ['moveDocument', 'saveVersion']) {
       expect(ruleHeld(c, op), op).toBe(true);
-      noRoute(workflow, op);
+      noRoute(workflow, op, op === 'moveDocument');
     }
     const [W, Doc, V] = [uid(100), uid(200), uid(300)];
     const d = await db(

@@ -3,6 +3,7 @@ import { compileRpcs } from '../compile/rpc';
 import { inputColumns } from '../compile/rpc-parts';
 import { snake } from '../names';
 import { fieldSchema } from './json-schema';
+import { listPage, listParams } from './list-params';
 import { opRoute } from './routes';
 
 type C = BackendContractContent;
@@ -39,7 +40,15 @@ const ERROR_CODES = /^(\d{3})/;
 const ref = (name: string) => ({ $ref: `#/components/schemas/${name}` });
 
 function responses(op: Operation, entity: string, list: boolean): Json {
-  const ok = { schema: list ? { type: 'array', items: ref(entity) } : ref(entity) };
+  // V1: an own-server query is always a page of rows (the runtimes' list).
+  const page = op.kind === 'query' && op.transport === 'http';
+  const ok = {
+    schema: page
+      ? listPage(ref(entity))
+      : list
+        ? { type: 'array', items: ref(entity) }
+        : ref(entity),
+  };
   const out: Json = { '200': { description: 'OK', content: { 'application/json': ok } } };
   for (const e of op.errors) {
     const code = ERROR_CODES.exec(e)?.[1];
@@ -146,7 +155,10 @@ export function compileOpenApi(c: C, projectName: string, revision = 1): Json {
         summary: op.source,
         tags: [e.name],
         security: op.exposure === 'public' ? [{ apikey: [] }] : [{ apikey: [], bearerAuth: [] }],
-        parameters: parameters(op, path, method),
+        parameters: [
+          ...parameters(op, path, method),
+          ...(op.kind === 'query' && op.transport === 'http' ? listParams(c, op, e) : []),
+        ],
         ...(body
           ? {
               requestBody: {

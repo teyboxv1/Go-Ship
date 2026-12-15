@@ -25,15 +25,18 @@ export type GrantEvidenceContract = Pick<
 export const confirmedMeaning = (g: Grant) =>
   effectiveStatus(g) === 'confirmed' && g.confirmation?.choice !== 'denied' && g.id === grantId(g);
 
-/** The operations a rule on `table` + `action` governs. */
+/**
+ * The operations a rule on `table` + `action` governs: queries that read the table, and commands
+ * whose own write (their target) is on it. A command that only links to the table (a booking that
+ * names a tool) does not create or update it; a secondary write stays held elsewhere.
+ */
 export const governed = (c: GrantEvidenceContract, table: string, action: string): Operation[] =>
-  c.operations.filter(
-    (o) =>
-      o.entities.includes(table) &&
-      (action === 'read'
-        ? o.kind === 'query'
-        : o.kind === 'command' &&
-          (o.effect === action || (action === 'update' && o.effect === 'transition'))),
+  c.operations.filter((o) =>
+    action === 'read'
+      ? o.kind === 'query' && o.entities.includes(table)
+      : o.kind === 'command' &&
+        o.target.entity === table &&
+        (o.effect === action || (action === 'update' && o.effect === 'transition')),
   );
 
 const decided = (c: GrantEvidenceContract, op: string) =>

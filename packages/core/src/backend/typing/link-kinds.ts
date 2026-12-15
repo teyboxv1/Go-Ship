@@ -28,7 +28,16 @@ import {
 type Spec<K extends RuleSpec['kind']> = Extract<RuleSpec, { kind: K }>;
 
 const GRANT =
-  /^\s*([\w,\s]+?)\s+(read|create|update|delete)(?:\s+(own|member|all))?(?:\s+where\s+(\w+)\s+in\s+(.+?))?\s*$/i;
+  /^\s*([\w,\s]+?)\s+((?:read|create|update|delete)(?:\s*,\s*(?:read|create|update|delete))*)(?:\s+(own|member|all))?(?:\s+where\s+(\w+)\s+in\s+(.+?))?\s*$/i;
+
+/**
+ * V1: the actions a drafted permission rule names (`Tool create, update own` → create, update),
+ * or null when it is not a well-formed grant line. A rule naming no `read` limits writes only.
+ */
+export function grantActions(line: string): string[] | null {
+  const m = GRANT.exec(line);
+  return m ? csv(m[2]!).map((a) => a.toLowerCase()) : null;
+}
 
 /** C3-D2: confirmed for exactly its current meaning (plan §9.3), never a stored flag alone. */
 const confirmed = confirmedMeaning;
@@ -64,9 +73,10 @@ export function grantLink(c: C, line: string): Got<Spec<'grant'>> {
   const m = GRANT.exec(line);
   if (!m)
     return miss(
-      `"${line.trim()}" is not \`Table[, Table] action [own|member|all] [where field in a,b]\``,
+      `"${line.trim()}" is not \`Table[, Table] action[, action] [own|member|all] [where field in a,b]\``,
     );
-  const action = m[2]!.toLowerCase();
+  // Several actions (`Tool create, update own`): each needs its own confirmed permission.
+  const actions = csv(m[2]!).map((a) => a.toLowerCase());
   const scope = m[3]?.toLowerCase();
   if (!scope && !m[4])
     return miss('a permission rule needs a scope (own, member) or a slice (where …)');
@@ -77,16 +87,18 @@ export function grantLink(c: C, line: string): Got<Spec<'grant'>> {
     if (!isOk(e)) return e;
     const where = m[4] ? stateWhere(c, e.ok, m[4], csv(m[5]!)) : ok(null);
     if (!isOk(where)) return where;
-    const found = grantsOn(c, e.ok.name, action, scope)(where.ok);
-    if (!found.length)
-      return miss(
-        `no confirmed permission on ${e.ok.name} (${action}${scope ? ` ${scope}` : ''}${where.ok ? ` where ${where.ok.field.field} in ${where.ok.in.join(', ')}` : ''}) enforces it yet`,
-      );
-    // C3-D2 (plan §2.3): enforced on this stack, for every operation and role the rule governs.
-    const gap = grantGap(c, e.ok.name, action, found);
-    if (gap) return miss(gap);
+    for (const action of actions) {
+      const found = grantsOn(c, e.ok.name, action, scope)(where.ok);
+      if (!found.length)
+        return miss(
+          `no confirmed permission on ${e.ok.name} (${action}${scope ? ` ${scope}` : ''}${where.ok ? ` where ${where.ok.field.field} in ${where.ok.in.join(', ')}` : ''}) enforces it yet`,
+        );
+      // C3-D2 (plan §2.3): enforced on this stack, for every operation and role the rule governs.
+      const gap = grantGap(c, e.ok.name, action, found);
+      if (gap) return miss(gap);
+      for (const g of found) ids.add(g.id);
+    }
     entities.push(e.ok.name);
-    for (const g of found) ids.add(g.id);
   }
   return ok({ kind: 'grant', entities, grants: [...ids].sort() });
 }

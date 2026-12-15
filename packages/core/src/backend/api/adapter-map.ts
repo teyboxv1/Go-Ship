@@ -1,6 +1,7 @@
 import type { BackendContractContent, Operation } from '@go-ship/schemas';
 import { inputColumns } from '../compile/rpc-parts';
 import { snake } from '../names';
+import { listKeys } from './list-params';
 import { opRoute } from './routes';
 
 export interface AdapterEntry {
@@ -31,10 +32,18 @@ function supabaseCall(c: BackendContractContent, op: Operation): string {
   return `supabase.from('${e.table}').update(${payload}).eq('id', id).select().single()`;
 }
 
+/** A list call with the filters the page passes (`query`: only the keys the list accepts). */
+function getUrl(c: BackendContractContent, op: Operation, path: string): string {
+  const e = c.entities.find((x) => x.name === op.entities[0]);
+  const keys = e ? listKeys(c, op, e) : [];
+  const note = keys.length ? ` /* query keys: ${keys.join(', ')} */` : '';
+  return `\`${path}?\${new URLSearchParams({ limit: '20', ...query })}\`${note}`;
+}
+
 function httpCall(c: BackendContractContent, op: Operation): string {
   const r = opRoute(c, op);
   const headers = `headers: { 'Content-Type': 'application/json'${op.idempotent ? `, 'Idempotency-Key': idempotencyKey` : ''} }`;
-  if (r.method === 'GET') return `fetch('${r.path}?limit=20', { credentials: 'include' })`;
+  if (r.method === 'GET') return `fetch(${getUrl(c, op, r.path)}, { credentials: 'include' })`;
   const url = r.path.includes(':id') ? `\`${r.path.replace(':id', '${id}')}\`` : `'${r.path}'`;
   return `fetch(${url}, { method: 'POST', credentials: 'include', ${headers}, body: JSON.stringify(input) })`;
 }
@@ -43,7 +52,7 @@ function httpCall(c: BackendContractContent, op: Operation): string {
 function laravelCall(c: BackendContractContent, op: Operation): string {
   const r = opRoute(c, op);
   if (r.method === 'GET')
-    return `fetch('${r.path}?limit=20', { credentials: 'include', headers: { Accept: 'application/json' } })`;
+    return `fetch(${getUrl(c, op, r.path)}, { credentials: 'include', headers: { Accept: 'application/json' } })`;
   const url = r.path.includes(':id') ? `\`${r.path.replace(':id', '${id}')}\`` : `'${r.path}'`;
   const token = `decodeURIComponent(document.cookie.match(/(?:^|; )XSRF-TOKEN=([^;]*)/)?.[1] ?? '')`;
   const headers = `headers: { 'Content-Type': 'application/json', Accept: 'application/json', 'X-XSRF-TOKEN': ${token}${op.idempotent ? `, 'Idempotency-Key': idempotencyKey` : ''} }`;
