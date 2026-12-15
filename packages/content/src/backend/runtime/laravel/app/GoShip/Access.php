@@ -34,15 +34,37 @@ final class Access
     }
 
     /**
+     * Does a read rule serve this operation? A rule made for some operations (`operations`: a
+     * calendar's dates) serves only those, never another list of the same table. A list that
+     * checks its roles reads under those roles' rules only.
+     *
+     * @param  array<string, mixed>  $p
+     * @param  array<string, mixed>|null  $op
+     */
+    public static function serves(array $p, ?array $op): bool
+    {
+        if (isset($p['operations']) && ! ($op !== null && in_array($op['id'], $p['operations'], true))) {
+            return false;
+        }
+        if ($op === null || $op['kind'] !== 'list' || ($op['checkRoles'] ?? true) !== true || $p['entity'] !== $op['entity']) {
+            return true;
+        }
+
+        return in_array($p['role'], $op['roles'], true) || ($p['checked'] ?? true) !== true;
+    }
+
+    /**
      * The rows the viewer may touch for an action, as SQL + bindings: `true` for everyone's rows,
      * the owner or tenant condition, or null when nothing is allowed.
      *
      * `$only` limits it to some roles' policies (the roles allowed to make a status move).
+     * `$op` is the list being served: only the read rules that serve it count.
      *
      * @param  list<string>|null  $only
+     * @param  array<string, mixed>|null  $op
      * @return array{0: string, 1: list<mixed>}|null
      */
-    public static function scope(string $entity, string $action, Viewer $viewer, ?array $only = null): ?array
+    public static function scope(string $entity, string $action, Viewer $viewer, ?array $only = null, ?array $op = null): ?array
     {
         $e = Contract::get()['entities'][$entity] ?? null;
         if ($e === null) {
@@ -55,6 +77,9 @@ final class Access
                 continue;
             }
             if ($only !== null && ! in_array($p['role'], $only, true)) {
+                continue;
+            }
+            if ($action === 'read' && ! self::serves($p, $op)) {
                 continue;
             }
             if ($p['condition'] === 'all' && empty($p['where'])) {

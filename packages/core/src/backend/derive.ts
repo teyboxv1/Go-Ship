@@ -175,7 +175,11 @@ export function authFor(target: ContractTarget, guestAllowed: boolean) {
         ? 'Supabase Auth'
         : target === 'builtin'
           ? 'Built-in auth'
-          : 'Managed auth provider',
+          : target === 'typescript'
+            ? 'Better Auth'
+            : target === 'laravel'
+              ? 'Laravel Sanctum'
+              : 'Managed auth provider',
     session: 'cookie' as const,
     guestAllowed,
   };

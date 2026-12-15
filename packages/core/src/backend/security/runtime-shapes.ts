@@ -102,3 +102,27 @@ export function moveShapes(rt: Rt, op: RtOp) {
     peerMove: !!move && !op.checkRoles && e.owner === 'self' && shopWide(rt, op.entity, 'update'),
   };
 }
+
+/**
+ * A list of the person's own rows, as the generated suites tell it: the contract says so, or no
+ * rule shows this list anyone else's.
+ */
+export const ownRowsOnly = (rt: Rt, op: RtOp) =>
+  ('ownRows' in op && !!op.ownRows) ||
+  !rt.policies.some(
+    (p) =>
+      p.entity === op.entity &&
+      p.action === 'read' &&
+      p.condition === 'all' &&
+      (!('operations' in p) || !!p.operations?.includes(op.id)),
+  );
+
+/** Every role of a move changes only rows it is on (the suites then treat no one as staff). */
+export const ownMove = (rt: Rt, op: RtOp) =>
+  op.roles.length > 0 &&
+  op.roles.every((r) =>
+    rt.policies.some(
+      (p) =>
+        p.entity === op.entity && p.action === 'update' && p.role === r && p.condition === 'own',
+    ),
+  );

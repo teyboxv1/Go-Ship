@@ -38,5 +38,7 @@ export * from './backend-stored-draft.schema';
 export * from './backend-content.schema';
 export * from './backend-check.schema';
 export * from './backend-evidence.schema';
+export * from './backend-requirement.schema';
+export * from './backend-sign-up.schema';
 export * from './waitlist.schema';
 export * from './waitlist-requests.schema';

@@ -26,13 +26,19 @@ final class Engine
      */
     public function list(array $op, array $query): array
     {
-        if (Access::scope($op['entity'], 'read', $this->viewer) === null) {
+        $scope = Access::scope($op['entity'], 'read', $this->viewer, null, $op);
+        if ($scope === null) {
             return ['items' => [], 'nextCursor' => null];
         }
         $limit = min(max((int) ($query['limit'] ?? 20) ?: 20, 1), 100);
         $offset = max((int) ($query['cursor'] ?? 0), 0);
         $e = Contract::entity($op['entity']);
-        $q = $this->model($op)::query()->visibleTo($this->viewer, 'read');
+        $q = $this->model($op)::query()->whereRaw('('.$scope[0].')', $scope[1]);
+        if (! empty($op['query']['mine'])) {
+            // The list is about the signed-in person ("my tools"), whatever else they may read.
+            [$text, $values] = Access::withUser($op['query']['mine'], $this->viewer->id);
+            $q->whereRaw('('.$text.')', $values);
+        }
         ListQuery::apply($q, $op, $e, $query);
         // The list's business rule may add its own conditions (`$ctx->query->where(...)`).
         RuleRunner::run($op['id'], new RuleContext($this->viewer, $query, [], null, $op, [], $q));

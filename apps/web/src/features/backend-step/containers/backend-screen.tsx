@@ -11,6 +11,7 @@ import { EvidenceCard } from '../components/evidence-card';
 import { PermissionsCard } from '../components/permissions-card';
 import { RuleStatusCard } from '../components/rule-status-card';
 import { SecurityUpdateCard } from '../components/security-update-card';
+import { SignUpRolesCard } from '../components/sign-up-roles-card';
 import { TargetCard } from '../components/target-card';
 import { backendCopy } from '../copy';
 import { useBackend } from '../hooks/use-backend';
@@ -94,6 +95,15 @@ export function BackendScreen({ projectId }: { projectId: string }) {
                   changes={p.changes}
                   onSubmit={p.submit}
                   onPreview={p.preview}
+                />
+              )}
+              {p.view && p.view.roles.length > 0 && (
+                <SignUpRolesCard
+                  key={p.view.revision}
+                  roles={p.view.roles}
+                  t={t}
+                  busy={p.busy || working}
+                  onSave={p.setSignUp}
                 />
               )}
               <DecisionsCard contract={contract} copy={c} />

@@ -38,13 +38,20 @@ export const BackendControlSchema = z.object({
 });
 export type BackendControl = z.infer<typeof BackendControlSchema>;
 
+/** A phase line; with `needs`, shown only when the app has one of these capabilities. */
+export const PhaseLineSchema = z.union([
+  z.string(),
+  z.object({ text: z.string(), needs: z.array(CapabilityKeySchema).min(1) }),
+]);
+export type PhaseLine = z.infer<typeof PhaseLineSchema>;
+
 export const BackendPhaseTemplateSchema = z.object({
   id: BackendPhaseIdSchema,
   title: z.string(),
   summary: z.string(),
   /** Steps; `{migration}`, `{tests}`, `{doc}`, `{openapi}` are filled with file paths. */
-  steps: z.array(z.string()).min(1),
-  done: z.array(z.string()).min(1),
+  steps: z.array(PhaseLineSchema).min(1),
+  done: z.array(PhaseLineSchema).min(1),
   /** Included only when one of these capabilities is not `none` (empty = always). */
   needs: z.array(CapabilityKeySchema).default([]),
   /** The user may skip it (deploy): the backend works without it. */

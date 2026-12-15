@@ -1,9 +1,10 @@
 import { sql } from 'drizzle-orm';
-import { Hono } from 'hono';
+import { Hono, type Context } from 'hono';
 import { createAuth, type Auth } from './auth';
 import contractJson from './contract.json' with { type: 'json' };
 import { pending, rules } from './rules';
 import { rows, type Db } from './runtime/db';
+import { addressFrom, CLIENT_ADDRESS, socketAddress, trustedHops } from './runtime/client-address';
 import { operationsRouter, type Env } from './runtime/engine';
 import type { RuntimeContract } from './runtime/types';
 
@@ -18,10 +19,26 @@ export function createApp(opts: {
   secret: string;
   baseURL: string;
   trustedOrigins?: string[];
+  /** How many reverse proxies stand in front of this server (see runtime/client-address.ts). */
+  proxyHops?: number;
+  /** Where the connection comes from; tests set it. */
+  address?: (c: Context) => string | null;
 }) {
+  const hops = opts.proxyHops ?? trustedHops();
+  const socket = opts.address ?? socketAddress;
   const auth: Auth = createAuth(opts.db, opts);
   const app = new Hono<Env>();
-  app.on(['GET', 'POST'], '/api/auth/*', (c) => auth.handler(c.req.raw));
+  app.use('*', async (c, next) => {
+    c.set('address', addressFrom(c.req.header('x-forwarded-for'), socket(c), hops));
+    await next();
+  });
+  app.on(['GET', 'POST'], '/api/auth/*', (c) => {
+    const headers = new Headers(c.req.raw.headers);
+    headers.delete(CLIENT_ADDRESS);
+    const address = c.get('address');
+    if (address) headers.set(CLIENT_ADDRESS, address);
+    return auth.handler(new Request(c.req.raw, { headers }));
+  });
   // The database must be at this contract's revision (its Go Ship ledger): never serve one revision's
   // rules over another revision's tables. Checked until it matches once, then remembered.
   let ready = false;

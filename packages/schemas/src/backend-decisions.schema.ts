@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { GrantActionSchema, PrincipalSchema } from './backend-grant.schema';
+import { RoleSignUpSchema } from './backend-sign-up.schema';
 
 /*
  * C2-E permission decisions: what a project editor sees and answers about each grant, what they
@@ -179,7 +180,8 @@ export const PermissionDecisionViewSchema = z.object({
   role: z.string().nullable(),
   /**
    * Today Go Ship's default rules do not check this role (every signed-in user acts on their own
-   * rows); once confirmed, only accounts the owner gives the role can. Sign-up never gives it.
+   * rows); once confirmed, only accounts with the role can: the owner gives it to a person, or
+   * decides once that sign-up gives it (`set_sign_up_roles`).
    */
   roleNewlyRequired: z.boolean(),
   operations: z.array(PermissionOperationSchema),
@@ -188,7 +190,7 @@ export const PermissionDecisionViewSchema = z.object({
 });
 export type PermissionDecisionView = z.infer<typeof PermissionDecisionViewSchema>;
 
-/** How a role is given to accounts: only by the project owner, outside the app. */
+/** How a role is given to accounts: only as the project owner decides, never by a request. */
 export const RoleProvisioningSchema = z.object({
   role: z.string(),
   /** operator: assigned by the owner (database / admin command); unavailable: cannot be assigned safely. */
@@ -196,6 +198,8 @@ export const RoleProvisioningSchema = z.object({
   reason: z.string(),
   /** Operations that need someone with this role. */
   operations: z.array(z.string()),
+  /** Whether a new account gets it, and whether the owner may choose that. */
+  signUp: RoleSignUpSchema,
 });
 export type RoleProvisioning = z.infer<typeof RoleProvisioningSchema>;
 

@@ -1,5 +1,5 @@
 import { sql, type SQL } from 'drizzle-orm';
-import { ident, rows } from './db';
+import { ident, rows, withUser } from './db';
 import { HttpError } from './errors';
 import type { Ctx } from './handlers';
 import { equals, scope } from './policy';
@@ -79,12 +79,13 @@ function totals(x: Ctx, a: NonNullable<ListQuery['aggregate']>, where: SQL) {
  * fixed slice and the caller's filters, then the business rule's own conditions (`where.push`).
  */
 export async function list(x: Ctx, query: Record<string, string | undefined>) {
-  const allowed = scope(x.c, x.op.entity, 'read', x.viewer);
+  const allowed = scope(x.c, x.op.entity, 'read', x.viewer, undefined, x.op);
   if (!allowed) return { items: [], nextCursor: null };
   const limit = Math.min(Math.max(Number(query.limit) || 20, 1), 100);
   const offset = Math.max(Number(query.cursor) || 0, 0);
   const q = x.op.query ?? { where: [], aggregate: null, filters: [], search: [], sort: [] };
   const { where, order } = filtersFor(x.e, q, query);
+  if (q.mine) where.push(withUser(q.mine, x.viewer.id));
   await x.rules[x.op.id]?.({
     tx: x.db,
     viewer: x.viewer,

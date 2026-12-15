@@ -155,12 +155,40 @@ function binding(c: C, v: Invariant, stack: SecurityStack, files: BackendFile[])
 }
 
 /**
+ * The confirmed requirements the app's own code must enforce on a built operation ("at most 14
+ * days", "not your own tool"): each needs its own acceptance tests, like any other agent rule.
+ */
+function requirementRules(c: C): ManifestRule[] {
+  const held = heldOperations(c);
+  const built = (id: string) => !held.has(id) && c.operations.some((o) => o.id === id);
+  return (c.requirements ?? []).flatMap((r) => {
+    const ops = r.required.filter(built);
+    return ops.length
+      ? [
+          {
+            id: r.id,
+            statement: r.checks.join('; '),
+            tag: `[${r.id}]`,
+            names: [],
+            min: 1,
+            generation: 'agent' as const,
+            reason: `requires implementation in ${ops.join(', ')}: a requirement of your confirmed spec Go Ship does not enforce; its acceptance tests are yours, named [${r.id}]`,
+          },
+        ]
+      : [];
+  });
+}
+
+/**
  * Every critical rule of the contract, as the shipped files of one stack bind it. V1: plus every
  * rule an operation requires (it refuses the operation until built), critical or not.
  */
 export function ruleBindings(c: C, stack: SecurityStack, files: BackendFile[]): ManifestRule[] {
   const required = new Set(c.operations.flatMap((o) => requiredRules(c, o)));
-  return c.invariants
-    .filter((v) => isCritical(c, v) || required.has(v))
-    .map((v) => binding(c, v, stack, files));
+  return [
+    ...c.invariants
+      .filter((v) => isCritical(c, v) || required.has(v))
+      .map((v) => binding(c, v, stack, files)),
+    ...requirementRules(c),
+  ];
 }

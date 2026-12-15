@@ -9,10 +9,14 @@ use Illuminate\Support\Facades\DB;
  * the server through an app operation — list items, a written row and its lines. V1: when a
  * table's read rules list fields, each row shows only the fields of the rules the viewer reads it
  * under (your own member row: your email; another member's row: the name only). A row the viewer
- * reads under no rule shows its id only (never more than allowed).
+ * reads under no rule shows its id only (never more than allowed). A rule made for one list (a
+ * calendar's dates) counts for that list only.
  */
 final class Visible
 {
+    /** When a row was made or changed is a detail too: shown only with every field of the row. */
+    private const AUDIT = ['created_at', 'updated_at'];
+
     /**
      * @param  array<string, mixed>  $op
      * @param  array<string, mixed>  $body
@@ -22,7 +26,7 @@ final class Visible
     {
         $list = array_key_exists('items', $body) && is_array($body['items']);
         $rows = $list ? $body['items'] : [$body];
-        $rules = [$op['entity'] => self::fieldRule($op['entity'], $viewer, $rows)];
+        $rules = [$op['entity'] => self::fieldRule($op, $op['entity'], $viewer, $rows)];
         foreach ($op['nested'] ?? [] as $n) {
             $lines = [];
             foreach ($rows as $r) {
@@ -30,7 +34,7 @@ final class Visible
                     $lines[] = $line;
                 }
             }
-            $rules[$n['entity']] = self::fieldRule($n['entity'], $viewer, $lines);
+            $rules[$n['entity']] = self::fieldRule($op, $n['entity'], $viewer, $lines);
         }
         $one = function (array $row) use ($op, $rules): array {
             $out = self::hide($op['entity'], $row, $rules[$op['entity']]);
@@ -43,7 +47,7 @@ final class Visible
             return $out;
         };
         if ($list) {
-            $body['items'] = array_map($one, $body['items']);
+            $body['items'] = Related::add($op, $viewer, array_map($one, $body['items']));
 
             return $body;
         }
@@ -54,9 +58,10 @@ final class Visible
     /**
      * Per row, the columns the viewer's read rules allow; null when no rule lists fields.
      *
+     * @param  array<string, mixed>  $op
      * @param  list<array<string, mixed>>  $rows
      */
-    private static function fieldRule(string $entity, Viewer $viewer, array $rows): ?\Closure
+    public static function fieldRule(array $op, string $entity, Viewer $viewer, array $rows): ?\Closure
     {
         $e = Contract::entity($entity);
         $listed = false;
@@ -64,7 +69,7 @@ final class Visible
         foreach (Contract::get()['policies'] as $p) {
             if ($p['entity'] === $entity && $p['action'] === 'read') {
                 $listed = $listed || isset($p['fields']);
-                if (Access::applies($p, $viewer)) {
+                if (Access::applies($p, $viewer) && Access::serves($p, $op)) {
                     $reads[] = $p;
                 }
             }
@@ -75,7 +80,7 @@ final class Visible
         $ids = array_values(array_filter(array_map(fn (array $r) => $r['id'] ?? null, $rows)));
         $own = $e['ownSql'] ? self::holding($e['table'], $ids, $e['ownSql'], $viewer) : [];
         $shop = $e['tenantSql'] ? self::holding($e['table'], $ids, $e['tenantSql'], $viewer) : [];
-        $every = array_map(fn (array $c): string => $c['column'], $e['columns']);
+        $every = [...array_map(fn (array $c): string => $c['column'], $e['columns']), ...self::AUDIT];
         $matches = function (array $p, array $row) use ($viewer, $own, $shop): bool {
             $id = (string) ($row['id'] ?? '');
             if ($p['condition'] === 'all') {
@@ -141,6 +146,11 @@ final class Visible
             $gone = ! empty($col['staffOnly']) || ($allowed !== null && ! in_array($col['column'], $allowed, true));
             if ($gone) {
                 unset($row[$col['column']]);
+            }
+        }
+        foreach (self::AUDIT as $column) {
+            if ($allowed !== null && ! in_array($column, $allowed, true)) {
+                unset($row[$column]);
             }
         }
 

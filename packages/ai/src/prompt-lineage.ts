@@ -37,6 +37,10 @@ const CONTRACT_PROMPT_LINEAGE: readonly string[] = [
   // from the prompts above stay valid — the compiler reads their entries the same way.
   '9f096b9c3a24',
   '61a5fd9df332',
+  // A query says whose rows it returns (`ownerId=me`). Drafts from the prompts above stay valid —
+  // theirs is read from what the query filters by or, failing that, from its name (for review).
+  'f52d303a08a7',
+  '91420f94d3f9',
 ];
 
 /** The current backend-contract prompt hash first, then every compatible earlier one. */

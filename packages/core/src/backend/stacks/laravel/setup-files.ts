@@ -1,4 +1,6 @@
 import type { BackendContractContent } from '@go-ship/schemas';
+import { appEnv } from '../../derive-extras';
+import { databaseUserSection } from '../database-user';
 
 /** Exact versions the runtime is tested with (ADR 003; re-verified each release). */
 export const LARAVEL_VERSIONS = {
@@ -9,9 +11,7 @@ export const LARAVEL_VERSIONS = {
 };
 
 export function laravelReadme(c: BackendContractContent): string {
-  const extra = c.environment.vars
-    .map((v) => v.name)
-    .filter((n) => !/SUPABASE|DATABASE_URL|AUTH_SECRET/.test(n));
+  const extra = appEnv(c.environment.vars);
   return [
     '# Backend (Laravel)',
     '',
@@ -32,7 +32,7 @@ export function laravelReadme(c: BackendContractContent): string {
     'DB_HOST=127.0.0.1',
     'DB_PORT=5432',
     'DB_DATABASE=app',
-    'DB_USERNAME=app',
+    'DB_USERNAME=app_user',
     'DB_PASSWORD=change-me',
     'FRONTEND_URL=http://localhost:3000',
     'SANCTUM_STATEFUL_DOMAINS=localhost:3000',
@@ -43,6 +43,13 @@ export function laravelReadme(c: BackendContractContent): string {
     '',
     '## Database',
     '`php artisan migrate` — the contract SQL is in `database/migrations/sql/`. Each file checks the Go Ship ledger (`goship_revisions`): it runs once, in order, and stops if a revision is missing. A database built before this Go Ship version: run `goship/preflight/installed.sql`, then the matching `goship/adopt/r<N>.sql`. Rollback: `php artisan migrate:rollback` (see `goship/recovery/`).',
+    '',
+    ...databaseUserSection(
+      'run `php artisan migrate` with the owner in `DB_USERNAME` and `DB_PASSWORD`',
+    ),
+    '',
+    '## Behind a proxy or load balancer',
+    "Rate limits use the address of the connection; Laravel ignores `X-Forwarded-For` unless you trust the proxy that sends it. When one stands in front of the app, name it in `bootstrap/app.php`: `$middleware->trustProxies(at: ['10.0.0.0/8'])` with the address your host documents. Never trust every address (`*`) on a server that can also be reached directly.",
     '',
     '## Test',
     "`./vendor/bin/pest --log-junit pest-results.xml` on a Postgres test database (`.env.testing`). Paste `pest-results.xml` into Go Ship's Build Check.",

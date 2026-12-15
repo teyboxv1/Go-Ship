@@ -6,7 +6,7 @@
     "steps": [
       "Copy the `server/` and `tests/` folders and `.env.example` from the Go Ship backend pack into the project, unchanged. Read `server/README.md`.",
       "Install the exact versions listed in `server/README.md` (`npm install --save-exact …`).",
-      "Create a Postgres database (Neon, Supabase Postgres or local), put its URL in `.env` as `DATABASE_URL`, set `BETTER_AUTH_SECRET` and `APP_URL`, and apply `{migration}` to it.",
+      "Create a Postgres database (Neon, Supabase Postgres or local) and apply `{migration}` to it as its owner. Then run `goship/database/app-user.sql` as the owner, and put that limited user's URL in `.env` as `DATABASE_URL`. Set `BETTER_AUTH_SECRET` and `APP_URL`.",
       "Run `npx vitest run tests`. The tests use Postgres in memory, so they work before any database exists.",
       "Do not edit `server/runtime/`, `server/contract.json`, `server/db/schema.ts` or the migration: they are generated from the Backend Contract."
     ],
@@ -35,25 +35,39 @@
   },
   {
     "id": "flows",
-    "title": "Payments, notifications and files",
-    "summary": "Server-only flows: payment webhooks, background jobs, uploads.",
+    "title": "Server-only flows",
+    "summary": "Work only the server may do for this app: what it needs of payments, background jobs, uploads and outside services.",
     "steps": [
       "Server-only operations are already routes that require the `x-internal-secret` header (`INTERNAL_SECRET`). Put each provider integration behind them.",
-      "Payments: create the payment on the server from database prices; confirm the booking or order only from the verified webhook.",
-      "Notifications and reminders: run them after the change commits (a queue or scheduled job); retry with backoff; never block the user's request on them.",
-      "Uploads: store files in object storage (S3, R2, Supabase Storage) with the size and type limits below, and serve private files with short-lived signed URLs."
+      {
+        "text": "Payments: create the payment on the server from database prices; confirm the booking or order only from the verified webhook.",
+        "needs": ["money"]
+      },
+      {
+        "text": "Notifications and reminders: run them after the change commits (a queue or scheduled job); retry with backoff; never block the user's request on them.",
+        "needs": ["jobs"]
+      },
+      {
+        "text": "Uploads: store files in object storage (S3, R2, Supabase Storage) with the size and type limits below, and serve private files with short-lived signed URLs.",
+        "needs": ["files"]
+      }
     ],
     "done": [
-      "A test payment in the provider's test mode confirms the booking/order through the webhook",
-      "Replaying the same webhook event changes nothing",
-      "A notification failure does not fail the user's action"
+      {
+        "text": "A test payment in the provider's test mode confirms the booking/order through the webhook",
+        "needs": ["money"]
+      },
+      {
+        "text": "Replaying the same webhook event changes nothing",
+        "needs": ["money"]
+      },
+      {
+        "text": "A notification failure does not fail the user's action",
+        "needs": ["jobs"]
+      },
+      "No server-only action can be called from the browser"
     ],
-    "needs": [
-      "money",
-      "jobs",
-      "files",
-      "integrations"
-    ]
+    "needs": ["money", "jobs", "files", "integrations"]
   },
   {
     "id": "hardening",
@@ -61,10 +75,13 @@
     "summary": "Rate limits, secrets, sessions, errors, personal data and backups.",
     "steps": [
       "Apply every rule below. Each one names how it is checked.",
+      "Run the app as the limited database user (`goship/database/app-user.sql`), never as the database owner or `postgres`.",
+      "Set `TRUSTED_PROXY_HOPS` to the number of proxies in front of the server (0 without one); `server/README.md` explains why.",
       "Set the environment variables below on the server only; none of them goes to the browser.",
       "With more than one server instance, move the in-memory rate limiter (`server/runtime/rate-limit.ts`) to a shared store (Redis/Upstash)."
     ],
     "done": [
+      "More than 10 wrong sign-ins in a minute from one address are refused with 429, also when the request sends a made-up `X-Forwarded-For` header",
       "Repeating the same write 40 times in a minute is refused with 429",
       "No secret appears in frontend code or in the repository",
       "Errors show short friendly messages, never raw database errors"
@@ -77,16 +94,18 @@
     "summary": "Replace the mock services with real API calls, keeping the same function names.",
     "steps": [
       "In `src/services`, replace each mock function with the real call in the adapter map below. Keep the function names and return shapes, so pages and components do not change. Send cookies (`credentials: 'include'`).",
-      "This pack is your backend, even where the frontend prompts planned another one (they were written before this step). Who makes each status move and what each call sends are in the adapter map and `goship/backend-contract.md`: where a screen differs (another person makes the move, a field is missing), change the screen, since the server refuses anything else.",
+      "The full API (every path, input, limit and status code) is in `{openapi}`.",
+      "This pack is your backend, even where the frontend prompts planned another one (they were written before this step). Who makes each status move and what each call sends, whose rows it returns and in which unit money travels are in the adapter map and `{doc}`: where a screen differs (another person makes the move, a field is missing), change the screen, since the server refuses anything else.",
       "Use Better Auth's client (`better-auth/client`) for sign-up, sign-in and sign-out.",
-      "Pass a new idempotency key (UUID) as the `Idempotency-Key` header with every booking, order or payment call and reuse it when retrying.",
-      "Map error codes to the screens' existing error states (409 = already taken, 401 = sign in, 403 = not allowed, 422 = check the form).",
+      "Pass a new idempotency key (UUID) as the `Idempotency-Key` header with each call the adapter map shows it on, and reuse it when retrying.",
+      "Map error codes to the screens' existing error states (409 = already taken or no longer possible, 401 = sign in, 403 = not allowed, 422 = check the form, 429 = wait and try again, 501 = not available yet).",
       "Every GET returns a page `{ items, nextCursor }`, filtered by the query keys listed in each call (`?id=` for one record: read `items[0]`, and show the not-found state when it is empty). A row shows only the fields its reader may see.",
       "Delete the mock data files once every service is connected."
     ],
     "done": [
       "Every journey works end to end with real data after a page refresh",
-      "Signing in as a second user shows none of the first user's records",
+      "A list named \"my …\" shows only the signed-in person's rows, checked with two accounts",
+      "Signing in as a second user shows none of the first user's private records (lists meant for everyone still show)",
       "No page imports mock data anymore"
     ],
     "needs": []
@@ -99,7 +118,7 @@
     "steps": [
       "Create a managed Postgres for production: Neon or Supabase Postgres (the database only). Copy its connection string.",
       "Pick the host: Vercel when the server lives in your Next.js app; otherwise a Node host (Railway, Render or Fly.io) that runs the Hono server.",
-      "Set the environment variables on the host, never in code: `DATABASE_URL`, `BETTER_AUTH_SECRET` (a new long random value, not the one from `.env`) and `APP_URL` (your live domain), plus any other server variables in `.env.example`.",
+      "Set the environment variables on the host, never in code: `DATABASE_URL`, `BETTER_AUTH_SECRET` (a new long random value, not the one from `.env`) `APP_URL` (your live domain), `TRUSTED_PROXY_HOPS` (usually 1 on these hosts), plus any other server variables in `.env.example`.",
       "Apply the migration to the production database once before the first deploy (`{migration}`), and again only through new migration files later.",
       "Deploy, then health check: call `GET /api/health` and expect `{ \"ok\": true }`; sign up as two users and confirm each sees only their own data; signed out, private routes return 401."
     ],

@@ -57,10 +57,20 @@ export interface Policy {
   fields?: string[];
   /** V1: an `own` rule on another person of the row (`borrower_id`), not the owner. */
   party?: string;
+  /**
+   * The only operations this read serves (a calendar that shows the dates of other people's
+   * bookings). Every other operation ignores it. Absent = every operation.
+   */
+  operations?: string[];
 }
 
 /** What a list filters on: always `where`; `filters` / `q` / `sort` from the query string. */
 export interface ListQuery {
+  /**
+   * The list is about the signed-in person ("my tools"): SQL true for their own rows, with
+   * `{{user}}` as their id. It applies on top of the read rules, whatever else they may read.
+   */
+  mine?: string;
   where: { column: string; value: string }[];
   /** Totals instead of rows (a dashboard): one row per group with count and sums. */
   aggregate: { sum: string[]; count: boolean; group: string[] } | null;
@@ -98,6 +108,13 @@ export interface Operation {
   links: { entity: string; column: string; target: string }[];
   /** Lists only. */
   query: ListQuery | null;
+  /**
+   * Lists only: the list returns the signed-in person's rows, and these columns hold their id
+   * (empty: the table's ownership path). The server filters with `query.mine`, made from it.
+   */
+  ownRows?: string[];
+  /** Lists only: the names shown for linked rows (`owner_name` through `owner_id`). */
+  related?: { key: string; column: string; entity: string; field: string }[];
   idempotent: boolean;
   rateClass: 'auth' | 'write' | 'search' | 'default';
   pagination: 'cursor' | 'none';
@@ -118,6 +135,8 @@ export interface RuntimeContract {
   guestAllowed: boolean;
   entities: Record<string, Entity>;
   policies: Policy[];
+  /** The roles a new account gets (decided by the project owner); absent: none. */
+  signUpRoles?: string[];
   /** C3-C1: capacity and derived rules the database enforces by trigger (tests read them). */
   rules?: TriggerRules;
   operations: Operation[];

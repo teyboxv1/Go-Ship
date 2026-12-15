@@ -14,9 +14,13 @@ final class GoShip
 {
     private static int $counter = 0;
 
+    /** A user with no role (sign-up may give some, RegistrationTest checks that): each test gives its own. */
     public static function user(string $email): User
     {
-        return User::create(['name' => 'Test user', 'email' => $email, 'password' => 'password-123']);
+        $user = User::create(['name' => 'Test user', 'email' => $email, 'password' => 'password-123']);
+        DB::table('user_roles')->where('user_id', $user->id)->delete();
+
+        return $user;
     }
 
     /** @return list<string> */
@@ -117,16 +121,49 @@ final class GoShip
         return str_replace(':id', $id, $op['path']);
     }
 
-    /** V1 (C5): someone may read every row of the entity (a directory of names). */
-    public static function everyRowRead(string $entity): bool
+    /**
+     * The rules that show this list everyone's rows (a directory of names, a public catalog). A
+     * rule made for another list (a calendar's dates) is not one: this list must still refuse them.
+     * Worked out here from the contract, never with the server's own code: a mistake there must fail.
+     *
+     * @param  array<string, mixed>  $op
+     * @return list<array<string, mixed>>
+     */
+    public static function everyRowRead(array $op): array
     {
+        return array_values(array_filter(
+            Contract::get()['policies'],
+            fn (array $p): bool => $p['entity'] === $op['entity'] && $p['action'] === 'read'
+                && $p['condition'] === 'all' && (! isset($p['operations']) || in_array($op['id'], $p['operations'], true)),
+        ));
+    }
+
+    /**
+     * A list of the person's own rows: the contract says so (`ownRows`, read here apart from the
+     * SQL the server filters with), or no rule shows it anyone else's.
+     *
+     * @param  array<string, mixed>  $op
+     */
+    public static function ownList(array $op): bool
+    {
+        return isset($op['ownRows']) || (self::ownRead($op['entity']) && self::everyRowRead($op) === []);
+    }
+
+    /**
+     * A peer's rows any broad read of the table could show: an ordinary row and each fixed slice.
+     *
+     * @return list<array<string, mixed>>
+     */
+    public static function broadSlices(string $entity): array
+    {
+        $slices = [[]];
         foreach (Contract::get()['policies'] as $p) {
-            if ($p['entity'] === $entity && $p['action'] === 'read' && $p['condition'] === 'all') {
-                return true;
+            if ($p['entity'] === $entity && $p['action'] === 'read' && $p['condition'] === 'all' && ! empty($p['where'])) {
+                $slices[] = array_column($p['where'], 'value', 'column');
             }
         }
 
-        return false;
+        return $slices;
     }
 
     /**

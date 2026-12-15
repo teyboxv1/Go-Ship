@@ -21,37 +21,45 @@ interface DraftOp {
 const LIMITED =
   /^\s*(\w+)\s*:\s*returns only\s+([\w\s,]+?)\s+of\s+(\w+)(?:\s+where\s+(\w+)\s+in\s+([\w,|\s]+?))?(?:\s+for\b.*)?\s*$/i;
 
+const split = (s: string, by: RegExp) =>
+  s
+    .split(by)
+    .map((x) => x.trim())
+    .filter(Boolean);
+
+/** `op: returns only f1,f2 of Entity where field in a,b`, parsed; null for any other spec. */
+export function limitedRead(spec: string) {
+  const m = LIMITED.exec(spec);
+  if (!m) return null;
+  return {
+    operation: m[1]!,
+    fields: split(m[2]!, /,/),
+    entity: m[3]!,
+    where: m[4] ? { field: m[4], values: split(m[5]!, /[,|]/) } : null,
+  };
+}
+
 /** Read permissions to propose for queries whose rule shows only some fields of others' rows. */
 export function limitedReads(rules: DraftRule[], ops: DraftOp[]): DraftPermission[] {
   return rules.flatMap((r) => {
-    const m = r.kind === 'service' && r.spec ? LIMITED.exec(r.spec) : null;
-    const op = m && ops.find((o) => o.name === m[1]);
+    const m = r.kind === 'service' && r.spec ? limitedRead(r.spec) : null;
+    const op = m && ops.find((o) => o.name === m.operation);
     if (!m || !op) return [];
-    const fields = m[2]!
-      .split(',')
-      .map((s) => s.trim())
-      .filter(Boolean)
-      .join(', ');
-    const slice = m[4]
-      ? `${m[4]}=${m[5]!
-          .split(/[,|]/)
-          .map((s) => s.trim())
-          .filter(Boolean)
-          .join('|')}`
-      : '';
+    const fields = m.fields.join(', ');
+    const slice = m.where ? `${m.where.field}=${m.where.values.join('|')}` : '';
     return op.roles
       .split(',')
       .map((s) => s.trim())
       .filter((role) => role && role !== 'server')
       .map((role) => ({
         role,
-        entity: m[3]!,
+        entity: m.entity,
         actions: 'read',
         scope: 'all' as const,
         via: '',
         fields,
         where: slice,
-        reason: `${op.name} shows only ${fields} of other people's ${m[3]} rows (${r.rule}), never who they belong to.`,
+        reason: `${op.name} shows only ${fields} of other people's ${m.entity} rows (${r.rule}), never who they belong to.`,
         critical: true,
       }));
   });

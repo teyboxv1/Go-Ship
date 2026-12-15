@@ -97,6 +97,12 @@ export const backendApi = {
       method: 'POST',
       body: JSON.stringify({ revision, decisions }),
     }),
+  /** The roles every new account gets (the owner read what they allow). */
+  setSignUpRoles: (id: string, revision: number, roles: string[]) =>
+    request<BackendDecisionsView & { changed: boolean }>(`${base(id)}/sign-up-roles`, {
+      method: 'POST',
+      body: JSON.stringify({ revision, roles, acknowledge: true }),
+    }),
   checks: (id: string) =>
     request<{ checks: BackendCheck[]; lastPassedPhase: number }>(
       `/api/projects/${encodeURIComponent(id)}/backend-checks`,

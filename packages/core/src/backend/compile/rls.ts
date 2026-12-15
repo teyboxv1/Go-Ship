@@ -9,6 +9,8 @@ import { hiddenColumns, writableColumns } from './grant-columns';
 import { HAS_ROLE, noTableDdl, tenantSql } from './helpers-sql';
 import { serverControlledColumns } from './invariants/server-columns';
 import { linkCheckSql, withLinkCheck } from './linked-rows';
+import { SUPABASE_IDENTITY } from './identity';
+import { signUpRolesSql } from './sign-up-sql';
 import { lit, q } from './sql';
 import { ownExpr } from './own-expr';
 import { ownerHelpersSql, policyOwnExpr } from './owner-helpers';
@@ -196,6 +198,7 @@ export function accessSql(c: C): string {
     'grant usage on schema public to anon, authenticated;',
     ...(c.roles.length || tenant ? [HAS_ROLE] : []),
     ...(tenant ? [tenantSql(tenant)] : []),
+    ...(c.signUp ? [signUpRolesSql(c, SUPABASE_IDENTITY)] : []),
     ...ownerHelpersSql(c),
     ...c.entities.flatMap((e) => [
       grantsFor(c, e),

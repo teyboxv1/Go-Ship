@@ -4,7 +4,18 @@ import { inputColumns } from '../compile/rpc-parts';
 import { snake } from '../names';
 import { fieldSchema } from './json-schema';
 import { listPage, listParams } from './list-params';
+import {
+  ownServer,
+  serverBody,
+  serverResponses,
+  serverItem,
+  serverRow,
+  serverSecurity,
+} from './openapi-server';
+import { serverRoutes } from './openapi-account';
+import { parameters } from './openapi-params';
 import { opRoute } from './routes';
+import { runtimeContract } from '../stacks/typescript/runtime-contract';
 
 type C = BackendContractContent;
 type Json = Record<string, unknown>;
@@ -79,45 +90,6 @@ function route(c: C, op: Operation, e: ContractEntity) {
   return { path: r.openapi, method: r.method.toLowerCase() };
 }
 
-function parameters(op: Operation, path: string, method: string): Json[] {
-  const out: Json[] = [];
-  if (path.includes('{id}'))
-    out.push({
-      name: 'id',
-      in: 'path',
-      required: true,
-      schema: { type: 'string', format: 'uuid' },
-    });
-  if (op.transport === 'table' && method === 'patch')
-    out.push({
-      name: 'id',
-      in: 'query',
-      required: false,
-      description: 'PostgREST filter, e.g. eq.<uuid>',
-      schema: { type: 'string' },
-    });
-  if (op.pagination === 'cursor') {
-    out.push({
-      name: 'limit',
-      in: 'query',
-      schema: { type: 'integer', minimum: 1, maximum: 100, default: 20 },
-    });
-    out.push(
-      op.transport === 'table'
-        ? { name: 'offset', in: 'query', schema: { type: 'integer', minimum: 0 } }
-        : { name: 'cursor', in: 'query', schema: { type: 'string' } },
-    );
-  }
-  if (op.idempotent && op.kind === 'command' && op.transport !== 'rpc')
-    out.push({
-      name: 'Idempotency-Key',
-      in: 'header',
-      required: true,
-      schema: { type: 'string', format: 'uuid' },
-    });
-  return out;
-}
-
 /**
  * OpenAPI 3.1 for every operation the frontend may call. Internal operations (webhooks, jobs)
  * are left out on purpose: the browser must never call them. `x-go-ship-*` fields trace each
@@ -127,25 +99,30 @@ export function compileOpenApi(c: C, projectName: string, revision = 1): Json {
   const paths: Record<string, Json> = {};
   const schemas: Json = {};
   const rpcNames = new Set(compileRpcs(c).map((r) => r.operation));
-  for (const e of c.entities) schemas[e.name] = readModel(e);
+  const own = ownServer(c);
+  const served = new Map(own ? runtimeContract(c).operations.map((o) => [o.id, o]) : []);
+  for (const e of c.entities) schemas[e.name] = own ? serverRow(c, e) : readModel(e);
   for (const op of c.operations.filter((o) => o.exposure !== 'internal')) {
     const e = c.entities.find((x) => x.name === op.entities[0]);
     if (!e) continue;
     const { path, method } = route(c, op, e);
     const list = op.kind === 'query' && op.pagination === 'cursor';
+    const rc = served.get(op.id);
     const body =
       op.kind === 'command'
-        ? op.transport === 'rpc'
-          ? {
-              type: 'object',
-              additionalProperties: false,
-              required: ['payload'],
-              properties: {
-                payload: inputModel(e, op),
-                idempotency_key: { type: ['string', 'null'] },
-              },
-            }
-          : inputModel(e, op)
+        ? rc
+          ? serverBody(c, e, op, rc)
+          : op.transport === 'rpc'
+            ? {
+                type: 'object',
+                additionalProperties: false,
+                required: ['payload'],
+                properties: {
+                  payload: inputModel(e, op),
+                  idempotency_key: { type: ['string', 'null'] },
+                },
+              }
+            : inputModel(e, op)
         : undefined;
     if (body) schemas[`${op.id[0]!.toUpperCase()}${op.id.slice(1)}Input`] = body;
     paths[path] = {
@@ -154,9 +131,15 @@ export function compileOpenApi(c: C, projectName: string, revision = 1): Json {
         operationId: op.id,
         summary: op.source,
         tags: [e.name],
-        security: op.exposure === 'public' ? [{ apikey: [] }] : [{ apikey: [], bearerAuth: [] }],
+        security: own
+          ? op.exposure === 'public'
+            ? []
+            : [{ session: [] }]
+          : op.exposure === 'public'
+            ? [{ apikey: [] }]
+            : [{ apikey: [], bearerAuth: [] }],
         parameters: [
-          ...parameters(op, path, method),
+          ...parameters(c, op, path, method),
           ...(op.kind === 'query' && op.transport === 'http' ? listParams(c, op, e) : []),
         ],
         ...(body
@@ -171,7 +154,11 @@ export function compileOpenApi(c: C, projectName: string, revision = 1): Json {
               },
             }
           : {}),
-        responses: responses(op, e.name, list),
+        responses: rc
+          ? serverResponses(c, op, rc, {
+              schema: op.kind === 'query' ? listPage(serverItem(c, op, ref(e.name))) : ref(e.name),
+            })
+          : responses(op, e.name, list),
         'x-go-ship-source': op.source,
         'x-go-ship-rate-class': op.rateClass,
         'x-go-ship-idempotent': op.idempotent,
@@ -179,6 +166,8 @@ export function compileOpenApi(c: C, projectName: string, revision = 1): Json {
       },
     };
   }
+  // With every action held there is nothing to sign in for yet.
+  if (own && c.operations.length) Object.assign(paths, serverRoutes(c));
   schemas.Error = {
     type: 'object',
     required: ['code', 'message'],
@@ -198,10 +187,12 @@ export function compileOpenApi(c: C, projectName: string, revision = 1): Json {
       responses: {
         Error: { description: 'Error', content: { 'application/json': { schema: ref('Error') } } },
       },
-      securitySchemes: {
-        apikey: { type: 'apiKey', in: 'header', name: 'apikey' },
-        bearerAuth: { type: 'http', scheme: 'bearer', bearerFormat: 'JWT' },
-      },
+      securitySchemes: own
+        ? serverSecurity(c)
+        : {
+            apikey: { type: 'apiKey', in: 'header', name: 'apikey' },
+            bearerAuth: { type: 'http', scheme: 'bearer', bearerFormat: 'JWT' },
+          },
     },
   };
 }

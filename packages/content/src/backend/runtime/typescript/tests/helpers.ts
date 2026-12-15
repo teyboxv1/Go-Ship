@@ -10,11 +10,17 @@ export { openDatabase, type RawDb } from './database';
 export const ORIGIN = 'http://localhost:3000';
 export const SECRET = 'test-secret-'.padEnd(48, 'x');
 
+const dbOf = new WeakMap<object, Db>();
+
 /** A fresh database with the migrations applied, and the API on top. */
 export async function setup() {
   const { raw, db } = await openDatabase();
   const close = raw.close;
-  const { app } = createApp({ db, secret: SECRET, baseURL: ORIGIN });
+  // Each request comes from its own address, so the rate limits (tested apart) never interfere.
+  let n = 0;
+  const address = () => `10.${(n >> 16) & 255}.${(n >> 8) & 255}.${n++ & 255}`;
+  const { app } = createApp({ db, secret: SECRET, baseURL: ORIGIN, proxyHops: 0, address });
+  dbOf.set(app, db);
   return { app, db, close };
 }
 
@@ -68,15 +74,27 @@ function parseBody(text: string): unknown {
   }
 }
 
-/** Signs a user up and returns their id and session cookie. */
-export async function signUp(app: App, email: string) {
+/**
+ * A new account through the real sign-up. The roles sign-up gives (the owner's decision) are taken
+ * away again, so each case gives its users exactly the roles it is about; the sign-up cases
+ * (`keepRoles`) look at what a real new account has.
+ */
+export async function signUp(app: App, email: string, keepRoles = false, extra: Row = {}) {
   const res = await app.request(ORIGIN + '/api/auth/sign-up/email', {
     method: 'POST',
     headers: { origin: ORIGIN, 'content-type': 'application/json' },
-    body: JSON.stringify({ email, password: 'test-password-123', name: email.split('@')[0] }),
+    body: JSON.stringify({
+      email,
+      password: 'test-password-123',
+      name: email.split('@')[0],
+      ...extra,
+    }),
   });
   if (res.status !== 200) throw new Error('sign-up failed: ' + (await res.text()));
   const body = (await res.json()) as { user: { id: string } };
+  const db = dbOf.get(app);
+  if (db && !keepRoles)
+    await rows(db, sql`delete from user_roles where user_id = ${body.user.id}::uuid`);
   return { id: body.user.id, cookie: (res.headers.get('set-cookie') ?? '').split(';')[0]! };
 }
 

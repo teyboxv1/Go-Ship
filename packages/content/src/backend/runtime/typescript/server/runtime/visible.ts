@@ -1,14 +1,19 @@
 import { sql } from 'drizzle-orm';
 import { ident, rows, withUser, type Db, type Row } from './db';
-import { applies } from './policy';
+import { applies, serves } from './policy';
+import { addRelated } from './related';
 import type { Operation, Policy, RuntimeContract, Viewer } from './types';
 
 /*
  * What a response may show. Staff-only columns (cost price, margin) never leave the server through
  * an app operation. V1: when a table's read rules list fields, each row shows only the fields of
  * the rules the viewer reads it under (your own member row: your email; another member's row: the
- * name only). A row the viewer reads under no rule shows its id only (never more than allowed).
+ * name only). A rule made for one list (a calendar's dates) counts for that list only. A row the
+ * viewer reads under no rule shows its id only (never more than allowed).
  */
+
+/** When a row was made or changed is a detail too: shown only with every field of the row. */
+const AUDIT = ['created_at', 'updated_at'];
 
 type Seen = (entity: string, row: Row) => Row;
 
@@ -35,23 +40,24 @@ async function holding(db: Db, table: string, ids: string[], cond: string, viewe
 }
 
 /** Per row, the columns the viewer's read rules allow; null when no rule lists fields. */
-async function fieldRule(
+export async function fieldRule(
   c: RuntimeContract,
   db: Db,
+  op: Operation,
   viewer: Viewer,
   entity: string,
   all: Row[],
 ): Promise<((row: Row) => Set<string>) | null> {
   const e = c.entities[entity];
   const reads = c.policies.filter(
-    (p) => p.entity === entity && p.action === 'read' && applies(c, p, viewer),
+    (p) => p.entity === entity && p.action === 'read' && applies(c, p, viewer) && serves(p, op),
   );
   if (!e || !c.policies.some((p) => p.entity === entity && p.action === 'read' && p.fields))
     return null;
   const ids = all.map((r) => String(r.id));
   const own = e.ownSql ? await holding(db, e.table, ids, e.ownSql, viewer) : new Set<string>();
   const shop = e.tenantSql ? await holding(db, e.table, ids, e.tenantSql, viewer) : new Set();
-  const every = e.columns.map((col) => col.column);
+  const every = [...e.columns.map((col) => col.column), ...AUDIT];
   const matches = (p: Policy, row: Row) => {
     const id = String(row.id);
     if (p.condition === 'all') return p.where.every((w) => String(row[w.column]) === w.value);
@@ -65,15 +71,18 @@ async function fieldRule(
 
 async function seen(c: RuntimeContract, db: Db, op: Operation, viewer: Viewer, all: Row[]) {
   const rules = new Map<string, ((row: Row) => Set<string>) | null>();
-  rules.set(op.entity, await fieldRule(c, db, viewer, op.entity, all));
+  rules.set(op.entity, await fieldRule(c, db, op, viewer, op.entity, all));
   for (const n of op.nested) {
     const lines = all.flatMap((r) => (Array.isArray(r[n.key]) ? (r[n.key] as Row[]) : []));
-    rules.set(n.entity, await fieldRule(c, db, viewer, n.entity, lines));
+    rules.set(n.entity, await fieldRule(c, db, op, viewer, n.entity, lines));
   }
   const show: Seen = (entity, row) => {
     const out = hide(c, entity, row);
     const allowed = rules.get(entity)?.(row);
-    const columns = new Set(c.entities[entity]?.columns.map((col) => col.column));
+    const columns = new Set([
+      ...(c.entities[entity]?.columns.map((x) => x.column) ?? []),
+      ...AUDIT,
+    ]);
     if (allowed)
       for (const k of Object.keys(out)) if (columns.has(k) && !allowed.has(k)) delete out[k];
     return out;
@@ -109,7 +118,9 @@ export async function visible(
   };
   if (isList) {
     const b = body as { items: Row[]; nextCursor: string | null };
-    return { ...b, items: b.items.map(one) };
+    const items = b.items.map(one);
+    await addRelated(c, db, op, viewer, items);
+    return { ...b, items };
   }
   return all.length ? one(all[0]!) : body;
 }

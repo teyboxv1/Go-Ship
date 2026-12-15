@@ -200,7 +200,7 @@ export function contractDoc(
     '## Frontend adapters',
     table(
       ['Service file', 'Function', 'Real call'],
-      adapterMap(c).map((a) => [a.file, a.fn, `\`${a.call}\``]),
+      adapterMap(c).map((a) => [a.file, a.fn, `\`${a.call}\`${a.note ? ` — ${a.note}` : ''}`]),
     ),
     '',
     '## Security controls',

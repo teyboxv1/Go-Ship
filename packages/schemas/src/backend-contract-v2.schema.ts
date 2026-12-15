@@ -51,6 +51,13 @@ export const OperationSchema = OperationV1Schema.extend({
   effect: OperationEffectSchema,
   effectSource: EffectSourceSchema,
   target: EntityRefSchema,
+  /**
+   * A query that returns only the signed-in person's own rows, whatever else they may read:
+   * the columns that hold their id (any of them; `[]` = the table's ownership path), and where
+   * that comes from. The servers read this, never the operation's name. Absent = the confirmed
+   * permissions alone decide.
+   */
+  ownRows: z.object({ columns: z.array(z.string()), source: EffectSourceSchema }).optional(),
   /** Conditions checked before the effect (C3). Always empty in v2. */
   preconditions: z.array(z.never()).max(0).default([]),
 });

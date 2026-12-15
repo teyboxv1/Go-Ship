@@ -8,6 +8,8 @@ import {
   forgeableOwner,
   moveShapes,
   openRead,
+  ownMove,
+  ownRowsOnly,
   shopLink,
   tenantKey,
 } from './runtime-shapes';
@@ -74,7 +76,8 @@ export function runtimeTests(c: C, k: PlannedCase): string[] | string {
   const ownRows = rt.policies.some(
     (p) => p.entity === op.entity && p.action === 'read' && p.condition === 'own',
   );
-  const roleOwnList = op.kind === 'list' && owned && staffOnly && !e.tenantSql && ownRows;
+  const roleOwnList =
+    op.kind === 'list' && owned && staffOnly && !e.tenantSql && ownRows && ownRowsOnly(rt, op);
   const ownList = "a role holder sees its own rows, never another user's";
   const todo = op.kind === 'create' && unfilled(rt, op).length > 0;
   const { move, frozen, sameShopCreate, peerMove } = moveShapes(rt, op);
@@ -101,7 +104,7 @@ export function runtimeTests(c: C, k: PlannedCase): string[] | string {
       if (op.kind === 'update' && shopKey) return named(isolation);
       if (selfMove) return named(ownerMove);
       if (op.kind === 'transition' && staffOnly)
-        return named('lets staff make the move, and refuses others (403)');
+        return named(!ownMove(rt, op) && 'lets staff make the move, and refuses others (403)');
       return named();
     case 'signed-out':
       return named(
@@ -119,13 +122,19 @@ export function runtimeTests(c: C, k: PlannedCase): string[] | string {
       if (op.kind === 'list' && !staffOnly && k.expect === 'allow' && openRead(rt, op, 'signed-in'))
         return named('a signed-in user without a role sees the rows open to every user');
       if (op.kind === 'transition' && staffOnly)
-        return named('lets staff make the move, and refuses others (403)');
+        return named(
+          ownMove(rt, op)
+            ? 'refuses moves by someone who may not make them'
+            : 'lets staff make the move, and refuses others (403)',
+        );
       return named();
     case 'other-owner':
       if (roleOwnList && k.expect === 'deny') return named(ownList);
       if (forgeableOwner(op, e) && k.expect === 'deny')
         return named('never creates a row owned by another user');
       if (op.kind === 'list' && viaLink && k.expect === 'allow') return named(linkedShop);
+      if (op.kind === 'transition' && staffOnly && ownMove(rt, op) && k.expect === 'deny')
+        return named('a role holder who is not on the row cannot make the move');
       if (staffOnly) return named();
       if (op.kind === 'list' && owned) return named("a user never sees another user's rows");
       if (op.kind === 'update' && owned)

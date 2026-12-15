@@ -4,6 +4,8 @@ import { camel, snake } from '../../names';
 import { ownerColumn } from '../../resolve';
 import { triggerFills } from '../../compile/invariants/fills';
 import { listRule, writeRule } from './rule-templates';
+import { appEnv } from '../../derive-extras';
+import { databaseUserSection } from '../database-user';
 import { runtimeContract } from './runtime-contract';
 
 const kebab = (s: string) => snake(s).replace(/_/g, '-');
@@ -106,15 +108,28 @@ export function ruleFiles(c: BackendContractContent) {
 }
 
 export function envExample(c: BackendContractContent): string {
-  const extra = c.environment.vars.filter((v) => !/SUPABASE|DATABASE_URL|AUTH_SECRET/.test(v.name));
+  const extra = appEnv(c.environment.vars);
+  // The address people open: Vite's dev server passes /api on to the API (server/README.md).
+  const app = c.variant === 'next' ? 'http://localhost:3000' : 'http://localhost:5173';
   return [
     '# Server environment (never commit real values).',
-    'DATABASE_URL=postgres://user:password@host:5432/app',
+    '# The limited user the app connects as (goship/database/app-user.sql), never the database owner.',
+    'DATABASE_URL=postgres://app_user:password@127.0.0.1:5432/app',
     'BETTER_AUTH_SECRET=change-me-to-a-long-random-string',
-    'APP_URL=http://localhost:3000',
-    'TRUSTED_ORIGINS=http://localhost:3000',
+    '# The address people open in the browser.',
+    `APP_URL=${app}`,
+    `TRUSTED_ORIGINS=${app}`,
+    ...(c.variant === 'next'
+      ? []
+      : [
+          '# The API itself. HOST=0.0.0.0 only where a host or container needs it.',
+          'PORT=8787',
+          'HOST=127.0.0.1',
+        ]),
+    '# How many reverse proxies stand in front of the server: 0 on your computer, 1 behind one host or CDN.',
+    'TRUSTED_PROXY_HOPS=0',
     'INTERNAL_SECRET=change-me-for-server-only-calls',
-    ...extra.map((v) => `${v.name}=`),
+    ...extra.map((n) => `${n}=`),
     '# Tests use Postgres in memory by default; set this to run them on a real test database:',
     '# TEST_DATABASE_URL=postgres://user:password@localhost:5432/app_test',
     '',
@@ -145,7 +160,12 @@ export function serverReadme(variant: 'next' | 'hono'): string {
     '## Run',
     variant === 'next'
       ? 'The API runs inside your Next.js app at `/api/*` (`src/app/api/[[...route]]/route.ts`).'
-      : 'Start the API with `npx tsx server/index.ts` (port 8787); point the frontend at it.',
+      : "Start the API with `npx tsx --env-file=.env server/index.ts` (it does not read `.env` by itself). It listens on `127.0.0.1:8787`. In `vite.config.ts` pass the API on, so the browser sees one address and the session cookie works: `server: { proxy: { '/api': 'http://127.0.0.1:8787' } }`. `APP_URL` is the address people open (`http://localhost:5173` with Vite).",
+    '',
+    ...databaseUserSection('apply the migrations with `psql` as the owner'),
+    '',
+    '## Rate limits and proxies',
+    "Sign-in and sign-up allow 10 tries a minute from one address, in development too. The address is the connection's own; a `X-Forwarded-For` header counts only for the number of proxies in `TRUSTED_PROXY_HOPS` (0: none; 1: one host or CDN in front, such as Vercel, Railway or nginx). With 0 behind a proxy every visitor shares one limit; with a number too high a visitor can forge an address. Limits are kept in memory: with several servers use a shared store.",
     '',
     '## Test',
     '`npx vitest run tests` — runs on Postgres in memory; set `TEST_DATABASE_URL` for a real test database.',

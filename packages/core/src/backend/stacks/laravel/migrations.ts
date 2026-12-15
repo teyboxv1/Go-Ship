@@ -1,6 +1,7 @@
 import type { BackendContractContent } from '@go-ship/schemas';
 import type { BackendFile } from '../../compile';
 import { OWN_SERVER_IDENTITY } from '../../compile/identity';
+import { signUpRolesSql } from '../../compile/sign-up-sql';
 import { schemaSql } from '../../compile/sql';
 import { migrationFiles } from '../../migrate/chain';
 import type { StackSql } from '../../migrate/types';
@@ -17,6 +18,7 @@ export function laravelSql(c: BackendContractContent): string {
   return [
     schemaSql(c, OWN_SERVER_IDENTITY),
     SERVER_SQL,
+    ...(c.signUp ? [signUpRolesSql(c, OWN_SERVER_IDENTITY)] : []),
     ...(tenant ? [tenantMembersSql(tenant)] : []),
   ].join('\n\n');
 }

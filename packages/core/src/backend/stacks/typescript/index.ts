@@ -2,6 +2,7 @@ import { adapterMap } from '../../api/adapter-map';
 import { connectProbes } from '../../check/probes-later';
 import { phaseLines } from '../../pack/phase-lines';
 import type { StackEmitter } from '../types';
+import { databaseUserFile } from '../database-user';
 import { dbRuleSuiteFiles } from '../db-rule-suite';
 import { envExample, NEXT_ROUTE, ruleFiles, serverReadme } from './files';
 import { migrationFiles } from '../../migrate/chain';
@@ -42,6 +43,7 @@ export const typescriptEmitter: StackEmitter = {
       ...ruleFiles(c),
       ...runtime,
       ...suite,
+      databaseUserFile(),
       { path: '.env.example', content: envExample(c) },
       { path: 'server/README.md', content: serverReadme(variant) },
       ...(variant === 'next'
