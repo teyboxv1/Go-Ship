@@ -1,5 +1,6 @@
 import type {
   BackendContractContent,
+  ContractEntity,
   Invariant,
   Operation,
   Policy,
@@ -8,7 +9,7 @@ import type {
 import { resolveEntity, resolveLocation } from '../resolve';
 import { requiredRules, stubbable } from './agent';
 import { databaseRule, locationOps } from './critical';
-import { sliceAllowed, type visibilityRules } from './visibility';
+import { sliceAllowed, type VisibilityRule, type visibilityRules } from './visibility';
 
 /*
  * C2 remediation: business rules an operation depends on that nothing Go Ship generates enforces
@@ -88,10 +89,25 @@ export const ruleHoldFinding = (op: string, rules: Invariant[]): ValidationFindi
 export function widerThanVisibility(
   policies: Policy[],
   visibility: ReturnType<typeof visibilityRules>,
+  entities: ContractEntity[] = [],
 ): Invariant[] {
   return policies.flatMap((p) => {
     if (p.action !== 'read' || p.condition !== 'all') return [];
-    const broken = sliceAllowed(visibility.get(p.entity) ?? [], p.where);
-    return broken ? [broken.rule] : [];
+    return (visibility.get(p.entity) ?? [])
+      .filter((r) => sliceAllowed([r], p.where) && !anonymous(entities, p, r))
+      .map((r) => r.rule);
+  });
+}
+
+/**
+ * V1 (C5): a read the owner confirmed that shows nothing of whose rows they are (an availability
+ * calendar's dates): none of the columns the rule names, no personal data, no link to a row.
+ */
+function anonymous(entities: ContractEntity[], p: Policy, r: VisibilityRule): boolean {
+  const e = entities.find((x) => x.name === p.entity);
+  if (!e || !p.fields?.length || !r.columns.length) return false;
+  return p.fields.every((col) => {
+    const f = e.fields.find((x) => x.column === col);
+    return !!f && !r.columns.includes(col) && !f.pii && !f.staffOnly && f.type !== 'ref';
   });
 }

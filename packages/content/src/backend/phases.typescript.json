@@ -77,6 +77,7 @@
     "summary": "Replace the mock services with real API calls, keeping the same function names.",
     "steps": [
       "In `src/services`, replace each mock function with the real call in the adapter map below. Keep the function names and return shapes, so pages and components do not change. Send cookies (`credentials: 'include'`).",
+      "This pack is your backend, even where the frontend prompts planned another one (they were written before this step). Who makes each status move and what each call sends are in the adapter map and `goship/backend-contract.md`: where a screen differs (another person makes the move, a field is missing), change the screen, since the server refuses anything else.",
       "Use Better Auth's client (`better-auth/client`) for sign-up, sign-in and sign-out.",
       "Pass a new idempotency key (UUID) as the `Idempotency-Key` header with every booking, order or payment call and reuse it when retrying.",
       "Map error codes to the screens' existing error states (409 = already taken, 401 = sign in, 403 = not allowed, 422 = check the form).",

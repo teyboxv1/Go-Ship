@@ -136,7 +136,7 @@ export function activateGrants(c: C, earlier: C[] = []): C {
     const rules = [
       ...new Set([
         ...unenforcedFor(c, o),
-        ...widerThanVisibility(policiesOf(c, active.get(o.id) ?? []), visibility),
+        ...widerThanVisibility(policiesOf(c, active.get(o.id) ?? []), visibility, c.entities),
       ]),
     ];
     return rules.length && (active.has(o.id) || heldToday.has(o.id))
@@ -197,4 +197,3 @@ export function activateGrants(c: C, earlier: C[] = []): C {
     return { ...c, policies, validation, grantActivated };
   }
 }
-

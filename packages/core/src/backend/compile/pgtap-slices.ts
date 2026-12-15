@@ -1,5 +1,5 @@
 import type { BackendContractContent, ContractEntity } from '@go-ship/schemas';
-import { asUser, copyRow, rowId } from './pgtap-fixtures';
+import { apart, asUser, copyRow, rowId } from './pgtap-fixtures';
 import { lit, q } from './sql';
 
 /* pgTAP for policy slices: guests see published rows only, never the drafts. */
@@ -37,7 +37,9 @@ function sliced(c: C, ordered: ContractEntity[]) {
 /** Setup: one copy of each sliced fixture row that falls outside the slice (a draft). */
 export function hiddenRows(c: C, ordered: ContractEntity[], ids: Map<string, string>): string[] {
   return sliced(c, ordered).map(
-    (x) => `${copyRow(x.e, ids.get(x.e.name)!, hiddenId(ordered, x.e), { [x.column]: x.value })};`,
+    // V1 (C5): the copy keeps clear of a no-overlap rule (a pending booking on the same dates).
+    (x) =>
+      `${copyRow(x.e, ids.get(x.e.name)!, hiddenId(ordered, x.e), { ...apart(x.e, 800), [x.column]: x.value })};`,
   );
 }
 

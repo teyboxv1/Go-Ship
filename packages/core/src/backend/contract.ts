@@ -27,6 +27,7 @@ import {
   detectCurrency,
 } from './integrity/apply';
 import { grantsFromDraft } from './grants/from-draft';
+import { limitedReads } from './grants/limited-reads';
 import { ownerPath } from './resolve';
 import { needsIdempotency, transportFor } from './transport';
 
@@ -102,7 +103,11 @@ export function compileContract(i: CompileInput): BackendContractContent {
   const integrations = deriveIntegrations(i.caps);
 
   // C2-A: the draft's permission lines become grant proposals (data only; policies decide access).
-  const permitted = grantsFromDraft({ entities, roles, stateMachines }, i.draft.permissions ?? []);
+  // V1 (C5): plus the field-limited reads a query's rule needs (proposed, for the owner to decide).
+  const permitted = grantsFromDraft({ entities, roles, stateMachines }, [
+    ...(i.draft.permissions ?? []),
+    ...limitedReads(i.draft.invariants, i.draft.operations),
+  ]);
   issues.push(...permitted.issues);
   return {
     version: 4,

@@ -4,6 +4,7 @@ import { fillHint } from '../typescript/rule-templates';
 import { line, q, studly } from './php';
 import { laravelContract } from './runtime-contract';
 import { requiredNote } from '../required-note';
+import { requiredLines, updateTodos } from '../update-todo';
 
 /**
  * `app/GoShip/Rules/<Operation>Rule.php` for every operation with business rules to finish (TODO
@@ -16,7 +17,8 @@ export function laravelRuleFiles(c: BackendContractContent) {
   const entries: { op: string; cls: string }[] = [];
   for (const op of rc.operations) {
     const missing = op.kind === 'create' ? unfilledForCreate(c, op) : [];
-    if (!op.rules.length && !missing.length) continue;
+    const todos = updateTodos(c, op);
+    if (!op.rules.length && !missing.length && !todos.length) continue;
     const cls = `${studly(op.id)}Rule`;
     entries.push({ op: op.id, cls });
     files.push({
@@ -34,6 +36,9 @@ export function laravelRuleFiles(c: BackendContractContent) {
         '    /** Set to true when the TODOs below are built and tested. */',
         '    public const DONE = false;',
         '',
+        '    /** The required rules this class implements. Go Ship refuses the action again when one is added or changed. */',
+        `    public const COVERS = [${requiredLines(op).map(q).join(', ')}];`,
+        '',
         '    public function __invoke(RuleContext $ctx): void',
         '    {',
         ...requiredNote(op, 'tests/Feature/Rules/').map((x) => `        // ${x}`),
@@ -48,6 +53,7 @@ export function laravelRuleFiles(c: BackendContractContent) {
             ? `        // TODO set '${f.column}' (${line(f.name)}) on every row of $ctx->nested['${group}']${fillHint(f.type)}.`
             : `        // TODO set $ctx->values['${f.column}'] (${line(f.name)}) on the server${fillHint(f.type)}.`,
         ),
+        ...todos.map((t) => `        // TODO ${line(t)}`),
         '    }',
         '}',
         '',

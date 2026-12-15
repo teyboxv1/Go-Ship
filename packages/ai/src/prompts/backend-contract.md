@@ -75,7 +75,7 @@ Guest checkout / booking without an account: {{guest}}
    - `entity`: the table. `actions`: comma list of `read`, `create`, `update`, `delete`.
    - `scope`: `own` (rows that belong to the user), `member` (rows of a shop, clinic or organization the user belongs to), `all` (every row) or `none`. Prefer the narrowest scope that works; `all` only when the role really needs every row.
    - `via`: for `own` or `member`, the chain of link fields from this table to the owner or tenant when it is not the table's own (`listing.store`); otherwise `''`.
-   - `fields`: comma list of the fields it reads or writes when that is fewer than all (`status`); `''` for every field the action allows.
+   - `fields`: comma list of the fields it writes when that is fewer than all (`status`); `''` for every field the action allows. A `read` on the same entry sees every field; a read of only some fields (the dates of a calendar) is its own entry with `actions: read`.
    - `where`: a fixed slice as `field=value` pairs joined by `and` (`status=published`); `''` for none. Values only, never code.
    - `reason`: one plain sentence (the screen or rule that needs it). `critical`: true when it touches someone else's rows, personal data or money.
 

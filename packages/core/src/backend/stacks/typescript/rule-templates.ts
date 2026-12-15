@@ -1,12 +1,19 @@
 import { requiredNote } from '../required-note';
+import { requiredLines } from '../update-todo';
 import type { RcOp, unfilledForCreate } from './files';
 
 /* The text of generated rule files: writes (create, update, status move) and lists. */
 
-const FOOTER = [
+/**
+ * V1 (C5): `covers` lists the required rules the file implements, as Go Ship stated them. A new or
+ * changed required rule is not in it, so the operation is refused (501) again until it is built.
+ */
+const footer = (op: RcOp) => [
   '',
   '/** Set to true when the TODOs above are built and tested. */',
   'export const done = false;',
+  '/** The required rules this file implements. Go Ship refuses the action again when one is added or changed. */',
+  `export const covers: string[] = ${JSON.stringify(requiredLines(op))};`,
   'export default rule;',
   '',
 ];
@@ -19,7 +26,11 @@ export const fillHint = (type: string) =>
       ? ', e.g. the current time'
       : '';
 
-export function writeRule(op: RcOp, missing: ReturnType<typeof unfilledForCreate>) {
+export function writeRule(
+  op: RcOp,
+  missing: ReturnType<typeof unfilledForCreate>,
+  todos: string[] = [],
+) {
   return [
     "import type { Rule } from './types';",
     '',
@@ -32,13 +43,14 @@ export function writeRule(op: RcOp, missing: ReturnType<typeof unfilledForCreate
         ? `  // TODO set ${f.column} (${f.name}) on every row of nested.${group}${fillHint(f.type)}.`
         : `  // TODO set values.${f.column} (${f.name}) on the server${fillHint(f.type)}.`,
     ),
+    ...todos.map((t) => `  // TODO ${t}`),
     '  void tx;',
     '  void nested;',
     '  void values;',
     '  void input;',
     '  void viewer;',
     '};',
-    ...FOOTER,
+    ...footer(op),
   ];
 }
 
@@ -56,6 +68,6 @@ export function listRule(op: RcOp) {
     '  void input;',
     '  void viewer;',
     '};',
-    ...FOOTER,
+    ...footer(op),
   ];
 }

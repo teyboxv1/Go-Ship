@@ -53,6 +53,13 @@ function shape(e: Entity, inputs: Operation['inputs']) {
 }
 
 /**
+ * V1 (C5): what a status move takes besides the move (a condition note): its own inputs, each
+ * optional, with types and limits from the contract. Other fields are ignored, as before.
+ */
+export const moveInputSchema = (e: Entity, op: Operation) =>
+  z.object(shape(e, op.inputs)).partial();
+
+/**
  * The request body an operation accepts: only its inputs (unknown fields are refused, so
  * nobody can send a status, price or owner), with types and limits from the contract. Lines
  * (an order's items) are a list of 1–100 objects; a row it points at (an address) is one object.

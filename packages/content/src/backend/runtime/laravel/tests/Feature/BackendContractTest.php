@@ -476,6 +476,10 @@ foreach ($contract['operations'] as $op) {
                     $row = GoShip::seed($op['entity'], $staffMove ? $this->a->id : $mover->id, [$move['field'] => $move['from']]);
                     GoShip::joinShops($mover->id, $op['entity'], $row);
                     $body = [$field['name'] => $move['from'], $field['column'] => $move['from']];
+                    // V1 (C5): the move's own inputs (a condition note) are sent, and saved with the move.
+                    foreach ($op['inputs'] as $i) {
+                        $body[$i['key']] = GoShip::validValue($e, GoShip::column($e, $i['column']), 3);
+                    }
                     if ($col !== null) {
                         $value = $col['ref'] ? GoShip::seed($col['ref'], $this->b->id)['id'] : GoShip::validValue($e, $col, 9);
                         $body[$col['name']] = $value;
@@ -488,6 +492,11 @@ foreach ($contract['operations'] as $op) {
                         expect((string) $now[$c['column']])->toBe((string) $row[$c['column']], $c['column']);
                     }
                     expect($now[$move['field']])->toBe($r->status() === 200 ? $move['to'] : $move['from']);
+                    if ($r->status() === 200) {
+                        foreach ($op['inputs'] as $i) {
+                            expect((string) $now[$i['column']])->toBe((string) $body[$i['key']], $i['column']);
+                        }
+                    }
                 }
             });
         }

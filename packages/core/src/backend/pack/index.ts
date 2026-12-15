@@ -1,7 +1,9 @@
+import { REQUIREMENTS, requirementsDoc, requirementsSection } from './requirements';
 import type {
   BackendContent,
   BackendContractContent,
   Language,
+  SpecRule,
   ToolProfile,
   ValidationFinding,
 } from '@go-ship/schemas';
@@ -59,6 +61,8 @@ export function buildBackendPack(input: {
    * (C1 checkpoint C), and the removal of access they named is part of each delta.
    */
   previous?: Array<BackendContractContent & { revision?: number }>;
+  /** V1 (C5): the confirmed spec's rules, handed to the agent as `goship/REQUIREMENTS.md`. */
+  specRules?: SpecRule[];
 }): BackendPack {
   const { contract: c, content, tool, projectName, revision } = input;
   const stack = stackInfo(c, content.stackRules, input.language ?? 'en', tool, input.technical);
@@ -88,9 +92,11 @@ export function buildBackendPack(input: {
     sql.map((f) => f.path).filter((p) => /^goship\/(preflight|adopt)\/|_goship_r\d+\.sql$/.test(p)),
   );
   const api = compileOpenApi(built, projectName, revision);
+  const rules = input.specRules ?? [];
   const files: BackendFile[] = [
     ...sql,
     doc,
+    ...(rules.length ? [{ path: REQUIREMENTS, content: requirementsDoc(c, rules) }] : []),
     { path: OPENAPI, content: `${JSON.stringify(api, null, 2)}\n` },
     ...(content.skills[emitter.id as keyof typeof content.skills] ?? content.skills.supabase).map(
       (s) => renderSkill(s, DOC),
@@ -118,6 +124,7 @@ export function buildBackendPack(input: {
     [
       ...securitySection(security, c.target, emitter.testCommand),
       ...heldSection(c),
+      ...requirementsSection(rules),
       ...rolesSection(c),
     ],
   );

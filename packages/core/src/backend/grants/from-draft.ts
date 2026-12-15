@@ -142,6 +142,12 @@ export function grantsFromDraft(
     const principal = principalOf(x, p.role);
     const scoped = scopeOf(x, e, p);
     const fields = fieldsOf(e, p.fields);
+    // V1 (C5): on an entry that reads and writes, `fields` limits the writes ("read, update
+    // status"); the read sees every field the role may see. A different read is a new grant the
+    // owner decides — an earlier confirmation of the narrower read is never carried over.
+    const writes = actions.some((a) => a === 'create' || a === 'update');
+    const fieldsFor = (a: string) =>
+      a === 'read' && writes ? ({ kind: 'all-allowed' } as const) : fields.fields;
     const where = conditionsFromText(e, p.where, x.stateMachines);
     for (const action of actions.filter((a): a is GrantAction =>
       ACTIONS.includes(a as GrantAction),
@@ -152,7 +158,7 @@ export function grantsFromDraft(
         action,
         scope: scoped.scope,
         where,
-        fields: fields.fields,
+        fields: fieldsFor(action),
         preconditions: [],
       };
       const reasons = [

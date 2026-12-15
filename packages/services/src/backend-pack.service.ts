@@ -45,6 +45,7 @@ export function generateBackendPack(ctx: ServiceContext, raw: unknown) {
         language: project.language,
         technical: isTechnical(ctx, project),
         previous: ctx.repos.backendContracts.before(project.id, contract.revision),
+        specRules: ctx.repos.buildSpecs.get(project.id)?.rules ?? [],
       });
       return {
         target: contract.target,
@@ -107,6 +108,7 @@ export function latestBackendPack(ctx: ServiceContext, raw: unknown) {
     language: project.language,
     technical: isTechnical(ctx, project),
     previous: ctx.repos.backendContracts.before(project.id, contract.revision),
+    specRules: ctx.repos.buildSpecs.get(project.id)?.rules ?? [],
   });
   return { contract, pack: { ...pack, ruleStatus: statusOf(ctx, project.id, pack.files) } };
 }

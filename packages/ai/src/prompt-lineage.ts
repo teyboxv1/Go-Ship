@@ -33,6 +33,10 @@ const CONTRACT_PROMPT_LINEAGE: readonly string[] = [
   // V1 (option B): notifications and other after-the-action work are `job` rules (never critical).
   '793c4baa3874',
   '97436a0e4ed4',
+  // V1 (C5): `fields` limits the writes of an entry; a field-limited read is its own entry. Drafts
+  // from the prompts above stay valid — the compiler reads their entries the same way.
+  '9f096b9c3a24',
+  '61a5fd9df332',
 ];
 
 /** The current backend-contract prompt hash first, then every compatible earlier one. */

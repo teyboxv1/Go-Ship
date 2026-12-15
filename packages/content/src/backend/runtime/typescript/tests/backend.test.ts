@@ -761,6 +761,11 @@ for (const op of contract.operations.filter((o) => o.exposure !== 'internal')) {
           });
           await joinShops(mover.id, op.entity, row);
           const body: Row = { [field.name]: move.from, [field.column]: move.from };
+          // V1 (C5): the move's own inputs (a condition note) are sent, and saved with the move.
+          for (const i of op.inputs) {
+            const ic = e.columns.find((c) => c.column === i.column);
+            if (ic) body[i.key] = validValue(e, ic, 3);
+          }
           if (col) {
             const value = col.ref ? (await seed(ctx.db, col.ref, b.id)).id : validValue(e, col, 9);
             body[col.name] = value;
@@ -778,6 +783,9 @@ for (const op of contract.operations.filter((o) => o.exposure !== 'internal')) {
           for (const c of frozenColumns(op))
             expect(String(now![c.column]), c.column).toBe(String(row[c.column]));
           expect(now![move.field]).toBe(r.status === 200 ? move.to : move.from);
+          if (r.status === 200)
+            for (const i of op.inputs)
+              expect(String(now![i.column]), i.column).toBe(String(body[i.key]));
         }
       });
 
