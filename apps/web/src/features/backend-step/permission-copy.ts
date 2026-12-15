@@ -1,4 +1,5 @@
 import type { Lang } from '@/lib/i18n/dictionary';
+import { signUpCopy } from './sign-up-copy';
 
 /** UI copy for the permission review (C2-E). `{x}` marks a value filled in by permission-text.ts. */
 export const permissionCopy: Record<Lang, Record<string, string>> = {
@@ -41,14 +42,12 @@ export const permissionCopy: Record<Lang, Record<string, string>> = {
     ackBroad:
       'I understand that this gives broad access to data that can be private or sensitive, and I want to allow it.',
     ackRole:
-      'I understand that only accounts I give the {role} role can then do this. New sign-ups do not get it automatically.',
+      'I understand that only accounts I give the {role} role can then do this. New sign-ups do not get it unless you choose so under Roles.',
     risks: 'Why this needs care',
     decidedBy: 'Decided by {by} in revision {rev}',
     after: 'After your decision',
     stale: 'The backend changed since you opened this page. Reload and decide again.',
-    roles: 'Roles',
-    rolesIntro:
-      'A permission says what a role may do, not who has the role. Only you can give people a role, from the database or an admin command (see the pack). Nobody can give it to themselves.',
+    ...signUpCopy.en,
     roleUnavailable: 'Cannot be given to accounts',
     evidence: 'What is checked',
     evidenceIntro:
@@ -137,14 +136,12 @@ export const permissionCopy: Record<Lang, Record<string, string>> = {
     affects: 'تؤثر على',
     ackBroad: 'أفهم أن هذا يعطي وصولًا واسعًا إلى بيانات قد تكون خاصة أو حساسة، وأريد السماح به.',
     ackRole:
-      'أفهم أنه بعد ذلك لن يستطيع هذا إلا الحسابات التي أعطيها دور {role}. الحسابات الجديدة لا تحصل عليه تلقائيًا.',
+      'أفهم أنه بعد ذلك لن يستطيع هذا إلا الحسابات التي أعطيها دور {role}. الحسابات الجديدة لا تحصل عليه إلا إذا اخترت ذلك في قسم الأدوار.',
     risks: 'لماذا تحتاج انتباهًا',
     decidedBy: 'قرّرها {by} في المراجعة {rev}',
     after: 'بعد قرارك',
     stale: 'تغيّر الخادم منذ فتحت هذه الصفحة. أعد التحميل وقرّر من جديد.',
-    roles: 'الأدوار',
-    rolesIntro:
-      'الصلاحية تحدد ما يفعله الدور، لا من يملكه. أنت وحدك تعطي الناس دورًا، من قاعدة البيانات أو أمر إداري (انظر الحزمة). لا أحد يستطيع إعطاء نفسه دورًا.',
+    ...signUpCopy.ar,
     roleUnavailable: 'لا يمكن إعطاؤه لحساب',
     evidence: 'ما الذي فُحص',
     evidenceIntro:

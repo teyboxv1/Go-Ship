@@ -3,6 +3,7 @@ import type { Identity } from '../compile/identity';
 import { orderTables, tableSql } from '../compile/sql';
 import { columnChange, guard, type Col } from './column-diff';
 import { constraintSteps, indexSteps } from './constraint-diff';
+import { supersededChecks } from './superseded-checks';
 import { qt, type SchemaDiff, type Step } from './steps';
 import { entityColumns } from './structure-sql';
 
@@ -13,7 +14,8 @@ import { entityColumns } from './structure-sql';
  * difference is either a step or a blocked line.
  */
 
-type C = Pick<BackendContractContent, 'entities' | 'queryPatterns'>;
+type C = Pick<BackendContractContent, 'entities' | 'queryPatterns'> &
+  Partial<BackendContractContent>;
 
 const colsOf = (c: C, e: C['entities'][number], id: Identity): Col[] =>
   entityColumns(c, e, id).map((x) => ({
@@ -95,5 +97,8 @@ export function schemaDiff(prev: C, next: C, id: Identity): SchemaDiff {
     blocked.push(...d.blocked);
   }
   const shared = new Set(next.entities.map((e) => e.table).filter((t) => before.has(t)));
-  return { steps: [...steps, ...indexSteps(prev, next, shared)], blocked };
+  return {
+    steps: [...steps, ...supersededChecks(prev, next), ...indexSteps(prev, next, shared)],
+    blocked,
+  };
 }

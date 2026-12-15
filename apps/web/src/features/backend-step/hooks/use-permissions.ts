@@ -55,6 +55,23 @@ export function usePermissions(
     }
   };
 
+  /** The owner's registration decision: the roles every new account gets. */
+  const setSignUp = async (roles: string[]) => {
+    if (!view) return;
+    setBusy(true);
+    setError(null);
+    try {
+      const r = await backendApi.setSignUpRoles(projectId, view.revision, roles);
+      setView(r);
+      setChanges([]);
+      if (r.changed) await onChanged();
+    } catch (e) {
+      setError({ code: e instanceof ApiError ? e.code : 'NETWORK', message: (e as Error).message });
+    } finally {
+      setBusy(false);
+    }
+  };
+
   /** C2 remediation: what decisions would change, from the server (null when not possible). */
   const preview = useCallback(
     async (decisions: PermissionDecisionInput[]) => {
@@ -68,5 +85,5 @@ export function usePermissions(
     [projectId, view],
   );
 
-  return { view, busy, error, changes, submit, preview, reload: load };
+  return { view, busy, error, changes, submit, setSignUp, preview, reload: load };
 }

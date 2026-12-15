@@ -2,6 +2,7 @@ import { adapterMap } from '../../api/adapter-map';
 import { connectProbes } from '../../check/probes-later';
 import { phaseLines } from '../../pack/phase-lines';
 import type { StackEmitter } from '../types';
+import { databaseUserFile } from '../database-user';
 import { dbRuleSuiteFiles } from '../db-rule-suite';
 import { laravelAppFiles } from './files';
 import { laravelRuleFiles } from './rule-files';
@@ -34,6 +35,7 @@ export const laravelEmitter: StackEmitter = {
       ...laravelRuleFiles(c),
       ...(assets?.laravel ?? []).filter((f) => suite.length > 0 || f.path !== runner),
       ...suite,
+      databaseUserFile(),
       { path: 'app/GoShip/README.md', content: laravelReadme(c) },
     ];
   },

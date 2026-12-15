@@ -87,9 +87,15 @@ export function parseQueryPattern(
     });
   // `status=live` is a fixed slice of the table (partial index), not a user-chosen filter.
   const filters = part('filter');
-  const fixed = filters
+  const equal = filters
     .map((x) => /^(\w+)\s*=\s*'?([\w-]+)'?$/.exec(x))
     .filter((x): x is RegExpExecArray => !!x);
+  // `ownerId=me` is the signed-in person, not a stored value: whose rows the query returns.
+  const me = equal.filter((x) => /^me$/i.test(x[2]!)).map((x) => x[1]!);
+  const fixed = equal.filter((x) => !/^me$/i.test(x[2]!));
+  // `owner=me` on a table with no owner column of its own: its ownership path (a parent, a shop).
+  const byPath = (x: string) => /^owner$/i.test(x) && isMiss(resolveColumn(e!, x));
+  const mine = cols(me.filter((x) => !byPath(x)));
   // Totals for a dashboard: `sum totalSar; count; group status` — only real columns of the table.
   const real = (xs: string[]) =>
     xs.map((f) => fieldOf(e, f)?.column).filter((x): x is string => !!x);
@@ -105,8 +111,11 @@ export function parseQueryPattern(
         id: `Q${n}`,
         entity: entityName,
         ...aggregate,
-        filter: cols(filters.filter((x) => !x.includes('='))),
-        where: fixed.flatMap((w) => cols([w[1]!]).map((column) => ({ column, value: snake(w[2]!) }))),
+        filter: [...new Set([...mine, ...cols(filters.filter((x) => !x.includes('=')))])],
+        ...(me.length ? { mine } : {}),
+        where: fixed.flatMap((w) =>
+          cols([w[1]!]).map((column) => ({ column, value: snake(w[2]!) })),
+        ),
         sort: cols(part('sort')),
         by: camel(part('by')[0] ?? ''),
       },
@@ -132,7 +141,8 @@ export function parseConcurrency(
   if (over) {
     const e = entities.find((x) => x.name === findName(names(entities), over[1]!));
     const [res, start, end] = list(over[2]!);
-    if (!e || !res || !start) return { locks: [], unique: [], issue: unresolvedIssue(s.trim(), null) };
+    if (!e || !res || !start)
+      return { locks: [], unique: [], issue: unresolvedIssue(s.trim(), null) };
     const [r, st, en] = [res, start, end].map((x) => (x ? resolveColumn(e, x) : null));
     const miss = [r, st, en].find((x) => x && isMiss(x));
     if (miss && isMiss(miss))
@@ -157,7 +167,10 @@ export function parseConcurrency(
     const hits = list(uniq[2]!).map((f) => resolveColumn(e, f));
     const miss = hits.find(isMiss);
     if (miss) return { locks: [], unique: [], issue: unresolvedIssue(s.trim(), miss, e.name) };
-    return { locks: [], unique: [`${e.table}(${hits.map((h) => (isMiss(h) ? '' : h.column)).join(',')})`] };
+    return {
+      locks: [],
+      unique: [`${e.table}(${hits.map((h) => (isMiss(h) ? '' : h.column)).join(',')})`],
+    };
   }
   return undefined;
 }

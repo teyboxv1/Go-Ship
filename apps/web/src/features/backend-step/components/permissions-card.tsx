@@ -7,7 +7,6 @@ import type {
   PermissionDecisionView,
   PermissionState,
 } from '@go-ship/schemas';
-import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { fill } from '../permission-text';
 import { PermissionItem, type Decide, type Preview } from './permission-item';
@@ -132,20 +131,6 @@ export function PermissionsCard({
           </div>
         );
       })}
-      {view.roles.length > 0 && (
-        <div className="space-y-1 border-t border-line pt-3">
-          <h3 className="text-sm font-semibold text-ink">{t.roles}</h3>
-          <p className="text-xs text-ink-soft">{t.rolesIntro}</p>
-          <ul className="flex flex-wrap gap-1.5">
-            {view.roles.map((r) => (
-              <Badge key={r.role} tone={r.mode === 'operator' ? 'neutral' : 'danger'}>
-                <span dir="ltr">{r.role}</span>
-                {r.mode === 'unavailable' && <>&nbsp;· {t.roleUnavailable}</>}
-              </Badge>
-            ))}
-          </ul>
-        </div>
-      )}
     </section>
   );
 }

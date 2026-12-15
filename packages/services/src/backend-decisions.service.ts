@@ -1,5 +1,6 @@
 import {
   applyDecisions,
+  applySignUpRoles,
   backendDecisionsView,
   DomainError,
   previewDecisions,
@@ -8,6 +9,7 @@ import {
 import {
   BackendContractContentSchema,
   ConfirmDecisionsInputSchema,
+  SetSignUpRolesInputSchema,
   type BackendContract,
   type OperationVerification,
 } from '@go-ship/schemas';
@@ -82,6 +84,33 @@ const actorOf = (ctx: ServiceContext, ownerId: string | null): Actor => ({
   channel: ctx.actorId !== null ? 'web' : 'local',
 });
 
+/** Same inputs, same draft: only the person's decision differs (no AI, no recompile). */
+function saveDecision(
+  ctx: ServiceContext,
+  row: ReturnType<typeof stored>,
+  content: unknown,
+): BackendContract {
+  const latest = row.contract;
+  const next: BackendContract = {
+    ...BackendContractContentSchema.parse(content),
+    projectId: latest.projectId,
+    revision: latest.revision + 1,
+    basis: latest.basis,
+    createdAt: ctx.now(),
+  };
+  try {
+    ctx.repos.backendContracts.insert(next, { draft: row.draft, aiBasis: row.aiBasis });
+  } catch (e) {
+    if (isConflict(e))
+      throw new DomainError(
+        'CONFLICT',
+        'Someone else changed the backend at the same time. Reload and decide again.',
+      );
+    throw e;
+  }
+  return next;
+}
+
 const isConflict = (e: unknown) => /UNIQUE|PRIMARY KEY|constraint/i.test(String(e));
 
 /** Confirm, narrow, deny or revoke permissions; returns what changed and the new state. */
@@ -104,24 +133,7 @@ export function confirmBackendDecisions(ctx: ServiceContext, raw: unknown) {
       const out = applyDecisions(latest, earlier, input, actorOf(ctx, project.ownerId));
       if (!out.changed)
         return { changed: false, records: [], before: before.operations, ...before };
-      const next: BackendContract = {
-        ...BackendContractContentSchema.parse(out.content),
-        projectId: project.id,
-        revision: latest.revision + 1,
-        basis: latest.basis,
-        createdAt: ctx.now(),
-      };
-      try {
-        // Same inputs, same draft: only the person's decisions differ (no AI, no recompile).
-        ctx.repos.backendContracts.insert(next, { draft: row.draft, aiBasis: row.aiBasis });
-      } catch (e) {
-        if (isConflict(e))
-          throw new DomainError(
-            'CONFLICT',
-            'Someone else changed the backend at the same time. Reload and decide again.',
-          );
-        throw e;
-      }
+      const next = saveDecision(ctx, row, out.content);
       return {
         changed: true,
         records: out.records,
@@ -132,5 +144,26 @@ export function confirmBackendDecisions(ctx: ServiceContext, raw: unknown) {
   );
 }
 
-/** The submission shape, for the MCP tool's input schema (same object the service parses). */
-export { ConfirmDecisionsInputSchema };
+/**
+ * The owner's registration decision: the roles every new account gets (an empty list: none). Core
+ * refuses a role that would give anyone who registers more than their own rows.
+ */
+export function setSignUpRoles(ctx: ServiceContext, raw: unknown) {
+  const input = parseInput(SetSignUpRolesInputSchema, raw);
+  return logged(
+    ctx,
+    { stage: 'backend', action: 'set_sign_up_roles', projectId: input.projectId, input: raw },
+    () => {
+      const project = requireProject(ctx, input.projectId);
+      const row = stored(ctx, project.id);
+      const out = applySignUpRoles(row.contract, input, actorOf(ctx, project.ownerId));
+      return {
+        changed: out.changed,
+        ...viewOf(ctx, out.changed ? saveDecision(ctx, row, out.content) : row.contract),
+      };
+    },
+  );
+}
+
+/** The submission shapes, for the MCP tools' input schemas (same objects the service parses). */
+export { ConfirmDecisionsInputSchema, SetSignUpRolesInputSchema };

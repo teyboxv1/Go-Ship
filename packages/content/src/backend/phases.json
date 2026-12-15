@@ -35,25 +35,39 @@
   },
   {
     "id": "flows",
-    "title": "Payments, notifications and files",
-    "summary": "Server-side flows: payment webhooks, background jobs, uploads.",
+    "title": "Server-only flows",
+    "summary": "Work only the server may do for this app: what it needs of payments, background jobs, uploads and outside services.",
     "steps": [
       "Build each server-only flow below as a Supabase Edge Function (secrets in function environment variables, never in the frontend).",
-      "Payments: create the payment on the server from database prices; confirm the booking or order only from the verified webhook.",
-      "Notifications and reminders: queue them after the database change commits; retry with backoff; never block the user's request on them.",
-      "Uploads: use the storage buckets below with their size and type limits; add storage policies that check the owner."
+      {
+        "text": "Payments: create the payment on the server from database prices; confirm the booking or order only from the verified webhook.",
+        "needs": ["money"]
+      },
+      {
+        "text": "Notifications and reminders: queue them after the database change commits; retry with backoff; never block the user's request on them.",
+        "needs": ["jobs"]
+      },
+      {
+        "text": "Uploads: use the storage buckets below with their size and type limits; add storage policies that check the owner.",
+        "needs": ["files"]
+      }
     ],
     "done": [
-      "A test payment in the provider's test mode confirms the booking/order through the webhook",
-      "Replaying the same webhook event changes nothing",
-      "A notification failure does not fail the user's action"
+      {
+        "text": "A test payment in the provider's test mode confirms the booking/order through the webhook",
+        "needs": ["money"]
+      },
+      {
+        "text": "Replaying the same webhook event changes nothing",
+        "needs": ["money"]
+      },
+      {
+        "text": "A notification failure does not fail the user's action",
+        "needs": ["jobs"]
+      },
+      "No server-only action can be called from the browser"
     ],
-    "needs": [
-      "money",
-      "jobs",
-      "files",
-      "integrations"
-    ]
+    "needs": ["money", "jobs", "files", "integrations"]
   },
   {
     "id": "hardening",
@@ -76,14 +90,16 @@
     "summary": "Replace the mock services with real calls, keeping the same function names.",
     "steps": [
       "In `src/services`, replace each mock function with the real call in the adapter map below. Keep the function names and return shapes, so pages and components do not change.",
-      "This pack is your backend, even where the frontend prompts planned another one (they were written before this step). Who makes each status move and what each call sends are in the adapter map and `goship/backend-contract.md`: where a screen differs (another person makes the move, a field is missing), change the screen, since the server refuses anything else.",
+      "The full API (every path, input, limit and status code) is in `{openapi}`.",
+      "This pack is your backend, even where the frontend prompts planned another one (they were written before this step). Who makes each status move and what each call sends, whose rows it returns and in which unit money travels are in the adapter map and `{doc}`: where a screen differs (another person makes the move, a field is missing), change the screen, since the server refuses anything else.",
       "Pass a new idempotency key (UUID) with every booking, order or payment call and reuse it when retrying.",
-      "Map backend errors to the screens' existing error and empty states (409 = already taken, 401 = sign in, 403 = not allowed).",
+      "Map backend errors to the screens' existing error and empty states (409 = already taken or no longer possible, 401 = sign in, 403 = not allowed).",
       "Delete the mock data files once every service is connected."
     ],
     "done": [
       "Every journey works end to end with real data after a page refresh",
-      "Signing in as a second user shows none of the first user's records",
+      "A list named \"my …\" shows only the signed-in person's rows, checked with two accounts",
+      "Signing in as a second user shows none of the first user's private records (lists meant for everyone still show)",
       "No page imports mock data anymore"
     ],
     "needs": []

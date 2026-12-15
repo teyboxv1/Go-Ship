@@ -82,6 +82,42 @@ export function deriveRetention(entities: ContractEntity[], caps: CapabilityProf
     }));
 }
 
+/** The variables each own server really reads (the same names as its README and `.env.example`). */
+export const SERVER_ENV = {
+  typescript: [
+    'DATABASE_URL',
+    'BETTER_AUTH_SECRET',
+    'APP_URL',
+    'TRUSTED_ORIGINS',
+    'TRUSTED_PROXY_HOPS',
+    'INTERNAL_SECRET',
+  ],
+  laravel: [
+    'APP_KEY',
+    'DB_CONNECTION',
+    'DB_HOST',
+    'DB_PORT',
+    'DB_DATABASE',
+    'DB_USERNAME',
+    'DB_PASSWORD',
+    'FRONTEND_URL',
+    'SANCTUM_STATEFUL_DOMAINS',
+    'SESSION_DOMAIN',
+    'INTERNAL_SECRET',
+  ],
+};
+
+/** Variables an app adds on top of the ones its server always reads (a payment key). */
+export const appEnv = (vars: { name: string }[]): string[] =>
+  vars
+    .map((v) => v.name)
+    .filter(
+      (n) =>
+        !/SUPABASE|AUTH_SECRET/.test(n) &&
+        !SERVER_ENV.typescript.includes(n) &&
+        !SERVER_ENV.laravel.includes(n),
+    );
+
 export function deriveEnvironment(target: ContractTarget, caps: CapabilityProfile): Environment {
   const vars: Environment['vars'] =
     target === 'supabase'
@@ -90,11 +126,8 @@ export function deriveEnvironment(target: ContractTarget, caps: CapabilityProfil
           { name: 'SUPABASE_ANON_KEY', scope: 'client' },
           { name: 'SUPABASE_SERVICE_ROLE_KEY', scope: 'server' },
         ]
-      : target === 'typescript' || target === 'laravel'
-        ? [
-            { name: 'DATABASE_URL', scope: 'server' },
-            { name: 'AUTH_SECRET', scope: 'server' },
-          ]
+      : SERVER_ENV[target as keyof typeof SERVER_ENV]
+        ? SERVER_ENV[target as keyof typeof SERVER_ENV].map((name) => ({ name, scope: 'server' }))
         : [];
   if (caps.money.level === 'high')
     vars.push(

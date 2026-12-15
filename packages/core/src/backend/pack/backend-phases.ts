@@ -2,6 +2,7 @@ import type {
   BackendContent,
   BackendContractContent,
   BackendPhaseTemplate,
+  PhaseLine,
   ToolProfile,
 } from '@go-ship/schemas';
 import { controlLine, selectControls } from './controls';
@@ -37,8 +38,15 @@ const DO_NOT_SERVER = [
   'Mark a check as done without running it.',
 ];
 
+/** The lines this app needs: no payment step or test in an app without payments. */
+const linesFor = (c: BackendContractContent, lines: PhaseLine[]): string[] =>
+  lines.flatMap((x) => {
+    if (typeof x === 'string') return [x];
+    return x.needs.some((k) => c.capabilities[k].level !== 'none') ? [x.text] : [];
+  });
+
 function render(
-  t: BackendPhaseTemplate,
+  t: Omit<BackendPhaseTemplate, 'steps' | 'done'> & { steps: string[]; done: string[] },
   i: number,
   total: number,
   head: { project: string; tool: string; target: string },
@@ -62,7 +70,7 @@ function render(
     list(head.target === 'supabase' ? DO_NOT_SUPABASE : DO_NOT_SERVER),
     '',
     '## Done when',
-    t.done.map((d) => `- [ ] ${d}`).join('\n'),
+    t.done.map((d) => `- [ ] ${fill(d, p)}`).join('\n'),
   ].join('\n');
 }
 
@@ -87,7 +95,9 @@ export function backendPhases(
   const controls = selectControls(c, content);
   const templates = (
     content.phases[c.target as keyof typeof content.phases] ?? content.phases.supabase
-  ).filter((t) => !t.needs.length || t.needs.some((k) => c.capabilities[k].level !== 'none'));
+  )
+    .filter((t) => !t.needs.length || t.needs.some((k) => c.capabilities[k].level !== 'none'))
+    .map((t) => ({ ...t, steps: linesFor(c, t.steps), done: linesFor(c, t.done) }));
   const max = tool.promptStyle.maxChars;
   return templates.map((t, i) => {
     const lines = facts(t.id, testCount);

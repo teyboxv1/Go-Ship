@@ -11,6 +11,7 @@ import { decisionViews } from './view';
 
 export { applyDecisions, type Actor, type DecisionsOutcome } from './apply';
 export { roleProvisioning, unprovisionable } from './provisioning';
+export { applySignUpRoles, signUpRefusal, undecidedSignUp } from './sign-up';
 export { operationVerification } from './verification';
 export { decisionImpact, previewDecisions } from './preview';
 export { decisionViews, operationStates } from './view';

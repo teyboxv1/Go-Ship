@@ -1,5 +1,6 @@
 import type { BackendContractContent } from '@go-ship/schemas';
 import { OWN_SERVER_IDENTITY } from '../../compile/identity';
+import { signUpRolesSql } from '../../compile/sign-up-sql';
 import { schemaSql } from '../../compile/sql';
 import type { StackSql } from '../../migrate/types';
 import { SERVER_SQL, tenantMembersSql, tenantTable } from '../own-server-sql';
@@ -65,6 +66,7 @@ export function typescriptSql(c: BackendContractContent): string {
     AUTH_SQL,
     schemaSql(c, OWN_SERVER_IDENTITY),
     SERVER_SQL,
+    ...(c.signUp ? [signUpRolesSql(c, OWN_SERVER_IDENTITY)] : []),
     ...(tenant ? [tenantMembersSql(tenant)] : []),
   ].join('\n\n');
 }

@@ -126,3 +126,22 @@ CI job catches drift. Re-verify every release.
   "Supabase (future)".
 - Two more CI jobs (TypeScript host app; Laravel `create-project` + Pest), Composer cached.
 - App builders stay on Supabase — a limit of those tools, explained to the user.
+
+## Amendment (December 2026): whose rows a list is for, and names of linked rows
+
+A permission says what a role may read in a table. It does not say what one list is for, and it was
+read that way: "My tools" returned everyone's tools because everyone may browse them.
+
+- **Own rows.** Each query stores whose rows it returns (`ownRows` on the operation: the columns that
+  hold the person's id, and where that came from). The draft declares it in its query pattern
+  (`Tool: filter ownerId=me; by listMyTools`). Older drafts get it from what the query filters by or,
+  failing that, from the name, which is then shown for review. The servers read only the stored
+  value, so renaming an operation changes nothing. It can only narrow what the permissions allow. A
+  list that can filter by a person but is not limited to the signed-in one is reported.
+- **Reads made for one operation** (a calendar's dates) serve that operation only. If it is gone, they
+  serve none.
+- **Linked names.** A list may carry one display name per link (`owner_name`), only for tables the
+  operation lists, one link deep, with one query per linked table. The linked table's own read rules
+  decide per row and per field; without permission the name is left out. Callers cannot ask for others.
+- **Supabase** has no server between the app and the tables: its row rules cannot know which list
+  asked, so the own-rows filter is in the generated call, and linked names are not generated.

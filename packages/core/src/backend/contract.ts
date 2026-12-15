@@ -29,10 +29,11 @@ import {
 import { grantsFromDraft } from './grants/from-draft';
 import { limitedReads } from './grants/limited-reads';
 import { ownerPath } from './resolve';
+import { specRequirements } from './rules/requirements';
 import { needsIdempotency, transportFor } from './transport';
 
 /** Bump when compiled output changes for the same inputs (part of the cache basis). */
-export const CONTRACT_COMPILER_VERSION = 'c4.f';
+export const CONTRACT_COMPILER_VERSION = 'c4.h';
 
 export interface CompileInput {
   spec: BuildSpecContent;
@@ -109,6 +110,10 @@ export function compileContract(i: CompileInput): BackendContractContent {
     ...limitedReads(i.draft.invariants, i.draft.operations),
   ]);
   issues.push(...permitted.issues);
+  const requirements = specRequirements(
+    { ...whole, operations: ops.operations, policies: [], target: i.selection.target },
+    i.spec.rules,
+  );
   return {
     version: 4,
     compilerVersion: CONTRACT_COMPILER_VERSION,
@@ -130,6 +135,7 @@ export function compileContract(i: CompileInput): BackendContractContent {
     operations: ops.operations,
     stateMachines,
     invariants,
+    ...(requirements.length ? { requirements } : {}),
     integrations,
     storage: deriveStorage(i.caps),
     jobs: deriveJobs(integrations),

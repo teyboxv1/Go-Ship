@@ -1,7 +1,7 @@
 import type { BackendContractContent, BackendPhaseId } from '@go-ship/schemas';
 import { adapterMap } from '../api/adapter-map';
 import { compileRpcs } from '../compile/rpc';
-import { handoff } from './rule-handoff';
+import { handoff, requirementHandoff } from './rule-handoff';
 
 type C = BackendContractContent;
 
@@ -19,7 +19,10 @@ export function phaseLines(c: C, id: BackendPhaseId, testCount: number): string[
     case 'data':
       return [
         `${c.entities.length} tables: ${c.entities.map((e) => e.table).join(', ')}.`,
-        `${testCount} ${TESTS[c.target] ?? 'tests'} come with the backend.`,
+        // pgTAP plans are counted; the server suites build their cases from the contract at run time.
+        c.target === 'supabase'
+          ? `${testCount} ${TESTS.supabase} come with the backend.`
+          : `${TESTS[c.target] ?? 'Tests'} come with the backend and cover all ${testCount} actions; the run prints how many cases that makes.`,
         // C3-F: computed from the generated files, so the prompt never claims more than they do.
         '`goship/ASSURANCE.md` lists each critical rule as enforced, held or manual, with its generated tests; every rule is unverified until a run you report matches the manifest.',
       ];
@@ -31,7 +34,7 @@ export function phaseLines(c: C, id: BackendPhaseId, testCount: number): string[
       const rules = c.invariants
         .filter((v) => v.enforcement !== 'constraint' && v.enforcement !== 'rls')
         .map((v) => handoff(c, v));
-      return [...unfinished, ...rules];
+      return [...unfinished, ...rules, ...requirementHandoff(c)];
     }
     case 'flows':
       return [
@@ -66,10 +69,12 @@ export function phaseLines(c: C, id: BackendPhaseId, testCount: number): string[
         ),
       ];
     case 'connect':
-      return adapterMap(c).map((a) => `\`${a.file}\` → \`${a.fn}\`: \`${a.call}\``);
+      return adapterMap(c).map(
+        (a) => `\`${a.file}\` → \`${a.fn}\`: \`${a.call}\`${a.note ? ` — ${a.note}` : ''}`,
+      );
     case 'deploy':
       return [
-        `Environment variables to set on the host: ${c.environment.vars.map((v) => `\`${v.name}\`${v.scope === 'client' ? ' (client)' : ' (secret)'}`).join(', ')}.`,
+        `Environment variables to set on the host: ${c.environment.vars.map((v) => `\`${v.name}\`${v.scope === 'client' ? ' (client)' : ' (server only)'}`).join(', ')}.`,
         `Backups: recovery point ${c.environment.backups.rpo}, recovery time ${c.environment.backups.rto}.`,
       ];
   }

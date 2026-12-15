@@ -21,8 +21,10 @@ import {
   tenantKey,
   validValue,
 } from './helpers';
+import { accountCases } from './account-cases';
 import { capacityCases, derivedCases } from './capacity-cases';
 import { preconditionCases } from './precondition-cases';
+import { relatedCases } from './related-cases';
 import { targetCases } from './target-cases';
 import { isolationCases } from './isolation-cases';
 import { arrange } from './precondition-world';
@@ -50,11 +52,32 @@ const ownRead = (entity: string) =>
   contract.policies.some(
     (p) => p.entity === entity && p.action === 'read' && p.condition === 'own',
   );
-/** V1 (C5): someone may read every row of the entity (a directory of names): no "own rows only". */
-const everyRowRead = (entity: string) =>
-  contract.policies.some(
-    (p) => p.entity === entity && p.action === 'read' && p.condition === 'all',
+/**
+ * The rules that show this list everyone's rows (a directory of names, a public catalog). A rule
+ * made for another list (a calendar's dates) is not one: this list must still refuse those rows.
+ * Worked out here from the contract, never with the server's own code: a mistake there must fail.
+ */
+const everyRowRead = (op: Operation) =>
+  contract.policies.filter(
+    (p) =>
+      p.entity === op.entity &&
+      p.action === 'read' &&
+      p.condition === 'all' &&
+      (!p.operations || p.operations.includes(op.id)),
   );
+/**
+ * A list of the person's own rows: the contract says so (`ownRows`, read here apart from the SQL
+ * the server filters with), or no rule shows it anyone else's.
+ */
+const ownList = (op: Operation) => !!op.ownRows || !everyRowRead(op).length;
+/** A peer's rows any broad read of the table could show: each fixed slice, and an ordinary row. */
+const broadSlices = (entity: string): Row[] => [
+  {},
+  ...contract.policies
+    .filter((p) => p.entity === entity && p.action === 'read' && p.condition === 'all')
+    .filter((p) => p.where.length)
+    .map((p) => Object.fromEntries(p.where.map((w) => [w.column, w.value]))),
+];
 /**
  * V1 (C5): every role of a move changes only rows that are its own (or where it is the named
  * party). A role granted from the database is then not staff for this move.
@@ -252,6 +275,10 @@ function unfilled(op: Operation) {
   ];
 }
 
+accountCases(() => ctx);
+// The names a list shows for linked rows (a tool's owner), by the linked table's own rules.
+relatedCases(() => ctx, shopUser);
+
 // C3-E: the describe name carries the revision ([goship rN]), so a run's output is bound to it.
 describe(`[goship r${contract.revision}] revision check`, () => {
   // Same database as every other test (a real Postgres is shared), a fresh server (nothing cached);
@@ -377,23 +404,48 @@ for (const op of contract.operations.filter((o) => o.exposure !== 'internal')) {
       (e.owner === 'self' || e.owner === 'relation') &&
       op.checkRoles &&
       !e.tenantSql &&
-      ownRead(op.entity) &&
-      !everyRowRead(op.entity)
+      (ownRead(op.entity) || !!op.ownRows) &&
+      ownList(op)
     )
       it("a role holder sees its own rows, never another user's", async () => {
         const mine = await shopUser(op, 'own');
         const other = await shopUser(op, 'peer');
         const own = await seed(ctx.db, op.entity, mine.id);
-        const theirs = await seed(ctx.db, op.entity, other.id);
+        // Rows another rule opens elsewhere (an approved booking's dates on a calendar) included.
+        const theirs: Row[] = [];
+        for (const slice of broadSlices(op.entity))
+          theirs.push(await seed(ctx.db, op.entity, other.id, slice));
         const ids = async (q: string) =>
           (
             (await call(ctx.app, 'GET', path(op) + q, { cookie: mine.cookie })).body?.items ?? []
           ).map((x) => x.id);
         const all = await ids('?limit=100');
-        expect(all).toContain(own.id);
-        expect(all).not.toContain(theirs.id);
+        if (ownRead(op.entity) || everyRowRead(op).some((p) => !p.where.length))
+          expect(all).toContain(own.id);
         const filter = op.query?.filters.find((f) => f.column === 'id');
-        if (filter) expect(await ids('?' + filter.key + '=' + String(theirs.id))).toEqual([]);
+        for (const row of theirs) {
+          expect(all).not.toContain(row.id);
+          if (filter) expect(await ids('?' + filter.key + '=' + String(row.id))).toEqual([]);
+        }
+      });
+
+    // A read made for this list only (a calendar's dates) shows those columns, nothing else.
+    const limited = contract.policies.filter(
+      (p) => op.kind === 'list' && p.entity === op.entity && p.operations?.includes(op.id),
+    );
+    if (limited.length && op.checkRoles)
+      it("shows only the allowed columns of another user's rows", async () => {
+        const viewer = await shopUser(op, 'limited');
+        const other = await shopUser(op, 'limited-peer');
+        for (const p of limited) {
+          const slice = Object.fromEntries(p.where.map((w) => [w.column, w.value]));
+          const row = await seed(ctx.db, op.entity, other.id, slice);
+          const r = await call(ctx.app, 'GET', path(op) + '?limit=100', { cookie: viewer.cookie });
+          const item = (r.body.items ?? []).find((x) => x.id === row.id);
+          if (!item) continue; // Its rule file may narrow the list further.
+          const shown = new Set(['id', ...limited.flatMap((x) => x.fields ?? [])]);
+          expect(Object.keys(item).filter((k) => !shown.has(k))).toEqual([]);
+        }
       });
 
     if (op.kind === 'list' && (e.owner === 'self' || e.owner === 'relation') && !isStaffOnly(op))

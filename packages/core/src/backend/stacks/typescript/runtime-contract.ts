@@ -7,8 +7,11 @@ import { linkedRows } from '../../compile/linked-rows';
 import { inputColumns } from '../../compile/rpc-parts';
 import { opRoute } from '../../api/routes';
 import { camel } from '../../names';
+import { servedOperations } from '../operation-scope';
 import { listQuery } from './list-query';
+import { mine, reads } from './runtime-reads';
 import { requiredRules } from '../../rules/agent';
+import { requirementLine, requirementsOf, requiredRequirements } from '../../rules/requirements';
 import { locationOps } from '../../rules/critical';
 import { compiledServerRules, runtimeRules } from './runtime-rules';
 import { ownerFrom } from '../../grants/party';
@@ -64,6 +67,8 @@ export function runtimeContract(c: BackendContractContent) {
   const compiled = compiledServerRules(c);
   const rules = runtimeRules(c);
   return {
+    // The roles a new account gets (the owner's registration decision), for the tests.
+    ...(c.signUp ? { signUpRoles: c.signUp.roles } : {}),
     // `granted` roles must be in user_roles; `signed-in` roles act on their own rows (C0).
     // C2-C: a role a confirmed grant names is `granted`; "any signed-in user" is `@signed-in`.
     roles: Object.fromEntries([
@@ -106,7 +111,15 @@ export function runtimeContract(c: BackendContractContent) {
       }),
     ),
     // C2 remediation: the role check per policy and per operation (never one switch per role).
-    policies: c.policies.map((p) => ({ ...p, checked: policyChecksRole(c, p) })),
+    // A read made for one list (a calendar's dates) names it: no other list may use it.
+    policies: c.policies.map((p) => {
+      const operations = servedOperations(c, p);
+      return {
+        ...p,
+        checked: policyChecksRole(c, p),
+        ...(operations ? { operations } : {}),
+      };
+    }),
     // C3-C1: capacity and derived rules the database enforces (their suites prove it). Only when
     // one ships, so an app without them (travel while withheld) is byte-identical to before.
     // C3-C2: and the preconditions the runtimes check before an operation's write.
@@ -146,7 +159,8 @@ export function runtimeContract(c: BackendContractContent) {
             column: l.column,
             target: l.target,
           })),
-          query: r.kind === 'list' ? listQuery(c, op, e) : null,
+          query: r.kind === 'list' ? { ...listQuery(c, op, e), ...mine(c, op, e) } : null,
+          ...reads(c, op),
           idempotent: op.idempotent,
           rateClass: op.rateClass,
           pagination: op.pagination,
@@ -159,9 +173,13 @@ export function runtimeContract(c: BackendContractContent) {
                 .map((t) => ({ field: m.field, ...t })),
             ),
           // A rule the database already enforces (C3-C1 capacity, derived) is no TODO.
-          rules: c.invariants
-            .filter((v) => locationOps(c, v).some((o) => o.id === op.id) && !compiled.has(v.id))
-            .map((v) => `${v.id} (${v.source}): ${v.statement}`),
+          // Then the spec's own requirements for it: the edge cases the server must refuse.
+          rules: [
+            ...c.invariants
+              .filter((v) => locationOps(c, v).some((o) => o.id === op.id) && !compiled.has(v.id))
+              .map((v) => `${v.id} (${v.source}): ${v.statement}`),
+            ...requirementsOf(c, op).map(requirementLine),
+          ],
           // V1 (option B): critical rules the agent writes; the runtime refuses the operation
           // (501) until its rule file is done. Left out when empty (earlier packs unchanged).
           ...required(c, op),
@@ -173,6 +191,6 @@ export function runtimeContract(c: BackendContractContent) {
 export type RuntimeContract = ReturnType<typeof runtimeContract>;
 
 function required(c: BackendContractContent, op: BackendContractContent['operations'][number]) {
-  const ids = requiredRules(c, op).map((v) => v.id);
+  const ids = [...requiredRules(c, op).map((v) => v.id), ...requiredRequirements(c, op)];
   return ids.length ? { requires: ids } : {};
 }

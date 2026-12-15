@@ -1,6 +1,7 @@
 import type { BackendContractContent, Operation } from '@go-ship/schemas';
 import { inputColumns } from '../compile/rpc-parts';
 import { snake } from '../names';
+import { adapterNote } from './adapter-notes';
 import { listKeys } from './list-params';
 import { opRoute } from './routes';
 
@@ -12,6 +13,8 @@ export interface AdapterEntry {
   fn: string;
   /** The real call that replaces the mock body. */
   call: string;
+  /** Whose rows it returns, what `input` holds, and what it still waits for ('' when clear). */
+  note: string;
 }
 
 const kebab = (s: string) => snake(s).replace(/_/g, '-');
@@ -40,9 +43,12 @@ function getUrl(c: BackendContractContent, op: Operation, path: string): string 
   return `\`${path}?\${new URLSearchParams({ limit: '20', ...query })}\`${note}`;
 }
 
+/** An own server replays a repeated create; a move or update is safe to repeat as it is. */
+const sendsKey = (op: Operation) => op.idempotent && op.effect === 'create';
+
 function httpCall(c: BackendContractContent, op: Operation): string {
   const r = opRoute(c, op);
-  const headers = `headers: { 'Content-Type': 'application/json'${op.idempotent ? `, 'Idempotency-Key': idempotencyKey` : ''} }`;
+  const headers = `headers: { 'Content-Type': 'application/json'${sendsKey(op) ? `, 'Idempotency-Key': idempotencyKey` : ''} }`;
   if (r.method === 'GET') return `fetch(${getUrl(c, op, r.path)}, { credentials: 'include' })`;
   const url = r.path.includes(':id') ? `\`${r.path.replace(':id', '${id}')}\`` : `'${r.path}'`;
   return `fetch(${url}, { method: 'POST', credentials: 'include', ${headers}, body: JSON.stringify(input) })`;
@@ -55,7 +61,7 @@ function laravelCall(c: BackendContractContent, op: Operation): string {
     return `fetch(${getUrl(c, op, r.path)}, { credentials: 'include', headers: { Accept: 'application/json' } })`;
   const url = r.path.includes(':id') ? `\`${r.path.replace(':id', '${id}')}\`` : `'${r.path}'`;
   const token = `decodeURIComponent(document.cookie.match(/(?:^|; )XSRF-TOKEN=([^;]*)/)?.[1] ?? '')`;
-  const headers = `headers: { 'Content-Type': 'application/json', Accept: 'application/json', 'X-XSRF-TOKEN': ${token}${op.idempotent ? `, 'Idempotency-Key': idempotencyKey` : ''} }`;
+  const headers = `headers: { 'Content-Type': 'application/json', Accept: 'application/json', 'X-XSRF-TOKEN': ${token}${sendsKey(op) ? `, 'Idempotency-Key': idempotencyKey` : ''} }`;
   return `fetch('/sanctum/csrf-cookie', { credentials: 'include' }).then(() => fetch(${url}, { method: 'POST', credentials: 'include', ${headers}, body: JSON.stringify(input) }))`;
 }
 
@@ -78,5 +84,6 @@ export function adapterMap(c: BackendContractContent): AdapterEntry[] {
           : c.target === 'laravel'
             ? laravelCall(c, op)
             : httpCall(c, op),
+      note: adapterNote(c, op),
     }));
 }

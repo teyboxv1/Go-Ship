@@ -4,6 +4,8 @@ import {
   confirmBackendDecisions,
   ConfirmDecisionsInputSchema,
   previewBackendDecisions,
+  setSignUpRoles,
+  SetSignUpRolesInputSchema,
   type ServiceContext,
 } from '@go-ship/services';
 import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
@@ -16,7 +18,7 @@ export const registerBackendDecisions = (server: McpServer, ctx: ServiceContext)
     {
       title: 'Backend: permission decisions',
       description:
-        'Phase 2, after backend_plan. Lists every permission of the current backend revision as a plain question: who (who), what (action), which rows (rows), which fields (fields), what happens if the user answers "nobody" (ifDenied), its state (needs-decision, confirmed, denied, unsupported with unsupportedReasons), its risks and the operations it affects. Also roles (how each role is given: only by the project owner, never by sign-up or by the user) and operations (per operation: access granted / default / held, confirmed, enforceable, security tests generated or why not, last test run, deployed database not verified). The impact of each decision lists the operations that allow (confirm), nobody (deny) or undo would change, and whether a held one waits for a permission or for a business rule no permission can lift: tell the user before they answer. Ask the user one entity group at a time, in their language. Never decide for them, never say confirmed means enforced or tested. Then call confirm_backend_decisions with revision and the exact grant, semantics and context values shown here.',
+        'Phase 2, after backend_plan. Lists every permission of the current backend revision as a plain question: who (who), what (action), which rows (rows), which fields (fields), what happens if the user answers "nobody" (ifDenied), its state (needs-decision, confirmed, denied, unsupported with unsupportedReasons), its risks and the operations it affects. Also roles (how each role is given: by the project owner, or by sign-up when the owner decided it with set_sign_up_roles; never by the user themselves; signUp says whether the owner may choose that, and what every new account could then do) and operations (per operation: access granted / default / held, confirmed, enforceable, security tests generated or why not, last test run, deployed database not verified). The impact of each decision lists the operations that allow (confirm), nobody (deny) or undo would change, and whether a held one waits for a permission or for a business rule no permission can lift: tell the user before they answer. Ask the user one entity group at a time, in their language. Never decide for them, never say confirmed means enforced or tested. Then call confirm_backend_decisions with revision and the exact grant, semantics and context values shown here.',
       inputSchema: BackendDecisionsInputSchema.shape,
     },
     (args) => runTool(ctx, backendDecisions, args),
@@ -46,4 +48,17 @@ export const registerConfirmBackendDecisions = (server: McpServer, ctx: ServiceC
       inputSchema: ConfirmDecisionsInputSchema.shape,
     },
     (args) => runTool(ctx, confirmBackendDecisions, args),
+  );
+
+/** The owner's registration decision: the roles every new account gets (same service as the web). */
+export const registerSetSignUpRoles = (server: McpServer, ctx: ServiceContext) =>
+  server.registerTool(
+    'set_sign_up_roles',
+    {
+      title: 'Backend: choose the roles sign-up gives',
+      description:
+        'Phase 2. Records the USER\'S OWN answer to "which roles does everyone who registers get?" — never choose for them. Without it a new account has no role and gets 403 wherever a role is checked. First read backend_decisions: roles[].signUp says which roles are eligible (eligible, reason) and what every new account could then do (allows); show that to the user, ask, and set acknowledge to true only after they agree. roles is the full list sign-up gives from now on (an empty list: none). Go Ship refuses roles for people who run the app and roles that reach other people\'s rows. revision is the revision you read. Makes a new revision; a deployed app only changes when the user applies the new migrations (generate_backend_prompt), and existing accounts keep the roles they have.',
+      inputSchema: SetSignUpRolesInputSchema.shape,
+    },
+    (args) => runTool(ctx, setSignUpRoles, args),
   );

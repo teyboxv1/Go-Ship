@@ -9,7 +9,7 @@ import { hasOperationRole } from './policy';
 import { limited } from './rate-limit';
 import type { RuntimeContract, Viewer } from './types';
 
-export type Env = { Variables: { viewer: Viewer } };
+export type Env = { Variables: { viewer: Viewer; address: string | null } };
 
 /**
  * Every operation of the Backend Contract as an HTTP route: sign-in and role checks, rate limits,
@@ -52,7 +52,7 @@ export function operationsRouter(
               op.requires.join(', ') +
               ') are not implemented.',
           );
-        const visitor = viewer.id ?? ctx.req.header('x-forwarded-for') ?? 'guest';
+        const visitor = viewer.id ?? ctx.get('address') ?? 'guest';
         const wait = limited(op, visitor);
         if (wait) {
           ctx.header('Retry-After', String(wait));

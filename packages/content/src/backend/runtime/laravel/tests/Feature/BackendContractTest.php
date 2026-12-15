@@ -131,21 +131,50 @@ foreach ($contract['operations'] as $op) {
 
         // C2 remediation: a role holder reading its own rows (a profile) sees them, never another
         // role holder's, even when it asks for that row by id. (Shop rows: the shop tests.)
-        if ($op['kind'] === 'list' && $owned && $checkRoles && empty($e['tenantSql']) && GoShip::ownRead($op['entity']) && ! GoShip::everyRowRead($op['entity'])) {
+        if ($op['kind'] === 'list' && $owned && $checkRoles && empty($e['tenantSql']) && GoShip::ownList($op)) {
             it("a role holder sees its own rows, never another user's", function () use ($op) {
                 $mine = GoShip::shopUser($op, 'own');
                 $other = GoShip::shopUser($op, 'peer');
                 $own = GoShip::seed($op['entity'], $mine->id);
-                $theirs = GoShip::seed($op['entity'], $other->id);
+                // Rows another rule opens elsewhere (an approved booking's dates on a calendar) included.
+                $theirs = array_map(fn (array $s): array => GoShip::seed($op['entity'], $other->id, $s), GoShip::broadSlices($op['entity']));
                 $ids = fn (string $q): array => array_column(GoShip::call($this, 'GET', GoShip::path($op).$q, $mine)->json('items') ?? [], 'id');
                 $all = $ids('?limit=100');
-                expect($all)->toContain($own['id']);
-                expect($all)->not->toContain($theirs['id']);
-                foreach ($op['query']['filters'] ?? [] as $f) {
-                    if ($f['column'] === 'id') {
-                        expect($ids('?'.$f['key'].'='.$theirs['id']))->toBe([]);
+                $open = array_filter(GoShip::everyRowRead($op), fn (array $p): bool => empty($p['where']));
+                if (GoShip::ownRead($op['entity']) || $open) {
+                    expect($all)->toContain($own['id']);
+                }
+                foreach ($theirs as $row) {
+                    expect($all)->not->toContain($row['id']);
+                    foreach ($op['query']['filters'] ?? [] as $f) {
+                        if ($f['column'] === 'id') {
+                            expect($ids('?'.$f['key'].'='.$row['id']))->toBe([]);
+                        }
                     }
                 }
+            });
+        }
+
+        // A read made for this list only (a calendar's dates) shows those columns, nothing else.
+        $limited = $op['kind'] === 'list' && $checkRoles
+            ? array_values(array_filter(Contract::get()['policies'], fn (array $p): bool => $p['entity'] === $op['entity'] && in_array($op['id'], $p['operations'] ?? [], true)))
+            : [];
+        if ($limited) {
+            it("shows only the allowed columns of another user's rows", function () use ($op, $limited) {
+                $viewer = GoShip::shopUser($op, 'limited');
+                $other = GoShip::shopUser($op, 'limited-peer');
+                $shown = array_merge(['id'], ...array_map(fn (array $p): array => $p['fields'] ?? [], $limited));
+                $extra = [];
+                foreach ($limited as $p) {
+                    $row = GoShip::seed($op['entity'], $other->id, array_column($p['where'], 'value', 'column'));
+                    $items = GoShip::call($this, 'GET', GoShip::path($op).'?limit=100', $viewer)->json('items') ?? [];
+                    foreach ($items as $item) {
+                        if ($item['id'] === $row['id']) {
+                            array_push($extra, ...array_diff(array_keys($item), $shown));
+                        }
+                    }
+                }
+                expect($extra)->toBe([]);
             });
         }
 

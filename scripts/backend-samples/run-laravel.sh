@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
 # Runs each sample's generated Laravel backend on real Postgres: copies it over a fresh copy of the
 # Laravel skeleton, migrates twice (and re-applies the contract SQL: it must be safe to run twice),
-# then runs its Pest suite. Finally two mutation checks: with the clinic Visit owner scope removed,
-# "a user never sees another user's rows" must fail; with a leaking listing tenant scope, the shop test must fail.
+# then runs its Pest suite. Finally the mutation checks: each breaks one protection on purpose, and
+# the suite must fail by the case that covers it.
 # Usage: bash scripts/backend-samples/run-laravel.sh <skeleton> <generated-out>
 # Needs PHP 8.4 (Pest 5.3), Composer and the DB_* / PG* environment variables of a Postgres test database.
 set -euo pipefail
@@ -37,18 +37,60 @@ done
 # checks below rebuild two of the sample folders).
 npx tsx "$(dirname "$0")/../security-evidence.ts" laravel "$work"
 
-echo "::group::mutation check (clinic, owner scope removed)"
+# The names of the failed cases of a mutation run (from its JUnit report).
+failed_cases() {
+  (cd "$work/$1" && php -r 'foreach (simplexml_load_file("mutation.xml")->xpath("//testcase[failure or error]") as $t) echo $t["name"], PHP_EOL;')
+}
+
+# Runs a sabotaged sample: its suite must fail, and by the named case. Then the same sample as
+# generated again: it must pass, so the failure came from the sabotage and nothing else.
+expect_caught() {
+  local name="$1" case="$2"
+  if (cd "$work/$name" && ./vendor/bin/pest --log-junit mutation.xml > mutation.log 2>&1); then
+    echo "The suite passed with $3: the tests do not protect it." >&2
+    exit 1
+  fi
+  failed="$(failed_cases "$name")"
+  echo "$failed"
+  grep -qF "$case" <<< "$failed"
+  prepare "$name"
+  (cd "$work/$name" && ./vendor/bin/pest --log-junit restored.xml > restored.log 2>&1) || { tail -40 "$work/$name/restored.log" >&2; exit 1; }
+  echo "restored: $(tail -5 "$work/$name/restored.log" | grep 'Tests:')"
+}
+
+# The list reads through Access::scope (the rows its read rules allow) and, for a personal list,
+# the contract's own-rows condition. Both are dropped: what is left is a list of everyone's rows.
+echo "::group::mutation check (clinic, owner scope removed from the list)"
 prepare clinic
-model="$work/clinic/app/Models/Visit.php"
-sed -i 's/return Access::apply(\$query, .*$/return $query;/' "$model"
-grep -q 'return \$query;' "$model"
-if (cd "$work/clinic" && ./vendor/bin/pest --log-junit mutation.xml > mutation.log 2>&1); then
-  echo "The suite passed with a leaking owner scope: the tests do not protect it." >&2
-  exit 1
-fi
-failed="$(cd "$work/clinic" && php -r 'foreach (simplexml_load_file("mutation.xml")->xpath("//testcase[failure or error]") as $t) echo $t["name"], PHP_EOL;')"
-echo "$failed"
-grep -q "a user never sees another user's rows" <<< "$failed"
+engine="$work/clinic/app/GoShip/Engine.php"
+test "$(grep -cF "::query()->whereRaw('('.\$scope[0].')', \$scope[1]);" "$engine")" = 1
+sed -i "s/::query()->whereRaw('('\.\$scope\[0\]\.')', \$scope\[1\]);/::query();/" "$engine"
+if grep -qF "whereRaw('('.\$scope[0]" "$engine"; then exit 1; fi
+drop_mine='const f=process.argv[1],fs=require("fs"),c=JSON.parse(fs.readFileSync(f));let n=0;for(const o of c.operations)if(o.query?.mine){delete o.query.mine;n++}if(!n)process.exit(1);fs.writeFileSync(f,JSON.stringify(c))'
+node -e "$drop_mine" "$work/clinic/app/GoShip/contract.json"
+expect_caught clinic "a user never sees another user's rows" "a leaking owner scope"
+echo "::endgroup::"
+
+# A personal list of a table everyone may read ("my tools") is protected by its own-rows
+# condition alone: without it, the read rules let everyone's rows through.
+echo "::group::mutation check (tool-library, own-rows condition removed)"
+prepare tool-library
+node -e "$drop_mine" "$work/tool-library/app/GoShip/contract.json"
+expect_caught tool-library "a role holder sees its own rows, never another user's" "personal lists of everyone's rows"
+echo "::endgroup::"
+
+# Linked names: with members readable by themselves only, a list must leave out their names. First
+# the unchanged server (the suite must pass), then one that skips the linked table's read rules.
+echo "::group::mutation check (tool-library, linked names without their read rules)"
+prepare tool-library
+private='const f=process.argv[1],fs=require("fs"),c=JSON.parse(fs.readFileSync(f)),n=c.policies.length;c.policies=c.policies.filter(p=>!(p.entity==="Member"&&p.action==="read"&&p.condition==="all"));if(c.policies.length===n)process.exit(1);fs.writeFileSync(f,JSON.stringify(c))'
+node -e "$private" "$work/tool-library/app/GoShip/contract.json"
+(cd "$work/tool-library" && ./vendor/bin/pest --filter='leaves the name out')
+related="$work/tool-library/app/GoShip/Related.php"
+test "$(grep -cF "whereRaw('('.\$scope[0].')', \$scope[1])" "$related")" = 1
+sed -i "s/->whereRaw('('\.\$scope\[0\]\.')', \$scope\[1\])//; s/\$rule = Visible::fieldRule(.*/\$rule = null;/" "$related"
+grep -qF '$rule = null;' "$related"
+expect_caught tool-library "leaves the name out: the person may not read the linked row" "names of rows the person may not read"
 echo "::endgroup::"
 
 echo "::group::mutation check (marketplace-sellers, tenant scope leaking)"
@@ -117,11 +159,6 @@ grep -q "\[INV-2\] decideManuscript → accepted: refused (422 rule_broken)" <<<
 grep -q "\[INV-6\] decideManuscript → rejected: refused (422 rule_broken)" <<< "$failed"
 grep -q "\[INV-5\] submitReview: refused (422 rule_broken)" <<< "$failed"
 echo "::endgroup::"
-
-# The names of the failed cases of a mutation run (from its JUnit report).
-failed_cases() {
-  (cd "$work/$1" && php -r 'foreach (simplexml_load_file("mutation.xml")->xpath("//testcase[failure or error]") as $t) echo $t["name"], PHP_EOL;')
-}
 
 # C3-D1 (TEST ONLY pack): a move with several targets that silently takes the first one when the
 # request names none must fail the [TARGET] cases.

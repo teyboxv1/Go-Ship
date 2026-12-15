@@ -17,7 +17,7 @@ export function requirementsDoc(c: C, rules: SpecRule[]): string {
   return [
     '# Requirements from your confirmed spec',
     '',
-    'Your backend meets every line below. Where a line is about data or access (who may do it, which values are accepted, what may change), build it on the server, not only in the screen, and add a test for it. Go Ship rules named here are in `goship/backend-contract.md` with their status.',
+    'Your backend meets every line below. Where a line is about data or access (who may do it, which values are accepted, what may change), build it on the server, not only in the screen, and add a test for it. Go Ship rules named here are in `docs/backend-contract.md`; `goship/ASSURANCE.md` has their status.',
     ...rules.flatMap((r) => {
       const ids = enforced(c, r.id);
       return [

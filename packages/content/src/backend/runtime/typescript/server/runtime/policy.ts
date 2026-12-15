@@ -17,6 +17,18 @@ export function applies(c: RuntimeContract, p: Policy, viewer: Viewer): boolean 
 }
 
 /**
+ * Does a read rule serve this operation? A rule made for some operations (`operations`) serves
+ * only those, never another list of the same table. A list that checks its roles reads under
+ * those roles' rules only: "incoming requests" (Tool owner) never adds what the same person may
+ * see as a borrower.
+ */
+export function serves(p: Policy, op: Operation | null): boolean {
+  if (p.operations && !(op && p.operations.includes(op.id))) return false;
+  if (!op || op.kind !== 'list' || !op.checkRoles || p.entity !== op.entity) return true;
+  return op.roles.includes(p.role) || !p.checked;
+}
+
+/**
  * Which rows the viewer may touch for an action, as SQL (deny by default): `true` for everyone's
  * rows, the owner or tenant condition from the contract, or `null` when nothing is allowed.
  * `only` limits it to some roles' policies (the roles allowed to make a status move).
@@ -27,6 +39,8 @@ export function scope(
   action: Policy['action'],
   viewer: Viewer,
   only?: Set<string>,
+  /** The list being served; its read rules are the ones that serve it (`serves`). */
+  op: Operation | null = null,
 ): SQL | null {
   const e = c.entities[entity];
   if (!e) return null;
@@ -34,6 +48,7 @@ export function scope(
   for (const p of c.policies) {
     if (p.entity !== entity || p.action !== action || !applies(c, p, viewer)) continue;
     if (only && !only.has(p.role)) continue;
+    if (action === 'read' && !serves(p, op)) continue;
     if (p.condition === 'all' && !p.where?.length) return sql`true`;
     if (p.condition === 'all') conditions.push(slice(e, p.where));
     if (p.condition === 'own' && p.party)

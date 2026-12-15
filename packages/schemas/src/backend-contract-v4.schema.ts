@@ -1,6 +1,8 @@
 import { z } from 'zod';
 import { InvariantV2Schema } from './backend-contract-v2.schema';
 import { BackendContractV3ContentSchema } from './backend-contract-v3.schema';
+import { SignUpPolicySchema } from './backend-sign-up.schema';
+import { SpecRequirementSchema } from './backend-requirement.schema';
 import { RuleKindSchema, RuleSpecSchema, RuleTypingSchema } from './backend-rule-kind.schema';
 
 /*
@@ -31,6 +33,10 @@ export type Invariant = z.infer<typeof InvariantSchema>;
 export const BackendContractContentSchema = BackendContractV3ContentSchema.extend({
   version: z.literal(4),
   invariants: z.array(InvariantSchema),
+  /** The confirmed spec's rules tied to operations. Absent on revisions compiled before c4.g. */
+  requirements: z.array(SpecRequirementSchema).optional(),
+  /** The owner's registration decision: the roles a new account gets. Absent: not decided, none. */
+  signUp: SignUpPolicySchema.optional(),
   /** Set when this content was upgraded from an older stored version. */
   upgradedFrom: z
     .object({

@@ -18,6 +18,7 @@ import {
 } from '../../packages/core/src/backend/test-fixtures-grants';
 import { SAMPLES as BASE } from '../../packages/core/src/backend/test-fixtures';
 import { marketplaceSellers } from '../../packages/core/src/backend/test-fixtures-seller';
+import { toolLibrary } from '../../packages/core/src/backend/test-fixtures-toollib';
 import { typedSample } from '../../packages/core/src/backend/test-fixtures-typed';
 import { facility } from '../../packages/core/src/backend/test-fixtures-workflows';
 import {
@@ -45,7 +46,12 @@ const RUNS = [
 ];
 // C3-C2 TEST ONLY: review with its two guarded operations generated anyway (Go Ship ships them
 // held), so the precondition evaluator and its [INV-n] cases run. Never a shipped pack.
-const TEST_ONLY = [{ name: REVIEW_TEST_ONLY, contract: reviewTargets('typescript') }];
+const TEST_ONLY = [
+  { name: REVIEW_TEST_ONLY, contract: reviewTargets('typescript') },
+  // Personal lists beside a public catalog, a calendar of other people's dates and linked names
+  // (the Tool Library's stored draft, its permissions confirmed for the test).
+  { name: 'tool-library', contract: toolLibrary('typescript') },
+];
 for (const t of TEST_ONLY.filter((x) => !only || x.name === only)) {
   const dir = join(out, t.name);
   rmSync(dir, { recursive: true, force: true });

@@ -102,6 +102,11 @@ export const QueryPatternSchema = z.object({
   sort: z.array(z.string()),
   /** Fixed filters (`status = 'live'`) → partial index. */
   where: z.array(QueryWhereSchema).default([]),
+  /**
+   * The query is for the signed-in person (`ownerId=me`): the columns that must hold their id.
+   * `[]` (`owner=me`) = the table's own ownership path (a line of their order, their shop's row).
+   */
+  mine: z.array(z.string()).optional(),
   /** Totals instead of rows (a dashboard): summed columns, a row count, grouped by columns. */
   aggregate: z
     .object({ sum: z.array(z.string()), count: z.boolean(), group: z.array(z.string()) })

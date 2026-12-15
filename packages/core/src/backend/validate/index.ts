@@ -8,6 +8,7 @@ import { effects } from './effects';
 import { directFieldHolds } from './direct-fields';
 import { linkHolds } from './links';
 import type { Pass } from './finding';
+import { ownRows } from './own-rows';
 import { enforceable, guestConflicts, refsResolve, traceable } from './refs';
 import { normalization } from './normal';
 import { indexes, migrationSafety } from './schema-checks';
@@ -17,6 +18,7 @@ import { unenforcedTransactionHolds } from '../rules/transaction-holds';
 import { heldOperations, withoutHeld } from './holds';
 import { shippedRuleHolds } from './invariants';
 import { filledReleaseHolds } from '../rules/c3d3-evidence';
+import { keepSignUp } from '../decisions/sign-up';
 import { carryCritical, typeRules } from '../typing';
 
 /** Rule holds of held operations not marked yet (activation marks the ones it holds itself). */
@@ -63,7 +65,7 @@ export function validateContract(
   const history = previous ? [...stored, previous] : stored;
   let c = carryCritical(contract, history);
   const findings: ValidationFinding[] = [];
-  for (const pass of PASSES) {
+  for (const pass of [...PASSES, ownRows(previous)]) {
     const r = pass(c);
     if (r.contract) c = r.contract;
     findings.push(...r.findings);
@@ -106,7 +108,8 @@ export function validateContract(
   const proven = shippedRuleHolds(done, withoutHeld(done));
   // C3-D3: an operation a shipped derived trigger makes runnable is held unless every rule it
   // depends on is proven in the shipped pack (artifact, marker, bound refusal case).
-  return filledReleaseHolds(proven, withoutHeld(proven));
+  // The owner's registration decision, checked again on the final policies.
+  return keepSignUp(filledReleaseHolds(proven, withoutHeld(proven)), previous);
 }
 
 export { contractBlocked, heldOperations, operationBlocks, withoutHeld } from './holds';

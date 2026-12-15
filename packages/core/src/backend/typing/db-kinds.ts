@@ -81,13 +81,20 @@ export function immutable(c: C, line: string): Got<Spec<'immutable'>> {
 
 const DOTTED = /^\s*(\w+)\.(\w+)\s+(.+?)\s*$/;
 
-function checkTest(c: C, e: ContractEntity, rest: string): Got<CheckTest> {
+/**
+ * A limit as the column stores it. Drafts write money as a person does ("0..1000" dollars, "50.00",
+ * like the structure's own checks); the column holds minor units, so 1000 is 100000 there.
+ */
+const stored = (money: boolean, n: string | undefined): number | null =>
+  n ? (money ? Math.round(Number(n) * 100) : Number(n)) : null;
+
+function checkTest(c: C, e: ContractEntity, rest: string, money: boolean): Got<CheckTest> {
   const range = /^(-?\d+(?:\.\d+)?)?\s*\.\.\s*(-?\d+(?:\.\d+)?)?$/.exec(rest);
   if (range && (range[1] || range[2]))
     return ok({
       op: 'range',
-      min: range[1] ? Number(range[1]) : null,
-      max: range[2] ? Number(range[2]) : null,
+      min: stored(money, range[1]),
+      max: stored(money, range[2]),
     });
   const len = /^max\s+(\d+)$/i.exec(rest);
   if (len) return ok({ op: 'length', max: Number(len[1]) });
@@ -109,7 +116,7 @@ export function check(c: C, line: string): Got<Spec<'check'>> {
   if (!isOk(e)) return e;
   const f = fieldNamed(e.ok, m[2]!);
   if (!isOk(f)) return f;
-  const t = checkTest(c, e.ok, m[3]!);
+  const t = checkTest(c, e.ok, m[3]!, fieldOf(c, f.ok)?.type === 'money');
   return isOk(t) ? ok({ kind: 'check', field: f.ok, test: t.ok }) : t;
 }
 

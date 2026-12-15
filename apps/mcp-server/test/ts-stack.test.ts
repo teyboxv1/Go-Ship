@@ -66,11 +66,12 @@ describe('generated TypeScript backend', () => {
     expect(r.out).toMatch(/cannot add to another user's record/);
   }, 200_000);
 
-  it('mutation check: when the owner rule leaks, the suite fails', () => {
+  it('mutation check: when the owner rule and the list scope leak, the suite fails', () => {
     const dir = write(clinic, 'clinic-leaky');
     const file = join(dir, 'server', 'contract.json');
     const c = JSON.parse(readFileSync(file, 'utf8'));
     c.entities.Visit.ownSql = 'true';
+    for (const op of c.operations) if (op.query) delete op.query.mine;
     writeFileSync(file, JSON.stringify(c));
     const r = vitest(dir);
     expect(r.ok).toBe(false);

@@ -2,6 +2,7 @@ import type { BackendContractContent, Invariant } from '@go-ship/schemas';
 import { snake } from '../names';
 import { agentRules, compiledRuleIds, requiredRules, sideEffect, stubbable } from '../rules/agent';
 import { locationOps } from '../rules/critical';
+import { requirementLine } from '../rules/requirements';
 
 /*
  * V1: one plain line per code rule for the business-rules phase, saying who does what: Go Ship
@@ -30,6 +31,29 @@ export function handoff(c: C, v: Invariant): string {
   if (!ops.length)
     return `${head} → Go Ship could not place it (${v.location || 'no location'} is not an action of this app). Nothing is generated for it: check the app keeps it, and keep its tests in \`tests/rules/\` named [${v.id}].`;
   return `${head} → ${ops.map((o) => one(c, v, o.id)).join(' ')}`;
+}
+
+/** Who does what for the confirmed spec's requirements, by operation (the rest is in REQUIREMENTS.md). */
+export function requirementHandoff(c: C): string[] {
+  return (c.requirements ?? [])
+    .filter((r) => r.checks.length)
+    .flatMap((r) => {
+      const ops = r.operations.filter((id) => c.operations.some((o) => o.id === id));
+      if (!ops.length)
+        return r.operations.length
+          ? []
+          : [
+              `${requirementLine(r)} → Go Ship could not tie it to an action. Build what the server must refuse where it belongs, with tests named [${r.id}].`,
+            ];
+      const stub = stubbable(c) ? r.required.filter((id) => ops.includes(id)) : [];
+      const files = [...new Set(ops.map((id) => `\`${ruleFile(c, id)}\``))].join(', ');
+      const until = stub.length
+        ? ` ${stub.join(', ')} ${stub.length > 1 ? 'answer' : 'answers'} 501 needs_implementation until then.`
+        : '';
+      return [
+        `${requirementLine(r)} → You build and test it in ${files} (leave out what the contract already enforces, and say so in the test), with tests named [${r.id}].${until}`,
+      ];
+    });
 }
 
 function one(c: C, v: Invariant, opId: string): string {

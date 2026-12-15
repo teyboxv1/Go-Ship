@@ -4,6 +4,7 @@ import {
   registerBackendDecisions,
   registerConfirmBackendDecisions,
   registerPreviewBackendDecisions,
+  registerSetSignUpRoles,
 } from './backend-decisions';
 import { registerBackendPlan } from './backend-plan';
 import { registerCheckBackend } from './check-backend';
@@ -82,6 +83,7 @@ export function registerTools(server: McpServer, ctx: ServiceContext): void {
     registerBackendDecisions,
     registerConfirmBackendDecisions,
     registerPreviewBackendDecisions,
+    registerSetSignUpRoles,
     registerChooseBackendStack,
     registerGenerateBackendPrompt,
     registerCheckBackend,
